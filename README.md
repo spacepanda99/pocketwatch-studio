@@ -78,10 +78,11 @@ music, motion graphics) like ProfilePilot's `/ad` page. Publish a commercial wit
 `node video-editor/share.mjs <projectId>` and put the token it prints (after `?c=`) in the video's `composite` field.
 A video without one shows a "Preview coming soon" placeholder.
 
-**After payment** the videos still have to be rendered, so nothing downloads straight away: the page thanks the
-buyer and says we'll email the link. The order is saved in Firestore `pwOrders/<stripe session id>` (status
-`to-render`) and the admin gets an email listing what to render. Rendering and emailing the buyer the files is
-manual for now.
+**After payment** the order is saved in Firestore `pwOrders/<stripe session id>`, the videos are rendered to MP4 in the
+cloud and the buyer is emailed a link to their download page (ProfilePilot's `functions/pw-render.js`). Nothing downloads
+from the watch page itself. Vertical videos can't be rendered yet and are held for the admin.
+
+**Download page (downloads/):** `/<business-name>/downloads#k=<private key>`, loaded by `404.html`; the key is required.
 
 **Offer:** 30% off for the 14 days of the email campaign (first email day 0, follow-ups days 3, 7 and 13;
 the day-13 email is "last chance"). Prices are set on the server (`PRICES` in pocketwatch.js; a prospect doc's
