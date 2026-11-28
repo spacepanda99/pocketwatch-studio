@@ -17,6 +17,7 @@
 const STRIPE_KEY = 'pk_live_51U7g0q25dTAGrbc02SiAnZsrhQdT5MtBvNGjSqc8kuFYaMfkEh3REoXSWyzp7EYNjJ3fmz8gJVvPmohr1yYPpluC008ypv2MKo';
 const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 
+const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const $ = (id) => document.getElementById(id);
 const money = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,7 +52,10 @@ function card(v, live, P) {
   el.className = 'vid ' + v.shape + (v.paid ? ' is-paid' : '');
   el.dataset.id = v.id;
   el.innerHTML = `
-    <div class="vid-frame ${v.shape}">${v.composite ? '' : `<div class="vid-soon"><span>Preview coming soon</span></div>`}</div>
+    ${v.timeline
+      // a timeline ad plays in ProfilePilot's player (customer mode), so there is one player for it and the admin
+      ? `<div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${encodeURIComponent(v.timeline)}" title="${esc(v.title || 'Commercial')}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
+      : `<div class="vid-frame ${v.shape}">${v.composite ? '' : `<div class="vid-soon"><span>Preview coming soon</span></div>`}</div>`}
     <div class="vid-info">
       <h3>${esc(v.title || 'Commercial')}${v.lang ? ` <span>· ${esc(v.lang)}</span>` : ''}</h3>
       <p class="vid-use">${v.shape === 'tall' ? 'Vertical 9:16' : 'Widescreen 16:9'}</p>
@@ -63,7 +67,7 @@ function card(v, live, P) {
       </div>
       ${live && !v.paid ? '<p class="vid-left">${off(P)}% off ends in <span class="clock"></span></p>' : ''}
     </div>`;
-  if (v.composite) PWPlayer.mount(el.querySelector('.vid-frame'), v.composite);
+  if (v.composite && !v.timeline) PWPlayer.mount(el.querySelector('.vid-frame'), v.composite);
   return el;
 }
 
