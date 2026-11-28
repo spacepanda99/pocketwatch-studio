@@ -345,3 +345,11 @@ a.w-secure[hidden] { display: none; }
 @media (max-width: 400px) { .w-secure { display: none; } }
 @media (prefers-reduced-motion: reduce) { .vid, .w-bar, .cp-big span { transition: none; } .vid:hover { transform: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+
+/* download page (downloads/) */
+.dl-sub { color: var(--ink-soft); margin: 10px 0 20px; }
+.dl-note { display: block; margin-top: 10px; font-size: 14px; color: var(--ink-soft); }
+.vids.wide.dl-vids.dl-one { grid-template-columns: minmax(0, 720px); justify-content: center; }
+.dl-vids .btn { text-align: center; }
+.dl-wait { color: var(--ink-soft); font-size: 15px; }
+.dl-help { max-width: 720px; padding: 34px 0 60px; text-align: center; color: var(--ink-soft); font-size: 15.5px; }
