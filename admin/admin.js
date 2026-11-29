@@ -531,6 +531,7 @@ views.orders = async (el) => {
   const { orders } = await api('listOrders');
   el.innerHTML = `<h1>Orders</h1>${orders.length ? orders.map((o) => `<div class="card" data-order="${esc(o.id)}">
     <div class="row"><div class="grow"><b>${esc(o.business)}</b> ${tag(o.status)}<br><span class="small soft">${money(o.amount)} · ${when(o.createdAt)} · ${esc(o.email || 'no email')}</span></div></div>
+    ${o.fix ? `<p class="small" style="margin:8px 0 0"><b>Buyer corrected:</b> ${esc([o.fix.website, o.fix.phone].filter(Boolean).join(', '))} · ${o.fix.status === 'done' ? 'commercial remade' : o.fix.status === 'waiting' ? 'being remade on the PC' : `remake it by hand${o.fix.error ? ': ' + esc(o.fix.error) : ''}`}</p>` : ''}
     ${(o.videos || []).map((v) => `<div class="row end" style="margin-top:10px">
       <label class="grow">${esc(v.title)} (${v.shape === 'tall' ? 'vertical' : 'widescreen'}) download link<input data-file="${esc(v.id)}" value="${esc((o.files || {})[v.id] || '')}" placeholder="Filled in when the render finishes"></label>
       <button class="btn ghost" data-render="${esc(v.id)}">Render</button></div>`).join('')}

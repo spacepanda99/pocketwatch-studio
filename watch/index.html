@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="../assets/favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="../styles.css?v=21">
+  <link rel="stylesheet" href="../styles.css?v=22">
 </head>
 <body class="watch-page">
   <header class="top">
@@ -77,6 +77,19 @@
         <h2 id="co-title" tabindex="-1">Check out</h2>
         <p class="co-send" id="co-send">We will prepare your files and email them to you.</p>
 
+        <!-- the buyer confirms what the video says; a correction remakes it, voice included, before it is sent (2026-11-29) -->
+        <div class="co-check" id="co-check" hidden>
+          <div class="co-field" data-kind="website" hidden>
+            <label class="co-ok"><input type="checkbox" id="ok-website" checked> <span>Website is correct: <strong></strong></span></label>
+            <input type="text" id="fix-website" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" maxlength="100" placeholder="Enter correct website address" aria-label="Enter correct website address" hidden>
+          </div>
+          <div class="co-field" data-kind="phone" hidden>
+            <label class="co-ok"><input type="checkbox" id="ok-phone" checked> <span>Phone number is correct: <strong></strong></span></label>
+            <input type="tel" id="fix-phone" autocomplete="tel" maxlength="30" placeholder="Enter correct phone number" aria-label="Enter correct phone number" hidden>
+          </div>
+          <p class="co-fix-note" id="co-fix-note" hidden>We'll remake your video with the new details, including the voice, before we send it to you.</p>
+        </div>
+
         <p class="co-empty" id="co-empty" hidden>Select videos above to check out.</p>
         <div class="co-head" id="co-head" hidden>
           <p><strong id="co-head-title"></strong> <span id="co-head-sum"></span></p>
@@ -118,6 +131,6 @@
     </div>
   </div>
   <script src="player.js?v=1"></script>
-  <script src="watch.js?v=18"></script>
+  <script src="watch.js?v=19"></script>
 </body>
 </html>

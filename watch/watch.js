@@ -102,6 +102,7 @@ function render(d) {
 
   // the package: everything on the page, only while nothing has been bought one by one
   data = d; pkgOn = vids.length >= 2 && !anyPaid;
+  checks();
   $('pkg-wrap').hidden = !pkgOn;
   if (pkgOn) {
     $('pkg-title').textContent = `All ${vids.length} commercials`;
@@ -161,6 +162,42 @@ function toggle(b) {
 
 function changed() { refresh(); bar(); }
 
+// "Website is correct" / "Phone number is correct": unticked opens a box for the right one. The same checks as the server
+// (functions/pocketwatch.js). Payment waits until what's typed is usable.
+const usable = {
+  website: (v) => { const d = v.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0]; return d.length <= 60 && /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(d) ? d : ''; },
+  phone: (v) => { const d = v.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) ? d : ''; },
+};
+const KINDS = { website: 'website address', phone: 'phone number' };
+function corrections() {
+  const send = {}, missing = [];
+  for (const k of Object.keys(KINDS)) {
+    if (!data[k] || $('ok-' + k).checked) continue;
+    const v = usable[k]($('fix-' + k).value);
+    if (v) send[k] = v; else missing.push(KINDS[k]);
+  }
+  return { send, missing };
+}
+function checks() {
+  let any = false;
+  for (const k of Object.keys(KINDS)) {
+    const box = document.querySelector('.co-field[data-kind="' + k + '"]');
+    box.hidden = !data[k];
+    if (!data[k]) continue;
+    any = true;
+    box.querySelector('strong').textContent = data[k];
+    const ok = $('ok-' + k), input = $('fix-' + k);
+    ok.onchange = () => {
+      input.hidden = ok.checked;
+      $('co-fix-note').hidden = Object.keys(KINDS).every((x) => !data[x] || $('ok-' + x).checked);
+      if (!ok.checked) input.focus();
+      refresh();
+    };
+    input.oninput = () => refresh();
+  }
+  $('co-check').hidden = !any;
+}
+
 // What the form is for: the picks, or the full set when it was asked for or nothing is picked. When the picks cost as
 // much as the set or more, it is the set (the server charges the set price then too, so nobody pays more for fewer videos).
 function order() {
@@ -205,15 +242,21 @@ function closeForm() {
 // they have just changed; the new one waits a moment in case they are still picking.
 function refresh() {
   if (paidNow) return;
-  const o = order();
+  const o = order(), fix = corrections();
+  o.fix = fix.send;
+  const key = o.key && o.key + JSON.stringify(fix.send);
   heading(o);
-  if (o.key && o.key === formKey) return;
+  if (key && !fix.missing.length && key === formKey) return;
   closeForm();
   if (!o.count || !near) return;
-  const mine = run;
-  formKey = o.key;
   $('co-status').hidden = false;
-  timer = setTimeout(() => { opening = opening.then(() => openForm(o, mine)).catch(() => {}); }, 600);
+  if (fix.missing.length) { $('co-status').textContent = `Enter the correct ${fix.missing.join(' and ')} to continue to payment.`; return; }
+  const mine = run;
+  formKey = key;
+  $('co-status').textContent = 'Loading secure payment…';
+  // longer while a correction is being typed, so the form isn't made for half a web address
+  const typing = document.activeElement && /^fix-/.test(document.activeElement.id);
+  timer = setTimeout(() => { opening = opening.then(() => openForm(o, mine)).catch(() => {}); }, typing ? 1500 : 600);
 }
 
 function stripe() {
@@ -231,7 +274,7 @@ function stripe() {
 
 async function openForm(o, mine) {
   if (mine !== run) return;
-  const what = o.asSet ? { item: 'package' } : { items: o.picks.map((v) => v.id) };
+  const what = { ...(o.asSet ? { item: 'package' } : { items: o.picks.map((v) => v.id) }), ...o.fix };
   const failed = (message, label, again) => {
     if (mine !== run) return;
     closeForm();
@@ -274,6 +317,8 @@ async function done(id, o) {
   closeForm();
   $('co-head').hidden = $('co-empty').hidden = $('co-note').hidden = $('co-title').hidden = $('co-send').hidden = true;
   $('co-done').hidden = false;
+  $('co-check').hidden = true;
+  if (Object.keys(o.fix).length) $('co-done').querySelector('p').textContent = "We're remaking your video with your new details, including the voice, then making the full-quality files. We'll email you the download link as soon as they're ready. Stripe has emailed you a receipt.";
   for (const v of data.videos) {
     if (!bought.has(v.id)) continue;
     v.paid = true;

@@ -115,3 +115,6 @@ Treat it as a good approximation; if it ever matters, buy Nielsen's file.
 
 Not built yet: the lookup. (The checkout is built: see Prospect pages. The webhook branch to hook it into is the
 `pwToken` one in ProfilePilot's `stripeWebhook`.)
+
+Above the payment form the buyer confirms the website and phone number in the video; a correction remakes it before it is sent
+(ProfilePilot `video-editor/ad-factory/apply-fix.mjs`).

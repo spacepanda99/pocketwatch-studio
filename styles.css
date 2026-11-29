@@ -291,6 +291,13 @@ a.w-secure[hidden] { display: none; }
 .co-card h2 { font-size: clamp(26px, 3.6vw, 34px); text-align: center; }
 .co-card h2:focus { outline: none; }
 .co-card [hidden] { display: none; }
+.co-check { max-width: 560px; margin: 18px auto 0; display: grid; gap: 12px; }
+.co-ok { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.co-ok input { width: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: var(--accent); }
+.co-ok span { min-width: 0; overflow-wrap: anywhere; }
+.co-field[data-kind="phone"] strong { white-space: nowrap; }
+.co-field > input[type="text"], .co-field > input[type="tel"] { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px 14px; font: inherit; font-size: 16px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--white); }
+.co-fix-note { margin: 0; font-size: 15px; color: var(--ink-soft); }
 .co-empty { margin: 14px 0 0; text-align: center; color: var(--ink-soft); }
 .co-head { margin-top: 10px; text-align: center; }
 .co-head p { margin: 0; }
