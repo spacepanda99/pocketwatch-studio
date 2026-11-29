@@ -273,6 +273,18 @@ async function openProspect(id) {
   if (!drawer.open) drawer.showModal();
   await paintProspect(id);
 }
+// what the factory manager (Claude, on the factory PC) found on the last build
+function managerNotes(m) {
+  if (!m) return '';
+  return [['script', 'Script'], ['frames', 'Finished ad']].map(([key, label]) => {
+    const v = m[key];
+    if (!v) return '';
+    if (v.error) return `<p class="warn">Manager, ${label.toLowerCase()}: not checked (${esc(v.error)}). Look at it yourself.</p>`;
+    const list = [...(v.problems || []), ...(v.notes || [])];
+    return `<p class="${v.pass ? 'small soft' : 'warn'}">Manager, ${label.toLowerCase()}: ${v.pass ? 'passed' : 'FAILED'}${list.length ? '<br>' + list.map(esc).join('<br>') : ''}</p>`;
+  }).join('');
+}
+
 async function paintProspect(id) {
   const body = $('#drawer-body');
   let d;
@@ -291,6 +303,8 @@ async function paintProspect(id) {
     <div class="card"><h2>Commercial</h2>
       ${busy ? `<p class="warn">${busy.type === 'draft' ? 'Writing the script' : 'Making the commercial'}: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>` : ''}
       ${!busy && last && last.status === 'failed' ? `<p class="warn">Last job failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
+      ${!busy && last && last.status === 'failed' && /manager stopped/i.test(last.error || '') ? '<label class="check"><input type="checkbox" id="skip-manager"> Make it anyway despite the manager</label>' : ''}
+      ${!busy ? managerNotes(p.manager) : ''}
       ${p.canMake ? `
         <label>Script, one sentence per line (the last one should say the phone number and website)
           <textarea id="script" rows="7" placeholder="Press “Write script” and it appears here to read and edit.">${esc(sentences)}</textarea></label>
@@ -371,7 +385,8 @@ async function paintProspect(id) {
         type, id, paid: pays, confirmPaid: pays,
         sentences: type === 'produce' && text.join('\n') !== sentences ? text : undefined,
         redo: type === 'draft' ? (sentences ? ['script'] : []) : $$('[data-redo]:checked', body).map((c) => c.dataset.redo),
-        forceName: !!$('#force', body)?.checked
+        forceName: !!$('#force', body)?.checked,
+        skipManager: !!$('#skip-manager', body)?.checked
       });
     }, 'Queued. The factory PC picks it up within half a minute.').then((r) => r && again());
   });
