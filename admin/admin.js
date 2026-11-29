@@ -114,7 +114,7 @@ views.today = async (el) => {
 
 // ---------------------------------------------------------------- find prospects
 let pool = null, mineIds = null;
-const F = { q: '', cat: '', state: '', email: false, make: true, hard: true, min: 0, page: 0 };
+const F = { q: '', cat: '', state: '', email: true, make: true, hard: true, min: 0, page: 0 };
 const picks = new Set();
 async function loadPool() {
   const bytes = new Uint8Array(await getBytes(ref(getStorage(app), 'exports/pocketwatch/pool.json.gz')));
