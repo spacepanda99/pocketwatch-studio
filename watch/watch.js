@@ -78,6 +78,8 @@ function render(d) {
   const anyPaid = vids.some((v) => v.paid), unpaid = vids.filter((v) => !v.paid);
   document.title = `Commercials for ${d.business} · Pocket Watch Studio`;
   $('thanks').hidden = !d.justPaid;
+  // Pete and Ross are only in the plumber commercial (a video with a timeline), so other trades never see their names
+  $('plumber-rights').hidden = !vids.some((v) => v.timeline);
   $('pkg-clock').hidden = $('bar-clock').hidden = !live;
 
   for (const x of document.querySelectorAll('.off-pct')) x.textContent = off(P);
