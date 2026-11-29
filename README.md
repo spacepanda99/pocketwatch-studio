@@ -87,8 +87,8 @@ from the watch page itself. Vertical videos can't be rendered yet and are held f
 **Offer:** 20% off for the 14 days of the email campaign (first email day 0, follow-ups days 3, 7 and 13;
 the day-13 email is "last chance"). Prices are set on the server (`PRICES` in pocketwatch.js; a prospect doc's
 `prices` can override them), so the page can't be tricked into a lower price:
-- during the offer: $63.20 per video, $319.20 for the package
-- after it: $79 per video, $399 for the package
+- during the offer: $55.20 per video, $279.20 for the package
+- after it: $69 per video, $349 for the package
 
 The offer ends at midnight Hawaii time at the end of day 13, the latest U.S. time zone, so nobody is charged more than the page showed.
 The package is only offered while nothing on the page has been bought one by one.
