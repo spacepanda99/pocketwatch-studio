@@ -397,6 +397,33 @@ views.leads = async (el) => {
 
 // ---------------------------------------------------------------- factory
 const openLogs = new Set();
+// ---------------------------------------------------------------- factory diagram
+// How the factory works. The words live in Storage (admins only), not in this public repo:
+// ProfilePilot's tools/factory-diagram/data.mjs, then upload.mjs.
+const LIMITS = { wait: 'Waiting', res: 'Short of resources', you: 'Waits for a person', ok: 'No real limit' };
+views.diagram = async (el) => {
+  const d = JSON.parse(new TextDecoder().decode(await getBytes(ref(getStorage(app), 'exports/factory/diagram.json'))));
+  const limit = (k) => `<span class="tag fx-${esc(k)}">${LIMITS[k] || ''}</span>`;
+  const lines = (a) => a.map((x) => `<dd>${esc(x)}</dd>`).join('');
+  const arrow = '<div class="fx-down">↓</div>';
+  const step = (s) => `<details class="fx-step"><summary><span class="t">${esc(s.name)}</span>${limit(s.kind)}</summary>
+    <dl><dd>${esc(s.what)}</dd><dt>Speed limit</dt><dd>${esc(s.limit)}</dd><dt>Tools</dt>${lines(s.tools)}<dt>Stored in</dt>${lines(s.stored)}</dl></details>`;
+  const phase = (p) => `<details class="fx-phase"><summary><span class="t">${esc(p.name)}<small>${esc(p.sum)}</small></span></summary>
+    <div class="fx-body">${p.steps.map(step).join(arrow)}${p.footnote ? `<p class="fx-note">${esc(p.footnote)}</p>` : ''}</div></details>`;
+  el.className = 'fx';
+  el.innerHTML = `<h1>Factory diagram</h1><p class="fx-note">As of ${esc(d.updated)}. Tap a box to open it.</p>
+    <div class="card"><h2>Biggest speed limits</h2><ul>${d.bottlenecks.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
+      <p class="fx-note">Counts on ${esc(d.updated)}: ${esc(d.counts)}</p></div>
+    <div class="fx-bar">${Object.keys(LIMITS).map(limit).join('')}<button class="chip" type="button">Open all</button></div>
+    ${d.phases.slice(0, -1).map(phase).join(arrow)}<div class="fx-gap"></div>${phase(d.phases[d.phases.length - 1])}`;
+  const btn = $('.fx-bar button', el);
+  btn.onclick = () => {
+    const open = btn.textContent === 'Open all';
+    for (const x of $$('details', el)) x.open = open;
+    btn.textContent = open ? 'Close all' : 'Open all';
+  };
+};
+
 views.factory = async (el) => {
   const [d, s] = await Promise.all([api('listJobs'), api('getSettings')]);
   const w = d.worker, up = workerState(w), paused = s.settings.paused;
