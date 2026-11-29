@@ -1,7 +1,7 @@
 // A prospect's page: <site>/<slug> (readable, e.g. /bison-plumbing; 404.html loads this page there and sets
 // window.PW_ID) or the older /watch/?id=<token>. Their commercials in two groups (4 widescreen, 4 vertical), each
 // previewed in the composite player (player.js: layers, nothing rendered yet), single and package prices, and the
-// introductory offer (30% off for the 14 days of the email campaign: first email on day 0, follow-ups on days 3, 7
+// introductory offer (20% off for the 14 days of the email campaign: first email on day 0, follow-ups on days 3, 7
 // and 13; the day-13 email is the "last chance" one).
 //
 // Everything comes from, and checkout goes through, two Firebase functions on ProfilePilot's project
@@ -65,7 +65,7 @@ function card(v, live, P) {
           : `<p class="price small">${live ? `<s>${money(P.regular.single)}</s> ` : ''}<strong>${money(P.now.single)}</strong></p>
              <button type="button" class="btn btn-ghost btn-small pick" data-pick="${esc(v.id)}" aria-pressed="false" aria-label="Select ${esc(v.title || 'this commercial')} (${v.shape === 'tall' ? 'vertical' : 'widescreen'}), ${money(P.now.single)}">Select</button>`}
       </div>
-      ${live && !v.paid ? '<p class="vid-left">${off(P)}% off ends in <span class="clock"></span></p>' : ''}
+      ${live && !v.paid ? `<p class="vid-left">${off(P)}% off ends in <span class="clock"></span></p>` : ''}
     </div>`;
   if (v.composite && !v.timeline) PWPlayer.mount(el.querySelector('.vid-frame'), v.composite);
   return el;
@@ -109,7 +109,7 @@ function render(d) {
     $('pkg-list').innerHTML = [wide.length && `${wide.length} × widescreen`, tall.length && `${tall.length} × vertical`, 'Full-quality files', 'Yours to keep', 'Exclusive local rights to the characters'].filter(Boolean).map((x) => `<li>${x}</li>`).join('');
     $('pkg-now').textContent = money(P.now.pkg);
     const oneByOne = P.now.single * vids.length, saved = oneByOne - P.now.pkg;
-    // during the offer the crossed-out price is the set's own regular price, so it reads $699 to $489.30
+    // during the offer the crossed-out price is the set's own regular price, so it reads $399 to $319.20
     $('pkg-was').textContent = live ? money(P.regular.pkg) : saved > 0 ? money(oneByOne) : '';
     $('pkg-each').textContent = `About ${money(Math.round(P.now.pkg / vids.length))} a video instead of ${money(P.now.single)}`;
     $('pkg-save').textContent = live ? `You save ${money(P.regular.pkg - P.now.pkg)} on the full set.` : saved > 0 ? `You save ${money(saved)} over buying them one at a time.` : '';
