@@ -293,7 +293,7 @@ async function paintProspect(id) {
           <button class="btn ghost" data-job="draft"${busy ? ' disabled' : ''}>${sentences ? 'Write a new script (free)' : 'Write script (free)'}</button>
           <button class="btn red" data-job="produce"${busy ? ' disabled' : ''}>${p.composite ? 'Remake commercial (paid)' : 'Make commercial (paid)'}</button>
         </div>
-        ${p.composite ? '<div class="row small"><label class="check"><input type="checkbox" data-redo="voice"> Record the voice again</label><label class="check"><input type="checkbox" data-redo="music"> Mix the music again</label></div>' : ''}`
+        ${p.composite ? `<div class="row small"><label class="check"><input type="checkbox" data-redo="voice"> Record the voice again</label>${String(p.composite).includes('/admin/timeline/') ? '' : '<label class="check"><input type="checkbox" data-redo="music"> Mix the music again</label>'}</div>` : ''}`
         : '<p class="soft">The factory can\'t make one for this business: no usable logo on file.</p>'}
       ${web(p.composite) ? `<div class="preview${(o?.videos || []).some((v) => v.shape === 'tall' && p.composite.endsWith(v.composite)) ? ' tall' : ''}" id="player"></div>
         <p class="row small"><a href="${esc(p.composite)}" target="_blank" rel="noopener">Open the preview</a>
@@ -337,7 +337,10 @@ async function paintProspect(id) {
 
   const again = () => paintProspect(id);
   const token = (String(p.composite || '').match(/[?&]c=([A-Za-z0-9_-]+)/) || [])[1];
-  if (token) player = window.PWPlayer.mount($('#player', body), token);
+  if (token && String(p.composite).includes('/admin/timeline/')) {
+    // the plumber commercial plays in ProfilePilot's player, the same one their page shows
+    $('#player', body).innerHTML = `<iframe src="https://profilepilot-e9d73.web.app/admin/timeline/?embed=1&c=${encodeURIComponent(token)}" title="Commercial" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+  } else if (token) player = window.PWPlayer.mount($('#player', body), token);
   $('[data-close]', body).onclick = () => drawer.close();
   on(body, '[data-reload]', again);
   const details = () => {
