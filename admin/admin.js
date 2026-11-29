@@ -21,6 +21,7 @@ const tag = (s) => `<span class="tag ${esc(s)}">${esc(s)}</span>`;
 const SITE = location.hostname === 'pocketwatch.studio' ? '' : 'https://pocketwatch.studio';
 const pageUrl = (slug) => `${SITE}/watch/?id=${encodeURIComponent(slug)}&preview=1`;
 const EDITOR = 'https://profilepilot-e9d73.web.app/admin/editor?project=';
+const isPlumber = (p) => /plumb/.test((p && p.category) || '');
 const STAGES = ['picked', 'scripted', 'ready', 'contacted', 'replied', 'won', 'lost', 'skip'];
 
 let toastTimer;
@@ -221,7 +222,7 @@ views.pipeline = async (el) => {
       <div class="chips">${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? all.filter((p) => p.stage === s).length : all.length}</button>`).join('')}</div>
       <div class="card">
         <div class="row"><span class="grow soft">${marked.size} picked</span>
-          <button class="btn ghost" id="bulk-draft"${marked.size ? '' : ' disabled'}>Write scripts (free)</button>
+          <button class="btn ghost" id="bulk-draft"${marked.size ? '' : ' disabled'}>Write scripts</button>
           <button class="btn red" id="bulk-make"${marked.size ? '' : ' disabled'}>Make commercials (paid)</button></div>
         ${list.length ? prospectTable(list, true) : '<p class="empty">Nothing here. Pick businesses under Find prospects.</p>'}
       </div>`;
@@ -231,10 +232,14 @@ views.pipeline = async (el) => {
     const bulk = async (btn, type) => {
       const ids = [...marked];
       if (type === 'produce' && !confirm(`Make ${ids.length} commercial${ids.length === 1 ? '' : 's'}? The voice is paid: about 1 to 2 cents each.`)) return;
+      const paidScript = (id) => isPlumber(all.find((p) => p.id === id));
+      const n = type === 'draft' ? ids.filter(paidScript).length : 0;
+      if (n && !confirm(`${n} plumber script${n === 1 ? '' : 's'} will use paid Gemini (about 1 cent each). Go ahead?`)) return;
       btn.disabled = true;
       let ok = 0, why = '';
       for (const id of ids) {
-        try { await api('queueJob', { type, id, paid: type === 'produce', confirmPaid: type === 'produce' }); ok++; marked.delete(id); }
+        const pays = type === 'produce' || paidScript(id);
+        try { await api('queueJob', { type, id, paid: pays, confirmPaid: pays }); ok++; marked.delete(id); }
         catch (e) { why = errText(e); }
       }
       toast(`${ok} queued${why ? `, ${ids.length - ok} not: ${why}` : ''}`, !!why);
@@ -290,7 +295,7 @@ async function paintProspect(id) {
         <label>Script, one sentence per line (the last one should say the phone number and website)
           <textarea id="script" rows="7" placeholder="Press “Write script” and it appears here to read and edit.">${esc(sentences)}</textarea></label>
         <div class="row" style="margin:10px 0">
-          <button class="btn ghost" data-job="draft"${busy ? ' disabled' : ''}>${sentences ? 'Write a new script (free)' : 'Write script (free)'}</button>
+          <button class="btn ghost" data-job="draft"${busy ? ' disabled' : ''}>${sentences ? 'Write a new script' : 'Write script'} (${isPlumber(p) ? 'paid, about 1¢' : 'free'})</button>
           <button class="btn red" data-job="produce"${busy ? ' disabled' : ''}>${p.composite ? 'Remake commercial (paid)' : 'Make commercial (paid)'}</button>
         </div>
         ${p.composite ? `<div class="row small"><label class="check"><input type="checkbox" data-redo="voice"> Record the voice again</label>${String(p.composite).includes('/admin/timeline/') ? '' : '<label class="check"><input type="checkbox" data-redo="music"> Mix the music again</label>'}</div>` : ''}`
@@ -356,12 +361,14 @@ async function paintProspect(id) {
   on(body, '[data-job]', (b) => {
     const type = b.dataset.job;
     if (type === 'produce' && !confirm('Make this commercial? The voice is paid: about 1 to 2 cents. Lines already recorded are not paid for again.')) return;
-    if (type === 'draft' && sentences && !confirm('Replace the script with a new one?')) return;
+    const pays = type === 'produce' || isPlumber(p);
+    if (type === 'draft' && isPlumber(p) && !confirm(`${sentences ? 'Replace the script with a new one?' : 'Write the script?'} This uses paid Gemini, about 1 cent.`)) return;
+    if (type === 'draft' && !isPlumber(p) && sentences && !confirm('Replace the script with a new one?')) return;
     const text = $('#script', body).value.split('\n').map((s) => s.trim()).filter(Boolean);
     act(b, async () => {
       await api('saveProspect', { id, patch: details() });
       return api('queueJob', {
-        type, id, paid: type === 'produce', confirmPaid: type === 'produce',
+        type, id, paid: pays, confirmPaid: pays,
         sentences: type === 'produce' && text.join('\n') !== sentences ? text : undefined,
         redo: type === 'draft' ? (sentences ? ['script'] : []) : $$('[data-redo]:checked', body).map((c) => c.dataset.redo),
         forceName: !!$('#force', body)?.checked
@@ -425,6 +432,25 @@ views.diagram = async (el) => {
     for (const x of $$('details', el)) x.open = open;
     btn.textContent = open ? 'Close all' : 'Open all';
   };
+};
+
+// ---------------------------------------------------------------- what the paid AI calls cost
+// Written by the factory PC (video-editor/ad-factory/gemini-cost.cjs): one line per paid call.
+views.costs = async (el) => {
+  let d;
+  try { d = JSON.parse(new TextDecoder().decode(await getBytes(ref(getStorage(app), 'exports/factory/costs.json')))); }
+  catch { el.innerHTML = '<h1>Costs</h1><p class="empty">No paid calls logged yet.</p>'; return; }
+  const usd = (n) => (n === null || n === undefined ? 'unknown' : '$' + n.toFixed(6));
+  const table = (head, rows) => `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const done = d.ads.filter((a) => a.voice > 0), avg = done.length ? done.reduce((s, a) => s + a.total, 0) / done.length : null;
+  el.innerHTML = `<h1>Costs</h1>
+    <div class="card"><h2>${usd(d.total)} in ${d.calls} paid calls</h2>
+      <p class="small soft">Since ${esc((d.since || '').slice(0, 10))}. Tokens as Google counted them, at its list price. Google's bill is the final word.${d.unpriced ? ` ${d.unpriced} call(s) got no answer and are not counted.` : ''}</p>
+      <p>${avg === null ? 'No ad has a recorded voice yet.' : `Average per ad with a voice: <b>${usd(avg)}</b>, so 1,000 ads would be about $${(avg * 1000).toFixed(2)}.`}</p>
+      ${table(['Step', 'Calls', 'Cost'], Object.entries(d.steps).map(([k, s]) => [esc(k), s.calls, usd(s.usd)]))}</div>
+    <div class="card"><h2>Per ad</h2>${table(['Ad', 'Script', 'Voice', 'Music', 'Total'], d.ads.map((a) => [esc(a.id.replace(/^lead-/, '')), usd(a.script), usd(a.voice), usd(a.music), `<b>${usd(a.total)}</b>`]))}</div>
+    <div class="card"><h2>Per day</h2>${table(['Day', 'Cost'], d.days.map(([k, v]) => [esc(k), usd(v)]))}</div>
+    <div class="card"><h2>Last ${d.recent.length} calls</h2>${table(['When', 'Model', 'Tokens in', 'Tokens out', 'Cost'], d.recent.map((r) => [when(Date.parse(r.at)), esc(r.model), r.inTok, r.outTok + r.thoughtTok, usd(r.usd) + (r.estimated ? ' (estimated)' : '')]))}</div>`;
 };
 
 views.factory = async (el) => {
