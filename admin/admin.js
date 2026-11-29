@@ -273,6 +273,9 @@ async function openProspect(id) {
   if (!drawer.open) drawer.showModal();
   await paintProspect(id);
 }
+// the running job's log, newest line last; the worker saves it every few seconds
+const liveLog = (j) => (j.log || (j.status === 'queued' ? 'Waiting for the factory PC to pick it up...' : 'Starting...')).split(String.fromCharCode(10)).slice(-25).join(String.fromCharCode(10));
+
 // what the factory manager (Claude, on the factory PC) found on the last build
 function managerNotes(m) {
   if (!m) return '';
@@ -301,7 +304,8 @@ async function paintProspect(id) {
       <button class="btn ghost" data-close>Close</button></div>
 
     <div class="card"><h2>Commercial</h2>
-      ${busy ? `<p class="warn">${busy.type === 'draft' ? 'Writing the script' : 'Making the commercial'}: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>` : ''}
+      ${busy ? `<p class="warn">${busy.type === 'draft' ? 'Writing the script' : 'Making the commercial'}: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
+        <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
       ${!busy && last && last.status === 'failed' ? `<p class="warn">Last job failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
       ${!busy && last && last.status === 'failed' && /manager stopped/i.test(last.error || '') ? '<label class="check"><input type="checkbox" id="skip-manager"> Make it anyway despite the manager</label>' : ''}
       ${!busy ? managerNotes(p.manager) : ''}
@@ -355,6 +359,20 @@ async function paintProspect(id) {
     ${d.jobs.length ? `<div class="card"><h2>Factory history</h2>${d.jobs.slice(0, 5).map((j) => `<details><summary>${tag(j.status)} ${esc(j.type)} · ${when(j.createdAt)}</summary><pre>${esc(j.log || j.error || 'No log yet.')}</pre></details>`).join('')}</div>` : ''}`;
 
   const again = () => paintProspect(id);
+  // while a job runs: refresh its log every 6 s, and redraw the drawer when it ends (stops if the drawer closes or after 90 minutes)
+  if (busy) {
+    const stop = Date.now() + 90 * 60 * 1000, pre = $('#live', body);
+    const poll = async () => {
+      if (!pre.isConnected || !drawer.open || Date.now() > stop) return;
+      try {
+        const n = await api('getProspect', { id }), j = n.jobs.find((x) => x.id === busy.id);
+        if (!j || (j.status !== 'queued' && j.status !== 'running')) return again();
+        pre.textContent = liveLog(j); pre.scrollTop = pre.scrollHeight;
+      } catch {}
+      setTimeout(poll, 6000);
+    };
+    pre.scrollTop = pre.scrollHeight; setTimeout(poll, 6000);
+  }
   const token = (String(p.composite || '').match(/[?&]c=([A-Za-z0-9_-]+)/) || [])[1];
   if (token && String(p.composite).includes('/admin/timeline/')) {
     // the plumber commercial plays in ProfilePilot's player, the same one their page shows
