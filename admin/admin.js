@@ -199,6 +199,8 @@ views.find = async (el) => {
 
 // ---------------------------------------------------------------- pipeline
 let stageFilter = '';
+let pipePage = 0;
+const PIPE_PAGE = 100;
 const marked = new Set();
 function prospectTable(list, extra) {
   return `<div class="scroll"><table><thead><tr>${extra ? '<th></th>' : ''}<th>Business</th><th>Stage</th><th>Page views</th><th>Contacts</th><th>Next</th></tr></thead><tbody>
@@ -218,7 +220,9 @@ views.pipeline = async (el) => {
   let res = await api('listProspects', stageFilter ? { stage: stageFilter } : {});
   let all = res.prospects;
   const paint = () => {
-    const list = all;
+    const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
+    if (pipePage >= pages) pipePage = pages - 1;
+    const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     for (const id of marked) if (!all.some((p) => p.id === id)) marked.delete(id);
     el.innerHTML = `<h1>Pipeline</h1>
       <div class="chips">${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? res.counts[s] : res.total}</button>`).join('')}</div>
@@ -226,9 +230,9 @@ views.pipeline = async (el) => {
         <div class="row"><span class="grow soft">${marked.size} picked</span>
           <button class="btn ghost" id="bulk-draft"${marked.size ? '' : ' disabled'}>Write scripts</button>
           <button class="btn red" id="bulk-make"${marked.size ? '' : ' disabled'}>Make commercials (paid)</button></div>
-        ${list.length ? prospectTable(list, true) + (res.total > list.length && list.length >= 500 ? '<p class="soft">Showing the newest 500.</p>' : '') : '<p class="empty">Nothing here. Pick businesses under Find prospects.</p>'}
+        ${list.length ? prospectTable(list, true) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (newest 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here. Pick businesses under Find prospects.</p>'}
       </div>`;
-    on(el, '[data-stage]', async (b) => { stageFilter = b.dataset.stage; res = await api('listProspects', stageFilter ? { stage: stageFilter } : {}); all = res.prospects; paint(); });
+    on(el, '[data-stage]', async (b) => { stageFilter = b.dataset.stage; pipePage = 0; res = await api('listProspects', stageFilter ? { stage: stageFilter } : {}); all = res.prospects; paint(); });
     on(el, '[data-mark]', (c) => { if (c.checked) marked.add(c.dataset.mark); else marked.delete(c.dataset.mark); paint(); }, 'change');
     wireRows(el);
     const bulk = async (btn, type) => {
@@ -247,6 +251,9 @@ views.pipeline = async (el) => {
       toast(`${ok} queued${why ? `, ${ids.length - ok} not: ${why}` : ''}`, !!why);
       paint();
     };
+    const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
+    if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
+    if ($('#pipe-next', el)) $('#pipe-next', el).onclick = () => goPage(pipePage + 1);
     $('#bulk-draft', el).onclick = (e) => bulk(e.target, 'draft');
     $('#bulk-make', el).onclick = (e) => bulk(e.target, 'produce');
   };
