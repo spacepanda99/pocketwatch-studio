@@ -214,19 +214,21 @@ function prospectTable(list, extra) {
 const wireRows = (el) => on(el, '[data-open]', (tr, e) => { if (!e.target.matches('input,a')) openProspect(tr.dataset.open); });
 
 views.pipeline = async (el) => {
-  const all = (await api('listProspects')).prospects;
+  // the server counts every stage for real but sends at most 500 rows, so a stage click loads that stage's rows
+  let res = await api('listProspects', stageFilter ? { stage: stageFilter } : {});
+  let all = res.prospects;
   const paint = () => {
-    const list = all.filter((p) => !stageFilter || p.stage === stageFilter);
+    const list = all;
     for (const id of marked) if (!all.some((p) => p.id === id)) marked.delete(id);
     el.innerHTML = `<h1>Pipeline</h1>
-      <div class="chips">${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? all.filter((p) => p.stage === s).length : all.length}</button>`).join('')}</div>
+      <div class="chips">${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? res.counts[s] : res.total}</button>`).join('')}</div>
       <div class="card">
         <div class="row"><span class="grow soft">${marked.size} picked</span>
           <button class="btn ghost" id="bulk-draft"${marked.size ? '' : ' disabled'}>Write scripts</button>
           <button class="btn red" id="bulk-make"${marked.size ? '' : ' disabled'}>Make commercials (paid)</button></div>
-        ${list.length ? prospectTable(list, true) : '<p class="empty">Nothing here. Pick businesses under Find prospects.</p>'}
+        ${list.length ? prospectTable(list, true) + (res.total > list.length && list.length >= 500 ? '<p class="soft">Showing the newest 500.</p>' : '') : '<p class="empty">Nothing here. Pick businesses under Find prospects.</p>'}
       </div>`;
-    on(el, '[data-stage]', (b) => { stageFilter = b.dataset.stage; paint(); });
+    on(el, '[data-stage]', async (b) => { stageFilter = b.dataset.stage; res = await api('listProspects', stageFilter ? { stage: stageFilter } : {}); all = res.prospects; paint(); });
     on(el, '[data-mark]', (c) => { if (c.checked) marked.add(c.dataset.mark); else marked.delete(c.dataset.mark); paint(); }, 'change');
     wireRows(el);
     const bulk = async (btn, type) => {
