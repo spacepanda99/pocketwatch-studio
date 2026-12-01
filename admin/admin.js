@@ -484,7 +484,7 @@ views.costs = async (el) => {
   catch { el.innerHTML = '<h1>Costs</h1><p class="empty">No paid calls logged yet.</p>'; return; }
   const usd = (n) => (n === null || n === undefined ? 'unknown' : '$' + n.toFixed(6));
   const table = (head, rows) => `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  const done = d.ads.filter((a) => a.voice > 0), avg = done.length ? done.reduce((s, a) => s + a.total, 0) / done.length : null;
+  const done = d.ads.filter((a) => a.voice > 0 && a.script > 0), avg = done.length ? done.reduce((s, a) => s + a.total, 0) / done.length : null;
   el.innerHTML = `<h1>Costs</h1>
     <div class="card"><h2>${usd(d.total)} in ${d.calls} paid calls</h2>
       <p class="small soft">Since ${esc((d.since || '').slice(0, 10))}. Tokens as Google counted them, at its list price. Google's bill is the final word.${d.unpriced ? ` ${d.unpriced} call(s) got no answer and are not counted.` : ''}</p>
