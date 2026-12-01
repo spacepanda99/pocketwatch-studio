@@ -616,7 +616,7 @@ views.flagged = async (el) => {
     <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(LABEL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-tab="${k}">${LABEL[k]} (${names.filter((n) => st(n) === k).length})</button>`).join('')}</div>
     ${shown.length ? shown.map((n) => `<div class="card" data-id="${esc(n.id)}"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(n.name || n.id)}</b><br>
       <span class="small soft">${esc(n.domain || n.id)}${n.reason ? ' · ' + esc(n.reason) : ''}${n.updatedAt ? ' · ' + when(n.updatedAt) : ''}</span></div></div>
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><input class="grow" data-say placeholder="How it is said, e.g. ZAK-ow (rhymes with cow)" value="${esc(n.say || '')}" style="min-width:240px">
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><input class="grow" data-say placeholder="How it is said, written as a respelling, e.g. Zachow = Zack-cow" value="${esc(n.say || '')}" style="min-width:240px">
         <button class="btn" data-set="approved">Keep, with this note</button>
         ${st(n) === 'rejected' ? '' : '<button class="btn ghost" data-set="rejected">Reject</button>'}
         ${st(n) === 'pending' ? '' : '<button class="btn ghost" data-set="pending">Back to undecided</button>'}</div></div>`).join('') : `<div class="card"><p class="empty">${names.length ? 'Nothing here.' : 'No flagged names yet. They appear after flagged-sync.mjs pushes them.'}</p></div>`}`;
