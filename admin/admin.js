@@ -603,6 +603,31 @@ views.inbox = async (el) => {
   on(el, '[data-done]', (b) => act(b, () => api('saveInquiry', { id: b.dataset.done, done: !b.dataset.now })).then(() => draw(false)));
 };
 
+// ---------------------------------------------------------------- flagged names
+// Names the name check isn't sure the AI voice can say. Reject = skipped for good; Keep = stays in, with a note on how it is said.
+let flaggedTab = 'pending';
+views.flagged = async (el) => {
+  const { names } = await api('listFlaggedNames');
+  const LABEL = { pending: 'To decide', approved: 'Kept (with note)', rejected: 'Rejected' };
+  const st = (n) => n.status || 'pending';
+  const shown = names.filter((n) => st(n) === flaggedTab).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  el.innerHTML = `<h1>Flagged names</h1>
+    <p class="soft">The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(LABEL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-tab="${k}">${LABEL[k]} (${names.filter((n) => st(n) === k).length})</button>`).join('')}</div>
+    ${shown.length ? shown.map((n) => `<div class="card" data-id="${esc(n.id)}"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(n.name || n.id)}</b><br>
+      <span class="small soft">${esc(n.domain || n.id)}${n.reason ? ' · ' + esc(n.reason) : ''}${n.updatedAt ? ' · ' + when(n.updatedAt) : ''}</span></div></div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><input class="grow" data-say placeholder="How it is said, e.g. ZAK-ow (rhymes with cow)" value="${esc(n.say || '')}" style="min-width:240px">
+        <button class="btn" data-set="approved">Keep, with this note</button>
+        ${st(n) === 'rejected' ? '' : '<button class="btn ghost" data-set="rejected">Reject</button>'}
+        ${st(n) === 'pending' ? '' : '<button class="btn ghost" data-set="pending">Back to undecided</button>'}</div></div>`).join('') : `<div class="card"><p class="empty">${names.length ? 'Nothing here.' : 'No flagged names yet. They appear after flagged-sync.mjs pushes them.'}</p></div>`}`;
+  on(el, '[data-tab]', (b) => { flaggedTab = b.dataset.tab; draw(false); });
+  on(el, '[data-set]', (b) => {
+    const card = b.closest('[data-id]'), say = $('[data-say]', card).value.trim();
+    if (b.dataset.set === 'approved' && !say) { toast('Write how it is said first.', true); return; }
+    act(b, () => api('saveFlaggedName', { id: card.dataset.id, status: b.dataset.set, say }), 'Saved.').then((r) => { if (r) draw(false); });
+  });
+};
+
 // ---------------------------------------------------------------- settings
 views.settings = async (el) => {
   const s = (await api('getSettings')).settings;
