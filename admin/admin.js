@@ -612,7 +612,7 @@ views.flagged = async (el) => {
   const st = (n) => n.status || 'pending';
   const shown = names.filter((n) => st(n) === flaggedTab).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   el.innerHTML = `<h1>Flagged names</h1>
-    <p class="soft">The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>
+    <p class="soft">The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas (<code>Zachow = Zack-cow, Szabo = Sabo</code>). A note without an equals sign is only a note and changes nothing. Numbers like 1st, 1/2, 5 Star and 24/7 are already said in words automatically, and AAA is said triple A. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>
     <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(LABEL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-tab="${k}">${LABEL[k]} (${names.filter((n) => st(n) === k).length})</button>`).join('')}</div>
     ${shown.length ? shown.map((n) => `<div class="card" data-id="${esc(n.id)}"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(n.name || n.id)}</b><br>
       <span class="small soft">${esc(n.domain || n.id)}${n.reason ? ' · ' + esc(n.reason) : ''}${n.updatedAt ? ' · ' + when(n.updatedAt) : ''}</span></div></div>
