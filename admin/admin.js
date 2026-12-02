@@ -413,15 +413,15 @@ async function paintProspect(id) {
   }, 'Queued. The factory PC picks it up within half a minute.').then((r) => r && again()));
   on(body, '[data-reject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'skip' } }), 'Rejected.').then((r) => r && (nextId ? goNext() : again())));
   on(body, '[data-unreject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'picked' } }), 'Put back.').then((r) => r && again()));
-  // the factory PC uploads the logo within a couple of minutes of the panel asking; look again a few times
+  // the factory PC uploads the logo seconds after the business is picked (pw-worker.mjs watchLogos); look again a few times
   if (p.logoWanted && !p.logoUrl) {
     let tries = 0;
     const look = async () => {
-      if (!drawer.open || body.dataset.id !== id || !$('.dlogo.none', body) || ++tries > 8) return;
+      if (!drawer.open || body.dataset.id !== id || !$('.dlogo.none', body) || ++tries > 20) return;
       try { const n = (await api('getProspect', { id })).prospect; if (n.logoUrl || !n.logoWanted) return again(); } catch {}
-      setTimeout(look, 30000);
+      setTimeout(look, 3000);
     };
-    setTimeout(look, 30000);
+    setTimeout(look, 3000);
   }
   on(body, '[data-send]', (b) => confirm(`Send this email to ${p.email}?`) && act(b, () => api('sendEmail', { id, subject: $('#subject', body).value, body: $('#message', body).value }), 'Sent.').then((r) => r && again()));
   on(body, '[data-copy]', () => navigator.clipboard.writeText($('#message', body).value).then(() => toast('Copied.'), () => toast('Couldn\'t copy.', true)));
