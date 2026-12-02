@@ -209,7 +209,12 @@ let filtersOpen = false; // stage filters start hidden behind a button beside th
 const PIPE_PAGE = 100;
 // the order of the list a business was opened from, for the details panel's "Next client" button
 let order = [];
-function prospectTable(list) {
+function prospectTable(list, namesOnly) {
+  // the Factory floor shows just the names, a little bigger, with no header row (the user's ask, 2026-12-02)
+  if (namesOnly) return `<div class="scroll"><table><tbody>
+    ${list.map((p) => `<tr class="click" data-open="${esc(p.id)}">
+      <td><button class="link" style="font-size:1.15rem;font-weight:600">${esc(p.business)}</button><br><span class="small soft">${esc([p.city, p.state, p.category].filter(Boolean).join(' · '))}</span></td></tr>`).join('')}
+  </tbody></table></div>`;
   return `<div class="scroll"><table><thead><tr><th>Business</th><th>Stage</th><th>Page views</th><th>Contacts</th><th>Next</th></tr></thead><tbody>
     ${list.map((p) => `<tr class="click" data-open="${esc(p.id)}">
       <td><button class="link">${esc(p.business)}</button><br><span class="small soft">${esc([p.city, p.state, p.category].filter(Boolean).join(' · '))}</span></td>
@@ -236,7 +241,7 @@ views.pipeline = async (el) => {
         <button class="chip${stageFilter ? ' on' : ''}" id="pipe-filters" aria-expanded="${filtersOpen}">${filtersOpen ? 'Hide filters' : stageFilter ? `Filter: ${esc(stageFilter)}` : 'Filters'}</button>
         <div class="chips"${filtersOpen ? '' : ' hidden'}>${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? res.counts[s] : res.total}</button>`).join('')}</div></div>
       <div class="card">
-        ${list.length ? prospectTable(list) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (newest 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here. Pick businesses under Prospects.</p>'}
+        ${list.length ? prospectTable(list, true) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (newest 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here. Pick businesses under Prospects.</p>'}
       </div>`;
     on(el, '[data-stage]', async (b) => { stageFilter = b.dataset.stage; pipePage = 0; res = await api('listProspects', stageFilter ? { stage: stageFilter } : {}); all = res.prospects; paint(); });
     $('#pipe-filters', el).onclick = () => { filtersOpen = !filtersOpen; paint(); };
