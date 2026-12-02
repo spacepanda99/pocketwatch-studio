@@ -309,13 +309,12 @@ async function paintProspect(id) {
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><button class="btn ghost" data-close>Close</button><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div></div>
 
     <div class="card">
-      <label>Add name pronunciation notes
-        <span class="row" style="flex-wrap:wrap"><input id="say" style="flex:1;min-width:200px" value="${esc(p.say || '')}" placeholder="The name as written = how to say it, like Zachow = Zack-cow"><button type="button" class="btn ghost" data-say>Save note</button></span></label>
+      <label class="row" style="flex-wrap:wrap;align-items:center;gap:8px">Add name pronunciation notes
+        <span class="row" style="flex-wrap:wrap;flex:1;min-width:260px"><input id="say" style="flex:1;min-width:200px" value="${esc(p.say || '')}" placeholder="The name as written = how to say it, like Zachow = Zack-cow"><button type="button" class="btn ghost" data-say>Save note</button></span></label>
       <div class="pitch" style="margin-top:12px"><b class="small">Pitch</b>
         ${(d.campaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px">
-          <select id="pitch-campaign" aria-label="Ad campaign" style="flex:1;min-width:180px"><option value="">No campaign</option>${d.campaigns.map((c) => `<option value="${esc(c.id)}"${p.pitch && p.pitch.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-          ${p.pitch ? `<select id="pitch-variant" aria-label="Subject" style="flex:2;min-width:220px">${['A', 'B'].map((v) => { const c = d.campaigns.find((x) => x.id === p.pitch.campaignId); return `<option value="${v}"${p.pitch.variant === v ? ' selected' : ''}>Subject ${v}: ${esc(c && c.subjects ? c.subjects[v] : '')}</option>`; }).join('')}</select>` : ''}</div>
-          <p class="small soft" style="margin:4px 0 0">${p.pitch ? 'This subject goes on their first note.' : 'Pick a campaign and the next subject in line (A or B) is given automatically.'}</p>`
+          <select id="pitch-campaign" aria-label="Ad campaign" style="flex:1;min-width:180px">${d.campaigns.map((c) => `<option value="${esc(c.id)}"${p.pitch && p.pitch.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+          ${p.pitch ? `<select id="pitch-variant" aria-label="Subject" style="flex:2;min-width:220px">${['A', 'B'].map((v) => { const c = d.campaigns.find((x) => x.id === p.pitch.campaignId); return `<option value="${v}"${p.pitch.variant === v ? ' selected' : ''}>Subject ${v}: ${esc(c && c.subjects ? c.subjects[v] : '')}</option>`; }).join('')}</select>` : ''}</div>`
         : '<p class="small soft" style="margin:4px 0 0">No campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
       ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
         <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
@@ -522,7 +521,6 @@ function openCampaign(c) {
         <label>Switch subject every (businesses)<input name="block" type="number" min="1" max="1000" value="${c ? c.block || 50 : 50}"></label>
       </div>
       <h2 style="margin-top:16px">Subject</h2>
-      <p class="small soft">The email subject of the first note. You can use {business} and {city}.</p>
       <label>Subject A<input name="A" required maxlength="200" value="${esc(s.A || '')}"></label>
       <label style="margin-top:8px">Subject B<input name="B" required maxlength="200" value="${esc(s.B || '')}"></label>
       <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn red">Save campaign</button>
