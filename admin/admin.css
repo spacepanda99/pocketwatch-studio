@@ -125,6 +125,10 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dlogo.none { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; color: var(--soft); line-height: 1.25; }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
 .swatch:hover, .swatch:focus-visible { border-color: var(--ink); }
-.dcolours { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 120px; }
-.dcolours .swatch { width: 24px; height: 24px; }
-.dcolours input[type=color] { width: 30px; height: 30px; padding: 0; border: 2px solid var(--line); border-radius: 8px; cursor: pointer; }
+/* logo and colours stay side by side; the colours fill columns no taller than the logo */
+.dbrand { display: flex; gap: 8px; align-items: center; flex: none; }
+.dcolours { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 20px); grid-auto-columns: 20px; gap: 4px; align-content: center; }
+.dcolours .swatch { width: 20px; height: 20px; border-width: 1.5px; }
+.dcolours input[type=color] { width: 20px; height: 20px; padding: 0; border: 1.5px solid var(--line); border-radius: 5px; cursor: pointer; }
+.btn.green { background: var(--ok); color: #fff; }
+.btn.green:hover { background: #155c34; }

@@ -304,7 +304,7 @@ async function paintProspect(id) {
     : `<div class="dlogo none">${p.logoWanted ? 'Getting the logo from the factory PC…' : p.logoMissing ? 'Logo file not found on the factory PC' : 'No usable logo'}</div>`;
   const rejected = p.stage === 'skip';
   body.innerHTML = `
-    <div class="dhead"><div class="row" style="flex-wrap:wrap">${logo}<div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><div><h1>${esc(p.business)}</h1>
+    <div class="dhead"><div class="row" style="flex-wrap:wrap"><div class="dbrand">${logo}<div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div></div><div><h1>${esc(p.business)}</h1>
       <span class="small soft"><a href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a> · ${esc([p.city, p.state].filter(Boolean).join(', '))}${p.reviews ? ` · ${p.reviews} reviews` : ''}</span><br>${tag(p.stage)}</div></div>
       <div class="row" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button><button class="btn ghost" data-close>Close</button></div></div>
 
@@ -318,9 +318,9 @@ async function paintProspect(id) {
       ${!busy ? managerNotes(p.manager) : ''}
       ${rejected ? '<p class="soft">Rejected. <button class="link" data-unreject>Put it back</button></p>' : `
         <div class="row" style="flex-wrap:wrap;margin-top:12px">
-          ${p.canMake ? `<button class="btn red" data-advance${busy ? ' disabled' : ''}>${p.composite ? 'Advance again: remake it (paid, about 2¢)' : 'Advance (paid, about 2¢)'}</button>` : ''}
-          <button class="btn ghost" data-reject${busy ? ' disabled' : ''}>Reject</button></div>
-        <p class="small soft">${p.canMake ? 'Advance writes the script, has the manager check it, records the voice, puts the video together, makes their client page and puts the commercial on it.' : 'The factory can\'t make one for this business: no usable logo on file.'}</p>`}
+          ${p.canMake ? `<button class="btn green" data-advance${busy ? ' disabled' : ''}>${p.composite ? 'Advance again: remake it (paid, about 2¢)' : 'Advance (paid, about 2¢)'}</button>` : ''}
+          <button class="btn red" data-reject${busy ? ' disabled' : ''}>Reject</button></div>
+        ${p.canMake ? '' : '<p class="small soft">The factory can\'t make one for this business: no usable logo on file.</p>'}`}
     </div>
 
     <div class="card"><h2>Commercial</h2>
