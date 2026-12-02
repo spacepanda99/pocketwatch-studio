@@ -304,9 +304,9 @@ async function paintProspect(id) {
     : `<div class="dlogo none">${p.logoWanted ? 'Getting the logo from the factory PC…' : p.logoMissing ? 'Logo file not found on the factory PC' : 'No usable logo'}</div>`;
   const rejected = p.stage === 'skip';
   body.innerHTML = `
-    <div class="dhead"><div class="row" style="flex-wrap:wrap;flex:1;min-width:0"><div class="dbrand">${logo}<div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div></div><div class="dtitle"><h1>${esc(p.business)}</h1>
-      <span class="small soft"><a href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a> · ${esc([p.city, p.state].filter(Boolean).join(', '))}${p.reviews ? ` · ${p.reviews} reviews` : ''}</span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
-      <div class="row" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button><button class="btn ghost" data-close>Close</button></div></div>
+    <div class="dhead"><div class="row" style="flex-wrap:wrap;flex:1;min-width:0"><div class="dbrand">${logo}<div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div></div><div class="dtitle"><h1>${esc(p.business)}</h1>${p.reviews ? `<span class="soft">${p.reviews} reviews</span>` : ''}
+      <span class="small soft" style="flex-basis:100%"><a href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a> · ${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><button class="btn ghost" data-close>Close</button><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div></div>
 
     <div class="card">
       <label>Add name pronunciation notes
@@ -560,7 +560,7 @@ views.costs = async (el) => {
 views.factory = async (el) => {
   const [d, s] = await Promise.all([api('listJobs'), api('getSettings')]);
   const w = d.worker, up = workerState(w), paused = s.settings.paused;
-  el.innerHTML = `<h1>Factory</h1>
+  el.innerHTML = `<h1>Status</h1>
     <div class="card"><div class="row">
       <div class="grow"><b>${!up ? 'The factory PC is offline' : w.current ? `Working on: ${esc(w.current.label || w.current.type)}` : 'The factory PC is ready'}</b><br>
         <span class="small soft">${w ? `Last check-in ${when(w.at)}` : 'It has never checked in.'}${w && w.pool ? ` · pool of ${w.pool.n.toLocaleString()} built ${when(w.pool.at)}` : ''}${w && w.spend ? ` · $${Number(w.spend.usd).toFixed(2)} of $${w.spend.cap} Gemini budget used` : ''}</span></div>
