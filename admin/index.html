@@ -6,7 +6,7 @@
   <title>Admin · Pocket Watch Studio</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="../assets/favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="admin.css?v=2">
+  <link rel="stylesheet" href="admin.css?v=3">
 </head>
 <body>
   <main id="login" hidden>
@@ -25,16 +25,22 @@
       <span id="worker-dot" class="dot-label"></span>
       <button class="link" id="signout">Sign out</button>
     </header>
-    <nav class="tabs" aria-label="Sections">
-      <a href="#today">Today</a><a href="#find">Find prospects</a><a href="#leads">Lead data</a><a href="#pipeline">Pipeline</a><a href="#outreach">Outreach</a>
-      <a href="#flagged">Flagged names</a><a href="#factory">Factory</a><a href="#diagram">Factory diagram</a><a href="#costs">Costs</a><a href="#pages">Client pages</a><a href="#orders">Orders</a><a href="#inbox">Messages</a><a href="#settings">Settings</a>
-    </nav>
+    <div class="navwrap">
+      <nav class="tabs" aria-label="Sections">
+        <a href="#today">Today</a><a href="#find">Prospects</a><a href="#pipeline">Factory floor</a><a href="#factory">Factory</a>
+        <a href="#costs">Costs</a><a href="#pages">Client pages</a><a href="#orders">Orders</a><a href="#inbox">Messages</a><a href="#settings">Settings</a>
+      </nav>
+      <nav class="tabs sub" data-for="find" aria-label="Prospects" hidden><a href="#find">Prospects</a><a href="#leads">Lead data</a></nav>
+      <nav class="tabs sub" data-for="pipeline" aria-label="Factory floor" hidden><a href="#pipeline">Factory floor</a><a href="#flagged">Flagged names</a></nav>
+      <nav class="tabs sub" data-for="factory" aria-label="Factory" hidden><a href="#factory">Factory</a><a href="#diagram">Factory diagram</a></nav>
+      <nav class="tabs sub" data-for="inbox" aria-label="Messages" hidden><a href="#inbox">Messages</a><a href="#outreach">Outreach</a></nav>
+    </div>
     <main id="view"></main>
   </div>
 
   <dialog id="drawer"><div id="drawer-body"></div></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="../watch/player.js?v=1"></script>
-  <script type="module" src="admin.js?v=14"></script>
+  <script type="module" src="admin.js?v=15"></script>
 </body>
 </html>

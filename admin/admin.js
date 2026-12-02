@@ -64,6 +64,12 @@ function route() {
   view = (location.hash.slice(1) || 'today').split('/')[0];
   if (!views[view]) view = 'today';
   for (const a of $$('.tabs a')) a.classList.toggle('on', a.hash === '#' + view);
+  // sub-tab rows: show the row that holds this view, and keep its parent lit in the main row
+  for (const sub of $$('.tabs.sub')) {
+    const here = [...sub.querySelectorAll('a')].some((x) => x.hash === '#' + view);
+    sub.hidden = !here;
+    if (here) $(`.tabs:not(.sub) a[href="#${sub.dataset.for}"]`).classList.add('on');
+  }
   clearTimeout(timer);
   draw(true);
 }
@@ -101,7 +107,7 @@ views.today = async (el) => {
       ${stat(d.toDeliver, 'orders to deliver', '#orders', d.toDeliver)}
       ${stat(d.unread, 'unanswered messages', '#inbox', d.unread)}
     </div>
-    <h2 style="margin-top:20px">Pipeline</h2>
+    <h2 style="margin-top:20px">Factory floor</h2>
     <div class="grid">${STAGES.filter((s) => s !== 'skip').map((s) => stat(d.counts[s], s, '#pipeline')).join('')}</div>
     <h2 style="margin-top:20px">Money and limits</h2>
     <div class="grid">
@@ -131,7 +137,7 @@ views.find = async (el) => {
   const states = pool ? [...new Set(pool.items.map((i) => i.state).filter(Boolean))].sort() : [];
   const opt = (list, cur, all) => `<option value="">${all}</option>` + list.map((x) => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
   el.innerHTML = `
-    <h1>Find prospects</h1>
+    <h1>Prospects</h1>
     <div class="card">
       <div class="row"><span class="grow soft">${pool ? `${pool.items.length.toLocaleString()} businesses in the pool, built ${when(pool.at)}` : 'The pool hasn\'t been built yet.'}</span>
         <button class="btn ghost" id="repool">Rebuild the pool</button></div>
@@ -224,7 +230,7 @@ views.pipeline = async (el) => {
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     for (const id of marked) if (!all.some((p) => p.id === id)) marked.delete(id);
-    el.innerHTML = `<h1>Pipeline</h1>
+    el.innerHTML = `<h1>Factory floor</h1>
       <div class="chips">${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? res.counts[s] : res.total}</button>`).join('')}</div>
       <div class="card">
         <div class="row"><span class="grow soft">${marked.size} picked</span>
@@ -442,7 +448,7 @@ views.leads = async (el) => {
       <div class="scroll"><table><thead><tr><th>Step</th><th>Waiting</th><th>Done today</th><th>Daily limit</th><th>Last run</th></tr></thead><tbody>
       ${STEPS.map(([k, label]) => { const s = (d.stages || {})[k]; return `<tr><td>${label}</td><td>${n(sum(waits[k]))}</td><td>${n((d.today || {})[k])}</td><td>${n((d.caps[k] || {}).day)}</td><td class="small">${s ? `${esc(s.text)}<br><span class="soft">${when(s.at)}</span>` : 'not run yet'}</td></tr>`; }).join('')}
       </tbody></table></div><p class="small soft">"Done today" counts what each run was given to work on.</p></div>
-    ${table('Ready to make a commercial', [['ready', 'Logo works'], ['goodName', 'and the name is fine to say'], ['riskyName', 'name flagged as risky'], ['waitingName', 'name not checked yet'], ['summarisedGood', 'Summarised, so in Find prospects'], ['readyEmail', 'Has an email'], ['readyForm', 'No email, contact page or form'], ['best', 'Fine name and an email']])}
+    ${table('Ready to make a commercial', [['ready', 'Logo works'], ['goodName', 'and the name is fine to say'], ['riskyName', 'name flagged as risky'], ['waitingName', 'name not checked yet'], ['summarisedGood', 'Summarised, so in Prospects'], ['readyEmail', 'Has an email'], ['readyForm', 'No email, contact page or form'], ['best', 'Fine name and an email']])}
     ${table('How far each business has got', [['total', 'Total'], ['notRead', 'Website not read yet'], ['waitingSummary', 'Qualified, waiting to be summarised'], ['summarised', 'Summarised'], ['unreachable', 'Website did not load'], ['noText', 'Website had almost no text'], ['waitingContact', 'Waiting for the contact search']])}`;
   $('#reload', el).onclick = () => draw(false);
 };
