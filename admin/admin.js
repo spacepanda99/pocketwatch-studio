@@ -299,19 +299,13 @@ async function paintProspect(id) {
     : `<div class="dlogo none">${p.logoWanted ? 'Getting the logo from the factory PC…' : p.logoMissing ? 'Logo file not found on the factory PC' : 'No usable logo'}</div>`;
   const rejected = p.stage === 'skip';
   body.innerHTML = `
-    <div class="dhead"><div class="row" style="flex-wrap:wrap">${logo}<div><h1>${esc(p.business)}</h1>
+    <div class="dhead"><div class="row" style="flex-wrap:wrap">${logo}<div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><div><h1>${esc(p.business)}</h1>
       <span class="small soft"><a href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a> · ${esc([p.city, p.state].filter(Boolean).join(', '))}${p.reviews ? ` · ${p.reviews} reviews` : ''}</span><br>${tag(p.stage)}</div></div>
       <div class="row" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button><button class="btn ghost" data-close>Close</button></div></div>
 
     <div class="card">
-      <div class="row" style="flex-wrap:wrap">
-        <span class="small soft">Logo colours</span>
-        ${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('') || '<span class="small soft">none read yet</span>'}
-        <label class="row small" style="flex-wrap:wrap;gap:6px;margin-left:auto">Commercial colour<input id="brand-color" type="color" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></label>
-      </div>
-      <label style="margin-top:12px">Add name pronunciation notes
+      <label>Add name pronunciation notes
         <span class="row" style="flex-wrap:wrap"><input id="say" style="flex:1;min-width:200px" value="${esc(p.say || '')}" placeholder="The name as written = how to say it, like Zachow = Zack-cow"><button type="button" class="btn ghost" data-say>Save note</button></span></label>
-      <p class="small soft">Only needed if the voice might say the name wrong. Several are fine, separated by commas. It is used the next time the voice is recorded.</p>
       ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
         <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
       ${!busy && last && last.status === 'failed' ? `<p class="warn">Last try failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
