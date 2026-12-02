@@ -311,6 +311,12 @@ async function paintProspect(id) {
     <div class="card">
       <label>Add name pronunciation notes
         <span class="row" style="flex-wrap:wrap"><input id="say" style="flex:1;min-width:200px" value="${esc(p.say || '')}" placeholder="The name as written = how to say it, like Zachow = Zack-cow"><button type="button" class="btn ghost" data-say>Save note</button></span></label>
+      <div class="pitch" style="margin-top:12px"><b class="small">Pitch</b>
+        ${(d.campaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px">
+          <select id="pitch-campaign" aria-label="Ad campaign" style="flex:1;min-width:180px"><option value="">No campaign</option>${d.campaigns.map((c) => `<option value="${esc(c.id)}"${p.pitch && p.pitch.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+          ${p.pitch ? `<select id="pitch-variant" aria-label="Subject" style="flex:2;min-width:220px">${['A', 'B'].map((v) => { const c = d.campaigns.find((x) => x.id === p.pitch.campaignId); return `<option value="${v}"${p.pitch.variant === v ? ' selected' : ''}>Subject ${v}: ${esc(c && c.subjects ? c.subjects[v] : '')}</option>`; }).join('')}</select>` : ''}</div>
+          <p class="small soft" style="margin:4px 0 0">${p.pitch ? 'This subject goes on their first note.' : 'Pick a campaign and the next subject in line (A or B) is given automatically.'}</p>`
+        : '<p class="small soft" style="margin:4px 0 0">No campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
       ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
         <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
       ${!busy && last && last.status === 'failed' ? `<p class="warn">Last try failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
@@ -404,6 +410,8 @@ async function paintProspect(id) {
   on(body, '[data-swatch]', (b) => { pick.value = b.dataset.swatch; pick.dataset.touched = '1'; toast('Colour picked. Advance or Save keeps it.'); });
   const saveSay = async () => { const say = $('#say', body).value.trim(); if (say !== (p.say || '')) { await api('savePronunciation', { id, say }); p.say = say; } return say; };
   on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
+  on(body, '#pitch-campaign', (s) => act(s, () => api('setPitch', { id, campaignId: s.value }), s.value ? 'Added to the campaign.' : 'Taken off the campaign.').then((r) => r && again()), 'change');
+  on(body, '#pitch-variant', (s) => act(s, () => api('setPitch', { id, campaignId: p.pitch.campaignId, variant: s.value }), 'Subject changed.').then((r) => r && again()), 'change');
   // Advance = the whole run on the factory PC (pw-worker.mjs runAd): script, manager check, voice, video, client page
   on(body, '[data-advance]', (b) => act(b, async () => {
     await api('saveProspect', { id, patch: details() });
@@ -486,6 +494,49 @@ views.diagram = async (el) => {
     btn.textContent = open ? 'Close all' : 'Open all';
   };
 };
+
+// ---------------------------------------------------------------- ad campaigns
+// An A/B campaign compares two email subjects. Businesses are put on one from their details panel (Pitch); the first
+// `block` get subject A, the next `block` get B, and so on (functions/pw-admin.js setPitch).
+const CAMPAIGN_TYPES = { ab: 'A/B' };
+views.campaigns = async (el) => {
+  const { campaigns } = await api('listCampaigns');
+  el.innerHTML = `<div class="head-row"><h1>Ad Campaigns</h1><button class="btn red" id="add-campaign">Add campaign</button></div>
+    ${campaigns.length ? campaigns.map((c) => `<div class="card"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(c.name)}</b> ${tag(CAMPAIGN_TYPES[c.type] || c.type)}<br>
+      <span class="small soft">${c.assigned || 0} business${c.assigned === 1 ? '' : 'es'} so far · switches subject every ${c.block || 50}</span></div>
+      <button class="btn ghost" data-edit="${esc(c.id)}">Edit</button></div>
+      <div class="scroll"><table><thead><tr><th></th><th>Subject</th><th>Businesses</th></tr></thead><tbody>
+        ${['A', 'B'].map((v) => `<tr><td><b>${v}</b></td><td>${esc((c.subjects || {})[v])}</td><td>${(c.counts || {})[v] || 0}</td></tr>`).join('')}
+      </tbody></table></div></div>`).join('') : '<div class="card"><p class="empty">No campaigns yet.</p></div>'}`;
+  $('#add-campaign', el).onclick = () => openCampaign(null);
+  on(el, '[data-edit]', (b) => openCampaign(campaigns.find((c) => c.id === b.dataset.edit)));
+};
+function openCampaign(c) {
+  const body = $('#drawer-body');
+  const s = (c && c.subjects) || {};
+  body.innerHTML = `<div class="dhead"><h1>${c ? 'Edit campaign' : 'Add campaign'}</h1><button class="btn ghost" data-close>Close</button></div>
+    <form id="campaign" class="card">
+      <div class="grid">
+        <label>Campaign name<input name="name" required maxlength="80" value="${esc(c ? c.name : '')}" placeholder="Plumber Campaign 1"></label>
+        <label>Campaign type<select name="type">${Object.entries(CAMPAIGN_TYPES).map(([k, v]) => `<option value="${k}"${!c || c.type === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label>Switch subject every (businesses)<input name="block" type="number" min="1" max="1000" value="${c ? c.block || 50 : 50}"></label>
+      </div>
+      <h2 style="margin-top:16px">Subject</h2>
+      <p class="small soft">The email subject of the first note. You can use {business} and {city}.</p>
+      <label>Subject A<input name="A" required maxlength="200" value="${esc(s.A || '')}"></label>
+      <label style="margin-top:8px">Subject B<input name="B" required maxlength="200" value="${esc(s.B || '')}"></label>
+      <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn red">Save campaign</button>
+        ${c && !c.assigned ? '<button type="button" class="link" data-delete>Delete campaign</button>' : ''}</div>
+    </form>`;
+  if (!drawer.open) drawer.showModal();
+  $('[data-close]', body).onclick = () => drawer.close();
+  $('#campaign', body).onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    act($('button', e.target), () => api('saveCampaign', { id: c ? c.id : '', name: f.name.value, type: f.type.value, block: f.block.value, subjects: { A: f.A.value, B: f.B.value } }), 'Campaign saved.').then((r) => r && drawer.close());
+  };
+  on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deleteCampaign', { id: c.id }), 'Deleted.').then((r) => r && drawer.close()));
+}
 
 // ---------------------------------------------------------------- what the paid AI calls cost
 // Written by the factory PC (video-editor/ad-factory/gemini-cost.cjs): one line per paid call.
