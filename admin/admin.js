@@ -203,9 +203,9 @@ views.find = async (el) => {
 };
 
 // ---------------------------------------------------------------- pipeline
-let stageFilter = '';
+let catFilter = ''; // the Factory floor filters by industry (the user's ask, 2026-12-02)
 let pipePage = 0;
-let filtersOpen = false; // stage filters start hidden behind a button beside the title
+let filtersOpen = false; // industry filters start hidden behind a button beside the title
 const PIPE_PAGE = 100;
 // the order of the list a business was opened from, for the details panel's "Next client" button
 let order = [];
@@ -231,19 +231,25 @@ const wireRows = (el) => {
 
 views.pipeline = async (el) => {
   // the server counts every stage for real but sends at most 500 rows, so a stage click loads that stage's rows
-  let res = await api('listProspects', stageFilter ? { stage: stageFilter } : {});
+  // industries come from the pool (a Storage file, no database reads); without it, from the loaded rows
+  if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
+  const load = (cats) => api('listProspects', { categories: cats, ...(catFilter ? { category: catFilter } : {}) });
+  let cats = pool ? [...new Set(pool.items.map((i) => i.category).filter(Boolean))].sort() : [];
+  let res = await load(cats);
+  if (!cats.length) cats = [...new Set(res.prospects.map((p) => p.category).filter(Boolean))].sort();
   let all = res.prospects;
+  const n = (c) => (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => p.category === c).length);
   const paint = () => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     el.innerHTML = `<div class="head-row"><h1>Factory floor</h1>
-        <button class="chip${stageFilter ? ' on' : ''}" id="pipe-filters" aria-expanded="${filtersOpen}">${filtersOpen ? 'Hide filters' : stageFilter ? `Filter: ${esc(stageFilter)}` : 'Filters'}</button>
-        <div class="chips"${filtersOpen ? '' : ' hidden'}>${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? res.counts[s] : res.total}</button>`).join('')}</div></div>
+        <button class="chip${catFilter ? ' on' : ''}" id="pipe-filters" aria-expanded="${filtersOpen}">${filtersOpen ? 'Hide filters' : catFilter ? `Industry: ${esc(catFilter)}` : 'Filters'}</button>
+        <div class="chips"${filtersOpen ? '' : ' hidden'}>${['', ...cats.filter((c) => n(c) || c === catFilter)].map((c) => `<button class="chip${c === catFilter ? ' on' : ''}" data-cat="${esc(c)}">${c ? esc(c) : 'all'} ${c ? n(c) : res.total}</button>`).join('')}</div></div>
       <div class="card">
         ${list.length ? prospectTable(list, true) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (newest 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here. Pick businesses under Prospects.</p>'}
       </div>`;
-    on(el, '[data-stage]', async (b) => { stageFilter = b.dataset.stage; pipePage = 0; res = await api('listProspects', stageFilter ? { stage: stageFilter } : {}); all = res.prospects; paint(); });
+    on(el, '[data-cat]', async (b) => { catFilter = b.dataset.cat; pipePage = 0; res = await load(cats); all = res.prospects; paint(); });
     $('#pipe-filters', el).onclick = () => { filtersOpen = !filtersOpen; paint(); };
     wireRows(el);
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
