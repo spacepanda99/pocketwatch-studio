@@ -21,7 +21,6 @@ const tag = (s) => `<span class="tag ${esc(s)}">${esc(s)}</span>`;
 const SITE = location.hostname === 'pocketwatch.studio' ? '' : 'https://pocketwatch.studio';
 const pageUrl = (slug) => `${SITE}/watch/?id=${encodeURIComponent(slug)}&preview=1`;
 const EDITOR = 'https://profilepilot-e9d73.web.app/admin/editor?project=';
-const isPlumber = (p) => /plumb/.test((p && p.category) || '');
 const STAGES = ['picked', 'scripted', 'ready', 'contacted', 'replied', 'won', 'lost', 'skip'];
 
 let toastTimer;
@@ -208,11 +207,11 @@ let stageFilter = '';
 let pipePage = 0;
 let filtersOpen = false; // stage filters start hidden behind a button beside the title
 const PIPE_PAGE = 100;
-const marked = new Set();
-function prospectTable(list, extra) {
-  return `<div class="scroll"><table><thead><tr>${extra ? '<th></th>' : ''}<th>Business</th><th>Stage</th><th>Page views</th><th>Contacts</th><th>Next</th></tr></thead><tbody>
+// the order of the list a business was opened from, for the details panel's "Next client" button
+let order = [];
+function prospectTable(list) {
+  return `<div class="scroll"><table><thead><tr><th>Business</th><th>Stage</th><th>Page views</th><th>Contacts</th><th>Next</th></tr></thead><tbody>
     ${list.map((p) => `<tr class="click" data-open="${esc(p.id)}">
-      ${extra ? `<td><input type="checkbox" data-mark="${esc(p.id)}"${marked.has(p.id) ? ' checked' : ''} aria-label="Pick ${esc(p.business)}"></td>` : ''}
       <td><button class="link">${esc(p.business)}</button><br><span class="small soft">${esc([p.city, p.state, p.category].filter(Boolean).join(' · '))}</span></td>
       <td>${tag(p.stage)}${p.unsubscribed ? ' ' + tag('unsubscribed') : ''}</td>
       <td>${p.views || ''}${p.lastViewedAt ? `<br><span class="small soft">${when(p.lastViewedAt)}</span>` : ''}</td>
@@ -220,7 +219,10 @@ function prospectTable(list, extra) {
       <td class="small">${p.nextTouchAt ? (p.nextTouchAt <= Date.now() ? '<b>due now</b>' : when(p.nextTouchAt)) : ''}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
-const wireRows = (el) => on(el, '[data-open]', (tr, e) => { if (!e.target.matches('input,a')) openProspect(tr.dataset.open); });
+const wireRows = (el) => {
+  order = $$('[data-open]', el).map((tr) => tr.dataset.open);
+  on(el, '[data-open]', (tr, e) => { if (!e.target.matches('input,a')) openProspect(tr.dataset.open); });
+};
 
 views.pipeline = async (el) => {
   // the server counts every stage for real but sends at most 500 rows, so a stage click loads that stage's rows
@@ -230,41 +232,18 @@ views.pipeline = async (el) => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
-    for (const id of marked) if (!all.some((p) => p.id === id)) marked.delete(id);
     el.innerHTML = `<div class="head-row"><h1>Factory floor</h1>
         <button class="chip${stageFilter ? ' on' : ''}" id="pipe-filters" aria-expanded="${filtersOpen}">${filtersOpen ? 'Hide filters' : stageFilter ? `Filter: ${esc(stageFilter)}` : 'Filters'}</button>
         <div class="chips"${filtersOpen ? '' : ' hidden'}>${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? res.counts[s] : res.total}</button>`).join('')}</div></div>
       <div class="card">
-        <div class="row"><span class="grow soft">${marked.size} picked</span>
-          <button class="btn ghost" id="bulk-draft"${marked.size ? '' : ' disabled'}>Write scripts</button>
-          <button class="btn red" id="bulk-make"${marked.size ? '' : ' disabled'}>Make commercials (paid)</button></div>
-        ${list.length ? prospectTable(list, true) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (newest 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here. Pick businesses under Prospects.</p>'}
+        ${list.length ? prospectTable(list) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (newest 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here. Pick businesses under Prospects.</p>'}
       </div>`;
     on(el, '[data-stage]', async (b) => { stageFilter = b.dataset.stage; pipePage = 0; res = await api('listProspects', stageFilter ? { stage: stageFilter } : {}); all = res.prospects; paint(); });
-    on(el, '[data-mark]', (c) => { if (c.checked) marked.add(c.dataset.mark); else marked.delete(c.dataset.mark); paint(); }, 'change');
     $('#pipe-filters', el).onclick = () => { filtersOpen = !filtersOpen; paint(); };
     wireRows(el);
-    const bulk = async (btn, type) => {
-      const ids = [...marked];
-      if (type === 'produce' && !confirm(`Make ${ids.length} commercial${ids.length === 1 ? '' : 's'}? The voice is paid: about 1 to 2 cents each.`)) return;
-      const paidScript = (id) => isPlumber(all.find((p) => p.id === id));
-      const n = type === 'draft' ? ids.filter(paidScript).length : 0;
-      if (n && !confirm(`${n} plumber script${n === 1 ? '' : 's'} will use paid Gemini (about 1 cent each). Go ahead?`)) return;
-      btn.disabled = true;
-      let ok = 0, why = '';
-      for (const id of ids) {
-        const pays = type === 'produce' || paidScript(id);
-        try { await api('queueJob', { type, id, paid: pays, confirmPaid: pays }); ok++; marked.delete(id); }
-        catch (e) { why = errText(e); }
-      }
-      toast(`${ok} queued${why ? `, ${ids.length - ok} not: ${why}` : ''}`, !!why);
-      paint();
-    };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
     if ($('#pipe-next', el)) $('#pipe-next', el).onclick = () => goPage(pipePage + 1);
-    $('#bulk-draft', el).onclick = (e) => bulk(e.target, 'draft');
-    $('#bulk-make', el).onclick = (e) => bulk(e.target, 'produce');
   };
   paint();
 };
@@ -313,29 +292,40 @@ async function paintProspect(id) {
   try { d = await api('getProspect', { id }); }
   catch (e) { body.innerHTML = `<p>${esc(errText(e))}</p>`; return; }
   const p = d.prospect, o = d.offer, mail = d.nextEmail, busy = d.jobs.find((j) => j.status === 'queued' || j.status === 'running'), last = d.jobs[0];
-  const sentences = (p.sentences || []).join('\n');
   const stopped = ['replied', 'won', 'lost', 'skip'].includes(p.stage) || p.unsubscribed;
   const field = (name, label, value, type = 'text') => `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}"></label>`;
+  const at = order.indexOf(id), nextId = at >= 0 ? order[at + 1] : null;
+  const logo = web(p.logoUrl) ? `<img class="dlogo" src="${esc(p.logoUrl)}" alt="${esc(p.business)} logo">`
+    : `<div class="dlogo none">${p.logoWanted ? 'Getting the logo from the factory PC…' : p.logoMissing ? 'Logo file not found on the factory PC' : 'No usable logo'}</div>`;
+  const rejected = p.stage === 'skip';
   body.innerHTML = `
-    <div class="dhead"><div><h1>${esc(p.business)}</h1>
-      <span class="small soft"><a href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a> · ${esc([p.city, p.state].filter(Boolean).join(', '))}${p.reviews ? ` · ${p.reviews} reviews` : ''}</span></div>
-      <button class="btn ghost" data-close>Close</button></div>
+    <div class="dhead"><div class="row" style="flex-wrap:wrap">${logo}<div><h1>${esc(p.business)}</h1>
+      <span class="small soft"><a href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a> · ${esc([p.city, p.state].filter(Boolean).join(', '))}${p.reviews ? ` · ${p.reviews} reviews` : ''}</span><br>${tag(p.stage)}</div></div>
+      <div class="row" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button><button class="btn ghost" data-close>Close</button></div></div>
 
-    <div class="card"><h2>Commercial</h2>
-      ${busy ? `<p class="warn">${busy.type === 'draft' ? 'Writing the script' : 'Making the commercial'}: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
+    <div class="card">
+      <div class="row" style="flex-wrap:wrap">
+        <span class="small soft">Logo colours</span>
+        ${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('') || '<span class="small soft">none read yet</span>'}
+        <label class="row small" style="flex-wrap:wrap;gap:6px;margin-left:auto">Commercial colour<input id="brand-color" type="color" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></label>
+      </div>
+      <label style="margin-top:12px">Add name pronunciation notes
+        <span class="row" style="flex-wrap:wrap"><input id="say" style="flex:1;min-width:200px" value="${esc(p.say || '')}" placeholder="The name as written = how to say it, like Zachow = Zack-cow"><button type="button" class="btn ghost" data-say>Save note</button></span></label>
+      <p class="small soft">Only needed if the voice might say the name wrong. Several are fine, separated by commas. It is used the next time the voice is recorded.</p>
+      ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
         <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
-      ${!busy && last && last.status === 'failed' ? `<p class="warn">Last job failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
+      ${!busy && last && last.status === 'failed' ? `<p class="warn">Last try failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
       ${!busy && last && last.status === 'failed' && /manager stopped/i.test(last.error || '') ? '<label class="check"><input type="checkbox" id="skip-manager"> Make it anyway despite the manager</label>' : ''}
       ${!busy ? managerNotes(p.manager) : ''}
-      ${p.canMake ? `
-        <label>Script, one sentence per line (the last one should say the phone number and website)
-          <textarea id="script" rows="7" placeholder="Press “Write script” and it appears here to read and edit.">${esc(sentences)}</textarea></label>
-        <div class="row" style="margin:10px 0">
-          <button class="btn ghost" data-job="draft"${busy ? ' disabled' : ''}>${sentences ? 'Write a new script' : 'Write script'} (${isPlumber(p) ? 'paid, about 1¢' : 'free'})</button>
-          <button class="btn red" data-job="produce"${busy ? ' disabled' : ''}>${p.composite ? 'Remake commercial (paid)' : 'Make commercial (paid)'}</button>
-        </div>
-        ${p.composite ? `<div class="row small"><label class="check"><input type="checkbox" data-redo="voice"> Record the voice again</label>${String(p.composite).includes('/admin/timeline/') ? '' : '<label class="check"><input type="checkbox" data-redo="music"> Mix the music again</label>'}</div>` : ''}`
-        : '<p class="soft">The factory can\'t make one for this business: no usable logo on file.</p>'}
+      ${rejected ? '<p class="soft">Rejected. <button class="link" data-unreject>Put it back</button></p>' : `
+        <div class="row" style="flex-wrap:wrap;margin-top:12px">
+          ${p.canMake ? `<button class="btn red" data-advance${busy ? ' disabled' : ''}>${p.composite ? 'Advance again: remake it (paid, about 2¢)' : 'Advance (paid, about 2¢)'}</button>` : ''}
+          <button class="btn ghost" data-reject${busy ? ' disabled' : ''}>Reject</button></div>
+        <p class="small soft">${p.canMake ? 'Advance writes the script, has the manager check it, records the voice, puts the video together, makes their client page and puts the commercial on it.' : 'The factory can\'t make one for this business: no usable logo on file.'}</p>`}
+    </div>
+
+    <div class="card"><h2>Commercial</h2>
+      ${web(p.composite) ? '' : '<p class="soft">Not made yet.</p>'}
       ${web(p.composite) ? `<div class="preview${(o?.videos || []).some((v) => v.shape === 'tall' && p.composite.endsWith(v.composite)) ? ' tall' : ''}" id="player"></div>
         <p class="row small"><a href="${esc(p.composite)}" target="_blank" rel="noopener">Open the preview</a>
         ${p.projectId ? `<a href="${EDITOR}${encodeURIComponent(p.projectId)}" target="_blank" rel="noopener">Edit in the video editor</a>` : ''}
@@ -348,12 +338,11 @@ async function paintProspect(id) {
         <div class="grid">
           ${field('business', 'Name (as said and shown)', p.business)}${field('phone', 'Phone', p.phone)}${field('email', 'Email', p.email, 'email')}
           ${field('city', 'City', p.city)}${field('state', 'State', p.state)}${field('contactForm', 'Contact form address', p.contactForm)}
-          <label>Brand colour<input name="color" type="color" value="${esc(p.color || '#b51417')}"${p.color ? ' data-had="1"' : ''}></label>
           <label>Stage<select name="stage">${STAGES.map((s) => `<option${s === p.stage ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         </div>
         <label style="margin-top:10px">Notes<textarea name="notes" rows="3">${esc(p.notes)}</textarea></label>
         <div class="row" style="margin-top:10px"><button class="btn">Save</button>${(p.touches || []).length ? '' : '<button type="button" class="link" data-remove>Remove from pipeline</button>'}</div>
-        <p class="small soft">Name, phone and colour take effect the next time the commercial is made.</p>
+        <p class="small soft">Name, phone and colour take effect the next time the commercial is made. Advance saves them first.</p>
       </form>
     </div>
 
@@ -376,6 +365,7 @@ async function paintProspect(id) {
 
     ${d.jobs.length ? `<div class="card"><h2>Factory history</h2>${d.jobs.slice(0, 5).map((j) => `<details><summary>${tag(j.status)} ${esc(j.type)} · ${when(j.createdAt)}</summary><pre>${esc(j.log || j.error || 'No log yet.')}</pre></details>`).join('')}</div>` : ''}`;
 
+  body.dataset.id = id;
   const again = () => paintProspect(id);
   // while a job runs: refresh its log every 6 s, and redraw the drawer when it ends (stops if the drawer closes or after 90 minutes)
   if (busy) {
@@ -401,31 +391,44 @@ async function paintProspect(id) {
   const details = () => {
     const f = $('#details', body), patch = {};
     for (const k of ['business', 'phone', 'email', 'city', 'state', 'contactForm', 'notes']) patch[k] = f.elements[k].value;
-    const c = f.elements.color;
-    if (c.dataset.had || c.value !== '#b51417') patch.color = c.value;
+    const c = $('#brand-color', body);
+    if (c.dataset.had || c.dataset.touched) patch.color = c.value;
     if (f.elements.stage.value !== p.stage) patch.stage = f.elements.stage.value;
     return patch;
   };
   $('#details', body).onsubmit = (e) => { e.preventDefault(); act($('button', e.target), () => api('saveProspect', { id, patch: details() }), 'Saved.').then((r) => r && again()); };
   on(body, '[data-remove]', (b) => confirm(`Remove ${p.business} from the pipeline?`) && act(b, () => api('removeProspect', { id }), 'Removed.').then((r) => r && drawer.close()));
-  on(body, '[data-job]', (b) => {
-    const type = b.dataset.job;
-    if (type === 'produce' && !confirm('Make this commercial? The voice is paid: about 1 to 2 cents. Lines already recorded are not paid for again.')) return;
-    const pays = type === 'produce' || isPlumber(p);
-    if (type === 'draft' && isPlumber(p) && !confirm(`${sentences ? 'Replace the script with a new one?' : 'Write the script?'} This uses paid Gemini, about 1 cent.`)) return;
-    if (type === 'draft' && !isPlumber(p) && sentences && !confirm('Replace the script with a new one?')) return;
-    const text = $('#script', body).value.split('\n').map((s) => s.trim()).filter(Boolean);
-    act(b, async () => {
-      await api('saveProspect', { id, patch: details() });
-      return api('queueJob', {
-        type, id, paid: pays, confirmPaid: pays,
-        sentences: type === 'produce' && text.join('\n') !== sentences ? text : undefined,
-        redo: type === 'draft' ? (sentences ? ['script'] : []) : $$('[data-redo]:checked', body).map((c) => c.dataset.redo),
-        forceName: !!$('#force', body)?.checked,
-        skipManager: !!$('#skip-manager', body)?.checked
-      });
-    }, 'Queued. The factory PC picks it up within half a minute.').then((r) => r && again());
-  });
+  const goNext = () => { if (nextId) paintProspect(nextId); };
+  on(body, '[data-next]', goNext);
+  const pick = $('#brand-color', body);
+  pick.addEventListener('input', () => { pick.dataset.touched = '1'; });
+  on(body, '[data-swatch]', (b) => { pick.value = b.dataset.swatch; pick.dataset.touched = '1'; toast('Colour picked. Advance or Save keeps it.'); });
+  const saveSay = async () => { const say = $('#say', body).value.trim(); if (say !== (p.say || '')) { await api('savePronunciation', { id, say }); p.say = say; } return say; };
+  on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
+  // Advance = the whole run on the factory PC (pw-worker.mjs runAd): script, manager check, voice, video, client page
+  on(body, '[data-advance]', (b) => act(b, async () => {
+    await api('saveProspect', { id, patch: details() });
+    const say = await saveSay();
+    return api('queueJob', {
+      type: 'produce', id, paid: true, confirmPaid: true,
+      // a remake or a pronunciation note records the voice again, so the note is really used
+      redo: p.composite || say ? ['voice', 'music'] : [],
+      forceName: !!$('#force', body)?.checked,
+      skipManager: !!$('#skip-manager', body)?.checked
+    });
+  }, 'Queued. The factory PC picks it up within half a minute.').then((r) => r && again()));
+  on(body, '[data-reject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'skip' } }), 'Rejected.').then((r) => r && (nextId ? goNext() : again())));
+  on(body, '[data-unreject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'picked' } }), 'Put back.').then((r) => r && again()));
+  // the factory PC uploads the logo within a couple of minutes of the panel asking; look again a few times
+  if (p.logoWanted && !p.logoUrl) {
+    let tries = 0;
+    const look = async () => {
+      if (!drawer.open || body.dataset.id !== id || !$('.dlogo.none', body) || ++tries > 8) return;
+      try { const n = (await api('getProspect', { id })).prospect; if (n.logoUrl || !n.logoWanted) return again(); } catch {}
+      setTimeout(look, 30000);
+    };
+    setTimeout(look, 30000);
+  }
   on(body, '[data-send]', (b) => confirm(`Send this email to ${p.email}?`) && act(b, () => api('sendEmail', { id, subject: $('#subject', body).value, body: $('#message', body).value }), 'Sent.').then((r) => r && again()));
   on(body, '[data-copy]', () => navigator.clipboard.writeText($('#message', body).value).then(() => toast('Copied.'), () => toast('Couldn\'t copy.', true)));
   on(body, '[data-log]', (b) => confirm(`Record that you contacted them (${b.dataset.log})?`) && act(b, () => api('logTouch', { id, how: b.dataset.log }), 'Recorded.').then((r) => r && again()));
