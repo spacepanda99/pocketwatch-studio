@@ -206,6 +206,7 @@ views.find = async (el) => {
 // ---------------------------------------------------------------- pipeline
 let stageFilter = '';
 let pipePage = 0;
+let filtersOpen = false; // stage filters start hidden behind a button beside the title
 const PIPE_PAGE = 100;
 const marked = new Set();
 function prospectTable(list, extra) {
@@ -230,16 +231,18 @@ views.pipeline = async (el) => {
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     for (const id of marked) if (!all.some((p) => p.id === id)) marked.delete(id);
-    el.innerHTML = `<h1>Factory floor</h1>
-      <div class="chips">${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? res.counts[s] : res.total}</button>`).join('')}</div>
+    el.innerHTML = `<div class="head-row"><h1>Factory floor</h1>
+        <button class="chip${stageFilter ? ' on' : ''}" id="pipe-filters" aria-expanded="${filtersOpen}">${filtersOpen ? 'Hide filters' : stageFilter ? `Filter: ${esc(stageFilter)}` : 'Filters'}</button>
+        <div class="chips"${filtersOpen ? '' : ' hidden'}>${['', ...STAGES].map((s) => `<button class="chip${s === stageFilter ? ' on' : ''}" data-stage="${s}">${s || 'all'} ${s ? res.counts[s] : res.total}</button>`).join('')}</div></div>
       <div class="card">
         <div class="row"><span class="grow soft">${marked.size} picked</span>
           <button class="btn ghost" id="bulk-draft"${marked.size ? '' : ' disabled'}>Write scripts</button>
           <button class="btn red" id="bulk-make"${marked.size ? '' : ' disabled'}>Make commercials (paid)</button></div>
-        ${list.length ? prospectTable(list, true) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (newest 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here. Pick businesses under Find prospects.</p>'}
+        ${list.length ? prospectTable(list, true) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (newest 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here. Pick businesses under Prospects.</p>'}
       </div>`;
     on(el, '[data-stage]', async (b) => { stageFilter = b.dataset.stage; pipePage = 0; res = await api('listProspects', stageFilter ? { stage: stageFilter } : {}); all = res.prospects; paint(); });
     on(el, '[data-mark]', (c) => { if (c.checked) marked.add(c.dataset.mark); else marked.delete(c.dataset.mark); paint(); }, 'change');
+    $('#pipe-filters', el).onclick = () => { filtersOpen = !filtersOpen; paint(); };
     wireRows(el);
     const bulk = async (btn, type) => {
       const ids = [...marked];

@@ -64,6 +64,8 @@ tr.click:hover { background: #fafafb; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .chip { border: 1.5px solid var(--line); background: #fff; color: var(--ink); border-radius: 99px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
 .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.head-row h1, .head-row .chips { margin: 0; }
 details { border-bottom: 1px solid var(--line); padding: 8px 0; }
 summary { cursor: pointer; }
 pre { white-space: pre-wrap; word-break: break-word; background: #1d1d21; color: #e7e7ea; border-radius: 8px; padding: 10px; font-size: 12px; max-height: 260px; overflow: auto; }
