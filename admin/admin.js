@@ -304,8 +304,8 @@ async function paintProspect(id) {
     : `<div class="dlogo none">${p.logoWanted ? 'Getting the logo from the factory PC…' : p.logoMissing ? 'Logo file not found on the factory PC' : 'No usable logo'}</div>`;
   const rejected = p.stage === 'skip';
   body.innerHTML = `
-    <div class="dhead"><div class="row" style="flex-wrap:wrap"><div class="dbrand">${logo}<div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div></div><div><h1>${esc(p.business)}</h1>
-      <span class="small soft"><a href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a> · ${esc([p.city, p.state].filter(Boolean).join(', '))}${p.reviews ? ` · ${p.reviews} reviews` : ''}</span><br>${tag(p.stage)}</div></div>
+    <div class="dhead"><div class="row" style="flex-wrap:wrap;flex:1;min-width:0"><div class="dbrand">${logo}<div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div></div><div class="dtitle"><h1>${esc(p.business)}</h1>
+      <span class="small soft"><a href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a> · ${esc([p.city, p.state].filter(Boolean).join(', '))}${p.reviews ? ` · ${p.reviews} reviews` : ''}</span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
       <div class="row" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button><button class="btn ghost" data-close>Close</button></div></div>
 
     <div class="card">

@@ -130,5 +130,8 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dcolours { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 20px); grid-auto-columns: 20px; gap: 4px; align-content: center; }
 .dcolours .swatch { width: 20px; height: 20px; border-width: 1.5px; }
 .dcolours input[type=color] { width: 20px; height: 20px; padding: 0; border: 1.5px solid var(--line); border-radius: 5px; cursor: pointer; }
+/* name, website, town and reviews on one line beside the logo */
+.dtitle { flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; }
+.dtitle h1 { margin: 0; }
 .btn.green { background: var(--ok); color: #fff; }
 .btn.green:hover { background: #155c34; }
