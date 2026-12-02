@@ -322,6 +322,11 @@ async function paintProspect(id) {
           <select id="pitch-campaign" aria-label="Ad campaign" style="flex:1;min-width:180px">${d.campaigns.map((c) => `<option value="${esc(c.id)}"${p.pitch && p.pitch.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
           ${p.pitch ? `<select id="pitch-variant" aria-label="Subject" style="flex:2;min-width:220px">${['A', 'B'].map((v) => { const c = d.campaigns.find((x) => x.id === p.pitch.campaignId); return `<option value="${v}"${p.pitch.variant === v ? ' selected' : ''}>Subject ${v}: ${esc(c && c.subjects ? c.subjects[v] : '')}</option>`; }).join('')}</select>` : ''}</div>`
         : '<p class="small soft" style="margin:4px 0 0">No campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
+      <div class="pitch" style="margin-top:12px"><b class="small">Price</b>
+        ${(d.priceCampaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px;align-items:center">
+          <select id="price-campaign" aria-label="Price campaign" style="flex:1;min-width:180px">${d.priceCampaigns.map((c) => `<option value="${esc(c.id)}"${p.price && p.price.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}${c.isDefault ? ' (default)' : ''}</option>`).join('')}</select>
+          ${p.price ? `<span class="small" style="flex:2;min-width:220px">${priceLine(p.price.prices)}</span>` : ''}</div>`
+        : '<p class="small soft" style="margin:4px 0 0">No price campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
       ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
         <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
       ${!busy && last && last.status === 'failed' ? `<p class="warn">Last try failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
@@ -329,8 +334,8 @@ async function paintProspect(id) {
       ${!busy ? managerNotes(p.manager) : ''}
       ${rejected ? '<p class="soft">Rejected. <button class="link" data-unreject>Put it back</button></p>' : `
         <div class="row" style="flex-wrap:wrap;margin-top:12px">
-          ${p.canMake ? `<button class="btn green" data-advance${busy ? ' disabled' : ''}>${p.composite ? 'Advance again: remake it (paid, about 2¢)' : 'Advance (paid, about 2¢)'}</button>` : ''}
-          <button class="btn red" data-reject${busy ? ' disabled' : ''}>Reject</button></div>
+          <button class="btn red" data-reject${busy ? ' disabled' : ''}>Reject</button>
+          ${p.canMake ? `<button class="btn green" data-advance${busy ? ' disabled' : ''}>${p.composite ? 'Advance again: remake it (2 cents)' : 'Advance (2 cents)'}</button>` : ''}</div>
         ${p.canMake ? '' : '<p class="small soft">The factory can\'t make one for this business: no usable logo on file.</p>'}`}
     </div>
 
@@ -416,6 +421,7 @@ async function paintProspect(id) {
   const saveSay = async () => { const say = $('#say', body).value.trim(); if (say !== (p.say || '')) { await api('savePronunciation', { id, say }); p.say = say; } return say; };
   on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
   on(body, '#pitch-campaign', (s) => act(s, () => api('setPitch', { id, campaignId: s.value }), s.value ? 'Added to the campaign.' : 'Taken off the campaign.').then((r) => r && again()), 'change');
+  on(body, '#price-campaign', (s) => act(s, () => api('setPrice', { id, campaignId: s.value }), 'Price changed. Their page shows it now.').then((r) => r && again()), 'change');
   on(body, '#pitch-variant', (s) => act(s, () => api('setPitch', { id, campaignId: p.pitch.campaignId, variant: s.value }), 'Subject changed.').then((r) => r && again()), 'change');
   // Advance = the whole run on the factory PC (pw-worker.mjs runAd): script, manager check, voice, video, client page
   on(body, '[data-advance]', (b) => act(b, async () => {
@@ -504,18 +510,51 @@ views.diagram = async (el) => {
 // An A/B campaign compares two email subjects. Businesses are put on one from their details panel (Pitch); the first
 // `block` get subject A, the next `block` get B, and so on (functions/pw-admin.js setPitch).
 const CAMPAIGN_TYPES = { ab: 'A/B' };
+const usd = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const priceLine = (pr) => pr ? `Introductory ${usd(pr.offer.single)} one video, ${usd(pr.offer.pkg)} the set · then ${usd(pr.regular.single)} / ${usd(pr.regular.pkg)}` : '';
 views.campaigns = async (el) => {
-  const { campaigns } = await api('listCampaigns');
+  const [{ campaigns }, { campaigns: prices }] = await Promise.all([api('listCampaigns'), api('listPriceCampaigns')]);
   el.innerHTML = `<div class="head-row"><h1>Ad Campaigns</h1><button class="btn red" id="add-campaign">Add campaign</button></div>
     ${campaigns.length ? campaigns.map((c) => `<div class="card"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(c.name)}</b> ${tag(CAMPAIGN_TYPES[c.type] || c.type)}<br>
       <span class="small soft">${c.assigned || 0} business${c.assigned === 1 ? '' : 'es'} so far · switches subject every ${c.block || 50}</span></div>
       <button class="btn ghost" data-edit="${esc(c.id)}">Edit</button></div>
       <div class="scroll"><table><thead><tr><th></th><th>Subject</th><th>Businesses</th></tr></thead><tbody>
         ${['A', 'B'].map((v) => `<tr><td><b>${v}</b></td><td>${esc((c.subjects || {})[v])}</td><td>${(c.counts || {})[v] || 0}</td></tr>`).join('')}
-      </tbody></table></div></div>`).join('') : '<div class="card"><p class="empty">No campaigns yet.</p></div>'}`;
+      </tbody></table></div></div>`).join('') : '<div class="card"><p class="empty">No campaigns yet.</p></div>'}
+    <div class="head-row" style="margin-top:24px"><h1>Price campaigns</h1><button class="btn red" id="add-price">Add price campaign</button></div>
+    <p class="soft">Every business starts on the default and stays on it. Change one by hand from its details panel (Price). Its page charges these prices.</p>
+    ${prices.length ? prices.map((c) => `<div class="card"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(c.name)}</b> ${c.isDefault ? tag('default') : ''}<br>
+      <span class="small">${priceLine(c.prices)}</span><br><span class="small soft">${c.assigned || 0} business${c.assigned === 1 ? '' : 'es'}</span></div>
+      ${c.isDefault ? '' : `<button class="btn ghost" data-default="${esc(c.id)}">Make default</button>`}
+      <button class="btn ghost" data-edit-price="${esc(c.id)}">Edit</button></div></div>`).join('') : '<div class="card"><p class="empty">No price campaigns yet.</p></div>'}`;
   $('#add-campaign', el).onclick = () => openCampaign(null);
+  $('#add-price', el).onclick = () => openPriceCampaign(null);
+  on(el, '[data-edit-price]', (b) => openPriceCampaign(prices.find((c) => c.id === b.dataset.editPrice)));
+  on(el, '[data-default]', (b) => act(b, () => api('setDefaultPriceCampaign', { id: b.dataset.default }), 'New businesses start on it now.').then((r) => r && views.campaigns(el)));
   on(el, '[data-edit]', (b) => openCampaign(campaigns.find((c) => c.id === b.dataset.edit)));
 };
+function openPriceCampaign(c) {
+  const body = $('#drawer-body');
+  const pr = (c && c.prices) || { offer: {}, regular: {} };
+  const num = (name, label, v) => `<label>${label}<input name="${name}" type="number" min="1" max="5000" step="0.01" required value="${v == null ? '' : v}"></label>`;
+  body.innerHTML = `<div class="dhead"><h1>${c ? 'Edit price campaign' : 'Add price campaign'}</h1><button class="btn ghost" data-close>Close</button></div>
+    <form id="price-form" class="card">
+      <label>Name<input name="name" required maxlength="80" value="${esc(c ? c.name : '')}" placeholder="Standard"></label>
+      <div class="grid" style="margin-top:12px">${num('os', 'Introductory, one video ($)', pr.offer.single)}${num('op', 'Introductory, the set ($)', pr.offer.pkg)}
+        ${num('rs', 'Regular, one video ($)', pr.regular.single)}${num('rp', 'Regular, the set ($)', pr.regular.pkg)}</div>
+      ${c && c.assigned ? `<p class="small soft">Saving changes the price on the pages of the ${c.assigned} business${c.assigned === 1 ? '' : 'es'} on it.</p>` : ''}
+      <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn red">Save price campaign</button>
+        ${c && !c.isDefault && !c.assigned ? '<button type="button" class="link" data-delete>Delete</button>' : ''}</div>
+    </form>`;
+  if (!drawer.open) drawer.showModal();
+  $('[data-close]', body).onclick = () => drawer.close();
+  $('#price-form', body).onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    act($('button', e.target), () => api('savePriceCampaign', { id: c ? c.id : '', name: f.name.value, prices: { offer: { single: f.os.value, pkg: f.op.value }, regular: { single: f.rs.value, pkg: f.rp.value } } }), 'Price campaign saved.').then((r) => r && drawer.close());
+  };
+  on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deletePriceCampaign', { id: c.id }), 'Deleted.').then((r) => r && drawer.close()));
+}
 function openCampaign(c) {
   const body = $('#drawer-body');
   const s = (c && c.subjects) || {};
@@ -707,7 +746,7 @@ views.settings = async (el) => {
       ${check('sendingEnabled', 'Allow sending from this panel')}
       <div class="grid" style="margin-top:10px"><label>Sender name<input name="senderName" value="${esc(s.senderName)}"></label>
         <label>Your mailing address (goes in every pitch)<input name="mailingAddress" value="${esc(s.mailingAddress)}"></label>${num('dailyEmailCap', 'Pitch emails a day at most (50 max)', s.dailyEmailCap)}</div></div>
-    <div class="card"><h2>Prices on client pages</h2><div class="grid">
+    <div class="card"><h2>Fallback prices</h2><p class="small soft">Used only by a page with no price campaign. Set real prices under Ad Campaigns, Price campaigns.</p><div class="grid">
       ${num('os', 'Introductory, one video ($)', s.prices.offer.single, 0.01)}${num('op', 'Introductory, the set ($)', s.prices.offer.pkg, 0.01)}
       ${num('rs', 'Regular, one video ($)', s.prices.regular.single, 0.01)}${num('rp', 'Regular, the set ($)', s.prices.regular.pkg, 0.01)}
       ${num('offerDays', 'Introductory price lasts (days)', s.offerDays)}</div></div>
