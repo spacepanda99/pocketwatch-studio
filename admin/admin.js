@@ -228,7 +228,7 @@ views.find = async (el) => {
 };
 
 // ---------------------------------------------------------------- pipeline
-let catFilter = '';
+let catFilter = '';   // a base trade ("plumbing"), never "winter:..."
 // Process buttons follow a contact filter too (the user, 2026-12-02: rejected names and logos need a good email as well)
 let procContact = 'email';
 const PROC_CONTACT = { email: 'Has email', form: 'Form only', none: 'No email or form', '': 'Any contact' }; // the Factory floor filters by industry (the user's ask, 2026-12-02)
@@ -294,11 +294,12 @@ const readyList = (which) => async (el) => {
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
   const notready = which === 'notready';
   const load = (cats) => api('listReady', { which, categories: cats, ...(catFilter ? { category: catFilter } : {}), ...(notready && notReason ? { reason: notReason } : {}) });
-  let cats = pool ? [...new Set(pool.items.map((i) => i.category).filter(Boolean))].sort() : [];
+  // one industry per trade: "winter:plumbing" and "plumbing" are the same menu entry (the server matches both)
+  let cats = pool ? [...new Set(pool.items.map((i) => baseCat(i.category)).filter(Boolean))].sort() : [];
   let [res, rej] = await Promise.all([load(cats), notready ? null : buildRejected().catch(() => null)]);
-  if (!cats.length) cats = [...new Set(res.prospects.map((p) => p.category).filter(Boolean))].sort();
+  if (!cats.length) cats = [...new Set(res.prospects.map((p) => baseCat(p.category)).filter(Boolean))].sort();
   let all = res.prospects;
-  const n = (c) => (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => p.category === c).length);
+  const n = (c) => (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => baseCat(p.category) === c).length);
   const shown = () => (notready && notReason ? res.reasons[notReason] : res.total);
   const paint = () => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
@@ -387,7 +388,8 @@ async function buildRejected() {
   return { lists, skipped };
 }
 // what a Process button walks through, A to Z, in one industry (or all)
-const rejectToDo = (lists, kind, cat, contact = '') => lists[kind].filter((x) => (!cat || (x.category || '') === cat) && x.status === 'pending' && x.domain && (!contact || (contact === 'form' ? ['form', 'page'].includes(contactOf(x.src || {})) : contactOf(x.src || {}) === contact))).sort((a, c) => String(a.name).localeCompare(String(c.name)));
+const baseCat = (c) => String(c || '').replace(/^winter:/, '');
+const rejectToDo = (lists, kind, cat, contact = '') => lists[kind].filter((x) => (!cat || baseCat(x.category) === baseCat(cat)) && x.status === 'pending' && x.domain && (!contact || (contact === 'form' ? ['form', 'page'].includes(contactOf(x.src || {})) : contactOf(x.src || {}) === contact))).sort((a, c) => String(a.name).localeCompare(String(c.name)));
 function startReview(el, kind, list) {
   if (!list.length) { toast('Nothing to process in that list.', true); return; }
   wireRows(el);
