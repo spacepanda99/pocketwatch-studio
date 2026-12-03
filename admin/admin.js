@@ -317,16 +317,16 @@ async function paintProspect(id) {
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><button class="btn ghost" data-close>Close</button><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div></div>
 
     <div class="card">
-      <label class="row" style="flex-wrap:wrap;align-items:center;gap:8px">Add name pronunciation notes
-        <span class="row" style="flex-wrap:wrap;flex:1;min-width:260px"><input id="say" style="flex:1;min-width:200px" value="${esc(p.say || '')}" placeholder="The name as written = how to say it, like Zachow = Zack-cow"><button type="button" class="btn ghost" data-say>Save note</button></span></label>
+      <label class="row" style="flex-wrap:wrap;align-items:center;gap:8px"><span style="white-space:nowrap">Pronunciation note</span>
+        <input id="say" style="flex:1;min-width:120px" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow"><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></label>
       <div class="pitch" style="margin-top:12px"><b class="small">Pitch</b>
         ${(d.campaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px">
           <select id="pitch-campaign" aria-label="Ad campaign" style="flex:1;min-width:180px">${d.campaigns.map((c) => `<option value="${esc(c.id)}"${p.pitch && p.pitch.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-          ${p.pitch ? `<select id="pitch-variant" aria-label="Subject" style="flex:2;min-width:220px">${['A', 'B'].map((v) => { const c = d.campaigns.find((x) => x.id === p.pitch.campaignId); return `<option value="${v}"${p.pitch.variant === v ? ' selected' : ''}>Subject ${v}: ${esc(c && c.subjects ? c.subjects[v] : '')}</option>`; }).join('')}</select>` : ''}</div>`
+          ${p.pitch ? `<select id="pitch-variant" aria-label="Subject" style="flex:2;min-width:220px">${['A', 'B'].map((v) => { const c = d.campaigns.find((x) => x.id === p.pitch.campaignId); return `<option value="${v}"${p.pitch.variant === v ? ' selected' : ''}>${esc(c && c.subjects ? c.subjects[v] : '')}</option>`; }).join('')}</select>` : ''}</div>`
         : '<p class="small soft" style="margin:4px 0 0">No campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
       <div class="pitch" style="margin-top:12px"><b class="small">Price</b>
         ${(d.priceCampaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px;align-items:center">
-          <select id="price-campaign" aria-label="Price campaign" style="flex:1;min-width:180px">${d.priceCampaigns.map((c) => `<option value="${esc(c.id)}"${p.price && p.price.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}${c.isDefault ? ' (default)' : ''}</option>`).join('')}</select>
+          <select id="price-campaign" aria-label="Price campaign" style="flex:1;min-width:180px">${d.priceCampaigns.map((c) => `<option value="${esc(c.id)}"${p.price && p.price.campaignId === c.id ? ' selected' : ''}>${pkgLabel(c.prices) || esc(c.name)}</option>`).join('')}</select>
           ${p.price ? `<span class="small" style="flex:2;min-width:220px">${priceLine(p.price.prices)}</span>` : ''}</div>`
         : '<p class="small soft" style="margin:4px 0 0">No price campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
       ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
@@ -513,6 +513,13 @@ views.diagram = async (el) => {
 // `block` get subject A, the next `block` get B, and so on (functions/pw-admin.js setPitch).
 const CAMPAIGN_TYPES = { ab: 'A/B' };
 const usd = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+// short price dropdown label: "$499 package −20% = $399" (the set's regular price, the discount, the introductory price)
+const pkgLabel = (pr) => {
+  const reg = pr && pr.regular && +pr.regular.pkg, off = pr && pr.offer && +pr.offer.pkg;
+  if (!reg) return '';
+  const pct = off && off < reg ? Math.round((1 - off / reg) * 100) : 0;
+  return pct ? `${usd(reg)} package −${pct}% = ${usd(off)}` : `${usd(reg)} package`;
+};
 const priceLine = (pr) => pr ? `Introductory ${usd(pr.offer.single)} one video, ${usd(pr.offer.pkg)} the set · then ${usd(pr.regular.single)} / ${usd(pr.regular.pkg)}` : '';
 views.campaigns = async (el) => {
   const [{ campaigns }, { campaigns: prices }] = await Promise.all([api('listCampaigns'), api('listPriceCampaigns')]);
