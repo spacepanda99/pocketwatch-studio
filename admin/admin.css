@@ -160,3 +160,13 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .say-tip p { margin: 0 0 6px; }
 .say-tip ul { margin: 0 0 6px; padding-left: 18px; }
 .say-tip code { font-size: 12.5px; background: rgba(0,0,0,.05); padding: 1px 4px; border-radius: 4px; }
+/* Processed: a green tick for each step an Advance run has done (2026-12-02) */
+.proc { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.proc:last-child { border-bottom: 0; }
+.steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.steps li { display: flex; align-items: center; gap: 5px; color: var(--soft); }
+.steps .dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex: none; }
+.steps li.done { color: var(--ink); }
+.steps li.done .dot { background: var(--ok); border-color: var(--ok); color: #fff; }
+.steps li.fail { color: var(--red, #b51417); }
+.steps li.fail .dot { background: var(--red, #b51417); border-color: var(--red, #b51417); color: #fff; }

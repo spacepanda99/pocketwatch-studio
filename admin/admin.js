@@ -668,13 +668,37 @@ views.factory = async (el) => {
 };
 
 // ---------------------------------------------------------------- client pages
+// Processed (2026-12-02): every business sent through Advance, with a green tick for each step the factory PC has done,
+// ending on "Client page live". The worker writes the ticks on the business (pw-worker.mjs runAd, progress).
+const RUN_STEPS = [['queued', 'Queued'], ['started', 'Started'], ['script', 'Script written'], ['checked', 'Script checked'], ['made', 'Voice and video made'], ['live', 'Client page live']];
+function progressSteps(pr) {
+  const failAt = pr.failed ? RUN_STEPS.findIndex(([k]) => !pr[k]) : -1;
+  return `<ol class="steps">${RUN_STEPS.map(([k, label], i) => {
+    const cls = pr[k] ? 'done' : i === failAt ? 'fail' : 'todo';
+    return `<li class="${cls}"><span class="dot" aria-hidden="true">${cls === 'done' ? '✓' : cls === 'fail' ? '✕' : ''}</span>${label}</li>`;
+  }).join('')}</ol>${pr.failed ? `<p class="warn small" style="margin:4px 0 0">${esc(pr.failed)}</p>` : ''}`;
+}
 views.pages = async (el) => {
-  const { pages } = await api('listPages');
-  el.innerHTML = `<h1>Client pages</h1><div class="card">${pages.length ? `<div class="scroll"><table><thead><tr><th>Page</th><th>Videos</th><th>Sold</th><th>Visits</th><th>Offer began</th><th></th></tr></thead><tbody>
+  const [{ pages }, { items }] = await Promise.all([api('listPages'), api('listProcessed')]);
+  el.innerHTML = `<h1>Processed</h1>
+    <div class="card">${items.length ? items.map((x) => `<div class="proc">
+      <div class="row" style="flex-wrap:wrap;align-items:baseline;gap:4px 10px"><button class="link" data-open="${esc(x.id)}" style="font-weight:600">${esc(x.business)}</button>
+        <span class="small soft">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.progress.queued ? ` · ${when(x.progress.queued)}` : ''}</span>
+        ${x.progress.live && x.slug ? `<a class="small" href="${pageUrl(x.slug)}" target="_blank" rel="noopener" style="margin-left:auto">See the page</a>` : ''}</div>
+      ${progressSteps(x.progress)}</div>`).join('') : '<p class="empty">Nothing yet. Businesses show up here when you click Advance on them.</p>'}</div>
+    <h2 style="margin-top:20px">All client pages</h2><div class="card">${pages.length ? `<div class="scroll"><table><thead><tr><th>Page</th><th>Videos</th><th>Sold</th><th>Visits</th><th>Offer began</th><th></th></tr></thead><tbody>
     ${pages.map((p) => `<tr><td><b>${esc(p.business)}</b><br><a class="small soft" href="${pageUrl(p.slug)}" target="_blank" rel="noopener">/${esc(p.slug)}</a> ${p.off ? tag('off') : ''}</td>
       <td>${p.videos}</td><td>${p.sold || ''}</td><td>${p.views || ''}${p.lastViewedAt ? `<br><span class="small soft">${when(p.lastViewedAt)}</span>` : ''}</td><td>${esc(p.offerStart || 'not yet')}</td>
       <td><button class="btn ghost" data-page="${esc(p.slug)}">Manage</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No client pages yet. The factory makes one with each commercial.</p>'}</div>`;
   on(el, '[data-page]', (b) => openPage(b.dataset.page));
+  order = items.map((x) => x.id);
+  on(el, '[data-open]', (b) => openProspect(b.dataset.open));
+  // look again every 20 seconds while a run is still going, only while this page is open and in front
+  clearTimeout(timer);
+  if (items.some((x) => !x.progress.live && !x.progress.failed)) {
+    const tick = () => { timer = setTimeout(() => { if (view !== 'pages') return; if (document.hidden || drawer.open) tick(); else draw(false); }, 20000); };
+    tick();
+  }
 };
 async function openPage(slug) {
   const body = $('#drawer-body');
