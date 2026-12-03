@@ -361,3 +361,6 @@ a.w-secure[hidden] { display: none; }
 .dl-vids .btn { text-align: center; }
 .dl-wait { color: var(--ink-soft); font-size: 15px; }
 .dl-help { max-width: 720px; padding: 34px 0 60px; text-align: center; color: var(--ink-soft); font-size: 15.5px; }
+
+/* the full set, selected by default (2026-12-02) */
+.pkg.is-picked { outline: 3px solid var(--accent); outline-offset: 3px; }

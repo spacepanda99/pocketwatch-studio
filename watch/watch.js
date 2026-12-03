@@ -71,8 +71,24 @@ function card(v, live, P) {
   return el;
 }
 
+// Every page shows 4 widescreen and 4 vertical commercials (the user, 2026-12-02): slots the prospect doesn't have yet are
+// filled with placeholders that look and price like the rest ("Preview coming soon"). They aren't on the server, so a
+// checkout never sends their ids (see openForm); the full set is charged by the server as usual.
+const SLOTS = {
+  wide: ['Fast, friendly service', 'Local and trusted', 'Seasonal special'],
+  tall: ['Quick call-out', 'Meet the team', 'Before and after', 'Special offer'],
+};
+function fillSlots(vids) {
+  for (const shape of ['wide', 'tall']) {
+    const have = vids.filter((v) => (v.shape === 'tall') === (shape === 'tall')).length;
+    for (let i = have; i < 4; i++) vids.push({ id: 'slot-' + shape + i, title: SLOTS[shape][i - (shape === 'wide' ? 1 : 0)] || 'Commercial', shape, composite: '', timeline: '', paid: false, slot: true });
+  }
+  return vids;
+}
+
 function render(d) {
   let countdown = null;
+  d.videos = fillSlots(d.videos || []);
   const P = d.offer, live = P.live, end = P.end ? new Date(P.end) : null;
   const vids = d.videos || [], wide = vids.filter((v) => v.shape !== 'tall'), tall = vids.filter((v) => v.shape === 'tall');
   const anyPaid = vids.some((v) => v.paid), unpaid = vids.filter((v) => !v.paid);
@@ -144,11 +160,9 @@ function render(d) {
   if (pkgOn) addEventListener('scroll', () => { const s = scrollY > 200; if (s !== scrolled) { scrolled = s; bar(); } }, { passive: true });
   $('loading').hidden = true; $('app').hidden = false;
 
+  // the full set is selected and its checkout is open as soon as the page loads (the user, 2026-12-02)
+  near = !!unpaid.length;
   refresh();
-  if (unpaid.length) {
-    const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { io.disconnect(); near = true; refresh(); } }, { rootMargin: '900px 0px' });
-    io.observe($('checkout'));
-  }
 }
 
 function toggle(b) {
@@ -212,6 +226,11 @@ function order() {
 // the line above the form: what it is for, and the other choice
 function heading(o) {
   const P = data.offer.now, n = o.picks.length, mine = Math.round(P.single * 100) * n / 100;
+  // the set's card shows it is the one selected
+  const setOn = pkgOn && o.asSet;
+  $('pkg').classList.toggle('is-picked', setOn);
+  $('pkg-btn').textContent = setOn ? '✓ Selected' : 'Get the full set';
+  $('pkg-btn').setAttribute('aria-pressed', String(setOn));
   $('co-empty').hidden = !!o.count;
   $('co-head').hidden = !o.count;
   if (!o.count) return;
@@ -274,7 +293,8 @@ function stripe() {
 
 async function openForm(o, mine) {
   if (mine !== run) return;
-  const what = { ...(o.asSet ? { item: 'package' } : { items: o.picks.map((v) => v.id) }), ...o.fix };
+  const real = o.picks.filter((v) => !v.slot).map((v) => v.id);   // placeholder slots aren't on the server
+  const what = { ...(o.asSet || !real.length ? { item: 'package' } : { items: real }), ...o.fix };
   const failed = (message, label, again) => {
     if (mine !== run) return;
     closeForm();
