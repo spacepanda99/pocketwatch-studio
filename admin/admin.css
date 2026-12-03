@@ -135,18 +135,18 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dtitle h1 { margin: 0; }
 .btn.green { background: var(--ok); color: #fff; }
 .btn.green:hover { background: #155c34; }
-/* the business's logo tiled across the details panel so it can be looked at (2026-12-02: was one copy at .16, too faint); cards let it show through */
+/* the business's logo once, at full strength, across the top of the details panel (2026-12-02: tiled and faded versions were hard to judge) */
 #drawer-body.has-logo { position: relative; isolation: isolate; }
-#drawer-body.has-logo::before { content: ""; position: fixed; top: 0; right: 0; width: min(660px, 100%); height: 100dvh; background: var(--logo) 0 0 / 120px auto space; opacity: .38; z-index: -1; pointer-events: none; }
+#drawer-body.has-logo::before { content: ""; position: absolute; top: 12px; left: 12px; right: 12px; height: 240px; background: var(--logo) center top / contain no-repeat; z-index: -1; pointer-events: none; }
 #drawer-body.has-logo .card { background: rgba(255,255,255,.78); }
 /* website on its own line under the name; the stage shows as plain text, no pill over the tiled logo (2026-12-02) */
 /* name a little bigger with a white outline so it reads over the tiled logo; website smaller (2026-12-02) */
 .dtitle h1 { font-size: 25px; -webkit-text-stroke: 5px #fff; paint-order: stroke fill; }
 .dtitle .dsite { font-size: 13px; flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dtitle .tag { background: none; padding: 0; }
-/* phones: one logo per row, as wide as the panel; name on top, colours in a row under it */
+/* phones: logo as wide as the panel; name on top, colours in a row under it */
 @media (max-width: 640px) {
-  #drawer-body.has-logo::before { background: var(--logo) center top / calc(100% - 24px) auto; background-repeat: no-repeat space; }
+  #drawer-body.has-logo::before { height: 200px; }
   .dtitle { order: 1; flex-basis: 100%; }
   .dtitle h1 { font-size: 22px; overflow-wrap: anywhere; }
   .dbrand { order: 2; }
