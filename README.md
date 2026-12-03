@@ -17,8 +17,14 @@ then open http://localhost:8080.
 
 ## Hosting
 
-GitHub Pages from the `main` branch, root folder. Repo: `spacepanda99/pocketwatch-studio` (public, so Pages is free).
-It lives at https://pocketwatch.studio/ (domain at Namecheap, set up 2026-11-27).
+Firebase Hosting since 2026-12-02 (site `pocketwatch-studio` in ProfilePilot's project `skillsprouts-f2787`), because GitHub Pages
+took up to ~12 minutes to show a change (build + a 10-minute cache). Deploy from this folder: `firebase deploy --only hosting`.
+Changes show within seconds: html/js/css are served `no-cache` (see firebase.json). Still commit and push to GitHub as the backup.
+Test address: https://pocketwatch-studio.web.app. Domain https://pocketwatch.studio/ (Namecheap) points at Firebase once its DNS
+is switched (custom domain added under Firebase console, Hosting, pocketwatch-studio). Readable client pages (/<business>) work
+the same way as before: Firebase serves 404.html for them.
+
+Old setup (GitHub Pages, `main` branch, repo `spacepanda99/pocketwatch-studio`), kept for reference below.
 
 ## Domain setup (done 2026-11-27; kept for reference)
 
