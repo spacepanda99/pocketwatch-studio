@@ -341,7 +341,7 @@ const readyList = (which) => async (el) => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
-    el.innerHTML = `<h1>${notready ? 'Not ready' : 'Approve'}</h1>
+    el.innerHTML = `<h1>${notready ? 'Rejected' : 'Approve'}</h1>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter((c) => n(c) || c === catFilter).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></div>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green" id="pipe-start">${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</button>` : ''}
         ${rej && !notready ? `<button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</button>` : ''}</div>
