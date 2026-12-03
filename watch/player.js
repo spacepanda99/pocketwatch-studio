@@ -10,6 +10,13 @@
   const vlen = (c) => Math.max(0.1, (c.out ?? c.duration) - (c.in || 0));
   const fmt = (s) => { s = Math.max(0, s || 0); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
   const all = [];
+  const seek = (m, x) => { try { m.currentTime = x; } catch (e) {} };   // old Safari throws when the file is not loaded yet
+  // the page's other ads made by the timeline player (iframes) are asked to pause too, so only one ad ever plays (2026-12-03)
+  const pauseFrames = () => document.querySelectorAll('.vid-tl iframe').forEach((f) => { try { f.contentWindow.postMessage({ pwPause: true }, '*'); } catch (e) {} });
+  const pauseAll = () => all.forEach((p) => p.pause());
+  // hidden page (app switch, lock screen, a call): pause, so nothing plays unseen or comes back out of step
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseAll(); });
+  window.addEventListener('pagehide', pauseAll);
 
   function mount(el, token) {
     el.classList.add('cp');
@@ -18,7 +25,7 @@
       <div class="cp-bar"><button type="button" class="cp-pp" aria-label="Play">&#9654;</button>
         <input type="range" class="cp-scrub" min="0" max="0" step="0.05" value="0" aria-label="Position"><span class="cp-t">0:00</span></div>`;
     const q = (s) => el.querySelector(s), video = q('video'), ovBox = q('.cp-ov'), scrub = q('.cp-scrub');
-    let project = null, playing = false, t = 0, curIdx = -1, lastWall = 0, started = false;
+    let project = null, playing = false, t = 0, curIdx = -1, lastWall = 0, started = false, primed = false;
     const audioEls = new Map(), overlayEls = new Map();
 
     function layout() {
@@ -39,8 +46,8 @@
       const local = (c.in || 0) + Math.max(0, time - c._start);
       if (curIdx !== idx || video.dataset.src !== c.src) {
         curIdx = idx; video.dataset.src = c.src; video.src = c.src;
-        video.addEventListener('loadedmetadata', () => { video.currentTime = local; if (playing) video.play().catch(() => {}); }, { once: true });
-      } else if (Math.abs(video.currentTime - local) > 0.25) video.currentTime = local;
+        video.addEventListener('loadedmetadata', () => { seek(video, local); if (playing) video.play().catch(() => {}); }, { once: true });
+      } else if (Math.abs(video.currentTime - local) > 0.25) seek(video, local);
       video.volume = Math.min(1, Math.max(0, c.volume ?? 1)); video.muted = !started || !!c.muted;
       if (playing && video.paused) video.play().catch(() => {});
       if (!playing && !video.paused) video.pause();
@@ -53,8 +60,8 @@
         if (!au) { au = new Audio(); au.preload = 'auto'; au.src = a.src; audioEls.set(a.id, au); }
         au.volume = Math.min(1, Math.max(0, a.volume ?? 1));
         const inRange = time >= (a.start || 0) && time < (a.start || 0) + vlen(a), want = (a.in || 0) + (time - (a.start || 0));
-        if (playing && inRange) { if (Math.abs(au.currentTime - want) > 0.35) au.currentTime = want; if (au.paused) au.play().catch(() => {}); }
-        else { if (!au.paused) au.pause(); if (inRange) au.currentTime = want; }
+        if (playing && inRange) { if (Math.abs(au.currentTime - want) > 0.35) seek(au, want); if (au.paused) au.play().catch(() => {}); }
+        else { if (!au.paused) au.pause(); if (inRange) seek(au, want); }
       }
     }
     function overlayDoc(o) {
@@ -97,13 +104,15 @@ window.addEventListener("message",function(e){if(e.data&&typeof e.data.__t==="nu
     }
     function setPlaying(p) {
       if (!project) return;
-      if (p) { for (const other of all) if (other !== api) other.pause(); if (!started) { started = true; el.classList.add('cp-on'); } }
+      if (p) { for (const other of all) if (other !== api) other.pause(); pauseFrames(); if (!started) { started = true; el.classList.add('cp-on'); } }
       playing = p;
       q('.cp-pp').innerHTML = p ? '&#10074;&#10074;' : '&#9654;';
       q('.cp-pp').setAttribute('aria-label', p ? 'Pause' : 'Play');
       el.classList.toggle('cp-playing', p);
       if (!p) { video.pause(); for (const au of audioEls.values()) au.pause(); }
       sync(true);
+      // iPhone only lets a sound start later if it was started once inside a tap: bless every sound now, while the tap lasts
+      if (p && !primed) { primed = true; for (const au of audioEls.values()) if (au.paused) { try { const pr = au.play(); au.pause(); if (pr) pr.catch(() => {}); } catch (e) {} } }
     }
     const toggle = () => { if (!project) return; if (!playing && t >= project._total - 0.05) t = 0; setPlaying(!playing); };
     q('.cp-big').addEventListener('click', toggle); q('.cp-pp').addEventListener('click', toggle);
@@ -113,11 +122,12 @@ window.addEventListener("message",function(e){if(e.data&&typeof e.data.__t==="nu
 
     const api = { pause: () => { if (playing) setPlaying(false); } };
     all.push(api);
-    fetch(`https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/${encodeURIComponent(`adPreviews/${token}/project.json`)}?alt=media`, { cache: 'no-store' })
-      .then((r) => { if (!r.ok) throw new Error('not found'); return r.json(); })
+    const url = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/${encodeURIComponent(`adPreviews/${token}/project.json`)}?alt=media`;
+    const get = () => fetch(url, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('not found'); return r.json(); });
+    get().catch(() => new Promise((r) => setTimeout(r, 1500)).then(get))   // one more try on a dropped connection
       .then((pj) => { project = pj; layout(); el.classList.add('cp-ready'); sync(true); requestAnimationFrame(tick); })
       .catch(() => { el.classList.add('cp-fail'); q('.cp-stage').insertAdjacentHTML('beforeend', '<p class="cp-msg">This preview didn\'t load. Please refresh the page.</p>'); });
     return api;
   }
-  window.PWPlayer = { mount };
+  window.PWPlayer = { mount, pauseAll };
 })();

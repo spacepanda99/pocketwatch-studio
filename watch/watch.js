@@ -18,6 +18,18 @@ const STRIPE_KEY = 'pk_live_51U7g0q25dTAGrbc02SiAnZsrhQdT5MtBvNGjSqc8kuFYaMfkEh3
 const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
+// the timeline player in its frame asks this page for two things (2026-12-03): pause the other ads when one starts, and
+// make its frame fill the screen where the phone has no full-screen mode for it (iPhone)
+window.addEventListener('message', (e) => {
+  if (e.origin !== new URL(TIMELINE_PLAYER).origin || !e.data || typeof e.data !== 'object') return;
+  const frames = [...document.querySelectorAll('.vid-tl iframe')], f = frames.find((x) => x.contentWindow === e.source);
+  if (!f) return;
+  if (e.data.pwPlay) {
+    for (const x of frames) if (x !== f) { try { x.contentWindow.postMessage({ pwPause: true }, '*'); } catch (err) {} }
+    if (window.PWPlayer && PWPlayer.pauseAll) PWPlayer.pauseAll();
+  }
+  if ('pwFs' in e.data) { const on = !!e.data.pwFs; f.parentElement.classList.toggle('vid-tl-fs', on); document.documentElement.classList.toggle('vid-fs-open', on); }
+});
 const $ = (id) => document.getElementById(id);
 const money = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -318,12 +318,21 @@ a.w-secure[hidden] { display: none; }
 /* the composite player (watch/player.js) */
 /* a timeline ad: the 16:9 picture plus the player's own control bar under it */
 .vid-tl { position: relative; width: 100%; padding-top: calc(56.25% + 80px); background: #000; }
-.vid-tl iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.vid-tl iframe { position: absolute; top: 0; left: 0; inset: 0; width: 100%; height: 100%; border: 0; }
+/* full screen on phones with no Fullscreen API for it (iPhone): the player asks, and its frame fills the window (2026-12-03) */
+.vid-tl.vid-tl-fs { position: fixed; top: 0; left: 0; right: 0; bottom: 0; inset: 0; z-index: 10000; width: auto; height: 100vh; height: 100dvh; padding: 0; padding-top: 0; }
+html.vid-fs-open, html.vid-fs-open body { overflow: hidden; }
+html.vid-fs-open .w-bar, html.vid-fs-open .top { visibility: hidden; }
+/* older Safari (before 15) has no aspect-ratio: keep the boxes their shape */
+@supports not (aspect-ratio: 1 / 1) {
+  .vid-frame.wide:not(.cp), .vid-frame.wide .cp-stage { height: 0; padding-top: 56.25%; }
+  .vid-frame.tall:not(.cp), .vid-frame.tall .cp-stage { height: 0; padding-top: 177.78%; }
+}
 .vid-frame.cp { display: flex; flex-direction: column; align-items: stretch; place-items: stretch; aspect-ratio: auto; background: #000; }
 .cp-stage { position: relative; width: 100%; overflow: hidden; background: #000; cursor: pointer; }
 .vid-frame.wide .cp-stage { aspect-ratio: 16 / 9; }
 .vid-frame.tall .cp-stage { aspect-ratio: 9 / 16; }
-.cp-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.cp-stage video { position: absolute; top: 0; left: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
 .cp-ov iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: transparent; }
 .cp-big { position: absolute; inset: 0; display: grid; place-items: center; border: 0; padding: 0; cursor: pointer; background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.45)); }
 .cp-big span { width: 60px; height: 60px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 10px rgba(181, 20, 23, .22); position: relative; transition: transform .2s; }
