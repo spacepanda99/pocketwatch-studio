@@ -229,9 +229,9 @@ views.find = async (el) => {
 
 // ---------------------------------------------------------------- pipeline
 let catFilter = '';   // a base trade ("plumbing"), never "winter:..."
-// Process buttons follow a contact filter too (the user, 2026-12-02: rejected names and logos need a good email as well)
-let procContact = 'email';
-const PROC_CONTACT = { email: 'Has email', form: 'Form only', none: 'No email or form', '': 'Any contact' }; // the Factory floor filters by industry (the user's ask, 2026-12-02)
+// Factory floor Process buttons take only businesses with a real email, never a form alone (the user, 2026-12-03);
+// the rest of the rejected names and logos are listed on Not ready instead
+const procContact = 'email';
 let pipePage = 0;
 let filtersOpen = false; // industry filters start hidden behind a button beside the title
 const PIPE_PAGE = 100;
@@ -287,44 +287,61 @@ const wireRows = (el) => {
 // Ready / Not ready (the user, 2026-12-02): Ready = the factory can make it AND it has a real email address. Everything
 // else in the factory is Not ready, with why: only a contact form, no email or form at all, or no usable logo.
 let notReason = '';
-const NOT_WHY = { form: 'Contact form, no email', none: 'No email or form', logo: 'No usable logo' };
-const whyNot = (p) => [!p.canMake && 'no usable logo', !p.email && (p.contactForm ? 'form only' : 'no email or form')].filter(Boolean);
+const NOT_WHY = { form: 'Contact form, no email', none: 'No email or form', logo: 'No usable logo', rnames: 'Rejected name, no email', rlogo: 'Rejected logo, no email' };
+const REJ_WHY = { rnames: 'names', rlogo: 'logo' };
+const whyNot = (p) => p.rejected ? [p.rejected === 'names' ? 'rejected name' : 'rejected logo', p.contact === 'none' ? 'no email or form' : 'form only']
+  : [!p.canMake && 'no usable logo', !p.email && (p.contactForm ? 'form only' : 'no email or form')].filter(Boolean);
+// rejected names / logos still to decide with no real email (they aren't prospects yet; opening one adds it, as Process does)
+const rejNoEmail = (rej, kind) => rejectToDo(rej.lists, kind, catFilter).filter((x) => contactOf(x.src || {}) !== 'email')
+  .map((x) => ({ ...x, mode: kind, id: x.domain, business: x.name, rejected: kind, contact: contactOf(x.src || {}) }));
 const readyList = (which) => async (el) => {
   // the server counts for real but sends at most 500 rows; industries come from the pool (a Storage file, no database reads)
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
   const notready = which === 'notready';
-  const load = (cats) => api('listReady', { which, categories: cats, ...(catFilter ? { category: catFilter } : {}), ...(notready && notReason ? { reason: notReason } : {}) });
+  const load = (cats) => api('listReady', { which, categories: cats, ...(catFilter ? { category: catFilter } : {}), ...(notready && notReason && !REJ_WHY[notReason] ? { reason: notReason } : {}) });
   // one industry per trade: "winter:plumbing" and "plumbing" are the same menu entry (the server matches both)
   let cats = pool ? [...new Set(pool.items.map((i) => baseCat(i.category)).filter(Boolean))].sort() : [];
-  let [res, rej] = await Promise.all([load(cats), notready ? null : buildRejected().catch(() => null)]);
+  let [res, rej] = await Promise.all([load(cats), buildRejected().catch(() => null)]);
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => baseCat(p.category)).filter(Boolean))].sort();
-  let all = res.prospects;
+  // Not ready also lists the rejected names / logos without a real email, so nothing drops out of sight
+  let extra = {};
+  const withExtra = () => {
+    extra = notready && rej ? { rnames: rejNoEmail(rej, 'names'), rlogo: rejNoEmail(rej, 'logo') } : {};
+    if (!notready) return res.prospects;
+    if (REJ_WHY[notReason]) return extra[notReason] || [];
+    return notReason ? res.prospects : [...res.prospects, ...(extra.rnames || []), ...(extra.rlogo || [])];
+  };
+  const extraN = () => (extra.rnames || []).length + (extra.rlogo || []).length;
+  const reasonN = (r) => (!r ? res.total + extraN() : REJ_WHY[r] ? (extra[r] || []).length : res.reasons[r]);
+  let all = withExtra();
   const n = (c) => (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => baseCat(p.category) === c).length);
-  const shown = () => (notready && notReason ? res.reasons[notReason] : res.total);
+  const shown = () => (notready ? reasonN(notReason) : res.total);
   const paint = () => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     el.innerHTML = `<h1>${notready ? 'Not ready' : 'Factory floor'}</h1>
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter((c) => n(c) || c === catFilter).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select>
-        ${rej ? `<select id="proc-contact" aria-label="Contact">${Object.entries(PROC_CONTACT).map(([k, v]) => `<option value="${k}"${k === procContact ? ' selected' : ''}>${v}</option>`).join('')}</select>` : ''}</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter((c) => n(c) || c === catFilter).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></div>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green" id="pipe-start">${notready ? 'Process not ready' : 'Process ready'} · ${shown().toLocaleString()}</button>` : ''}
-        ${rej ? `<button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</button>` : ''}</div>
+        ${rej && !notready ? `<button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</button>` : ''}</div>
       <p class="soft">${notready
         ? `In the factory but missing something. Add an email on a business and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}).`
         : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are <a href="#notready">not ready</a>.`}</p>
-      ${notready ? `<div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['', 'form', 'none', 'logo'].map((r) => `<button class="chip${r === notReason ? ' on' : ''}" data-why="${r}">${r ? NOT_WHY[r] : 'Every reason'} ${(r ? res.reasons[r] : res.total).toLocaleString()}</button>`).join('')}</div>` : ''}
+      ${notready ? `<div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['', 'form', 'none', 'logo', 'rnames', 'rlogo'].map((r) => `<button class="chip${r === notReason ? ' on' : ''}" data-why="${r}">${r ? NOT_WHY[r] : 'Every reason'} ${reasonN(r).toLocaleString()}</button>`).join('')}</div>` : ''}
       <div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`;
-    $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; res = await load(cats); all = res.prospects; paint(); };
+    $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; res = await load(cats); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
-    if ($('#proc-contact', el)) $('#proc-contact', el).onchange = (e) => { procContact = e.target.value; paint(); };
-    on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = res.prospects; paint(); });
+    on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
     wireRows(el);
+    // the rejected rows open in review mode (Approve / Reject, Paste logo), like the Process buttons
+    const rejRows = all.filter((p) => p.rejected);
+    const reviewAll = () => { if (rejRows.length) { review = { mode: 'names', items: new Map(rejRows.map((x) => [x.domain, x])) }; } };
+    reviewAll();
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
     for (const p of all) known.set(p.id, p);
-    if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; order = all.map((p) => p.id); openProspect(order[0]); };
+    if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0]); };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
     if ($('#pipe-next', el)) $('#pipe-next', el).onclick = () => goPage(pipePage + 1);
@@ -555,6 +572,8 @@ async function paintProspect(id) {
   player?.pause();
   warmAhead(id);
   const rv = review && review.items.get(id) ? review : null, item = rv ? rv.items.get(id) : null;
+  // a Not ready list mixes rejected names and logos, so each item can carry its own mode
+  const rvMode = rv ? (item.mode || rv.mode) : null;
   if (item && !item.added) {
     try {
       await api('addProspects', { items: [{ ...addItem(item), domain: id }] });
@@ -576,7 +595,7 @@ async function paintProspect(id) {
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
       <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
-      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv && rv.mode === 'names' ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">Flagged name${item.reason ? `: ${esc(item.reason)}` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
+      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv && rvMode === 'names' ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">Flagged name${item.reason ? `: ${esc(item.reason)}` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
       <div class="say-wrap"><input id="say" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
@@ -602,8 +621,8 @@ async function paintProspect(id) {
       ${!busy && last && last.status === 'failed' && /manager stopped/i.test(last.error || '') ? '<label class="check"><input type="checkbox" id="skip-manager"> Make it anyway despite the manager</label>' : ''}
       ${!busy ? managerNotes(p.manager) : ''}
       ${rv ? `<div class="review-box" style="margin-top:12px">
-        ${rv.mode !== 'names' ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(item.reason || 'rejected')}</p>` : !p.canMake ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(WHY[(item.src || {}).why] || 'Logo not checked yet (the name stopped it first)')}</p>` : ''}
-        ${rv.mode === 'logo' || !p.canMake ? '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><button class="btn" data-paste>Paste logo</button></div>' : ''}
+        ${rvMode !== 'names' ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(item.reason || 'rejected')}</p>` : !p.canMake ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(WHY[(item.src || {}).why] || 'Logo not checked yet (the name stopped it first)')}</p>` : ''}
+        ${rvMode === 'logo' || !p.canMake ? '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><button class="btn" data-paste>Paste logo</button></div>' : ''}
         <div class="row" style="flex-wrap:wrap;gap:8px">
           <button class="btn red" data-rv-reject style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Reject</button>
           <button class="btn green" data-rv-approve style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Approve (2 cents)</button></div></div>`
@@ -744,7 +763,7 @@ async function paintProspect(id) {
     const r = await api('queueJob', {
       type: 'produce', id, paid: true, confirmPaid: true,
       redo: p.composite ? ['voice', 'music', ...(pasted ? ['video'] : [])] : say ? ['voice', 'music'] : [],
-      forceName: rv.mode === 'names' || !!$('#force', body)?.checked,
+      forceName: rvMode === 'names' || !!$('#force', body)?.checked,
       skipManager: !!$('#skip-manager', body)?.checked
     });
     // off the to-decide list, now and after a reload (the pool keeps listing it until it next rebuilds)
@@ -754,10 +773,10 @@ async function paintProspect(id) {
   }, 'Approved. The factory PC makes it now; follow it under Processing.').then((r) => r && (nextId ? goNext() : again())));
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
   on(body, '[data-rv-reject]', (b) => act(b, async () => {
-    const was = { stage: p.stage, status: item.status, flagged: rv.mode === 'names' && item.flagged };
+    const was = { stage: p.stage, status: item.status, flagged: rvMode === 'names' && item.flagged };
     if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'rejected', say: $('#say', body).value.trim() });
     // names from the pool that aren't on the Flagged list (other trades) are remembered here like logos
-    if (!was.flagged) { await api('markRejectDone', { ids: [id], tab: rv.mode }); rejectDone[id] = rv.mode; }
+    if (!was.flagged) { await api('markRejectDone', { ids: [id], tab: rvMode }); rejectDone[id] = rvMode; }
     item.status = 'rejected';
     if (p.stage !== 'gone') await api('saveProspect', { id, patch: { stage: 'gone' } });
     return was;
