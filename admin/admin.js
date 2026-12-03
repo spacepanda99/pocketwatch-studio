@@ -312,8 +312,8 @@ async function paintProspect(id) {
   const logo = web(p.logoUrl) ? '' : p.logoWanted ? '<span class="small soft dlogo-wait">Getting the logo…</span>' : '';
   const rejected = p.stage === 'skip';
   body.innerHTML = `
-    <div class="dhead"><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div>
-      <div class="dhero${web(p.logoUrl) ? ' logo' : ''}">${logo}<div class="dbtns"><button class="btn ghost" data-close>Close</button><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div></div>
+    <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
+      ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
       <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
       <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 

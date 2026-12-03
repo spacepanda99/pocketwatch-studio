@@ -74,7 +74,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: #1d1d21; color:
 dialog { border: 0; padding: 0; margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(660px, 100%); max-width: 100%; background: var(--bg); color: var(--ink); box-shadow: -12px 0 40px rgba(0,0,0,.18); }
 dialog::backdrop { background: rgba(25,25,28,.45); }
 #drawer-body { padding: 16px; }
-.dhead { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.dhead { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+/* client details header: Close | colours | Next client on one line, then the logo, then the name right under it (2026-12-02) */
+.dclient { display: flex; flex-direction: column; margin-bottom: 12px; }
+.dtop { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.dtop .btn { flex: none; white-space: nowrap; }
 .dhead h1 { margin: 0; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 10px; width: max-content; max-width: min(560px, 92vw); display: none; z-index: 50; }
 #toast.show { display: block; }
@@ -125,14 +129,13 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dlogo.none { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; color: var(--soft); line-height: 1.25; }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
 .swatch:hover, .swatch:focus-visible { border-color: var(--ink); }
-/* colours in a row, centred at the top of the panel (2026-12-02) */
-.dcolours { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.dcolours .swatch { width: 24px; height: 24px; border-width: 1.5px; }
-.dcolours input[type=color] { width: 24px; height: 24px; padding: 0; border: 1.5px solid var(--line); border-radius: 5px; cursor: pointer; }
+/* colours small and on one line between the buttons; they shrink rather than wrap */
+.dcolours { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: nowrap; justify-content: center; gap: 3px; }
+.dcolours .swatch, .dcolours input[type=color] { flex: 0 1 16px; min-width: 6px; height: 16px; border-width: 1px; }
+.dcolours input[type=color] { padding: 0; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
 /* the logo across the panel under the colours, Close / Next client on its right; the name goes under it (2026-12-02) */
-.dhero { position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
-.dhero.logo { min-height: 240px; background: var(--logo) center / contain no-repeat; }
-.dbtns { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-left: auto; }
+/* a real image sized to the logo, so its box ends where the logo does and the name sits right under it */
+.dhero { display: block; max-width: 100%; max-height: 240px; width: auto; height: auto; margin: 0 auto; }
 /* name, website, town and stage under the logo */
 .dtitle { flex: none; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; }
 .dtitle h1 { margin: 0; }
@@ -145,6 +148,6 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dtitle .tag { background: none; padding: 0; }
 /* phones: a shorter logo */
 @media (max-width: 640px) {
-  .dhero.logo { min-height: 200px; }
+  .dhero { max-height: 200px; }
   .dtitle h1 { font-size: 22px; overflow-wrap: anywhere; }
 }
