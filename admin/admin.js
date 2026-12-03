@@ -472,7 +472,7 @@ async function paintProspect(id) {
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
       <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
-      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
+      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv && rv.mode === 'names' ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">Flagged name${item.reason ? `: ${esc(item.reason)}` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
       <div class="say-wrap"><input id="say" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
@@ -498,11 +498,11 @@ async function paintProspect(id) {
       ${!busy && last && last.status === 'failed' && /manager stopped/i.test(last.error || '') ? '<label class="check"><input type="checkbox" id="skip-manager"> Make it anyway despite the manager</label>' : ''}
       ${!busy ? managerNotes(p.manager) : ''}
       ${rv ? `<div class="review-box" style="margin-top:12px">
-        <p class="small" style="margin:0 0 8px"><b>${rv.mode === 'names' ? 'Flagged name' : 'Logo problem'}:</b> ${esc(item.reason || 'rejected')}${rv.mode === 'names' ? '. Add a pronunciation note above if it needs one, then approve or reject.' : ''}</p>
+        ${rv.mode === 'names' ? '' : `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(item.reason || 'rejected')}</p>`}
         ${rv.mode === 'logo' || !p.canMake ? '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><button class="btn" data-paste>Paste logo</button><span class="small soft" id="paste-note">Copy the logo picture, then push Paste logo (or press Ctrl+V).</span></div>' : ''}
         <div class="row" style="flex-wrap:wrap;gap:8px">
-          <button class="btn red" data-rv-reject${busy ? ' disabled' : ''}>Reject</button>
-          <button class="btn green" data-rv-approve${busy ? ' disabled' : ''}>Approve and make it (2 cents)</button></div></div>`
+          <button class="btn red" data-rv-reject style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Reject</button>
+          <button class="btn green" data-rv-approve style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Approve (2 cents)</button></div></div>`
       : rejected ? '<p class="soft">Rejected. <button class="link" data-unreject>Put it back</button></p>' : `
         <div class="row" style="flex-wrap:wrap;margin-top:12px">
           <button class="btn red" data-reject${busy ? ' disabled' : ''}>Reject</button>
