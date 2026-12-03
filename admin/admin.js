@@ -317,8 +317,8 @@ async function paintProspect(id) {
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><button class="btn ghost" data-close>Close</button><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div></div>
 
     <div class="card">
-      <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px"><label for="say" style="white-space:nowrap;margin:0">Pronunciation note</label><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></div>
-      <input id="say" style="width:100%;margin-top:6px" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow">
+      <input id="say" style="width:100%" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note">
+      <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><label for="say" style="white-space:nowrap;margin:0">Pronunciation note</label><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></div>
       <div class="pitch" style="margin-top:12px"><b class="small">Pitch</b>
         ${(d.campaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px">
           <select id="pitch-campaign" aria-label="Ad campaign" style="flex:1;min-width:180px">${d.campaigns.map((c) => `<option value="${esc(c.id)}"${p.pitch && p.pitch.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
