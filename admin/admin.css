@@ -77,8 +77,8 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dhead { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
 /* client details header: Close | colours | Next client on one line, then the logo, then the name right under it (2026-12-02) */
 .dclient { display: flex; flex-direction: column; margin-bottom: 12px; }
-.dtop { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.dtop .btn { flex: none; white-space: nowrap; }
+.dtop { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.dtop .btn { flex: none; white-space: nowrap; font-size: 13px; padding: 7px 12px; }
 .dhead h1 { margin: 0; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 10px; width: max-content; max-width: min(560px, 92vw); display: none; z-index: 50; }
 #toast.show { display: block; }
@@ -131,11 +131,11 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .swatch:hover, .swatch:focus-visible { border-color: var(--ink); }
 /* colours small and on one line between the buttons; they shrink rather than wrap */
 .dcolours { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: nowrap; justify-content: center; gap: 3px; }
-.dcolours .swatch, .dcolours input[type=color] { flex: 0 1 16px; min-width: 6px; height: 16px; border-width: 1px; }
+.dcolours .swatch, .dcolours input[type=color] { flex: 0 1 14px; min-width: 6px; height: 14px; border-width: 1px; }
 .dcolours input[type=color] { padding: 0; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
 /* the logo across the panel under the colours, Close / Next client on its right; the name goes under it (2026-12-02) */
 /* a real image sized to the logo, so its box ends where the logo does and the name sits right under it */
-.dhero { display: block; max-width: 100%; max-height: 240px; width: auto; height: auto; margin: 0 auto; }
+.dhero { display: block; max-width: 100%; max-height: 170px; width: auto; height: auto; margin: 0 auto; }
 /* name, website, town and stage under the logo */
 .dtitle { flex: none; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; }
 .dtitle h1 { margin: 0; }
@@ -143,11 +143,11 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .btn.green:hover { background: #155c34; }
 /* website on its own line under the name; the stage shows as plain text, no pill over the tiled logo (2026-12-02) */
 /* name a little bigger with a white outline so it reads over the tiled logo; website smaller (2026-12-02) */
-.dtitle h1 { font-size: 25px; -webkit-text-stroke: 5px #fff; paint-order: stroke fill; }
+.dtitle h1 { font-size: 21px; -webkit-text-stroke: 5px #fff; paint-order: stroke fill; }
 .dtitle .dsite { font-size: 13px; flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dtitle .tag { background: none; padding: 0; }
 /* phones: a shorter logo */
 @media (max-width: 640px) {
-  .dhero { max-height: 200px; }
-  .dtitle h1 { font-size: 22px; overflow-wrap: anywhere; }
+  .dhero { max-height: 130px; }
+  .dtitle h1 { font-size: 18px; overflow-wrap: anywhere; }
 }
