@@ -140,13 +140,15 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 #drawer-body.has-logo::before { content: ""; position: fixed; top: 0; right: 0; width: min(660px, 100%); height: 100dvh; background: var(--logo) 0 0 / 120px auto space; opacity: .38; z-index: -1; pointer-events: none; }
 #drawer-body.has-logo .card { background: rgba(255,255,255,.78); }
 /* website on its own line under the name; the stage shows as plain text, no pill over the tiled logo (2026-12-02) */
-.dtitle .dsite { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* name a little bigger with a white outline so it reads over the tiled logo; website smaller (2026-12-02) */
+.dtitle h1 { font-size: 25px; -webkit-text-stroke: 5px #fff; paint-order: stroke fill; }
+.dtitle .dsite { font-size: 13px; flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dtitle .tag { background: none; padding: 0; }
 /* phones: one logo per row, as wide as the panel; name on top, colours in a row under it */
 @media (max-width: 640px) {
   #drawer-body.has-logo::before { background: var(--logo) center top / calc(100% - 24px) auto; background-repeat: no-repeat space; }
   .dtitle { order: 1; flex-basis: 100%; }
-  .dtitle h1 { font-size: 19px; overflow-wrap: anywhere; }
+  .dtitle h1 { font-size: 22px; overflow-wrap: anywhere; }
   .dbrand { order: 2; }
   .dcolours { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: none; display: flex; flex-wrap: wrap; gap: 6px; }
 }
