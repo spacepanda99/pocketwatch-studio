@@ -228,7 +228,10 @@ views.find = async (el) => {
 };
 
 // ---------------------------------------------------------------- pipeline
-let catFilter = ''; // the Factory floor filters by industry (the user's ask, 2026-12-02)
+let catFilter = '';
+// Process buttons follow a contact filter too (the user, 2026-12-02: rejected names and logos need a good email as well)
+let procContact = 'email';
+const PROC_CONTACT = { email: 'Has email', form: 'Form only', none: 'No email or form', '': 'Any contact' }; // the Factory floor filters by industry (the user's ask, 2026-12-02)
 let pipePage = 0;
 let filtersOpen = false; // industry filters start hidden behind a button beside the title
 const PIPE_PAGE = 100;
@@ -304,7 +307,7 @@ const readyList = (which) => async (el) => {
     el.innerHTML = `<div class="head-row"><h1>${notready ? 'Not ready' : 'Factory floor'}</h1>
         ${all.length ? `<button class="btn green" id="pipe-start">Start processing · ${shown().toLocaleString()}</button>` : ''}
         <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span> <select id="pipe-cat"><option value="">Every industry</option>${cats.filter((c) => n(c) || c === catFilter).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></label></div>
-      ${rej ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px"><button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter).length.toLocaleString()})</button></div>` : ''}
+      ${rej ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px"><label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Contact</span> <select id="proc-contact">${Object.entries(PROC_CONTACT).map(([k, v]) => `<option value="${k}"${k === procContact ? ' selected' : ''}>${v}</option>`).join('')}</select></label><button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</button></div>` : ''}
       <p class="soft">${notready
         ? `In the factory but missing something. Add an email on a business and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}).`
         : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are <a href="#notready">not ready</a>.`}</p>
@@ -313,7 +316,8 @@ const readyList = (which) => async (el) => {
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`;
     $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; res = await load(cats); all = res.prospects; paint(); };
-    on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter)));
+    on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
+    if ($('#proc-contact', el)) $('#proc-contact', el).onchange = (e) => { procContact = e.target.value; paint(); };
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = res.prospects; paint(); });
     wireRows(el);
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
@@ -383,7 +387,7 @@ async function buildRejected() {
   return { lists, skipped };
 }
 // what a Process button walks through, A to Z, in one industry (or all)
-const rejectToDo = (lists, kind, cat) => lists[kind].filter((x) => (!cat || (x.category || '') === cat) && x.status === 'pending' && x.domain).sort((a, c) => String(a.name).localeCompare(String(c.name)));
+const rejectToDo = (lists, kind, cat, contact = '') => lists[kind].filter((x) => (!cat || (x.category || '') === cat) && x.status === 'pending' && x.domain && (!contact || (contact === 'form' ? ['form', 'page'].includes(contactOf(x.src || {})) : contactOf(x.src || {}) === contact))).sort((a, c) => String(a.name).localeCompare(String(c.name)));
 function startReview(el, kind, list) {
   if (!list.length) { toast('Nothing to process in that list.', true); return; }
   wireRows(el);
