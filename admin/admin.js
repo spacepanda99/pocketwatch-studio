@@ -751,7 +751,7 @@ async function paintProspect(id) {
     item.status = 'approved'; rejectDone[id] = 'kept';
     await api('markRejectDone', { ids: [id], tab: 'kept' }).catch(() => {});
     return r;
-  }, 'Approved. The factory PC makes it now; follow it under Processed.').then((r) => r && (nextId ? goNext() : again())));
+  }, 'Approved. The factory PC makes it now; follow it under Processing.').then((r) => r && (nextId ? goNext() : again())));
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
   on(body, '[data-rv-reject]', (b) => act(b, async () => {
     const was = { stage: p.stage, status: item.status, flagged: rv.mode === 'names' && item.flagged };
@@ -946,7 +946,7 @@ views.costs = async (el) => {
     <div class="card"><h2>Last ${d.recent.length} calls</h2>${table(['When', 'Model', 'Tokens in', 'Tokens out', 'Cost'], d.recent.map((r) => [when(Date.parse(r.at)), esc(r.model), r.inTok, r.outTok + r.thoughtTok, usd(r.usd) + (r.estimated ? ' (estimated)' : '')]))}</div>
     ${timeCard(await runs)}`;
 };
-// Time (2026-12-02): average seconds per step over the latest runs on Processed (up to 60). A step counts only when it got its tick.
+// Time (2026-12-02): average seconds per step over the latest runs on Processing and Completed (up to 60). A step counts only when it got its tick.
 function timeCard(items) {
   const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
   const per = RUN_STEPS.map(() => []), whole = [];
@@ -960,7 +960,7 @@ function timeCard(items) {
   return `<div class="card"><h2>Time</h2>
     <p>${w === null ? 'No run has reached a live client page yet.' : `Average from Queued to Client page live: <b>${secs(w)}</b> (about ${(w / 60).toFixed(1)} minutes) over ${whole.length} run${whole.length === 1 ? '' : 's'}.`}</p>
     <div class="scroll"><table><thead><tr><th>Step</th><th>Runs</th><th>Average</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="small soft">Seconds from the step before it to its green tick, over the latest ${items.length} runs on Processed.</p></div>`;
+    <p class="small soft">Seconds from the step before it to its green tick, over the latest ${items.length} runs on Processing and Completed.</p></div>`;
 }
 
 views.factory = async (el) => {
@@ -1003,21 +1003,44 @@ function stepSecs(pr) {
   return RUN_STEPS.map(([k]) => { if (!pr[k]) return null; const s = prev === null ? 0 : Math.max(0, (pr[k] - prev) / 1000); prev = pr[k]; return s; });
 }
 const secs = (s) => (s === null || s === undefined ? '' : s < 10 ? s.toFixed(1) + 's' : Math.round(s).toLocaleString() + 's');
-function progressSteps(pr) {
+function progressSteps(pr, id) {
   const failAt = pr.failed ? RUN_STEPS.findIndex(([k]) => !pr[k]) : -1, took = stepSecs(pr);
   return `<ol class="steps list">${RUN_STEPS.map(([k, label], i) => {
     const cls = pr[k] ? 'done' : i === failAt ? 'fail' : 'todo';
     return `<li class="${cls}"><span class="dot" aria-hidden="true">${cls === 'done' ? '✓' : cls === 'fail' ? '✕' : ''}</span><span class="grow">${label}</span><span class="secs">${i ? secs(took[i]) : ''}</span></li>`;
-  }).join('')}</ol>${pr.failed ? `<p class="warn small" style="margin:4px 0 0">${esc(pr.failed)}</p>` : ''}`;
+  }).join('')}</ol>${pr.failed ? `<p class="warn small" style="margin:4px 0 0">${id && (pr.voiceUrl || pr.script) ? `<button class="link" data-fail="${esc(id)}">▶ ${esc(pr.failed)}</button>` : esc(pr.failed)}</p>` : ''}`;
 }
-views.pages = async (el) => {
-  const [{ pages }, { items }] = await Promise.all([api('listPages'), api('listProcessed')]);
-  el.innerHTML = `<h1>Processed</h1>
-    <div class="card">${items.length ? items.map((x) => `<div class="proc">
+// A failed run's error opens its script and the voice it made, to hear what went wrong (pw-worker saveFailedVoice).
+function openFailed(x) {
+  const pr = x.progress, body = $('#drawer-body');
+  body.innerHTML = `<h2>${esc(x.business)}</h2><p class="warn">${esc(pr.failed)}</p>
+    ${web(pr.voiceUrl) ? `<audio controls preload="metadata" src="${esc(pr.voiceUrl)}" style="width:100%"></audio><p class="small"><a href="${esc(pr.voiceUrl)}" target="_blank" rel="noopener">Open the audio file</a></p>` : '<p class="soft">No voice was made before it stopped.</p>'}
+    <h3>Script</h3>${pr.script && pr.script.length ? `<ol>${pr.script.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` : '<p class="soft">No script saved.</p>'}`;
+  if (!drawer.open) drawer.showModal();
+}
+// Processing / Completed (2026-12-02, split from Processed): Processing has every run that is going or failed; Completed has the ones whose
+// client page is live, plus every client page. A failed run's error plays the voice it made (pw-worker saveFailedVoice).
+const procCard = (list, empty) => `<div class="card">${list.length ? list.map((x) => `<div class="proc">
       <div class="row" style="flex-wrap:wrap;align-items:baseline;gap:4px 10px"><button class="link" data-open="${esc(x.id)}" style="font-weight:600">${esc(x.business)}</button>
         <span class="small soft">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.progress.queued ? ` · ${when(x.progress.queued)}` : ''}</span>
         ${x.progress.live && x.slug ? `<a class="small" href="${pageUrl(x.slug)}" target="_blank" rel="noopener" style="margin-left:auto">See the page</a>` : ''}</div>
-      ${progressSteps(x.progress)}</div>`).join('') : '<p class="empty">Nothing yet. Businesses show up here when you click Advance on them.</p>'}</div>
+      ${progressSteps(x.progress, x.id)}</div>`).join('') : `<p class="empty">${empty}</p>`}</div>`;
+views.pages = async (el) => {
+  const { items: all } = await api('listProcessed'), items = all.filter((x) => !x.progress.live);
+  el.innerHTML = `<h1>Processing</h1>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
+  order = items.map((x) => x.id);
+  on(el, '[data-open]', (b) => openProspect(b.dataset.open));
+  on(el, '[data-fail]', (b) => openFailed(items.find((x) => x.id === b.dataset.fail)));
+  // look again every 20 seconds while a run is still going, only while this page is open and in front
+  clearTimeout(timer);
+  if (items.some((x) => !x.progress.failed)) {
+    const tick = () => { timer = setTimeout(() => { if (view !== 'pages') return; if (document.hidden || drawer.open) tick(); else draw(false); }, 20000); };
+    tick();
+  }
+};
+views.completed = async (el) => {
+  const [{ pages }, { items: all }] = await Promise.all([api('listPages'), api('listProcessed')]), items = all.filter((x) => x.progress.live);
+  el.innerHTML = `<h1>Completed</h1>${procCard(items, 'No run has reached a live client page yet.')}
     <h2 style="margin-top:20px">All client pages</h2><div class="card">${pages.length ? `<div class="scroll"><table><thead><tr><th>Page</th><th>Videos</th><th>Sold</th><th>Visits</th><th>Offer began</th><th></th></tr></thead><tbody>
     ${pages.map((p) => `<tr><td><b>${esc(p.business)}</b><br><a class="small soft" href="${pageUrl(p.slug)}" target="_blank" rel="noopener">/${esc(p.slug)}</a> ${p.off ? tag('off') : ''}</td>
       <td>${p.videos}</td><td>${p.sold || ''}</td><td>${p.views || ''}${p.lastViewedAt ? `<br><span class="small soft">${when(p.lastViewedAt)}</span>` : ''}</td><td>${esc(p.offerStart || 'not yet')}</td>
@@ -1025,12 +1048,6 @@ views.pages = async (el) => {
   on(el, '[data-page]', (b) => openPage(b.dataset.page));
   order = items.map((x) => x.id);
   on(el, '[data-open]', (b) => openProspect(b.dataset.open));
-  // look again every 20 seconds while a run is still going, only while this page is open and in front
-  clearTimeout(timer);
-  if (items.some((x) => !x.progress.live && !x.progress.failed)) {
-    const tick = () => { timer = setTimeout(() => { if (view !== 'pages') return; if (document.hidden || drawer.open) tick(); else draw(false); }, 20000); };
-    tick();
-  }
 };
 async function openPage(slug) {
   const body = $('#drawer-body');
