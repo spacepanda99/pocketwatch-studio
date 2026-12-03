@@ -152,6 +152,9 @@ figcaption { margin-top: 10px; font-weight: 600; }
 .pkg-buy { text-align: center; }
 .pkg .btn { background: var(--white); color: var(--ink); }
 .pkg .btn:hover { background: #e4e4e7; }
+/* the set buttons are green, like the payment button (the user, 2026-12-03) */
+#pkg-btn, .w-bar #bar-set { background: #1e7e34; color: #fff; }
+#pkg-btn:hover, .w-bar #bar-set:hover { background: #17692b; }
 .price { margin: 0; font-size: 18px; }
 .price s { color: #9d9da5; margin-right: 4px; }
 /* old prices are crossed out corner to corner, so the number stays readable */
