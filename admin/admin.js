@@ -322,14 +322,21 @@ views.rejected = async (el) => {
     const i = byDomain.get(n.domain || n.id) || {};
     named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status || 'pending', say: n.say || '', updatedAt: n.updatedAt, flagged: true, src: i });
   }
-  for (const i of items) if (i.hardName && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, i.note || 'The voice got it wrong'), status: 'rejected' });
-  for (const i of stopped) if (i.why === 'name' && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, i.note || 'Failed the name check'), status: 'rejected' });
-  const noMake = items.filter((i) => !i.canMake);
+  // a decision made on this page (pwConfig/rejectDone): "kept" = approved, any other value = rejected
+  const decided = (d, fallback) => rejectDone[d] === 'kept' ? 'approved' : rejectDone[d] ? 'rejected' : fallback;
+  // a name that failed the check (hardName 1) is still to decide; only hardName 2 (excluded-names.json) is rejected for good.
+  // Pools built before 2026-12-02 evening used 1 for both: there, a failed check carries the words it worried about (note).
+  for (const i of items) if (i.hardName && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, i.note || 'The voice got it wrong'), status: decided(i.domain, i.hardName === 2 || !i.note ? 'rejected' : 'pending') });
+  for (const i of stopped) if (i.why === 'name' && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, i.note || 'Failed the name check'), status: decided(i.domain, 'pending') });
+  // a name still in question is the real reason: its logo was never screened because the name stopped it first, so it
+  // belongs under Names, not Logo (2026-12-02: Process rejected logos was showing name rejects as "Logo not checked yet")
+  const nameHeld = (d) => named.has(d) && named.get(d).status !== 'approved';
+  const noMake = items.filter((i) => !i.canMake && !nameHeld(i.domain));
   const LOGO = ['no logo', 'logo background', 'logo source', 'logo not screened', 'logo format'];
-  const markDone = (list) => list.map((x) => ({ ...x, status: rejectDone[x.domain] ? 'rejected' : 'pending' }));
+  const markDone = (list) => list.map((x) => ({ ...x, status: decided(x.domain, 'pending') }));
   const lists = {
     names: [...named.values()],
-    logo: markDone([...noMake.filter((i) => i.why !== 'specialist'), ...stopped.filter((i) => LOGO.includes(i.why))].map((i) => fromPool(i, WHY[i.why] || 'No usable logo'))),
+    logo: markDone([...noMake.filter((i) => i.why !== 'specialist'), ...stopped.filter((i) => LOGO.includes(i.why) && !nameHeld(i.domain))].map((i) => fromPool(i, WHY[i.why] || 'No usable logo'))),
     several: markDone(stopped.filter((i) => i.why === 'several locations').map((i) => fromPool(i, WHY['several locations']))),
     specialist: [...noMake, ...stopped].filter((i) => i.why === 'specialist').map((i) => fromPool(i, WHY.specialist)),
     website: stopped.filter((i) => i.why === 'website').map((i) => fromPool(i, WHY.website)),
@@ -362,7 +369,7 @@ views.rejected = async (el) => {
   const hasDone = () => R.tab === 'logo' || R.tab === 'several';
   const paint = () => {
     const all = inCat(lists[R.tab]);
-    const base = R.tab === 'names' ? all.filter((n) => n.status === flaggedTab) : hasDone() ? all.filter((x) => (x.status === 'rejected') === (R.done === 'done')) : all;
+    const base = R.tab === 'names' ? all.filter((n) => n.status === flaggedTab) : hasDone() ? all.filter((x) => x.status === (R.done === 'done' ? 'rejected' : 'pending')) : all;
     const whyCount = {};
     for (const x of base) whyCount[x.reason] = (whyCount[x.reason] || 0) + 1;
     const whys = Object.keys(whyCount).sort();
@@ -374,7 +381,7 @@ views.rejected = async (el) => {
             <td>${x.open ? `<button class="link"><b>${esc(x.name)}</b></button>` : `<b>${esc(x.name)}</b>`}<br><a class="small soft" href="https://${esc(x.domain)}" target="_blank" rel="noopener noreferrer">${esc(x.domain)}</a></td>
             <td>${x.category ? esc(tradeName(x.category)) : ''}</td>
             <td>${esc([x.city, x.state].filter(Boolean).join(', '))}</td>
-            <td class="small">${esc(x.reason)}</td>${R.tab === 'several' && x.status !== 'rejected' ? `<td><button class="btn red" data-reject-name="${esc(x.domain)}" style="white-space:nowrap">Reject all named this</button></td>` : ''}</tr>`;
+            <td class="small">${esc(x.reason)}</td>${R.tab === 'several' && x.status === 'pending' ? `<td><button class="btn red" data-reject-name="${esc(x.domain)}" style="white-space:nowrap">Reject all named this</button></td>` : ''}</tr>`;
     el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><h1 style="margin:0">Rejected</h1><label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span> <select id="r-cat"><option value="">Every industry (${total.toLocaleString()})</option>${cats.map((c) => `<option value="${esc(c)}"${R.cat === c ? ' selected' : ''}>${esc(tradeName(c))} (${allCats.get(c).toLocaleString()})</option>`).join('')}</select></label>${R.tab === 'names' ? '<button class="chip" id="r-q-help" title="How flagged names work" aria-expanded="' + R.help + '">?</button>' : ''}
         <span class="grow"></span><button class="btn blue" data-process="names">Process rejected names (${toDo("names").length.toLocaleString()})</button><button class="btn green" data-process="logo">Process rejected logos (${toDo("logo").length.toLocaleString()})</button></div>
       ${R.tab === 'names' ? `<p class="soft card" id="r-help"${R.help ? '' : ' hidden'}>The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas. A note without an equals sign changes nothing. Numbers like 1st, 24/7 and AAA are already handled. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>` : ''}
@@ -382,7 +389,7 @@ views.rejected = async (el) => {
       ${R.tab === 'names' ? `
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(FL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-fl="${k}">${FL[k]} (${all.filter((n) => n.status === k).length.toLocaleString()})</button>`).join('')}</div>` : ''}
       ${hasDone() ? `
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(DONE).map((k) => `<button class="btn ${k === R.done ? '' : 'ghost'}" data-done="${k}">${DONE[k]} (${all.filter((x) => (x.status === 'rejected') === (k === 'done')).length.toLocaleString()})</button>`).join('')}</div>` : ''}
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(DONE).map((k) => `<button class="btn ${k === R.done ? '' : 'ghost'}" data-done="${k}">${DONE[k]} (${all.filter((x) => x.status === (k === 'done' ? 'rejected' : 'pending')).length.toLocaleString()})</button>`).join('')}</div>` : ''}
       ${!pool && R.tab !== 'hand' ? '<p class="warn">The pool hasn\'t been built yet, so only names rejected by hand show here.</p>' : ''}
       ${pool && !pool.rejected ? '<p class="small soft">This pool is older than the full rejected list. It refreshes by itself within six hours.</p>' : ''}
       <div class="card">
@@ -413,7 +420,7 @@ views.rejected = async (el) => {
     // Several locations: rejecting one rejects every business with the same name (the user, 2026-12-02)
     on(el, '[data-reject-name]', (b) => {
       const one = lists.several.find((x) => x.domain === b.dataset.rejectName); if (!one) return;
-      const key = sameName(one.name), same = lists.several.filter((x) => x.status !== 'rejected' && sameName(x.name) === key);
+      const key = sameName(one.name), same = lists.several.filter((x) => x.status === 'pending' && sameName(x.name) === key);
       act(b, async () => { for (let i = 0; i < same.length; i += 500) await api('markRejectDone', { ids: same.slice(i, i + 500).map((x) => x.domain), tab: 'several' }); return true; },
         `Rejected ${same.length.toLocaleString()} named ${one.name}.`).then((r) => { if (!r) return; for (const x of same) { x.status = 'rejected'; rejectDone[x.domain] = 'several'; } paint(); });
     });
@@ -545,7 +552,7 @@ async function paintProspect(id) {
       ${!busy && last && last.status === 'failed' && /manager stopped/i.test(last.error || '') ? '<label class="check"><input type="checkbox" id="skip-manager"> Make it anyway despite the manager</label>' : ''}
       ${!busy ? managerNotes(p.manager) : ''}
       ${rv ? `<div class="review-box" style="margin-top:12px">
-        ${rv.mode === 'names' ? '' : `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(item.reason || 'rejected')}</p>`}
+        ${rv.mode !== 'names' ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(item.reason || 'rejected')}</p>` : !p.canMake ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(WHY[(item.src || {}).why] || 'Logo not checked yet (the name stopped it first)')}</p>` : ''}
         ${rv.mode === 'logo' || !p.canMake ? '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><button class="btn" data-paste>Paste logo</button></div>' : ''}
         <div class="row" style="flex-wrap:wrap;gap:8px">
           <button class="btn red" data-rv-reject style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Reject</button>
@@ -684,18 +691,23 @@ async function paintProspect(id) {
     const say = await saveSay();
     const pasted = !!pastedPng;
     if (pasted) { await api('pasteLogo', { id, png: pastedPng }); pastedPng = null; }
-    return api('queueJob', {
+    const r = await api('queueJob', {
       type: 'produce', id, paid: true, confirmPaid: true,
       redo: p.composite ? ['voice', 'music', ...(pasted ? ['video'] : [])] : say ? ['voice', 'music'] : [],
       forceName: rv.mode === 'names' || !!$('#force', body)?.checked,
       skipManager: !!$('#skip-manager', body)?.checked
     });
+    // off the to-decide list, now and after a reload (the pool keeps listing it until it next rebuilds)
+    item.status = 'approved'; rejectDone[id] = 'kept';
+    await api('markRejectDone', { ids: [id], tab: 'kept' }).catch(() => {});
+    return r;
   }, 'Approved. The factory PC makes it now; follow it under Processed.').then((r) => r && (nextId ? goNext() : again())));
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
   on(body, '[data-rv-reject]', (b) => act(b, async () => {
     const was = { stage: p.stage, status: item.status, flagged: rv.mode === 'names' && item.flagged };
     if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'rejected', say: $('#say', body).value.trim() });
-    if (rv.mode !== 'names') { await api('markRejectDone', { ids: [id], tab: rv.mode }); rejectDone[id] = rv.mode; }
+    // names from the pool that aren't on the Flagged list (other trades) are remembered here like logos
+    if (!was.flagged) { await api('markRejectDone', { ids: [id], tab: rv.mode }); rejectDone[id] = rv.mode; }
     item.status = 'rejected';
     if (p.stage !== 'gone') await api('saveProspect', { id, patch: { stage: 'gone' } });
     return was;
@@ -703,7 +715,7 @@ async function paintProspect(id) {
     if (!was) return;
     toast(`Rejected ${p.business}.`, false, () => act(null, async () => {
       if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'pending', say: item.say || '' });
-      if (rv.mode !== 'names') { await api('unmarkRejectDone', { id }); delete rejectDone[id]; }
+      if (!was.flagged) { await api('unmarkRejectDone', { id }); delete rejectDone[id]; }
       await api('saveProspect', { id, patch: { stage: was.stage || 'review' } });
       item.status = was.status;
       if (drawer.open) paintProspect(id);
