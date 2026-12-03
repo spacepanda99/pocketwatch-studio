@@ -930,8 +930,9 @@ function openCampaign(c) {
 // Written by the factory PC (video-editor/ad-factory/gemini-cost.cjs): one line per paid call.
 views.costs = async (el) => {
   let d;
+  const runs = api('listProcessed').then((r) => r.items).catch(() => []);
   try { d = JSON.parse(new TextDecoder().decode(await getBytes(ref(getStorage(app), 'exports/factory/costs.json')))); }
-  catch { el.innerHTML = '<h1>Costs</h1><p class="empty">No paid calls logged yet.</p>'; return; }
+  catch { el.innerHTML = '<h1>Costs</h1><p class="empty">No paid calls logged yet.</p>' + timeCard(await runs); return; }
   const usd = (n) => (n === null || n === undefined ? 'unknown' : '$' + n.toFixed(6));
   const table = (head, rows) => `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const done = d.ads.filter((a) => a.voice > 0 && a.script > 0), avg = done.length ? done.reduce((s, a) => s + a.total, 0) / done.length : null;
@@ -942,8 +943,25 @@ views.costs = async (el) => {
       ${table(['Step', 'Calls', 'Cost'], Object.entries(d.steps).map(([k, s]) => [esc(k), s.calls, usd(s.usd)]))}</div>
     <div class="card"><h2>Per ad</h2>${table(['Ad', 'Script', 'Voice', 'Music', 'Total'], d.ads.map((a) => [esc(a.id.replace(/^lead-/, '')), usd(a.script), usd(a.voice), usd(a.music), `<b>${usd(a.total)}</b>`]))}</div>
     <div class="card"><h2>Per day</h2>${table(['Day', 'Cost'], d.days.map(([k, v]) => [esc(k), usd(v)]))}</div>
-    <div class="card"><h2>Last ${d.recent.length} calls</h2>${table(['When', 'Model', 'Tokens in', 'Tokens out', 'Cost'], d.recent.map((r) => [when(Date.parse(r.at)), esc(r.model), r.inTok, r.outTok + r.thoughtTok, usd(r.usd) + (r.estimated ? ' (estimated)' : '')]))}</div>`;
+    <div class="card"><h2>Last ${d.recent.length} calls</h2>${table(['When', 'Model', 'Tokens in', 'Tokens out', 'Cost'], d.recent.map((r) => [when(Date.parse(r.at)), esc(r.model), r.inTok, r.outTok + r.thoughtTok, usd(r.usd) + (r.estimated ? ' (estimated)' : '')]))}</div>
+    ${timeCard(await runs)}`;
 };
+// Time (2026-12-02): average seconds per step over the latest runs on Processed (up to 60). A step counts only when it got its tick.
+function timeCard(items) {
+  const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
+  const per = RUN_STEPS.map(() => []), whole = [];
+  for (const x of items) {
+    const t = stepSecs(x.progress || {});
+    t.forEach((s, i) => { if (i && s !== null) per[i].push(s); });
+    if (x.progress && x.progress.live && x.progress.queued) whole.push((x.progress.live - x.progress.queued) / 1000);
+  }
+  const rows = RUN_STEPS.slice(1).map(([, label], j) => `<tr><td>${label}</td><td>${per[j + 1].length}</td><td>${secs(avg(per[j + 1])) || '–'}</td></tr>`).join('');
+  const w = avg(whole);
+  return `<div class="card"><h2>Time</h2>
+    <p>${w === null ? 'No run has reached a live client page yet.' : `Average from Queued to Client page live: <b>${secs(w)}</b> (about ${(w / 60).toFixed(1)} minutes) over ${whole.length} run${whole.length === 1 ? '' : 's'}.`}</p>
+    <div class="scroll"><table><thead><tr><th>Step</th><th>Runs</th><th>Average</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small soft">Seconds from the step before it to its green tick, over the latest ${items.length} runs on Processed.</p></div>`;
+}
 
 views.factory = async (el) => {
   const [d, s] = await Promise.all([api('listJobs'), api('getSettings')]);
@@ -979,11 +997,17 @@ views.factory = async (el) => {
 // Processed (2026-12-02): every business sent through Advance, with a green tick for each step the factory PC has done,
 // ending on "Client page live". The worker writes the ticks on the business (pw-worker.mjs runAd, progress).
 const RUN_STEPS = [['queued', 'Queued'], ['started', 'Started'], ['script', 'Script written'], ['checked', 'Script checked'], ['made', 'Voice and video made'], ['live', 'Client page live']];
+// Seconds each step took: from the previous ticked step's time to this one's (2026-12-02).
+function stepSecs(pr) {
+  let prev = null;
+  return RUN_STEPS.map(([k]) => { if (!pr[k]) return null; const s = prev === null ? 0 : Math.max(0, (pr[k] - prev) / 1000); prev = pr[k]; return s; });
+}
+const secs = (s) => (s === null || s === undefined ? '' : s < 10 ? s.toFixed(1) + 's' : Math.round(s).toLocaleString() + 's');
 function progressSteps(pr) {
-  const failAt = pr.failed ? RUN_STEPS.findIndex(([k]) => !pr[k]) : -1;
-  return `<ol class="steps">${RUN_STEPS.map(([k, label], i) => {
+  const failAt = pr.failed ? RUN_STEPS.findIndex(([k]) => !pr[k]) : -1, took = stepSecs(pr);
+  return `<ol class="steps list">${RUN_STEPS.map(([k, label], i) => {
     const cls = pr[k] ? 'done' : i === failAt ? 'fail' : 'todo';
-    return `<li class="${cls}"><span class="dot" aria-hidden="true">${cls === 'done' ? '✓' : cls === 'fail' ? '✕' : ''}</span>${label}</li>`;
+    return `<li class="${cls}"><span class="dot" aria-hidden="true">${cls === 'done' ? '✓' : cls === 'fail' ? '✕' : ''}</span><span class="grow">${label}</span><span class="secs">${i ? secs(took[i]) : ''}</span></li>`;
   }).join('')}</ol>${pr.failed ? `<p class="warn small" style="margin:4px 0 0">${esc(pr.failed)}</p>` : ''}`;
 }
 views.pages = async (el) => {
