@@ -135,7 +135,14 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dtitle h1 { margin: 0; }
 .btn.green { background: var(--ok); color: #fff; }
 .btn.green:hover { background: #155c34; }
-/* the business's logo as the details panel's faded background (2026-12-02); cards let it show through a little */
+/* the business's logo tiled across the details panel so it can be looked at (2026-12-02: was one copy at .16, too faint); cards let it show through */
 #drawer-body.has-logo { position: relative; isolation: isolate; }
-#drawer-body.has-logo::before { content: ""; position: fixed; top: 0; right: 0; width: min(660px, 100%); height: 100dvh; background: var(--logo) center / 72% auto no-repeat; opacity: .16; z-index: -1; pointer-events: none; }
-#drawer-body.has-logo .card { background: rgba(255,255,255,.82); }
+#drawer-body.has-logo::before { content: ""; position: fixed; top: 0; right: 0; width: min(660px, 100%); height: 100dvh; background: var(--logo) 0 0 / 120px auto space; opacity: .38; z-index: -1; pointer-events: none; }
+#drawer-body.has-logo .card { background: rgba(255,255,255,.78); }
+/* phones: name, reviews and website share one row; the name wraps inside its own column */
+@media (max-width: 640px) {
+  .dtitle { flex-basis: 100%; column-gap: 8px; }
+  .dtitle h1 { flex: 1 1 0; min-width: 0; font-size: 18px; overflow-wrap: anywhere; }
+  .dtitle > span.soft:not(.small), .dtitle > a { flex: none; font-size: 13px; }
+  .dtitle > a { max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
