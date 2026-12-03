@@ -1,6 +1,7 @@
 // A prospect's page: <site>/<slug> (readable, e.g. /bison-plumbing; 404.html loads this page there and sets
 // window.PW_ID) or the older /watch/?id=<token>. Their commercials in two groups (4 widescreen, 4 vertical), each
-// previewed in the composite player (player.js: layers, nothing rendered yet), single and package prices, and the
+// previewed in the composite player (player.js: layers, nothing rendered yet), sold only as the full set (no per-video
+// prices since 2026-12-03, the user's choice), and the
 // introductory offer (20% off for the 14 days of the email campaign: first email on day 0, follow-ups on days 3, 7
 // and 13; the day-13 email is the "last chance" one).
 //
@@ -9,7 +10,7 @@
 // Stripe Checkout session). Payment is Stripe's embedded form in the #checkout section at the bottom of this page.
 // After paying, pwGetOffer is called with the session id, the order is recorded (the Stripe webhook records it too),
 // and we render the videos and email the download link (they are not ready the moment the payment goes through).
-// The form is simply there (no button to open it): it holds the picked videos, or the full set when nothing is picked.
+// The form is simply there (no button to open it): it is for the full set.
 // It is made when the buyer scrolls near it, so a page that is only glanced at (or fetched by an email scanner) doesn't
 // create a Stripe session. A session's contents are fixed, so a change of order replaces the form.
 // If Stripe.js can't load, there is a button to Stripe's own checkout page instead.
@@ -37,9 +38,7 @@ const params = new URLSearchParams(location.search);
 const token = (window.PW_ID || params.get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
 const sessionId = (params.get('session_id') || '').replace(/[^A-Za-z0-9_]/g, '');
 const preview = params.get('preview') === '1';   // the admin looking: not counted as a visit
-const picked = new Set();   // videos ticked to buy together
 let data = null, pkgOn = false, pkgOffScreen = false, scrolled = false, coOnScreen = false;
-let wantSet = false;          // "get the set" was pressed
 let form = null;              // the mounted Stripe form
 let run = 0;                  // goes up whenever the form is closed, so a slow answer for an old order is dropped
 let formKey = '';             // the order the form (shown or loading) is for
@@ -57,9 +56,9 @@ async function call(name, data) {
 function missing() { $('loading').hidden = true; $('app').hidden = true; $('missing').hidden = false; }
 
 // the discount as shown, worked out from the prices the server sent (they're set in the admin panel)
-const off = (P) => Math.round((1 - P.now.single / P.regular.single) * 100);
+const off = (P) => Math.round((1 - P.now.pkg / P.regular.pkg) * 100);
 
-function card(v, live, P) {
+function card(v) {
   const el = document.createElement('article');
   el.className = 'vid ' + v.shape + (v.paid ? ' is-paid' : '');
   el.dataset.id = v.id;
@@ -71,21 +70,15 @@ function card(v, live, P) {
     <div class="vid-info">
       <h3>${esc(v.title || 'Commercial')}${v.lang ? ` <span>· ${esc(v.lang)}</span>` : ''}</h3>
       <p class="vid-use">${v.shape === 'tall' ? 'Vertical 9:16' : 'Widescreen 16:9'}</p>
-      <div class="vid-buy">
-        ${v.paid
-          ? `<span class="vid-paid">✓ Bought. We'll email your file.</span>`
-          : `<p class="price small">${live ? `<s>${money(P.regular.single)}</s> ` : ''}<strong>${money(P.now.single)}</strong></p>
-             <button type="button" class="btn btn-ghost btn-small pick" data-pick="${esc(v.id)}" aria-pressed="false" aria-label="Select ${esc(v.title || 'this commercial')} (${v.shape === 'tall' ? 'vertical' : 'widescreen'}), ${money(P.now.single)}">Select</button>`}
-      </div>
-      ${live && !v.paid ? `<p class="vid-left">${off(P)}% off ends in <span class="clock"></span></p>` : ''}
+      ${v.paid ? `<div class="vid-buy"><span class="vid-paid">✓ Bought. We'll email your file.</span></div>` : ''}
     </div>`;
   if (v.composite && !v.timeline) PWPlayer.mount(el.querySelector('.vid-frame'), v.composite);
   return el;
 }
 
 // Every page shows 4 widescreen and 4 vertical commercials (the user, 2026-12-02): slots the prospect doesn't have yet are
-// filled with placeholders that look and price like the rest ("Preview coming soon"). They aren't on the server, so a
-// checkout never sends their ids (see openForm); the full set is charged by the server as usual.
+// filled with placeholders that look like the rest ("Preview coming soon"). They aren't on the server; the full set is
+// charged by the server as usual.
 const SLOTS = {
   wide: ['Fast, friendly service', 'Local and trusted', 'Seasonal special'],
   tall: ['Quick call-out', 'Meet the team', 'Before and after', 'Special offer'],
@@ -128,7 +121,7 @@ function render(d) {
     countdown = () => { tick(); setInterval(tick, 1000); };
   }
 
-  // the package: everything on the page, only while nothing has been bought one by one
+  // the package: everything on the page (only while nothing on it was bought one by one, from before 2026-12-03)
   data = d; pkgOn = vids.length >= 2 && !anyPaid;
   checks();
   $('pkg-wrap').hidden = !pkgOn;
@@ -137,53 +130,35 @@ function render(d) {
     $('pkg-desc').textContent = wide.length && tall.length ? `Every commercial on this page: ${wide.length} widescreen and ${tall.length} vertical, in one checkout.` : 'Every commercial on this page, in one checkout.';
     $('pkg-list').innerHTML = [wide.length && `${wide.length} × widescreen`, tall.length && `${tall.length} × vertical`, 'Full-quality files', 'Yours to keep', 'Exclusive local rights to the characters'].filter(Boolean).map((x) => `<li>${x}</li>`).join('');
     $('pkg-now').textContent = money(P.now.pkg);
-    const oneByOne = P.now.single * vids.length, saved = oneByOne - P.now.pkg;
     // during the offer the crossed-out price is the set's own regular price, so it reads $349 to $279.20
-    $('pkg-was').textContent = live ? money(P.regular.pkg) : saved > 0 ? money(oneByOne) : '';
-    $('pkg-each').textContent = `About ${money(Math.round(P.now.pkg / vids.length))} a video instead of ${money(P.now.single)}`;
-    $('pkg-save').textContent = live ? `You save ${money(P.regular.pkg - P.now.pkg)} on the full set.` : saved > 0 ? `You save ${money(saved)} over buying them one at a time.` : '';
-  }
-  // under each group: what the same video costs inside the set
-  for (const tip of ['wide-tip', 'tall-tip']) {
-    $(tip).hidden = !pkgOn;
-    if (pkgOn) $(tip).innerHTML = `Select the ones you want, or <button type="button" class="linkbtn" data-buy="package">get all ${vids.length} for ${money(P.now.pkg)}</button> (about ${money(Math.round(P.now.pkg / vids.length))} each).`;
+    $('pkg-was').textContent = live ? money(P.regular.pkg) : '';
+    $('pkg-each').textContent = `About ${money(Math.round(P.now.pkg / vids.length))} a video`;
+    $('pkg-save').textContent = live ? `You save ${money(P.regular.pkg - P.now.pkg)} on the full set.` : '';
   }
 
   for (const [list, box, group] of [[wide, 'vids-wide', 'g-wide'], [tall, 'vids-tall', 'g-tall']]) {
     $(group).hidden = !list.length; $(box).innerHTML = '';
-    for (const v of list) $(box).appendChild(card(v, live, P));
+    for (const v of list) $(box).appendChild(card(v));
   }
   if (countdown) countdown();
-  for (const b of document.querySelectorAll('[data-buy]')) b.addEventListener('click', () => { wantSet = true; goPay(); });
-  for (const b of document.querySelectorAll('[data-pick]')) b.addEventListener('click', () => toggle(b));
-  $('bar-picks').addEventListener('click', () => { wantSet = false; goPay(); });
+  for (const b of document.querySelectorAll('[data-buy]')) b.addEventListener('click', goPay);
   // clicking into Stripe's frame is the only sign the page gets that someone started filling it in
   addEventListener('blur', () => { if ($('co-form').contains(document.activeElement)) typed = true; });
 
   // nothing left to buy: no checkout section
-  $('checkout').hidden = !unpaid.length;
-  document.querySelector('.w-secure').hidden = !unpaid.length;
+  $('checkout').hidden = !pkgOn;
+  document.querySelector('.w-secure').hidden = !pkgOn;
   new IntersectionObserver(([en]) => { coOnScreen = en.isIntersecting; bar(); }).observe($('checkout'));
 
-  // the sticky bar: the picks and what the set would cost; with nothing picked, the set once they scroll, while its
-  // card is off screen (never on first load, so nothing covers the videos)
+  // the sticky bar: the set once they scroll, while its card is off screen (never on first load, so nothing covers the videos)
   document.body.classList.add('has-bar');
   if (pkgOn) new IntersectionObserver(([en]) => { pkgOffScreen = !en.isIntersecting; bar(); }).observe($('pkg'));
   if (pkgOn) addEventListener('scroll', () => { const s = scrollY > 200; if (s !== scrolled) { scrolled = s; bar(); } }, { passive: true });
   $('loading').hidden = true; $('app').hidden = false;
 
   // the full set is selected and its checkout is open as soon as the page loads (the user, 2026-12-02)
-  near = !!unpaid.length;
+  near = pkgOn;
   refresh();
-}
-
-function toggle(b) {
-  const id = b.dataset.pick, on = !picked.has(id);
-  if (on) picked.add(id); else picked.delete(id);
-  b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '✓ Selected' : 'Select';
-  b.closest('.vid').classList.toggle('is-picked', on);
-  wantSet = false;
-  changed();
 }
 
 function changed() { refresh(); bar(); }
@@ -224,20 +199,14 @@ function checks() {
   $('co-check').hidden = !any;
 }
 
-// What the form is for: the picks, or the full set when it was asked for or nothing is picked. When the picks cost as
-// much as the set or more, it is the set (the server charges the set price then too, so nobody pays more for fewer videos).
+// What the form is for: always the full set (videos aren't sold one by one since 2026-12-03).
 function order() {
-  const P = data.offer.now, vids = data.videos, picks = vids.filter((v) => picked.has(v.id) && !v.paid);
-  const asSet = pkgOn && (wantSet || !picks.length || picks.length * P.single >= P.pkg);
-  const count = asSet ? vids.length : picks.length;
-  const total = asSet ? P.pkg : Math.round(P.single * 100) * picks.length / 100;
-  const title = asSet ? `All ${count} commercials` : count === 1 ? picks[0].title || 'Commercial' : `${count} commercials`;
-  return { asSet, picks, count, total, title, key: asSet ? 'set' : picks.map((v) => v.id).join() };
+  const count = pkgOn ? data.videos.length : 0;
+  return { asSet: true, count, total: data.offer.now.pkg, title: `All ${count} commercials`, key: count ? 'set' : '' };
 }
 
-// the line above the form: what it is for, and the other choice
+// the line above the form: what it is for
 function heading(o) {
-  const P = data.offer.now, n = o.picks.length, mine = Math.round(P.single * 100) * n / 100;
   // the set's card shows it is the one selected
   const setOn = pkgOn && o.asSet;
   $('pkg').classList.toggle('is-picked', setOn);
@@ -248,17 +217,6 @@ function heading(o) {
   if (!o.count) return;
   $('co-head-title').textContent = o.title;
   $('co-head-sum').textContent = money(o.total);
-  const nudge = $('co-nudge'), link = (text, set) => {
-    nudge.innerHTML = '<button type="button" class="linkbtn"></button>';
-    nudge.firstChild.textContent = text;
-    nudge.firstChild.addEventListener('click', () => { wantSet = set; changed(); });
-  };
-  nudge.textContent = '';
-  if (!pkgOn) return;
-  if (!o.asSet) { link(`Get all ${data.videos.length} for ${money(P.pkg)}`, true); nudge.append(` (${money(P.pkg - o.total)} more)`); }
-  else if (!n) nudge.textContent = 'Or select videos above to buy only those.';
-  else if (mine < P.pkg) link(`Buy only my ${n === 1 ? 'pick' : n + ' picks'} (${money(mine)})`, false);
-  else nudge.textContent = `Less than your ${n} picks cost one by one.`;
 }
 
 function closeForm() {
@@ -305,8 +263,7 @@ function stripe() {
 
 async function openForm(o, mine) {
   if (mine !== run) return;
-  const real = o.picks.filter((v) => !v.slot).map((v) => v.id);   // placeholder slots aren't on the server
-  const what = { ...(o.asSet || !real.length ? { item: 'package' } : { items: real }), ...o.fix };
+  const what = { item: 'package', ...o.fix };
   const failed = (message, label, again) => {
     if (mine !== run) return;
     closeForm();
@@ -336,7 +293,7 @@ async function openForm(o, mine) {
 
 const toCheckout = () => $('checkout').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 
-// the "get the set" and "buy these" buttons: set the order and take them to the form
+// the "get the set" buttons: take them to the form
 function goPay() {
   if (!paidNow) { near = true; changed(); }
   toCheckout();
@@ -345,7 +302,7 @@ function goPay() {
 // Paid, without leaving the page: thank them here, mark what they bought, and record the order.
 async function done(id, o) {
   paidNow = true;
-  const bought = new Set(o.asSet ? data.videos.map((v) => v.id) : o.picks.map((v) => v.id));
+  const bought = new Set(data.videos.map((v) => v.id));
   closeForm();
   $('co-head').hidden = $('co-empty').hidden = $('co-note').hidden = $('co-title').hidden = $('co-send').hidden = true;
   $('co-done').hidden = false;
@@ -355,39 +312,24 @@ async function done(id, o) {
     if (!bought.has(v.id)) continue;
     v.paid = true;
     const el = document.querySelector(`.vid[data-id="${v.id}"]`);
-    el.classList.remove('is-picked'); el.classList.add('is-paid');
-    el.querySelector('.vid-buy').innerHTML = '<span class="vid-paid">✓ Bought. We\'ll email your file.</span>';
-    const left = el.querySelector('.vid-left'); if (left) left.remove();
+    el.classList.add('is-paid');
+    el.querySelector('.vid-info').insertAdjacentHTML('beforeend', '<div class="vid-buy"><span class="vid-paid">✓ Bought. We\'ll email your file.</span></div>');
   }
   // another order starts with a fresh page, so the prices and the set offer come from the server again
   pkgOn = false;
-  $('pkg-wrap').hidden = $('deal').hidden = $('wide-tip').hidden = $('tall-tip').hidden = true;
-  for (const b of document.querySelectorAll('[data-pick]')) b.hidden = true;
-  picked.clear(); bar(); toCheckout();
+  $('pkg-wrap').hidden = $('deal').hidden = true;
+  bar(); toCheckout();
   try { await call('pwGetOffer', { token, sessionId: id }); } catch (e) { /* the Stripe webhook records it too */ }
-  if (data.videos.some((v) => !v.paid)) {
-    const again = document.createElement('button');
-    again.type = 'button'; again.className = 'btn btn-ghost btn-small'; again.textContent = 'Buy more videos';
-    again.addEventListener('click', () => location.reload());
-    $('co-done').appendChild(again);
-  }
 }
 
-// The sticky bar's words and buttons (it steps aside while the checkout section is on screen). When the picks cost as
-// much as the set or more, only the set is offered.
+// The sticky bar (it steps aside while the checkout section is on screen).
 function bar() {
-  const P = data.offer.now, n = picked.size, total = n * P.single, all = data.videos.length;
-  const better = pkgOn && total >= P.pkg, show = !paidNow && !coOnScreen && (n > 0 || (pkgOn && pkgOffScreen && scrolled));
-  const el = $('bar'), picks = $('bar-picks'), set = $('bar-set'), meter = $('bar-meter');
-  if (!n) { $('bar-title').textContent = `All ${all} commercials · ${money(P.pkg)}`; $('bar-sub').textContent = `Save ${money(Math.max(0, all * P.single - P.pkg))} over one at a time`; }
-  else if (better) { $('bar-title').textContent = `Get all ${all} for ${money(P.pkg)}`; $('bar-sub').textContent = `Less than the ${money(total)} your ${n} picks cost on their own`; }
-  else {
-    $('bar-title').textContent = `${n} selected · ${money(total)}`;
-    $('bar-sub').textContent = pkgOn ? `${money(P.pkg - total)} more gets all ${all}` : 'One checkout';
-  }
-  picks.hidden = !n || better; picks.textContent = `Buy ${n === 1 ? 'this one' : 'these ' + n}`;
-  set.hidden = !pkgOn; set.textContent = better ? `Get all ${all}` : `All ${all} · ${money(P.pkg)}`;
-  meter.hidden = !pkgOn || !n; meter.firstElementChild.style.width = Math.min(100, (total / P.pkg) * 100) + '%';
+  const P = data.offer, all = data.videos.length;
+  const show = !paidNow && !coOnScreen && pkgOn && pkgOffScreen && scrolled;
+  const el = $('bar');
+  $('bar-title').textContent = `All ${all} commercials · ${money(P.now.pkg)}`;
+  $('bar-sub').textContent = P.live ? `Save ${money(P.regular.pkg - P.now.pkg)}` : `About ${money(Math.round(P.now.pkg / all))} a video`;
+  $('bar-set').textContent = 'Get the set';
   el.classList.toggle('show', show); el.setAttribute('aria-hidden', show ? 'false' : 'true');
   for (const x of el.querySelectorAll('button')) x.tabIndex = show ? 0 : -1;
 }

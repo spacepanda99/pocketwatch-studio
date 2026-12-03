@@ -75,7 +75,7 @@ a price on each, the package (all of them), and the 20%-off countdown. Try it: `
 (`node tools/seed-demo.cjs` rewrites the demo).
 
 **Data and checkout run on ProfilePilot's Firebase + live Stripe account** (the user's choice, 2026-11-27), in
-`C:\Mikes Stuff\ProfilePilot\Website\functions\pocketwatch.js`: `pwGetOffer` (page data) and `pwCheckout` (Stripe Checkout, Stripe's embedded form, already showing in the `#checkout` section at the bottom of the page: the picks, else the full set).
+`C:\Mikes Stuff\ProfilePilot\Website\functions\pocketwatch.js`: `pwGetOffer` (page data) and `pwCheckout` (Stripe Checkout, Stripe's embedded form, already showing in the `#checkout` section at the bottom of the page: the full set).
 Each prospect is a Firestore doc `pwOffers/<token>`: `{ business, logo, email, offerStart "YYYY-MM-DD", offerDays,
 videos: [{ id, title, shape "wide"|"tall", composite }] }`. Use long random tokens for real prospects.
 
@@ -93,11 +93,12 @@ from the watch page itself. Vertical videos can't be rendered yet and are held f
 **Offer:** 20% off for the 14 days of the email campaign (first email day 0, follow-ups days 3, 7 and 13;
 the day-13 email is "last chance"). Prices are set on the server (`PRICES` in pocketwatch.js; a prospect doc's
 `prices` can override them), so the page can't be tricked into a lower price:
-- during the offer: $55.20 per video, $279.20 for the package
-- after it: $69 per video, $349 for the package
+Only the full set is sold (per-video prices removed 2026-12-03, the user's choice):
+- during the offer: $279.20 for the package
+- after it: $349 for the package
 
 The offer ends at midnight Hawaii time at the end of day 13, the latest U.S. time zone, so nobody is charged more than the page showed.
-The package is only offered while nothing on the page has been bought one by one.
+Pages where a video was bought one by one before 2026-12-03 offer nothing more to buy.
 
 ## Legal pages
 

@@ -875,7 +875,7 @@ const pkgLabel = (pr) => {
   const pct = off && off < reg ? Math.round((1 - off / reg) * 100) : 0;
   return pct ? `${usd(reg)} package −${pct}% = ${usd(off)}` : `${usd(reg)} package`;
 };
-const priceLine = (pr) => pr ? `Introductory ${usd(pr.offer.single)} one video, ${usd(pr.offer.pkg)} the set · then ${usd(pr.regular.single)} / ${usd(pr.regular.pkg)}` : '';
+const priceLine = (pr) => pr ? `Introductory ${usd(pr.offer.pkg)} the set · then ${usd(pr.regular.pkg)}` : '';
 views.campaigns = async (el) => {
   const [{ campaigns }, { campaigns: prices }] = await Promise.all([api('listCampaigns'), api('listPriceCampaigns')]);
   el.innerHTML = `<div class="head-row"><h1>Ad Campaigns</h1><button class="btn red" id="add-campaign">Add campaign</button></div>
@@ -904,8 +904,7 @@ function openPriceCampaign(c) {
   body.innerHTML = `<div class="dhead"><h1>${c ? 'Edit price campaign' : 'Add price campaign'}</h1><button class="btn ghost" data-close>Close</button></div>
     <form id="price-form" class="card">
       <label>Name<input name="name" required maxlength="80" value="${esc(c ? c.name : '')}" placeholder="Standard"></label>
-      <div class="grid" style="margin-top:12px">${num('os', 'Introductory, one video ($)', pr.offer.single)}${num('op', 'Introductory, the set ($)', pr.offer.pkg)}
-        ${num('rs', 'Regular, one video ($)', pr.regular.single)}${num('rp', 'Regular, the set ($)', pr.regular.pkg)}</div>
+      <div class="grid" style="margin-top:12px">${num('op', 'Introductory, the set ($)', pr.offer.pkg)}${num('rp', 'Regular, the set ($)', pr.regular.pkg)}</div>
       ${c && c.assigned ? `<p class="small soft">Saving changes the price on the pages of the ${c.assigned} business${c.assigned === 1 ? '' : 'es'} on it.</p>` : ''}
       <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn red">Save price campaign</button>
         ${c && !c.isDefault && !c.assigned ? '<button type="button" class="link" data-delete>Delete</button>' : ''}</div>
@@ -915,7 +914,7 @@ function openPriceCampaign(c) {
   $('#price-form', body).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target.elements;
-    act($('button', e.target), () => api('savePriceCampaign', { id: c ? c.id : '', name: f.name.value, prices: { offer: { single: f.os.value, pkg: f.op.value }, regular: { single: f.rs.value, pkg: f.rp.value } } }), 'Price campaign saved.').then((r) => r && drawer.close());
+    act($('button', e.target), () => api('savePriceCampaign', { id: c ? c.id : '', name: f.name.value, prices: { offer: { pkg: f.op.value }, regular: { pkg: f.rp.value } } }), 'Price campaign saved.').then((r) => r && drawer.close());
   };
   on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deletePriceCampaign', { id: c.id }), 'Deleted.').then((r) => r && drawer.close()));
 }
@@ -1165,8 +1164,7 @@ views.settings = async (el) => {
       <div class="grid" style="margin-top:10px"><label>Sender name<input name="senderName" value="${esc(s.senderName)}"></label>
         <label>Your mailing address (goes in every pitch)<input name="mailingAddress" value="${esc(s.mailingAddress)}"></label>${num('dailyEmailCap', 'Pitch emails a day at most (50 max)', s.dailyEmailCap)}</div></div>
     <div class="card"><h2>Fallback prices</h2><p class="small soft">Used only by a page with no price campaign. Set real prices under Ad Campaigns, Price campaigns.</p><div class="grid">
-      ${num('os', 'Introductory, one video ($)', s.prices.offer.single, 0.01)}${num('op', 'Introductory, the set ($)', s.prices.offer.pkg, 0.01)}
-      ${num('rs', 'Regular, one video ($)', s.prices.regular.single, 0.01)}${num('rp', 'Regular, the set ($)', s.prices.regular.pkg, 0.01)}
+      ${num('op', 'Introductory, the set ($)', s.prices.offer.pkg, 0.01)}${num('rp', 'Regular, the set ($)', s.prices.regular.pkg, 0.01)}
       ${num('offerDays', 'Introductory price lasts (days)', s.offerDays)}</div></div>
     <div class="card"><h2>The four notes</h2><p class="small soft">You can use {business}, {city}, {link} and {offer_end}. Day 0, 3, 7 and 13.</p>
       ${s.templates.map((t, i) => `<label style="margin-top:10px">Note ${i + 1} subject<input data-subject="${i}" value="${esc(t.subject)}"></label><label style="margin-top:6px">Note ${i + 1} message<textarea data-body="${i}" rows="6">${esc(t.body)}</textarea></label>`).join('')}</div>
@@ -1178,7 +1176,7 @@ views.settings = async (el) => {
       paused: f.paused.checked, paidAllowed: f.paidAllowed.checked, sendingEnabled: f.sendingEnabled.checked,
       senderName: f.senderName.value, mailingAddress: f.mailingAddress.value,
       dailyJobCap: f.dailyJobCap.value, dailyPaidCap: f.dailyPaidCap.value, dailyEmailCap: f.dailyEmailCap.value, offerDays: f.offerDays.value,
-      prices: { offer: { single: f.os.value, pkg: f.op.value }, regular: { single: f.rs.value, pkg: f.rp.value } },
+      prices: { offer: { pkg: f.op.value }, regular: { pkg: f.rp.value } },
       templates: s.templates.map((_, i) => ({ subject: $(`[data-subject="${i}"]`, el).value, body: $(`[data-body="${i}"]`, el).value }))
     };
     act($('button', e.target), () => api('saveSettings', { patch }), 'Settings saved.');
