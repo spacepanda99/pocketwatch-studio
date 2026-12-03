@@ -292,7 +292,7 @@ const readyList = (which) => async (el) => {
   const notready = which === 'notready';
   const load = (cats) => api('listReady', { which, categories: cats, ...(catFilter ? { category: catFilter } : {}), ...(notready && notReason ? { reason: notReason } : {}) });
   let cats = pool ? [...new Set(pool.items.map((i) => i.category).filter(Boolean))].sort() : [];
-  let res = await load(cats);
+  let [res, rej] = await Promise.all([load(cats), notready ? null : buildRejected().catch(() => null)]);
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => p.category).filter(Boolean))].sort();
   let all = res.prospects;
   const n = (c) => (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => p.category === c).length);
@@ -301,10 +301,10 @@ const readyList = (which) => async (el) => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
-    el.innerHTML = `<div class="head-row"><h1>${notready ? 'Not ready' : 'Ready'}</h1>
+    el.innerHTML = `<div class="head-row"><h1>${notready ? 'Not ready' : 'Factory floor'}</h1>
         ${all.length ? `<button class="btn green" id="pipe-start">Start processing · ${shown().toLocaleString()}</button>` : ''}
-        <button class="chip${catFilter ? ' on' : ''}" id="pipe-filters" aria-expanded="${filtersOpen}">${filtersOpen ? 'Hide filters' : catFilter ? `Industry: ${esc(catFilter)}` : 'Filters'}</button>
-        <div class="chips"${filtersOpen ? '' : ' hidden'}>${['', ...cats.filter((c) => n(c) || c === catFilter)].map((c) => `<button class="chip${c === catFilter ? ' on' : ''}" data-cat="${esc(c)}">${c ? esc(c) : 'all'} ${c ? n(c) : res.total}</button>`).join('')}</div></div>
+        <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span> <select id="pipe-cat"><option value="">Every industry</option>${cats.filter((c) => n(c) || c === catFilter).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></label></div>
+      ${rej ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px"><button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter).length.toLocaleString()})</button></div>` : ''}
       <p class="soft">${notready
         ? `In the factory but missing something. Add an email on a business and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}).`
         : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are <a href="#notready">not ready</a>.`}</p>
@@ -312,9 +312,9 @@ const readyList = (which) => async (el) => {
       <div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`;
-    on(el, '[data-cat]', async (b) => { catFilter = b.dataset.cat; pipePage = 0; res = await load(cats); all = res.prospects; paint(); });
+    $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; res = await load(cats); all = res.prospects; paint(); };
+    on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = res.prospects; paint(); });
-    $('#pipe-filters', el).onclick = () => { filtersOpen = !filtersOpen; paint(); };
     wireRows(el);
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
     for (const p of all) known.set(p.id, p);
@@ -345,7 +345,8 @@ let review = null;
 // businesses confirmed as rejected (pwConfig/rejectDone): domain -> tab; loaded with the page
 let rejectDone = {};
 const sameName = (s) => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').replace(/\b(llc|inc|co|corp|ltd|the)\b/g, '').trim();
-views.rejected = async (el) => {
+// the Rejected lists (names, logo, several...), shared by the Rejected view and the Factory floor's Process buttons
+async function buildRejected() {
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
   const [{ names }, { prospects: skipped }, { done }] = await Promise.all([api('listFlaggedNames'), api('listProspects', { stage: 'skip' }), api('listRejectDone')]);
   rejectDone = done || {};
@@ -379,6 +380,19 @@ views.rejected = async (el) => {
     other: stopped.filter((i) => ['no contact', 'summary failed'].includes(i.why)).map((i) => fromPool(i, WHY[i.why])),
     hand: skipped.map((p) => ({ id: p.id, name: p.business, domain: p.domain || p.id, category: p.category, city: p.city, state: p.state, reason: p.notes ? String(p.notes).slice(0, 120) : 'Rejected on its details panel', open: true }))
   };
+  return { lists, skipped };
+}
+// what a Process button walks through, A to Z, in one industry (or all)
+const rejectToDo = (lists, kind, cat) => lists[kind].filter((x) => (!cat || (x.category || '') === cat) && x.status === 'pending' && x.domain).sort((a, c) => String(a.name).localeCompare(String(c.name)));
+function startReview(el, kind, list) {
+  if (!list.length) { toast('Nothing to process in that list.', true); return; }
+  wireRows(el);
+  review = { mode: kind, items: new Map(list.map((x) => [x.domain, x])) };
+  order = list.map((x) => x.domain);
+  openProspect(order[0]);
+}
+views.rejected = async (el) => {
+  const { lists } = await buildRejected();
   const TABS = { names: 'Names', logo: 'Logo', several: 'Several locations', specialist: 'Specialist', website: 'Website down', other: 'Other', hand: 'Rejected by hand' };
   for (const k of Object.keys(TABS)) if (k !== 'names' && k !== 'hand' && !lists[k].length) delete TABS[k];
   if (!TABS[R.tab]) R.tab = 'names';
@@ -401,7 +415,7 @@ views.rejected = async (el) => {
   // what a Process button walks through, A to Z (its button shows how many)
   // tabs with a decision count only what is still to decide, so they match the Process buttons (the user, 2026-12-02)
   const DECIDE = ['names', 'logo', 'several'];
-  const toDo = (kind) => inCat(lists[kind]).filter((x) => x.status === 'pending' && x.domain).sort((a, c) => String(a.name).localeCompare(String(c.name)));
+  const toDo = (kind) => rejectToDo(lists, kind, R.cat);
   const hasDone = () => R.tab === 'logo' || R.tab === 'several';
   const paint = () => {
     const all = inCat(lists[R.tab]);
@@ -464,13 +478,7 @@ views.rejected = async (el) => {
     if ($('#r-q-help', el)) $('#r-q-help', el).onclick = () => { R.help = !R.help; paint(); };
     // every undecided one of that kind in the chosen industry: the number on its button
     on(el, '[data-process]', (b) => {
-      const kind = b.dataset.process;
-      const list = toDo(kind);
-      if (!list.length) { toast('Nothing to process in that list.', true); return; }
-      wireRows(el);
-      review = { mode: kind, items: new Map(list.map((x) => [x.domain, x])) };
-      order = list.map((x) => x.domain);
-      openProspect(order[0]);
+      startReview(el, b.dataset.process, toDo(b.dataset.process));
     });
     if ($('#r-why', el)) $('#r-why', el).onchange = (e) => { R.why = e.target.value; R.page = 0; paint(); };
     const qBox = $('#r-q', el);
@@ -1065,7 +1073,7 @@ views.inbox = async (el) => {
 // ---------------------------------------------------------------- flagged names
 // Moved into Ready > Rejected (the user, 2026-12-02). Old #flagged links land on that tab.
 let flaggedTab = "pending";
-views.flagged = async () => { R.tab = "names"; location.hash = "#rejected"; };
+views.flagged = async () => { location.hash = "#ready"; };
 
 // ---------------------------------------------------------------- settings
 views.settings = async (el) => {

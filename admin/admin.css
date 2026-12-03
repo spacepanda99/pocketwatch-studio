@@ -142,6 +142,8 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dtitle h1 { margin: 0; line-height: 1.15; }
 .btn.green { background: var(--ok); color: #fff; }
 .btn.blue { background: #1f5fbf; color: #fff; }
+.btn.yellow { background: #f2c230; color: #19191c; }
+.btn.yellow:hover { background: #d9a91a; }
 .btn.blue:hover { background: #174a96; }
 .btn.green:hover { background: #155c34; }
 /* website on its own line under the name; the stage shows as plain text, no pill over the tiled logo (2026-12-02) */
