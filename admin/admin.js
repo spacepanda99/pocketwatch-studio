@@ -332,9 +332,9 @@ views.rejected = async (el) => {
     const pages = Math.max(1, Math.ceil(found.length / 50)); R.page = Math.min(R.page, pages - 1);
     const count = (c) => base.filter((x) => x.category === c).length;
     el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><h1 style="margin:0">Rejected</h1>${R.tab === 'names' ? '<button class="chip" id="r-q-help" title="How flagged names work" aria-expanded="' + R.help + '">?</button>' : ''}
-        <span class="grow"></span><button class="btn" data-process="names">Process rejected names</button><button class="btn" data-process="logo">Process rejected logos</button></div>
+        <span class="grow"></span><button class="btn blue" data-process="names">Process rejected names</button><button class="btn green" data-process="logo">Process rejected logos</button></div>
       ${R.tab === 'names' ? `<p class="soft card" id="r-help"${R.help ? '' : ' hidden'}>The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas. A note without an equals sign changes nothing. Numbers like 1st, 24/7 and AAA are already handled. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>` : ''}
-      <div class="chips" style="margin-top:12px"><button class="chip${R.cats.size ? '' : ' on'}" data-cat="">Every industry ${base.length.toLocaleString()}</button>${cats.map((c) => `<button class="chip${R.cats.has(c) ? ' on' : ''}" data-cat="${esc(c)}">${esc(tradeName(c))} ${count(c).toLocaleString()}</button>`).join('')}</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:12px"><label>Industry<select id="r-cat"><option value="">Every industry (${base.length.toLocaleString()})</option>${cats.map((c) => `<option value="${esc(c)}"${R.cats.has(c) ? ' selected' : ''}>${esc(tradeName(c))} (${count(c).toLocaleString()})</option>`).join('')}</select></label></div>
       <div class="chips">${Object.entries(TABS).map(([k, label]) => `<button class="chip${k === R.tab ? ' on' : ''}" data-tab="${k}">${label} ${lists[k].length.toLocaleString()}</button>`).join('')}</div>
       ${R.tab === 'names' ? `
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(FL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-fl="${k}">${FL[k]} (${all.filter((n) => n.status === k).length.toLocaleString()})</button>`).join('')}</div>` : ''}
@@ -368,7 +368,7 @@ views.rejected = async (el) => {
         paint();
       });
     });
-    on(el, '[data-cat]', (b) => { const c = b.dataset.cat; if (!c) R.cats.clear(); else if (R.cats.has(c)) R.cats.delete(c); else R.cats.add(c); R.page = 0; paint(); });
+    $('#r-cat', el).onchange = (e) => { R.cats.clear(); if (e.target.value) R.cats.add(e.target.value); R.page = 0; paint(); };
     if ($('#r-q-help', el)) $('#r-q-help', el).onclick = () => { R.help = !R.help; paint(); };
     // the list on screen when it is that tab (its filters apply), else the whole tab (names: the undecided ones)
     on(el, '[data-process]', (b) => {

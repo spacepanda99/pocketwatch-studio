@@ -140,6 +140,8 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dtitle { flex: none; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 0; line-height: 1.15; }
 .dtitle h1 { margin: 0; line-height: 1.15; }
 .btn.green { background: var(--ok); color: #fff; }
+.btn.blue { background: #1f5fbf; color: #fff; }
+.btn.blue:hover { background: #174a96; }
 .btn.green:hover { background: #155c34; }
 /* website on its own line under the name; the stage shows as plain text, no pill over the tiled logo (2026-12-02) */
 /* name a little bigger with a white outline so it reads over the tiled logo; website smaller (2026-12-02) */
