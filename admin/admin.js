@@ -306,15 +306,16 @@ async function paintProspect(id) {
   const stopped = ['replied', 'won', 'lost', 'skip'].includes(p.stage) || p.unsubscribed;
   const field = (name, label, value, type = 'text') => `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}"></label>`;
   const at = order.indexOf(id), nextId = at >= 0 ? order[at + 1] : null;
-  // the logo is the panel's faded background, not a thumbnail top left (the user's ask, 2026-12-02)
+  // the logo runs across the top of the panel; colours centred above it, the name under it (the user's ask, 2026-12-02)
   if (web(p.logoUrl)) { body.style.setProperty('--logo', `url("${String(p.logoUrl).replace(/["\\\n]/g, encodeURIComponent)}")`); body.classList.add('has-logo'); }
   else { body.style.removeProperty('--logo'); body.classList.remove('has-logo'); }
   const logo = web(p.logoUrl) ? '' : p.logoWanted ? '<span class="small soft dlogo-wait">Getting the logo…</span>' : '';
   const rejected = p.stage === 'skip';
   body.innerHTML = `
-    <div class="dhead"><div class="row" style="flex-wrap:wrap;flex:1;min-width:0"><div class="dbrand">${logo}<div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div></div><div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
+    <div class="dhead"><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div>
+      <div class="dhero${web(p.logoUrl) ? ' logo' : ''}">${logo}<div class="dbtns"><button class="btn ghost" data-close>Close</button><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div></div>
+      <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
       <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><button class="btn ghost" data-close>Close</button><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div></div>
 
     <div class="card">
       <input id="say" style="width:100%" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note">
