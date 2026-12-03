@@ -286,6 +286,15 @@ const wireRows = (el) => {
 
 // Ready / Not ready (the user, 2026-12-02): Ready = the factory can make it AND it has a real email address. Everything
 // else in the factory is Not ready, with why: only a contact form, no email or form at all, or no usable logo.
+// Ads (the user, 2026-12-03): our first ad, shown with one client's real commercial in the same timeline player the
+// client pages use (watch/watch.js). The player frame asks this page to fill the screen where the phone can't (iPhone).
+const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
+const AD_SAMPLE = 'lead-capewayplumbingandheating-com';
+window.addEventListener('message', (e) => {
+  if (e.origin !== new URL(TIMELINE_PLAYER).origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
+  const f = [...document.querySelectorAll('.vid-tl iframe')].find((x) => x.contentWindow === e.source);
+  if (f) f.parentElement.classList.toggle('vid-tl-fs', !!e.data.pwFs);
+});
 let notReason = '';
 const NOT_WHY = { form: 'Contact form, no email', none: 'No email or form', logo: 'No usable logo', rnames: 'Rejected name, no email', rlogo: 'Rejected logo, no email' };
 const REJ_WHY = { rnames: 'names', rlogo: 'logo' };
@@ -328,7 +337,8 @@ const readyList = (which) => async (el) => {
         ? `In the factory but missing something. Add an email on a business and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}).`
         : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are <a href="#notready">not ready</a>.`}</p>
       ${notready ? `<div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['', 'form', 'none', 'logo', 'rnames', 'rlogo'].map((r) => `<button class="chip${r === notReason ? ' on' : ''}" data-why="${r}">${r ? NOT_WHY[r] : 'Every reason'} ${reasonN(r).toLocaleString()}</button>`).join('')}</div>` : ''}
-      ${!notready ? `<h2 style="margin-top:20px">Ads</h2><div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0">“Ignoring problems doesn't make them go away” -plumber1</p></div>` : `<div class="card">
+      ${!notready ? `<h2 style="margin-top:20px">Ads</h2><div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">“Ignoring problems doesn't make them go away” -plumber1</p>
+        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${AD_SAMPLE}" title="Ignoring problems doesn't make them go away" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>` : `<div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`}`;
     $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; res = await load(cats); all = withExtra(); paint(); };
