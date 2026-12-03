@@ -353,14 +353,9 @@ const readyList = (which) => async (el) => {
         <div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${['form', 'none', 'logo'].map(chip).join('')}</div>
         <p class="small soft" style="margin:0 0 4px"><b>Turned down before the factory, no email</b> · ${extraN().toLocaleString()}</p>
         <div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['rnames', 'rlogo'].map(chip).join('')}</div>` : ''}
-      ${!notready ? `<h2 style="margin-top:20px">Ads</h2><div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">“Ignoring problems doesn't make them go away” -plumber1</p>
-        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${AD_SAMPLE}" title="Ignoring problems doesn't make them go away" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>
-        <div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">“Scary noises coming from the basement???” -plumber2</p>
-        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${AD_SAMPLE2}" title="Scary noises coming from the basement" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>
-        ${AD_SAMPLES_TBD.map((id, i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">TBD -plumber ad ${i + 3}</p>
-        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${id}" title="Plumber ad ${i + 3}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`).join('')}` : `<div class="card">
+      <div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
-      </div>`}`;
+      </div>`;
     $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; res = await load(cats); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
@@ -378,6 +373,14 @@ const readyList = (which) => async (el) => {
   };
   paint();
 };
+// Ads (the user, 2026-12-03): the three plumber ads, now their own tab under Factory (moved off Human work)
+const adsHtml = () => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">“Ignoring problems doesn't make them go away” -plumber1</p>
+        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${AD_SAMPLE}" title="Ignoring problems doesn't make them go away" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>
+        <div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">“Scary noises coming from the basement???” -plumber2</p>
+        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${AD_SAMPLE2}" title="Scary noises coming from the basement" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>
+        ${AD_SAMPLES_TBD.map((id, i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">TBD -plumber ad ${i + 3}</p>
+        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${id}" title="Plumber ad ${i + 3}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`).join('')}`;
+views.ads = async (el) => { el.innerHTML = `<h1>Ads</h1>${adsHtml()}`; };
 views.ready = readyList('ready');
 views.notready = readyList('notready');
 views.pipeline = async () => { location.hash = '#ready'; };   // old links
