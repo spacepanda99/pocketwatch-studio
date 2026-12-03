@@ -298,7 +298,7 @@ window.addEventListener('message', (e) => {
   if (f) f.parentElement.classList.toggle('vid-tl-fs', !!e.data.pwFs);
 });
 let notReason = '';
-const NOT_WHY = { form: 'Contact form, no email', none: 'No email or form', logo: 'No usable logo', rnames: 'Rejected name, no email', rlogo: 'Rejected logo, no email' };
+const NOT_WHY = { form: 'Contact form, no email', none: 'No email or form', logo: 'Has email, no usable logo', rnames: 'Name turned down', rlogo: 'Logo turned down' };
 const REJ_WHY = { rnames: 'names', rlogo: 'logo' };
 const whyNot = (p) => p.rejected ? [p.rejected === 'names' ? 'rejected name' : 'rejected logo', p.contact === 'none' ? 'no email or form' : 'form only']
   : [!p.canMake && 'no usable logo', !p.email && (p.contactForm ? 'form only' : 'no email or form')].filter(Boolean);
@@ -314,6 +314,14 @@ const readyList = (which) => async (el) => {
   let cats = pool ? [...new Set(pool.items.map((i) => baseCat(i.category)).filter(Boolean))].sort() : [];
   let [res, rej] = await Promise.all([load(cats), buildRejected().catch(() => null)]);
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => baseCat(p.category)).filter(Boolean))].sort();
+  // Not ready's industry menu counts both groups per trade (in the factory + turned down with no email), and lists every
+  // trade that has any, so the trades add up to the total (the user, 2026-12-03: 16,000 here but only 2,000 plumbers)
+  const extraByCat = {};
+  if (notready && rej) for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, '')) {
+    const c = baseCat(x.category);
+    if (c && contactOf(x.src || {}) !== 'email') extraByCat[c] = (extraByCat[c] || 0) + 1;
+  }
+  if (notready) cats = [...new Set([...cats, ...Object.keys(extraByCat)])].sort();
   // Not ready also lists the rejected names / logos without a real email, so nothing drops out of sight
   let extra = {};
   const withExtra = () => {
@@ -325,7 +333,9 @@ const readyList = (which) => async (el) => {
   const extraN = () => (extra.rnames || []).length + (extra.rlogo || []).length;
   const reasonN = (r) => (!r ? res.total + extraN() : REJ_WHY[r] ? (extra[r] || []).length : res.reasons[r]);
   let all = withExtra();
-  const n = (c) => (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => baseCat(p.category) === c).length);
+  const n = (c) => notready ? ((res.catCounts && res.catCounts[c]) || 0) + (extraByCat[c] || 0)
+    : (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => baseCat(p.category) === c).length);
+  const chip = (r) => `<button class="chip${r === notReason ? ' on' : ''}" data-why="${r}">${r ? NOT_WHY[r] : 'All'} ${reasonN(r).toLocaleString()}</button>`;
   const shown = () => (notready ? reasonN(notReason) : res.total);
   const paint = () => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
@@ -336,9 +346,13 @@ const readyList = (which) => async (el) => {
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green" id="pipe-start">${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</button>` : ''}
         ${rej && !notready ? `<button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</button>` : ''}</div>
       <p class="soft">${notready
-        ? `In the factory but missing something. Add an email on a business and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}).`
+        ? `${res.total.toLocaleString()} are in the factory but missing something: add an email and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}). The other ${extraN().toLocaleString()} were turned down on their name or logo before reaching the factory, and have no email.`
         : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are <a href="#notready">not ready</a>.`}</p>
-      ${notready ? `<div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['', 'form', 'none', 'logo', 'rnames', 'rlogo'].map((r) => `<button class="chip${r === notReason ? ' on' : ''}" data-why="${r}">${r ? NOT_WHY[r] : 'Every reason'} ${reasonN(r).toLocaleString()}</button>`).join('')}</div>` : ''}
+      ${notready ? `<div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${chip('')}</div>
+        <p class="small soft" style="margin:0 0 4px"><b>In the factory, missing something</b> · ${res.total.toLocaleString()}</p>
+        <div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${['form', 'none', 'logo'].map(chip).join('')}</div>
+        <p class="small soft" style="margin:0 0 4px"><b>Turned down before the factory, no email</b> · ${extraN().toLocaleString()}</p>
+        <div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['rnames', 'rlogo'].map(chip).join('')}</div>` : ''}
       ${!notready ? `<h2 style="margin-top:20px">Ads</h2><div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">“Ignoring problems doesn't make them go away” -plumber1</p>
         <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${AD_SAMPLE}" title="Ignoring problems doesn't make them go away" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>
         <div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">“Scary noises coming from the basement???” -plumber2</p>
