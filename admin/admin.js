@@ -223,7 +223,18 @@ function warmAhead(id) {
     if (p && web(p.logoUrl)) { const img = new Image(); img.src = p.logoUrl; logoImgs.push(img); if (logoImgs.length > 60) logoImgs.shift(); }
     else ask.push(x);
   }
-  if (ask.length) api('wantLogos', { ids: ask }).catch(() => ask.forEach((x) => warmed.delete(x)));
+  if (!ask.length) return;
+  // Process rejected (2026-12-02): a reviewed business is not a prospect until it opens, so the ones ahead are added
+  // now (that asks the factory PC for their logo), then wantLogos covers any that were already prospects
+  const rv = review, add = rv ? ask.map((x) => rv.items.get(x)).filter((it) => it && !it.added) : [];
+  (add.length ? api('addProspects', { items: add.map(addItem) }).then(() => add.forEach((it) => { it.added = true; })) : Promise.resolve())
+    .then(() => api('wantLogos', { ids: ask })).catch(() => ask.forEach((x) => warmed.delete(x)));
+}
+// a Rejected-list item as an addProspects entry (showLogo: ask the factory PC for its logo even when it can't make one)
+function addItem(item) {
+  const i = item.src || {};
+  return { domain: item.domain || item.id, business: i.name || item.name, category: i.category || item.category || '', city: i.city || item.city || '', state: i.state || item.state || '',
+    email: i.email || '', phone: i.phone || '', contactForm: i.contactForm || '', reviews: i.reviews || 0, rating: i.rating || 0, canMake: !!i.canMake, showLogo: true };
 }
 function prospectTable(list, namesOnly) {
   // the Factory floor shows just the names, a little bigger, with no header row (the user's ask, 2026-12-02)
@@ -450,10 +461,8 @@ async function paintProspect(id) {
   warmAhead(id);
   const rv = review && review.items.get(id) ? review : null, item = rv ? rv.items.get(id) : null;
   if (item && !item.added) {
-    const i = item.src || {};
     try {
-      await api('addProspects', { items: [{ domain: id, business: i.name || item.name, category: i.category || item.category || '', city: i.city || item.city || '', state: i.state || item.state || '',
-        email: i.email || '', phone: i.phone || '', contactForm: i.contactForm || '', reviews: i.reviews || 0, rating: i.rating || 0, canMake: !!i.canMake, showLogo: true }] });
+      await api('addProspects', { items: [{ ...addItem(item), domain: id }] });
       item.added = true;
     } catch (e) { body.innerHTML = `<p>${esc(errText(e))}</p><button class="btn ghost" data-close>Close</button>`; on(body, '[data-close]', () => drawer.close()); return; }
   }
