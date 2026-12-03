@@ -274,7 +274,7 @@ views.outreach = async (el) => {
 // ---------------------------------------------------------------- one business
 const drawer = $('#drawer');
 let player = null;
-drawer.addEventListener('close', () => { player?.pause(); document.body.appendChild($('#toast')); draw(false); });
+drawer.addEventListener('close', () => { $('#drawer-body').classList.remove('has-logo'); player?.pause(); document.body.appendChild($('#toast')); draw(false); });
 drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(); });
 async function openProspect(id) {
   $('#drawer-body').innerHTML = '<p class="empty">Loading…</p>';
@@ -306,8 +306,10 @@ async function paintProspect(id) {
   const stopped = ['replied', 'won', 'lost', 'skip'].includes(p.stage) || p.unsubscribed;
   const field = (name, label, value, type = 'text') => `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}"></label>`;
   const at = order.indexOf(id), nextId = at >= 0 ? order[at + 1] : null;
-  const logo = web(p.logoUrl) ? `<img class="dlogo" src="${esc(p.logoUrl)}" alt="${esc(p.business)} logo">`
-    : `<div class="dlogo none">${p.logoWanted ? 'Getting the logo from the factory PC…' : p.logoMissing ? 'Logo file not found on the factory PC' : 'No usable logo'}</div>`;
+  // the logo is the panel's faded background, not a thumbnail top left (the user's ask, 2026-12-02)
+  if (web(p.logoUrl)) { body.style.setProperty('--logo', `url("${String(p.logoUrl).replace(/["\\\n]/g, encodeURIComponent)}")`); body.classList.add('has-logo'); }
+  else { body.style.removeProperty('--logo'); body.classList.remove('has-logo'); }
+  const logo = web(p.logoUrl) ? '' : p.logoWanted ? '<span class="small soft dlogo-wait">Getting the logo…</span>' : '';
   const rejected = p.stage === 'skip';
   body.innerHTML = `
     <div class="dhead"><div class="row" style="flex-wrap:wrap;flex:1;min-width:0"><div class="dbrand">${logo}<div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div></div><div class="dtitle"><h1>${esc(p.business)}</h1>${p.reviews ? `<span class="soft">${p.reviews} reviews</span>` : ''}<a href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
@@ -441,7 +443,7 @@ async function paintProspect(id) {
   if (p.logoWanted && !p.logoUrl) {
     let tries = 0;
     const look = async () => {
-      if (!drawer.open || body.dataset.id !== id || !$('.dlogo.none', body) || ++tries > 20) return;
+      if (!drawer.open || body.dataset.id !== id || !$('.dlogo-wait', body) || ++tries > 20) return;
       try { const n = (await api('getProspect', { id })).prospect; if (n.logoUrl || !n.logoWanted) return again(); } catch {}
       setTimeout(look, 3000);
     };
