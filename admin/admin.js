@@ -374,13 +374,50 @@ const readyList = (which) => async (el) => {
   paint();
 };
 // Ads (the user, 2026-12-03): the three plumber ads, now their own tab under Factory (moved off Human work)
-const adsHtml = () => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">“Ignoring problems doesn't make them go away” -plumber1</p>
-        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${AD_SAMPLE}" title="Ignoring problems doesn't make them go away" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>
-        <div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">“Scary noises coming from the basement???” -plumber2</p>
-        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${AD_SAMPLE2}" title="Scary noises coming from the basement" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>
-        ${AD_SAMPLES_TBD.map((id, i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">TBD -plumber ad ${i + 3}</p>
-        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${id}" title="Plumber ad ${i + 3}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`).join('')}`;
-views.ads = async (el) => { el.innerHTML = `<h1>Ads</h1>${adsHtml()}`; };
+// Each ad's industry (the user, 2026-12-03: all four are plumbing). The industry here is the starting value; a pick on
+// the Ads page is saved to pwConfig/adIndustries (pw-admin saveAdIndustry) and wins over it.
+const AD_LIST = [
+  { id: AD_SAMPLE, quote: 'Ignoring problems doesn\'t make them go away', tag: 'plumber1', industry: 'plumbing' },
+  { id: AD_SAMPLE2, quote: 'Scary noises coming from the basement???', tag: 'plumber2', industry: 'plumbing' },
+  ...AD_SAMPLES_TBD.map((id, i) => ({ id, quote: '', tag: `plumber ad ${i + 3}`, industry: 'plumbing' })),
+];
+let adSaved = null;      // industry picks saved in pwConfig/adIndustries ({ adId: industry }), null until read
+let adFilter = '';       // the industry pull-down at the top ('' = every ad)
+const adIndustryOf = (ad) => adSaved && ad.id in adSaved ? adSaved[ad.id] : ad.industry;
+const adCards = (cats) => AD_LIST.filter((ad) => !adFilter || adIndustryOf(ad) === adFilter).map((ad) => {
+  const ind = adIndustryOf(ad), title = ad.quote ? `“${ad.quote}” -${ad.tag}` : `TBD -${ad.tag}`;
+  return `<div class="card" data-ad="${esc(ad.id)}"><div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">
+        <p class="grow" style="font-size:1.15rem;font-weight:600;margin:0">${esc(title)}</p>
+        <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span>
+        <select class="ad-ind" data-id="${esc(ad.id)}" aria-label="Industry for ${esc(ad.tag)}"><option value="">No industry</option>${cats.map((c) => `<option value="${esc(c)}"${c === ind ? ' selected' : ''}>${esc(tradeName(c))}</option>`).join('')}</select></label></div>
+        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${esc(ad.id)}" title="${esc(ad.quote || 'Plumber ad ' + ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
+}).join('');
+views.ads = async (el) => {
+  el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px"><h1 class="grow" style="margin:0">Ads</h1>
+    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span><select id="ad-cat" aria-label="Industry"></select></label></div><div id="ad-list"><p class="soft">Loading…</p></div>`;
+  // industries: the pool's trades (one Storage file read, as the Factory pages do) plus any already picked for an ad
+  if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
+  adSaved = ((await api('listAdIndustries')).ads) || {};
+  const cats = [...new Set([...AD_LIST.map((ad) => adIndustryOf(ad)), ...Object.values(adSaved), ...(pool ? pool.items.map((i) => baseCat(i.category)) : [])].filter(Boolean))]
+    .sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
+  const paint = () => {
+    const count = (c) => AD_LIST.filter((ad) => adIndustryOf(ad) === c).length;
+    $('#ad-cat', el).innerHTML = `<option value="">Every industry (${AD_LIST.length})</option>${cats.filter((c) => count(c) || c === adFilter).map((c) => `<option value="${esc(c)}"${c === adFilter ? ' selected' : ''}>${esc(tradeName(c))} (${count(c)})</option>`).join('')}`;
+    $('#ad-list', el).innerHTML = adCards(cats) || '<p class="soft">No ads for this industry yet.</p>';
+  };
+  el.addEventListener('change', async (e) => {
+    if (e.target.id === 'ad-cat') { adFilter = e.target.value; paint(); return; }
+    if (!e.target.classList.contains('ad-ind')) return;
+    const id = e.target.dataset.id, industry = e.target.value;
+    // on a failed save the toast says so, and the repaint puts the pull-down back to what is saved
+    await act(e.target, async () => {
+      await api('saveAdIndustry', { id, industry });
+      adSaved[id] = industry;
+    }, 'Saved');
+    paint();
+  });
+  paint();
+};
 views.ready = readyList('ready');
 views.notready = readyList('notready');
 views.pipeline = async () => { location.hash = '#ready'; };   // old links
