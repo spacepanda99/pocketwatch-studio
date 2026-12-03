@@ -263,7 +263,7 @@ views.pipeline = async (el) => {
   // the server counts every stage for real but sends at most 500 rows, so a stage click loads that stage's rows
   // industries come from the pool (a Storage file, no database reads); without it, from the loaded rows
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
-  const load = (cats) => api('listProspects', { categories: cats, ...(catFilter ? { category: catFilter } : {}) });
+  const load = (cats) => api('listProspects', { ready: true, categories: cats, ...(catFilter ? { category: catFilter } : {}) });
   let cats = pool ? [...new Set(pool.items.map((i) => i.category).filter(Boolean))].sort() : [];
   let res = await load(cats);
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => p.category).filter(Boolean))].sort();
