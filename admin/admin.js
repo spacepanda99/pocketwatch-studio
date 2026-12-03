@@ -837,9 +837,9 @@ views.leads = async (el) => {
 // ---------------------------------------------------------------- factory
 const openLogs = new Set();
 // ---------------------------------------------------------------- factory diagram
-// The live factory: a pixel-art building, one workspace per job, every screen fed by pwAdmin factoryLive (factory.js).
+// The live factory: a pixel-art factory hall, one workspace per job, every screen fed by pwAdmin factoryLive (factory.js).
 views.diagram = async (el) => {
-  const { mountFactory } = await import('./factory.js?v=1');
+  const { mountFactory } = await import('./factory.js?v=2');
   window.scrollTo(0, 0);
   mountFactory(el, { api, isOn: () => view === 'diagram' });
 };
