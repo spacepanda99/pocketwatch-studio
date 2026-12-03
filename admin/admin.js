@@ -378,7 +378,7 @@ const readyList = (which) => async (el) => {
 // filters by it; the ads themselves have no pull-down. A new ad gets its industry here.
 const AD_LIST = [
   { id: AD_SAMPLE, quote: 'Ignoring problems doesn\'t make them go away', tag: 'plumber1', industry: 'plumbing' },
-  { id: AD_SAMPLE2, quote: 'Scary noises coming from inside the house???', tag: 'scary noise', industry: 'plumbing' },
+  { id: AD_SAMPLE2, quote: 'Need saving from scary noises???', tag: 'scary noise', industry: 'plumbing' },
   ...AD_SAMPLES_TBD.map((id, i) => ({ id, quote: '', tag: `plumber ad ${i + 3}`, industry: 'plumbing' })),
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs

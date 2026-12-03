@@ -31,5 +31,5 @@ const u = j.usageMetadata || {}; const cost = ((u.promptTokenCount || 0) * PRICE
 console.log(`tokens in ${u.promptTokenCount} out ${u.candidatesTokenCount}, estimated cost $${cost.toFixed(4)}`);
 const LEDGER = 'C:/Mikes Stuff/gemini-tools/ledger.json';
 const l = JSON.parse(fs.readFileSync(LEDGER, 'utf8'));
-l.entries.push({ t: new Date().toISOString().slice(0, 16), model, inTokens: u.promptTokenCount || 0, outTokens: u.candidatesTokenCount || 0, costUsd: cost, note: `pocketwatch: ${name} image (estimated price)` });
+l.entries.push({ t: new Date().toISOString().slice(0, 16), model, inTok: u.promptTokenCount || 0, outTok: u.candidatesTokenCount || 0, costUsd: cost, note: `pocketwatch: ${name} image (estimated price)` });
 fs.writeFileSync(LEDGER, JSON.stringify(l, null, 2));
