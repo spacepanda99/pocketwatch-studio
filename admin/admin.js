@@ -274,7 +274,7 @@ views.pipeline = async (el) => {
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     el.innerHTML = `<div class="head-row"><h1>Factory floor</h1>
-        ${all.length ? '<button class="btn red" id="pipe-start" style="margin-left:auto;order:2">Start processing</button>' : ''}
+        ${all.length ? `<button class="btn green" id="pipe-start">Start processing · ${(catFilter ? n(catFilter) : res.total ?? all.length).toLocaleString()}</button>` : ''}
         <button class="chip${catFilter ? ' on' : ''}" id="pipe-filters" aria-expanded="${filtersOpen}">${filtersOpen ? 'Hide filters' : catFilter ? `Industry: ${esc(catFilter)}` : 'Filters'}</button>
         <div class="chips"${filtersOpen ? '' : ' hidden'}>${['', ...cats.filter((c) => n(c) || c === catFilter)].map((c) => `<button class="chip${c === catFilter ? ' on' : ''}" data-cat="${esc(c)}">${c ? esc(c) : 'all'} ${c ? n(c) : res.total}</button>`).join('')}</div></div>
       <div class="card">
