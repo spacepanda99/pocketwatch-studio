@@ -285,7 +285,7 @@ views.pipeline = async (el) => {
 // from the pool's canMake mark (its "why" says which logo problem, once the pool is rebuilt); By hand = Reject on the
 // details panel (stage skip). The pool is a Storage file, so only the flagged names and by-hand lists cost reads.
 const WHY = { 'no logo': 'No logo found', 'logo background': 'Logo background not plain', 'logo source': 'Logo not from their site\'s logo tag', 'logo not screened': 'Logo not checked yet', 'logo format': 'Logo file type (AVIF)', specialist: 'Specialist plumber' };
-const R = { tab: 'names', cat: '', why: '', q: '', page: 0 };
+const R = { tab: 'names', cats: new Set(), why: '', q: '', page: 0, help: false };
 views.rejected = async (el) => {
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
   const [{ names }, { prospects: skipped }] = await Promise.all([api('listFlaggedNames'), api('listProspects', { stage: 'skip' })]);
@@ -319,23 +319,24 @@ views.rejected = async (el) => {
     const all = lists[R.tab];
     const base = R.tab === 'names' ? all.filter((n) => n.status === flaggedTab) : all;
     const cats = [...new Set(base.map((x) => x.category).filter(Boolean))].sort();
-    if (R.cat && !cats.includes(R.cat)) R.cat = '';
-    const inCat = base.filter((x) => !R.cat || x.category === R.cat);
+    for (const c of R.cats) if (!cats.includes(c)) R.cats.delete(c);
+    const inCat = base.filter((x) => !R.cats.size || R.cats.has(x.category));
     const whys = R.tab === 'logo' ? [...new Set(inCat.map((x) => x.reason))].sort() : [];
     if (!whys.includes(R.why)) R.why = '';
     const q = R.q.toLowerCase();
     const found = inCat.filter((x) => (!R.why || x.reason === R.why) && (!q || `${x.name} ${x.domain} ${x.city}`.toLowerCase().includes(q))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     const pages = Math.max(1, Math.ceil(found.length / 50)); R.page = Math.min(R.page, pages - 1);
     const count = (c) => base.filter((x) => x.category === c).length;
-    el.innerHTML = `<h1>Rejected</h1>
+    el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><h1 style="margin:0">Rejected</h1>${R.tab === 'names' ? '<button class="chip" id="r-q-help" title="How flagged names work" aria-expanded="' + R.help + '">?</button>' : ''}</div>
+      ${R.tab === 'names' ? `<p class="soft card" id="r-help"${R.help ? '' : ' hidden'}>The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas. A note without an equals sign changes nothing. Numbers like 1st, 24/7 and AAA are already handled. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>` : ''}
+      <div class="chips" style="margin-top:12px"><button class="chip${R.cats.size ? '' : ' on'}" data-cat="">Every industry ${base.length.toLocaleString()}</button>${cats.map((c) => `<button class="chip${R.cats.has(c) ? ' on' : ''}" data-cat="${esc(c)}">${esc(tradeName(c))} ${count(c).toLocaleString()}</button>`).join('')}</div>
       <div class="chips">${Object.entries(TABS).map(([k, label]) => `<button class="chip${k === R.tab ? ' on' : ''}" data-tab="${k}">${label} ${lists[k].length.toLocaleString()}</button>`).join('')}</div>
-      ${R.tab === 'names' ? `<p class="soft">The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas. A note without an equals sign changes nothing. Numbers like 1st, 24/7 and AAA are already handled. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>
+      ${R.tab === 'names' ? `
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(FL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-fl="${k}">${FL[k]} (${all.filter((n) => n.status === k).length.toLocaleString()})</button>`).join('')}</div>` : ''}
       ${!pool && R.tab !== 'hand' ? '<p class="warn">The pool hasn\'t been built yet, so only names rejected by hand show here.</p>' : ''}
       ${R.tab === 'logo' && pool && !noMake.some((i) => i.why) ? '<p class="small soft">Rebuild the pool under Prospects to see which logo problem each one has.</p>' : ''}
       <div class="card">
         <div class="grid">
-          <label>Industry<select id="r-cat"><option value="">Every industry (${base.length.toLocaleString()})</option>${cats.map((c) => `<option value="${esc(c)}"${c === R.cat ? ' selected' : ''}>${esc(tradeName(c))} (${count(c).toLocaleString()})</option>`).join('')}</select></label>
           ${whys.length > 1 ? `<label>Logo problem<select id="r-why"><option value="">Every problem</option>${whys.map((w) => `<option${w === R.why ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>` : ''}
           <label>Search<input id="r-q" type="search" value="${esc(R.q)}" placeholder="name, city or website"></label>
         </div>
@@ -350,7 +351,7 @@ views.rejected = async (el) => {
         </tbody></table></div>`}
         <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="r-prev"${R.page ? '' : ' disabled'}>Back</button><span class="soft">Page ${R.page + 1} of ${pages}</span><button class="btn ghost" id="r-next"${R.page < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here.</p>'}
       </div>`;
-    on(el, '[data-tab]', (b) => { R.tab = b.dataset.tab; R.cat = ''; R.why = ''; R.page = 0; paint(); });
+    on(el, '[data-tab]', (b) => { R.tab = b.dataset.tab; R.cats.clear(); R.why = ''; R.page = 0; paint(); });
     on(el, '[data-fl]', (b) => { flaggedTab = b.dataset.fl; R.page = 0; paint(); });
     on(el, '[data-set]', (b) => {
       const card = b.closest('[data-id]'), say = $('[data-say]', card).value.trim();
@@ -362,7 +363,8 @@ views.rejected = async (el) => {
         paint();
       });
     });
-    $('#r-cat', el).onchange = (e) => { R.cat = e.target.value; R.page = 0; paint(); };
+    on(el, '[data-cat]', (b) => { const c = b.dataset.cat; if (!c) R.cats.clear(); else if (R.cats.has(c)) R.cats.delete(c); else R.cats.add(c); R.page = 0; paint(); });
+    if ($('#r-q-help', el)) $('#r-q-help', el).onclick = () => { R.help = !R.help; paint(); };
     if ($('#r-why', el)) $('#r-why', el).onchange = (e) => { R.why = e.target.value; R.page = 0; paint(); };
     const qBox = $('#r-q', el);
     qBox.oninput = () => { R.q = qBox.value; R.page = 0; paint(); const b = $('#r-q', el); b.focus(); b.setSelectionRange(b.value.length, b.value.length); };
