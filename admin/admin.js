@@ -1015,9 +1015,17 @@ function openFailed(x) {
   const pr = x.progress, body = $('#drawer-body');
   body.innerHTML = `<h2>${esc(x.business)}</h2><p class="warn">${esc(pr.failed)}</p>
     ${web(pr.voiceUrl) ? `<audio controls preload="metadata" src="${esc(pr.voiceUrl)}" style="width:100%"></audio><p class="small"><a href="${esc(pr.voiceUrl)}" target="_blank" rel="noopener">Open the audio file</a></p>` : '<p class="soft">No voice was made before it stopped.</p>'}
-    <h3>Script</h3>${pr.script && pr.script.length ? `<ol>${pr.script.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` : '<p class="soft">No script saved.</p>'}`;
+    <h3>Script</h3>${pr.script && pr.script.length ? `<ol>${pr.script.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` : '<p class="soft">No script saved.</p>'}
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:14px"><button class="btn" data-f="accept">Accept</button><button class="btn ghost" data-f="reject">Reject</button><button class="btn ghost" data-f="close" style="margin-left:auto">Close</button></div>`;
+  // Accept / Reject (2026-12-02, the user): Accept reruns it with acceptVoice (pw-worker re-lays a short voice free, then phone-sync may place
+  // the number by its spot in the sentence); Reject sets the business gone. Either one moves straight on to the next failed run, or closes.
+  const next = () => { failedList = failedList.filter((y) => y.id !== x.id); const n = failedList[0]; if (n) openFailed(n); else drawer.close(); };
+  on(body, '[data-f="close"]', () => drawer.close());
+  on(body, '[data-f="accept"]', (b) => act(b, () => api('queueJob', { type: 'produce', id: x.id, paid: true, confirmPaid: true, redo: [], acceptVoice: true }), 'Accepted, it carries on').then((r) => { if (r) next(); }));
+  on(body, '[data-f="reject"]', (b) => act(b, () => api('saveProspect', { id: x.id, patch: { stage: 'gone' } }), 'Rejected').then((r) => { if (r) next(); }));
   if (!drawer.open) drawer.showModal();
 }
+let failedList = [];
 // Processing / Completed (2026-12-02, split from Processed): Processing has every run that is going or failed; Completed has the ones whose
 // client page is live, plus every client page. A failed run's error plays the voice it made (pw-worker saveFailedVoice).
 const procCard = (list, empty) => `<div class="card">${list.length ? list.map((x) => `<div class="proc">
@@ -1026,11 +1034,12 @@ const procCard = (list, empty) => `<div class="card">${list.length ? list.map((x
         ${x.progress.live && x.slug ? `<a class="small" href="${pageUrl(x.slug)}" target="_blank" rel="noopener" style="margin-left:auto">See the page</a>` : ''}</div>
       ${progressSteps(x.progress, x.id)}</div>`).join('') : `<p class="empty">${empty}</p>`}</div>`;
 views.pages = async (el) => {
-  const { items: all } = await api('listProcessed'), items = all.filter((x) => !x.progress.live);
+  const { items: all } = await api('listProcessed'), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
+  failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || x.progress.script));
   el.innerHTML = `<h1>Processing</h1>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
   order = items.map((x) => x.id);
   on(el, '[data-open]', (b) => openProspect(b.dataset.open));
-  on(el, '[data-fail]', (b) => openFailed(items.find((x) => x.id === b.dataset.fail)));
+  on(el, '[data-fail]', (b) => { const x = items.find((y) => y.id === b.dataset.fail); failedList = [x, ...failedList.filter((y) => y.id !== x.id)]; openFailed(x); });
   // look again every 20 seconds while a run is still going, only while this page is open and in front
   clearTimeout(timer);
   if (items.some((x) => !x.progress.failed)) {
