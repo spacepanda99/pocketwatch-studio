@@ -241,7 +241,7 @@ function prospectTable(list, namesOnly) {
   </tbody></table></div>`;
 }
 const wireRows = (el) => {
-  order = $$('[data-open]', el).map((tr) => tr.dataset.open);
+  order = $$('[data-open]', el).map((tr) => tr.dataset.open); review = null;
   on(el, '[data-open]', (tr, e) => { if (!e.target.matches('input,a')) openProspect(tr.dataset.open); });
 };
 
@@ -271,7 +271,7 @@ views.pipeline = async (el) => {
     wireRows(el);
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
     for (const p of all) known.set(p.id, p);
-    if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { order = all.map((p) => p.id); openProspect(order[0]); };
+    if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; order = all.map((p) => p.id); openProspect(order[0]); };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
     if ($('#pipe-next', el)) $('#pipe-next', el).onclick = () => goPage(pipePage + 1);
@@ -286,16 +286,20 @@ views.pipeline = async (el) => {
 // details panel (stage skip). The pool is a Storage file, so only the flagged names and by-hand lists cost reads.
 const WHY = { 'no logo': 'No logo found', 'logo background': 'Logo background not plain', 'logo source': 'Logo not from their site\'s logo tag', 'logo not screened': 'Logo not checked yet', 'logo format': 'Logo file type (AVIF)', specialist: 'Specialist plumber' };
 const R = { tab: 'names', cats: new Set(), why: '', q: '', page: 0, help: false };
+// Process rejected names / logos (the user, 2026-12-02): go through a Rejected list one by one in the details panel.
+// review = { mode: 'names' | 'logo', items: Map(domain -> list item) }; each business becomes a prospect when it opens.
+// Approve = the whole Advance run (names skip the name check; logos use the pasted logo); Reject = skip.
+let review = null;
 views.rejected = async (el) => {
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
   const [{ names }, { prospects: skipped }] = await Promise.all([api('listFlaggedNames'), api('listProspects', { stage: 'skip' })]);
   const byDomain = new Map((pool ? pool.items : []).map((i) => [i.domain, i]));
-  const fromPool = (i, reason) => ({ id: i.domain, name: i.name, domain: i.domain, category: i.category, city: i.city, state: i.state, reason });
+  const fromPool = (i, reason) => ({ id: i.domain, name: i.name, domain: i.domain, category: i.category, city: i.city, state: i.state, reason, src: i });
   // Flagged names live here now (the user, 2026-12-02: moved off Factory floor), every status, with Keep / Reject.
   const named = new Map();
   for (const n of names) {
     const i = byDomain.get(n.domain || n.id) || {};
-    named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status || 'pending', say: n.say || '', updatedAt: n.updatedAt, flagged: true });
+    named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status || 'pending', say: n.say || '', updatedAt: n.updatedAt, flagged: true, src: i });
   }
   for (const i of pool ? pool.items : []) if (i.hardName && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, 'The voice got it wrong'), status: 'rejected' });
   const noMake = pool ? pool.items.filter((i) => !i.canMake) : [];
@@ -327,7 +331,8 @@ views.rejected = async (el) => {
     const found = inCat.filter((x) => (!R.why || x.reason === R.why) && (!q || `${x.name} ${x.domain} ${x.city}`.toLowerCase().includes(q))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     const pages = Math.max(1, Math.ceil(found.length / 50)); R.page = Math.min(R.page, pages - 1);
     const count = (c) => base.filter((x) => x.category === c).length;
-    el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><h1 style="margin:0">Rejected</h1>${R.tab === 'names' ? '<button class="chip" id="r-q-help" title="How flagged names work" aria-expanded="' + R.help + '">?</button>' : ''}</div>
+    el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><h1 style="margin:0">Rejected</h1>${R.tab === 'names' ? '<button class="chip" id="r-q-help" title="How flagged names work" aria-expanded="' + R.help + '">?</button>' : ''}
+        <span class="grow"></span><button class="btn" data-process="names">Process rejected names</button><button class="btn" data-process="logo">Process rejected logos</button></div>
       ${R.tab === 'names' ? `<p class="soft card" id="r-help"${R.help ? '' : ' hidden'}>The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas. A note without an equals sign changes nothing. Numbers like 1st, 24/7 and AAA are already handled. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>` : ''}
       <div class="chips" style="margin-top:12px"><button class="chip${R.cats.size ? '' : ' on'}" data-cat="">Every industry ${base.length.toLocaleString()}</button>${cats.map((c) => `<button class="chip${R.cats.has(c) ? ' on' : ''}" data-cat="${esc(c)}">${esc(tradeName(c))} ${count(c).toLocaleString()}</button>`).join('')}</div>
       <div class="chips">${Object.entries(TABS).map(([k, label]) => `<button class="chip${k === R.tab ? ' on' : ''}" data-tab="${k}">${label} ${lists[k].length.toLocaleString()}</button>`).join('')}</div>
@@ -365,6 +370,16 @@ views.rejected = async (el) => {
     });
     on(el, '[data-cat]', (b) => { const c = b.dataset.cat; if (!c) R.cats.clear(); else if (R.cats.has(c)) R.cats.delete(c); else R.cats.add(c); R.page = 0; paint(); });
     if ($('#r-q-help', el)) $('#r-q-help', el).onclick = () => { R.help = !R.help; paint(); };
+    // the list on screen when it is that tab (its filters apply), else the whole tab (names: the undecided ones)
+    on(el, '[data-process]', (b) => {
+      const kind = b.dataset.process;
+      const list = (R.tab === kind ? found : lists[kind].filter((x) => kind !== 'names' || x.status === 'pending').sort((a, c) => String(a.name).localeCompare(String(c.name)))).filter((x) => x.domain);
+      if (!list.length) { toast('Nothing to process in that list.', true); return; }
+      wireRows(el);
+      review = { mode: kind, items: new Map(list.map((x) => [x.domain, x])) };
+      order = list.map((x) => x.domain);
+      openProspect(order[0]);
+    });
     if ($('#r-why', el)) $('#r-why', el).onchange = (e) => { R.why = e.target.value; R.page = 0; paint(); };
     const qBox = $('#r-q', el);
     qBox.oninput = () => { R.q = qBox.value; R.page = 0; paint(); const b = $('#r-q', el); b.focus(); b.setSelectionRange(b.value.length, b.value.length); };
@@ -373,6 +388,23 @@ views.rejected = async (el) => {
   };
   paint();
 };
+
+// a pasted picture -> PNG (at most 1000 px across), as base64 for pwAdmin pasteLogo plus a preview address
+async function toPng(blob) {
+  const bmp = await createImageBitmap(blob), k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const png = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+  const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(png); });
+  return { b64, url: URL.createObjectURL(png) };
+}
+// Ctrl+V of a picture while a review panel is open goes to its Paste logo
+let onPasteImage = null;
+document.addEventListener('paste', (e) => {
+  if (!onPasteImage || !drawer.open) return;
+  const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
+  if (f) { e.preventDefault(); onPasteImage(f); }
+});
 
 // ---------------------------------------------------------------- outreach
 views.outreach = async (el) => {
@@ -416,6 +448,15 @@ async function paintProspect(id) {
   let d;
   player?.pause();
   warmAhead(id);
+  const rv = review && review.items.get(id) ? review : null, item = rv ? rv.items.get(id) : null;
+  if (item && !item.added) {
+    const i = item.src || {};
+    try {
+      await api('addProspects', { items: [{ domain: id, business: i.name || item.name, category: i.category || item.category || '', city: i.city || item.city || '', state: i.state || item.state || '',
+        email: i.email || '', phone: i.phone || '', contactForm: i.contactForm || '', reviews: i.reviews || 0, rating: i.rating || 0, canMake: !!i.canMake, showLogo: true }] });
+      item.added = true;
+    } catch (e) { body.innerHTML = `<p>${esc(errText(e))}</p><button class="btn ghost" data-close>Close</button>`; on(body, '[data-close]', () => drawer.close()); return; }
+  }
   try { d = await api('getProspect', { id }); }
   catch (e) { body.innerHTML = `<p>${esc(errText(e))}</p>`; return; }
   const p = d.prospect, o = d.offer, mail = d.nextEmail, busy = d.jobs.find((j) => j.status === 'queued' || j.status === 'running'), last = d.jobs[0];
@@ -456,7 +497,13 @@ async function paintProspect(id) {
       ${!busy && last && last.status === 'failed' ? `<p class="warn">Last try failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
       ${!busy && last && last.status === 'failed' && /manager stopped/i.test(last.error || '') ? '<label class="check"><input type="checkbox" id="skip-manager"> Make it anyway despite the manager</label>' : ''}
       ${!busy ? managerNotes(p.manager) : ''}
-      ${rejected ? '<p class="soft">Rejected. <button class="link" data-unreject>Put it back</button></p>' : `
+      ${rv ? `<div class="review-box" style="margin-top:12px">
+        <p class="small" style="margin:0 0 8px"><b>${rv.mode === 'names' ? 'Flagged name' : 'Logo problem'}:</b> ${esc(item.reason || 'rejected')}${rv.mode === 'names' ? '. Add a pronunciation note above if it needs one, then approve or reject.' : ''}</p>
+        ${rv.mode === 'logo' || !p.canMake ? '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><button class="btn" data-paste>Paste logo</button><span class="small soft" id="paste-note">Copy the logo picture, then push Paste logo (or press Ctrl+V).</span></div>' : ''}
+        <div class="row" style="flex-wrap:wrap;gap:8px">
+          <button class="btn red" data-rv-reject${busy ? ' disabled' : ''}>Reject</button>
+          <button class="btn green" data-rv-approve${busy ? ' disabled' : ''}>Approve and make it (2 cents)</button></div></div>`
+      : rejected ? '<p class="soft">Rejected. <button class="link" data-unreject>Put it back</button></p>' : `
         <div class="row" style="flex-wrap:wrap;margin-top:12px">
           <button class="btn red" data-reject${busy ? ' disabled' : ''}>Reject</button>
           ${p.canMake ? `<button class="btn green" data-advance${busy ? ' disabled' : ''}>${p.composite ? 'Advance again: remake it (2 cents)' : 'Advance (2 cents)'}</button>` : ''}</div>
@@ -560,6 +607,48 @@ async function paintProspect(id) {
       skipManager: !!$('#skip-manager', body)?.checked
     });
   }, 'Queued. The factory PC picks it up within half a minute.').then((r) => r && again()));
+  // review (Process rejected names / logos)
+  let pastedPng = null;
+  onPasteImage = rv ? async (blob) => {
+    try {
+      const { b64, url } = await toPng(blob);
+      pastedPng = b64;
+      body.style.setProperty('--logo', `url("${url}")`); body.classList.add('has-logo');
+      let img = $('.dhero', body);
+      if (!img) { const w = $('.dlogo-wait', body); if (w) w.replaceWith(); img = document.createElement('img'); img.className = 'dhero'; img.alt = ''; $('.dtop', body).after(img); }
+      img.src = url;
+      if ($('#paste-note', body)) $('#paste-note', body).textContent = 'Pasted. Approve uses this logo.';
+      toast('Logo pasted. Approve to use it.');
+    } catch { toast('That picture could not be read. Copy the logo again.', true); }
+  } : null;
+  on(body, '[data-paste]', async () => {
+    try {
+      for (const it of await navigator.clipboard.read()) {
+        const t = it.types.find((x) => x.startsWith('image/'));
+        if (t) return onPasteImage(await it.getType(t));
+      }
+      toast('There is no picture on the clipboard. Copy the logo first.', true);
+    } catch { toast('The browser would not read the clipboard. Click the panel and press Ctrl+V instead.', true); }
+  });
+  on(body, '[data-rv-approve]', (b) => act(b, async () => {
+    if (!p.canMake && !pastedPng) throw new Error('Paste a logo first: the factory has no usable logo for this business.');
+    const patch = details(); if (p.stage === 'skip') patch.stage = 'picked';
+    await api('saveProspect', { id, patch });
+    const say = await saveSay();
+    const pasted = !!pastedPng;
+    if (pasted) { await api('pasteLogo', { id, png: pastedPng }); pastedPng = null; }
+    return api('queueJob', {
+      type: 'produce', id, paid: true, confirmPaid: true,
+      redo: p.composite ? ['voice', 'music', ...(pasted ? ['video'] : [])] : say ? ['voice', 'music'] : [],
+      forceName: rv.mode === 'names' || !!$('#force', body)?.checked,
+      skipManager: !!$('#skip-manager', body)?.checked
+    });
+  }, 'Approved. The factory PC makes it now; follow it under Processed.').then((r) => r && (nextId ? goNext() : again())));
+  on(body, '[data-rv-reject]', (b) => act(b, async () => {
+    if (rv.mode === 'names' && item.flagged) { await api('saveFlaggedName', { id: item.id, status: 'rejected', say: $('#say', body).value.trim() }); item.status = 'rejected'; }
+    if (p.stage !== 'skip') await api('saveProspect', { id, patch: { stage: 'skip' } });
+    return true;
+  }, 'Rejected.').then((r) => r && (nextId ? goNext() : again())));
   on(body, '[data-reject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'skip' } }), 'Rejected.').then((r) => r && (nextId ? goNext() : again())));
   on(body, '[data-unreject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'picked' } }), 'Put back.').then((r) => r && again()));
   // the factory PC uploads the logo seconds after the business is picked (pw-worker.mjs watchLogos); look again a few times
