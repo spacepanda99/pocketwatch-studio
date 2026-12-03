@@ -317,8 +317,8 @@ async function paintProspect(id) {
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><button class="btn ghost" data-close>Close</button><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div></div>
 
     <div class="card">
-      <label class="row" style="flex-wrap:wrap;align-items:center;gap:8px"><span style="white-space:nowrap">Pronunciation note</span>
-        <input id="say" style="flex:1;min-width:120px" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow"><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></label>
+      <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px"><label for="say" style="white-space:nowrap;margin:0">Pronunciation note</label><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></div>
+      <input id="say" style="width:100%;margin-top:6px" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow">
       <div class="pitch" style="margin-top:12px"><b class="small">Pitch</b>
         ${(d.campaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px">
           <select id="pitch-campaign" aria-label="Ad campaign" style="flex:1;min-width:180px">${d.campaigns.map((c) => `<option value="${esc(c.id)}"${p.pitch && p.pitch.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
@@ -326,8 +326,7 @@ async function paintProspect(id) {
         : '<p class="small soft" style="margin:4px 0 0">No campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
       <div class="pitch" style="margin-top:12px"><b class="small">Price</b>
         ${(d.priceCampaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px;align-items:center">
-          <select id="price-campaign" aria-label="Price campaign" style="flex:1;min-width:180px">${d.priceCampaigns.map((c) => `<option value="${esc(c.id)}"${p.price && p.price.campaignId === c.id ? ' selected' : ''}>${pkgLabel(c.prices) || esc(c.name)}</option>`).join('')}</select>
-          ${p.price ? `<span class="small" style="flex:2;min-width:220px">${priceLine(p.price.prices)}</span>` : ''}</div>`
+          <select id="price-campaign" aria-label="Price campaign" style="flex:1;min-width:180px">${d.priceCampaigns.map((c) => `<option value="${esc(c.id)}"${p.price && p.price.campaignId === c.id ? ' selected' : ''}>${pkgLabel(c.prices) || esc(c.name)}</option>`).join('')}</select></div>`
         : '<p class="small soft" style="margin:4px 0 0">No price campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
       ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
         <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
