@@ -209,6 +209,22 @@ let filtersOpen = false; // industry filters start hidden behind a button beside
 const PIPE_PAGE = 100;
 // the order of the list a business was opened from, for the details panel's "Next client" button
 let order = [];
+// Logos ahead (2026-12-02): whenever a business opens, the next AHEAD in the list get their logos ready, so Next client
+// doesn't wait. Logos already uploaded are downloaded into the browser; missing ones are asked of the factory PC.
+const AHEAD = 15, known = new Map(), warmed = new Set(), logoImgs = [];
+function warmAhead(id) {
+  const at = order.indexOf(id);
+  if (at < 0) return;
+  const ask = [];
+  for (const x of order.slice(at + 1, at + 1 + AHEAD)) {
+    if (warmed.has(x)) continue;
+    warmed.add(x);
+    const p = known.get(x);
+    if (p && web(p.logoUrl)) { const img = new Image(); img.src = p.logoUrl; logoImgs.push(img); if (logoImgs.length > 60) logoImgs.shift(); }
+    else ask.push(x);
+  }
+  if (ask.length) api('wantLogos', { ids: ask }).catch(() => ask.forEach((x) => warmed.delete(x)));
+}
 function prospectTable(list, namesOnly) {
   // the Factory floor shows just the names, a little bigger, with no header row (the user's ask, 2026-12-02)
   if (namesOnly) return `<div class="scroll"><table><tbody>
@@ -244,6 +260,7 @@ views.pipeline = async (el) => {
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     el.innerHTML = `<div class="head-row"><h1>Factory floor</h1>
+        ${all.length ? '<button class="btn red" id="pipe-start" style="margin-left:auto;order:2">Start processing</button>' : ''}
         <button class="chip${catFilter ? ' on' : ''}" id="pipe-filters" aria-expanded="${filtersOpen}">${filtersOpen ? 'Hide filters' : catFilter ? `Industry: ${esc(catFilter)}` : 'Filters'}</button>
         <div class="chips"${filtersOpen ? '' : ' hidden'}>${['', ...cats.filter((c) => n(c) || c === catFilter)].map((c) => `<button class="chip${c === catFilter ? ' on' : ''}" data-cat="${esc(c)}">${c ? esc(c) : 'all'} ${c ? n(c) : res.total}</button>`).join('')}</div></div>
       <div class="card">
@@ -252,6 +269,9 @@ views.pipeline = async (el) => {
     on(el, '[data-cat]', async (b) => { catFilter = b.dataset.cat; pipePage = 0; res = await load(cats); all = res.prospects; paint(); });
     $('#pipe-filters', el).onclick = () => { filtersOpen = !filtersOpen; paint(); };
     wireRows(el);
+    // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
+    for (const p of all) known.set(p.id, p);
+    if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { order = all.map((p) => p.id); openProspect(order[0]); };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
     if ($('#pipe-next', el)) $('#pipe-next', el).onclick = () => goPage(pipePage + 1);
@@ -300,6 +320,7 @@ async function paintProspect(id) {
   const body = $('#drawer-body');
   let d;
   player?.pause();
+  warmAhead(id);
   try { d = await api('getProspect', { id }); }
   catch (e) { body.innerHTML = `<p>${esc(errText(e))}</p>`; return; }
   const p = d.prospect, o = d.offer, mail = d.nextEmail, busy = d.jobs.find((j) => j.status === 'queued' || j.status === 'running'), last = d.jobs[0];
