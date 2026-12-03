@@ -499,7 +499,7 @@ async function paintProspect(id) {
       ${!busy ? managerNotes(p.manager) : ''}
       ${rv ? `<div class="review-box" style="margin-top:12px">
         ${rv.mode === 'names' ? '' : `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(item.reason || 'rejected')}</p>`}
-        ${rv.mode === 'logo' || !p.canMake ? '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><button class="btn" data-paste>Paste logo</button><span class="small soft" id="paste-note">Copy the logo picture, then push Paste logo (or press Ctrl+V).</span></div>' : ''}
+        ${rv.mode === 'logo' || !p.canMake ? '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><button class="btn" data-paste>Paste logo</button></div>' : ''}
         <div class="row" style="flex-wrap:wrap;gap:8px">
           <button class="btn red" data-rv-reject style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Reject</button>
           <button class="btn green" data-rv-approve style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Approve (2 cents)</button></div></div>`
