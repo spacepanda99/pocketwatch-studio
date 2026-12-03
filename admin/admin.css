@@ -151,3 +151,12 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
   .dhero { max-height: 130px; }
   .dtitle h1 { font-size: 18px; overflow-wrap: anywhere; }
 }
+/* pronunciation box: a ? inside its right edge opens how-to-write-it help under it (2026-12-02) */
+.say-wrap { position: relative; }
+.say-wrap input { width: 100%; padding-right: 40px; }
+.say-help { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1; cursor: pointer; padding: 0; }
+.say-help:hover, .say-help[aria-expanded="true"] { background: var(--ink); color: #fff; }
+.say-tip { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; line-height: 1.4; }
+.say-tip p { margin: 0 0 6px; }
+.say-tip ul { margin: 0 0 6px; padding-left: 18px; }
+.say-tip code { font-size: 12.5px; background: rgba(0,0,0,.05); padding: 1px 4px; border-radius: 4px; }

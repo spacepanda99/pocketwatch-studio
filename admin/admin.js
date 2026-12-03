@@ -318,7 +318,13 @@ async function paintProspect(id) {
       <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
-      <input id="say" style="width:100%" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note">
+      <div class="say-wrap"><input id="say" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
+      <div class="say-tip" hidden>
+        <p><b>Name as written = how to say it.</b> The voice reads whatever comes after the = exactly as you spell it.</p>
+        <ul><li><code>Zachow = Zack-cow</code></li><li><code>Tiny's = Tie-neez</code></li><li><code>Kowalczyk Plumbing = Ko-wall-chick Plumbing</code> (a whole phrase works)</li></ul>
+        <p>More than one: separate them with a comma or semicolon, like <code>Zachow = Zack-cow, Gerrit = Jerr-it</code>. So no commas inside the sounded-out part.</p>
+        <p class="soft">Spell it how it sounds, hyphens between the parts. Capitals don't matter. Only whole words are swapped, never part of a word. A word fixed here is said that way in every ad.</p>
+      </div>
       <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><label for="say" style="white-space:nowrap;margin:0">Pronunciation note</label><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></div>
       <div class="pitch" style="margin-top:12px"><b class="small">Pitch</b>
         ${(d.campaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px">
@@ -422,6 +428,7 @@ async function paintProspect(id) {
   on(body, '[data-swatch]', (b) => { pick.value = b.dataset.swatch; pick.dataset.touched = '1'; toast('Colour picked. Advance or Save keeps it.'); });
   const saveSay = async () => { const say = $('#say', body).value.trim(); if (say !== (p.say || '')) { await api('savePronunciation', { id, say }); p.say = say; } return say; };
   on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
+  on(body, '[data-say-help]', (b) => { const tip = $('.say-tip', body); tip.hidden = !tip.hidden; b.setAttribute('aria-expanded', String(!tip.hidden)); });
   on(body, '#pitch-campaign', (s) => act(s, () => api('setPitch', { id, campaignId: s.value }), s.value ? 'Added to the campaign.' : 'Taken off the campaign.').then((r) => r && again()), 'change');
   on(body, '#price-campaign', (s) => act(s, () => api('setPrice', { id, campaignId: s.value }), 'Price changed. Their page shows it now.').then((r) => r && again()), 'change');
   on(body, '#pitch-variant', (s) => act(s, () => api('setPitch', { id, campaignId: p.pitch.campaignId, variant: s.value }), 'Subject changed.').then((r) => r && again()), 'change');
