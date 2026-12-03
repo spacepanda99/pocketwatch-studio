@@ -999,7 +999,8 @@ const RUN_STEPS = [['queued', 'Queued'], ['started', 'Started'], ['script', 'Scr
 // Seconds each step took: from the previous ticked step's time to this one's (2026-12-02).
 function stepSecs(pr) {
   let prev = null;
-  return RUN_STEPS.map(([k]) => { if (!pr[k]) return null; const s = prev === null ? 0 : Math.max(0, (pr[k] - prev) / 1000); prev = pr[k]; return s; });
+  // a tick is a time; before 2026-12-03 a failed run's script went in progress.script (a list), which showed NaN seconds
+  return RUN_STEPS.map(([k]) => { if (!pr[k]) return null; if (typeof pr[k] !== 'number') return null; const s = prev === null ? 0 : Math.max(0, (pr[k] - prev) / 1000); prev = pr[k]; return s; });
 }
 const secs = (s) => (s === null || s === undefined ? '' : s < 10 ? s.toFixed(1) + 's' : Math.round(s).toLocaleString() + 's');
 function progressSteps(pr, id) {
@@ -1007,20 +1008,29 @@ function progressSteps(pr, id) {
   return `<ol class="steps list">${RUN_STEPS.map(([k, label], i) => {
     const cls = pr[k] ? 'done' : i === failAt ? 'fail' : 'todo';
     return `<li class="${cls}"><span class="dot" aria-hidden="true">${cls === 'done' ? '✓' : cls === 'fail' ? '✕' : ''}</span><span class="grow">${label}</span><span class="secs">${i ? secs(took[i]) : ''}</span></li>`;
-  }).join('')}</ol>${pr.failed ? `<p class="warn small" style="margin:4px 0 0">${id && (pr.voiceUrl || pr.script) ? `<button class="link" data-fail="${esc(id)}">▶ ${esc(pr.failed)}</button>` : esc(pr.failed)}</p>` : ''}`;
+  }).join('')}</ol>${pr.failed ? `<p class="warn small" style="margin:4px 0 0">${id && (pr.voiceUrl || failedScriptOf(pr) || pr.cuts) ? `<button class="link" data-fail="${esc(id)}">▶ ${esc(pr.failed)}</button>` : esc(pr.failed)}</p>` : ''}`;
 }
+const failedScriptOf = (pr) => pr.failedScript || (Array.isArray(pr.script) ? pr.script : null);
+// Cut options (the user, 2026-12-03): a run that failed for being too long shows Haiku's cuts, the words each removes and the length it
+// makes (worked out on the PC, pw-worker failedCuts). Picking one remakes the ad with those words cut (only changed lines are re-recorded).
+const cutsHtml = (c) => !c || !c.options || !c.options.length ? '' : `<h3>Cut to fit</h3><p class="small soft">It takes ${c.total} s to say and must fit in ${c.budget} s. Haiku's options:</p>
+  ${c.options.map((o, i) => `<div class="card" style="padding:10px 12px;margin:8px 0">
+    <p style="margin:0 0 6px">${o.cuts.map((t) => `<s>${esc(t)}</s>`).join(' · ')}</p>
+    <div class="row" style="flex-wrap:wrap;gap:6px 10px;align-items:center"><span class="small ${o.fits ? '' : 'warn'}">About ${o.seconds} s${o.fits ? '' : ', may still be too long'}</span>${o.why ? `<span class="small soft">${esc(o.why)}</span>` : ''}
+    <button class="btn" data-cut="${i}" style="margin-left:auto">Cut this and remake</button></div></div>`).join('')}`;
 // A failed run's error opens its script and the voice it made, to hear what went wrong (pw-worker saveFailedVoice).
 function openFailed(x) {
-  const pr = x.progress, body = $('#drawer-body');
+  const pr = x.progress, body = $('#drawer-body'), script = failedScriptOf(pr);
   body.innerHTML = `<h2>${esc(x.business)}</h2><p class="warn">${esc(pr.failed)}</p>
     ${web(pr.voiceUrl) ? `<audio controls preload="metadata" src="${esc(pr.voiceUrl)}" style="width:100%"></audio><p class="small"><a href="${esc(pr.voiceUrl)}" target="_blank" rel="noopener">Open the audio file</a></p>` : '<p class="soft">No voice was made before it stopped.</p>'}
-    <h3>Script</h3>${pr.script && pr.script.length ? `<ol>${pr.script.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` : '<p class="soft">No script saved.</p>'}
+    ${cutsHtml(pr.cuts)}<h3>Script</h3>${script && script.length ? `<ol>${script.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` : '<p class="soft">No script saved.</p>'}
     <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:14px"><button class="btn" data-f="accept">Accept</button><button class="btn ghost" data-f="reject">Reject</button><button class="btn ghost" data-f="close" style="margin-left:auto">Close</button></div>`;
   // Accept / Reject (2026-12-02, the user): Accept reruns it with acceptVoice (pw-worker re-lays a short voice free, then phone-sync may place
   // the number by its spot in the sentence); Reject sets the business gone. Either one moves straight on to the next failed run, or closes.
   const next = () => { failedList = failedList.filter((y) => y.id !== x.id); const n = failedList[0]; if (n) openFailed(n); else drawer.close(); };
   on(body, '[data-f="close"]', () => drawer.close());
   on(body, '[data-f="accept"]', (b) => act(b, () => api('queueJob', { type: 'produce', id: x.id, paid: true, confirmPaid: true, redo: [], acceptVoice: true }), 'Accepted, it carries on').then((r) => { if (r) next(); }));
+  on(body, '[data-cut]', (b) => { const o = pr.cuts.options[Number(b.dataset.cut)]; act(b, () => api('queueJob', { type: 'produce', id: x.id, paid: true, confirmPaid: true, redo: [], sentences: o.sentences }), 'Cut, remaking it').then((r) => { if (r) next(); }); });
   on(body, '[data-f="reject"]', (b) => act(b, () => api('saveProspect', { id: x.id, patch: { stage: 'gone' } }), 'Rejected').then((r) => { if (r) next(); }));
   if (!drawer.open) drawer.showModal();
 }
@@ -1034,7 +1044,7 @@ const procCard = (list, empty) => `<div class="card">${list.length ? list.map((x
       ${progressSteps(x.progress, x.id)}</div>`).join('') : `<p class="empty">${empty}</p>`}</div>`;
 views.pages = async (el) => {
   const { items: all } = await api('listProcessed'), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
-  failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || x.progress.script));
+  failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
   el.innerHTML = `<h1>Processing</h1>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
   order = items.map((x) => x.id);
   on(el, '[data-open]', (b) => openProspect(b.dataset.open));
