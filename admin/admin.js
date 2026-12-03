@@ -24,11 +24,13 @@ const EDITOR = 'https://profilepilot-e9d73.web.app/admin/editor?project=';
 const STAGES = ['picked', 'scripted', 'ready', 'contacted', 'replied', 'won', 'lost', 'skip'];
 
 let toastTimer;
-function toast(msg, bad) {
+function toast(msg, bad, undo) {
   const t = $('#toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
+  // an Undo link for a few seconds (the user, 2026-12-02: after Reject)
+  if (undo) { const u = document.createElement('button'); u.className = 'toast-undo'; u.textContent = 'Undo'; u.onclick = () => { clearTimeout(toastTimer); t.className = ''; undo(); }; t.append(u); }
   // an open drawer is in the top layer, so the message has to live inside it to be seen
   ($('#drawer').open ? $('#drawer') : document.body).appendChild(t);
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, bad ? 7000 : 3000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, bad ? 7000 : undo ? 5000 : 3000);
 }
 const errText = (e) => String((e && e.message) || e).replace(/^functions\/[a-z-]+:?\s*/, '');
 // run something from a button: disable it meanwhile, report problems
@@ -235,7 +237,7 @@ function warmAhead(id) {
 function addItem(item) {
   const i = item.src || {};
   return { domain: item.domain || item.id, business: i.name || item.name, category: i.category || item.category || '', city: i.city || item.city || '', state: i.state || item.state || '',
-    email: i.email || '', phone: i.phone || '', contactForm: i.contactForm || '', reviews: i.reviews || 0, rating: i.rating || 0, canMake: !!i.canMake, showLogo: true };
+    email: i.email || '', phone: i.phone || '', contactForm: i.contactForm || '', reviews: i.reviews || 0, rating: i.rating || 0, canMake: !!i.canMake, showLogo: true, stage: 'review' };
 }
 function prospectTable(list, namesOnly) {
   // the Factory floor shows just the names, a little bigger, with no header row (the user's ask, 2026-12-02)
@@ -354,6 +356,8 @@ views.rejected = async (el) => {
         ${n.status === 'pending' ? '' : '<button class="btn ghost" data-set="pending">Back to undecided</button>'}</div>` : ''}</div>`;
   const inCat = (list) => R.cat ? list.filter((x) => (x.category || '') === R.cat) : list;
   // what a Process button walks through, A to Z (its button shows how many)
+  // tabs with a decision count only what is still to decide, so they match the Process buttons (the user, 2026-12-02)
+  const DECIDE = ['names', 'logo', 'several'];
   const toDo = (kind) => inCat(lists[kind]).filter((x) => x.status === 'pending' && x.domain).sort((a, c) => String(a.name).localeCompare(String(c.name)));
   const hasDone = () => R.tab === 'logo' || R.tab === 'several';
   const paint = () => {
@@ -374,7 +378,7 @@ views.rejected = async (el) => {
     el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><h1 style="margin:0">Rejected</h1><label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span> <select id="r-cat"><option value="">Every industry (${total.toLocaleString()})</option>${cats.map((c) => `<option value="${esc(c)}"${R.cat === c ? ' selected' : ''}>${esc(tradeName(c))} (${allCats.get(c).toLocaleString()})</option>`).join('')}</select></label>${R.tab === 'names' ? '<button class="chip" id="r-q-help" title="How flagged names work" aria-expanded="' + R.help + '">?</button>' : ''}
         <span class="grow"></span><button class="btn blue" data-process="names">Process rejected names (${toDo("names").length.toLocaleString()})</button><button class="btn green" data-process="logo">Process rejected logos (${toDo("logo").length.toLocaleString()})</button></div>
       ${R.tab === 'names' ? `<p class="soft card" id="r-help"${R.help ? '' : ' hidden'}>The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas. A note without an equals sign changes nothing. Numbers like 1st, 24/7 and AAA are already handled. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>` : ''}
-      <div class="chips">${Object.entries(TABS).map(([k, label]) => `<button class="chip${k === R.tab ? ' on' : ''}" data-tab="${k}">${label} ${inCat(lists[k]).length.toLocaleString()}</button>`).join('')}</div>
+      <div class="chips">${Object.entries(TABS).map(([k, label]) => `<button class="chip${k === R.tab ? ' on' : ''}" data-tab="${k}">${label} ${(DECIDE.includes(k) ? inCat(lists[k]).filter((x) => x.status === 'pending') : inCat(lists[k])).length.toLocaleString()}</button>`).join('')}</div>
       ${R.tab === 'names' ? `
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(FL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-fl="${k}">${FL[k]} (${all.filter((n) => n.status === k).length.toLocaleString()})</button>`).join('')}</div>` : ''}
       ${hasDone() ? `
@@ -675,7 +679,7 @@ async function paintProspect(id) {
   });
   on(body, '[data-rv-approve]', (b) => act(b, async () => {
     if (!p.canMake && !pastedPng) throw new Error('Paste a logo first: the factory has no usable logo for this business.');
-    const patch = details(); if (p.stage === 'skip') patch.stage = 'picked';
+    const patch = details(); if (['skip', 'review', 'gone'].includes(p.stage)) patch.stage = 'picked';
     await api('saveProspect', { id, patch });
     const say = await saveSay();
     const pasted = !!pastedPng;
@@ -687,12 +691,25 @@ async function paintProspect(id) {
       skipManager: !!$('#skip-manager', body)?.checked
     });
   }, 'Approved. The factory PC makes it now; follow it under Processed.').then((r) => r && (nextId ? goNext() : again())));
+  // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
   on(body, '[data-rv-reject]', (b) => act(b, async () => {
-    if (rv.mode === 'names' && item.flagged) { await api('saveFlaggedName', { id: item.id, status: 'rejected', say: $('#say', body).value.trim() }); item.status = 'rejected'; }
-    if (rv.mode !== 'names') { await api('markRejectDone', { ids: [id], tab: rv.mode }); item.status = 'rejected'; rejectDone[id] = rv.mode; }
-    if (p.stage !== 'skip') await api('saveProspect', { id, patch: { stage: 'skip' } });
-    return true;
-  }, 'Rejected.').then((r) => r && (nextId ? goNext() : again())));
+    const was = { stage: p.stage, status: item.status, flagged: rv.mode === 'names' && item.flagged };
+    if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'rejected', say: $('#say', body).value.trim() });
+    if (rv.mode !== 'names') { await api('markRejectDone', { ids: [id], tab: rv.mode }); rejectDone[id] = rv.mode; }
+    item.status = 'rejected';
+    if (p.stage !== 'gone') await api('saveProspect', { id, patch: { stage: 'gone' } });
+    return was;
+  }).then((was) => {
+    if (!was) return;
+    toast(`Rejected ${p.business}.`, false, () => act(null, async () => {
+      if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'pending', say: item.say || '' });
+      if (rv.mode !== 'names') { await api('unmarkRejectDone', { id }); delete rejectDone[id]; }
+      await api('saveProspect', { id, patch: { stage: was.stage || 'review' } });
+      item.status = was.status;
+      if (drawer.open) paintProspect(id);
+    }, 'Put back.'));
+    nextId ? goNext() : again();
+  }));
   on(body, '[data-reject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'skip' } }), 'Rejected.').then((r) => r && (nextId ? goNext() : again())));
   on(body, '[data-unreject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'picked' } }), 'Put back.').then((r) => r && again()));
   // the factory PC uploads the logo seconds after the business is picked (pw-worker.mjs watchLogos); look again a few times

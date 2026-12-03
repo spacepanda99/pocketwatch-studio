@@ -83,6 +83,7 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 10px; width: max-content; max-width: min(560px, 92vw); display: none; z-index: 50; }
 #toast.show { display: block; }
 #toast.bad { background: var(--red-dark); }
+.toast-undo { margin-left: 14px; background: none; border: 0; padding: 0; color: #9cc3ff; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 
 /* the commercial player (../watch/player.js; its look matches the client pages) */
 .preview.cp { background: #000; border-radius: 10px; overflow: hidden; }
