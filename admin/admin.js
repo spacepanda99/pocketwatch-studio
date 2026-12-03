@@ -291,12 +291,13 @@ views.rejected = async (el) => {
   const [{ names }, { prospects: skipped }] = await Promise.all([api('listFlaggedNames'), api('listProspects', { stage: 'skip' })]);
   const byDomain = new Map((pool ? pool.items : []).map((i) => [i.domain, i]));
   const fromPool = (i, reason) => ({ id: i.domain, name: i.name, domain: i.domain, category: i.category, city: i.city, state: i.state, reason });
+  // Flagged names live here now (the user, 2026-12-02: moved off Factory floor), every status, with Keep / Reject.
   const named = new Map();
-  for (const n of names.filter((x) => x.status === 'rejected')) {
+  for (const n of names) {
     const i = byDomain.get(n.domain || n.id) || {};
-    named.set(n.domain || n.id, { id: n.domain || n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || 'Rejected on Flagged names' });
+    named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status || 'pending', say: n.say || '', updatedAt: n.updatedAt, flagged: true });
   }
-  for (const i of pool ? pool.items : []) if (i.hardName && !named.has(i.domain)) named.set(i.domain, fromPool(i, 'The voice got it wrong'));
+  for (const i of pool ? pool.items : []) if (i.hardName && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, 'The voice got it wrong'), status: 'rejected' });
   const noMake = pool ? pool.items.filter((i) => !i.canMake) : [];
   const lists = {
     names: [...named.values()],
@@ -307,8 +308,16 @@ views.rejected = async (el) => {
   const TABS = { names: 'Flagged names', logo: 'Logo', specialist: 'Specialist', hand: 'Rejected by hand' };
   if (!lists.specialist.length && !noMake.some((i) => i.why)) delete TABS.specialist;   // an old pool has no reasons yet
   if (!TABS[R.tab]) R.tab = 'names';
+  const FL = { pending: 'To decide', approved: 'Kept (with note)', rejected: 'Rejected' };
+  const nameCard = (n) => `<div class="card" data-id="${esc(n.id)}"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(n.name)}</b>${n.category ? ` <span class="small soft">· ${esc(tradeName(n.category))}</span>` : ''}<br>
+      <span class="small soft"><a class="soft" href="https://${esc(n.domain)}" target="_blank" rel="noopener noreferrer">${esc(n.domain)}</a>${[n.city, n.state].filter(Boolean).length ? ' · ' + esc([n.city, n.state].filter(Boolean).join(', ')) : ''}${n.reason ? ' · ' + esc(n.reason) : ''}${n.updatedAt ? ' · ' + when(n.updatedAt) : ''}</span></div></div>
+      ${n.flagged ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><input class="grow" data-say placeholder="How it is said, written as a respelling, e.g. Zachow = Zack-cow" value="${esc(n.say)}" style="min-width:240px">
+        <button class="btn" data-set="approved">Keep, with this note</button>
+        ${n.status === 'rejected' ? '' : '<button class="btn ghost" data-set="rejected">Reject</button>'}
+        ${n.status === 'pending' ? '' : '<button class="btn ghost" data-set="pending">Back to undecided</button>'}</div>` : ''}</div>`;
   const paint = () => {
-    const base = lists[R.tab];
+    const all = lists[R.tab];
+    const base = R.tab === 'names' ? all.filter((n) => n.status === flaggedTab) : all;
     const cats = [...new Set(base.map((x) => x.category).filter(Boolean))].sort();
     if (R.cat && !cats.includes(R.cat)) R.cat = '';
     const inCat = base.filter((x) => !R.cat || x.category === R.cat);
@@ -320,7 +329,8 @@ views.rejected = async (el) => {
     const count = (c) => base.filter((x) => x.category === c).length;
     el.innerHTML = `<h1>Rejected</h1>
       <div class="chips">${Object.entries(TABS).map(([k, label]) => `<button class="chip${k === R.tab ? ' on' : ''}" data-tab="${k}">${label} ${lists[k].length.toLocaleString()}</button>`).join('')}</div>
-      ${R.tab === 'names' ? '<p class="small soft">Names still waiting for a decision are on <a href="#flagged">Flagged names</a>.</p>' : ''}
+      ${R.tab === 'names' ? `<p class="soft">The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas. A note without an equals sign changes nothing. Numbers like 1st, 24/7 and AAA are already handled. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(FL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-fl="${k}">${FL[k]} (${all.filter((n) => n.status === k).length.toLocaleString()})</button>`).join('')}</div>` : ''}
       ${!pool && R.tab !== 'hand' ? '<p class="warn">The pool hasn\'t been built yet, so only names rejected by hand show here.</p>' : ''}
       ${R.tab === 'logo' && pool && !noMake.some((i) => i.why) ? '<p class="small soft">Rebuild the pool under Prospects to see which logo problem each one has.</p>' : ''}
       <div class="card">
@@ -330,16 +340,28 @@ views.rejected = async (el) => {
           <label>Search<input id="r-q" type="search" value="${esc(R.q)}" placeholder="name, city or website"></label>
         </div>
         <p class="soft" style="margin:12px 0 4px">${found.length.toLocaleString()} business${found.length === 1 ? '' : 'es'}</p>
-        ${found.length ? `<div class="scroll"><table><thead><tr><th>Business</th><th>Industry</th><th>Where</th><th>Why</th></tr></thead><tbody>
+        ${found.length && R.tab === 'names' ? `</div>${found.slice(R.page * 50, R.page * 50 + 50).map(nameCard).join('')}<div class="card">` : ''}
+        ${found.length ? `${R.tab === 'names' ? '' : `<div class="scroll"><table><thead><tr><th>Business</th><th>Industry</th><th>Where</th><th>Why</th></tr></thead><tbody>
           ${found.slice(R.page * 50, R.page * 50 + 50).map((x) => `<tr${x.open ? ` class="click" data-open="${esc(x.id)}"` : ''}>
             <td>${x.open ? `<button class="link"><b>${esc(x.name)}</b></button>` : `<b>${esc(x.name)}</b>`}<br><a class="small soft" href="https://${esc(x.domain)}" target="_blank" rel="noopener noreferrer">${esc(x.domain)}</a></td>
             <td>${x.category ? esc(tradeName(x.category)) : ''}</td>
             <td>${esc([x.city, x.state].filter(Boolean).join(', '))}</td>
             <td class="small">${esc(x.reason)}</td></tr>`).join('')}
-        </tbody></table></div>
+        </tbody></table></div>`}
         <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="r-prev"${R.page ? '' : ' disabled'}>Back</button><span class="soft">Page ${R.page + 1} of ${pages}</span><button class="btn ghost" id="r-next"${R.page < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here.</p>'}
       </div>`;
     on(el, '[data-tab]', (b) => { R.tab = b.dataset.tab; R.cat = ''; R.why = ''; R.page = 0; paint(); });
+    on(el, '[data-fl]', (b) => { flaggedTab = b.dataset.fl; R.page = 0; paint(); });
+    on(el, '[data-set]', (b) => {
+      const card = b.closest('[data-id]'), say = $('[data-say]', card).value.trim();
+      if (b.dataset.set === 'approved' && !say) { toast('Write how it is said first.', true); return; }
+      act(b, () => api('saveFlaggedName', { id: card.dataset.id, status: b.dataset.set, say }), 'Saved.').then((r) => {
+        if (!r) return;
+        const n = lists.names.find((x) => x.id === card.dataset.id);
+        if (n) { n.status = b.dataset.set; n.say = say; n.updatedAt = Date.now(); }
+        paint();
+      });
+    });
     $('#r-cat', el).onchange = (e) => { R.cat = e.target.value; R.page = 0; paint(); };
     if ($('#r-why', el)) $('#r-why', el).onchange = (e) => { R.why = e.target.value; R.page = 0; paint(); };
     const qBox = $('#r-q', el);
@@ -841,29 +863,9 @@ views.inbox = async (el) => {
 };
 
 // ---------------------------------------------------------------- flagged names
-// Names the name check isn't sure the AI voice can say. Reject = skipped for good; Keep = stays in, with a note on how it is said.
-let flaggedTab = 'pending';
-views.flagged = async (el) => {
-  const { names } = await api('listFlaggedNames');
-  const LABEL = { pending: 'To decide', approved: 'Kept (with note)', rejected: 'Rejected' };
-  const st = (n) => n.status || 'pending';
-  const shown = names.filter((n) => st(n) === flaggedTab).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  el.innerHTML = `<h1>Flagged names</h1>
-    <p class="soft">The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas (<code>Zachow = Zack-cow, Szabo = Sabo</code>). A note without an equals sign is only a note and changes nothing. Numbers like 1st, 1/2, 5 Star and 24/7 are already said in words automatically, and AAA is said triple A. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>
-    <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(LABEL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-tab="${k}">${LABEL[k]} (${names.filter((n) => st(n) === k).length})</button>`).join('')}</div>
-    ${shown.length ? shown.map((n) => `<div class="card" data-id="${esc(n.id)}"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(n.name || n.id)}</b><br>
-      <span class="small soft">${esc(n.domain || n.id)}${n.reason ? ' · ' + esc(n.reason) : ''}${n.updatedAt ? ' · ' + when(n.updatedAt) : ''}</span></div></div>
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><input class="grow" data-say placeholder="How it is said, written as a respelling, e.g. Zachow = Zack-cow" value="${esc(n.say || '')}" style="min-width:240px">
-        <button class="btn" data-set="approved">Keep, with this note</button>
-        ${st(n) === 'rejected' ? '' : '<button class="btn ghost" data-set="rejected">Reject</button>'}
-        ${st(n) === 'pending' ? '' : '<button class="btn ghost" data-set="pending">Back to undecided</button>'}</div></div>`).join('') : `<div class="card"><p class="empty">${names.length ? 'Nothing here.' : 'No flagged names yet. They appear after flagged-sync.mjs pushes them.'}</p></div>`}`;
-  on(el, '[data-tab]', (b) => { flaggedTab = b.dataset.tab; draw(false); });
-  on(el, '[data-set]', (b) => {
-    const card = b.closest('[data-id]'), say = $('[data-say]', card).value.trim();
-    if (b.dataset.set === 'approved' && !say) { toast('Write how it is said first.', true); return; }
-    act(b, () => api('saveFlaggedName', { id: card.dataset.id, status: b.dataset.set, say }), 'Saved.').then((r) => { if (r) draw(false); });
-  });
-};
+// Moved into Prospects > Rejected (the user, 2026-12-02). Old #flagged links land on that tab.
+let flaggedTab = "pending";
+views.flagged = async () => { R.tab = "names"; location.hash = "#rejected"; };
 
 // ---------------------------------------------------------------- settings
 views.settings = async (el) => {
