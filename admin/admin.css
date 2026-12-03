@@ -76,7 +76,7 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 #drawer-body { padding: 16px; }
 .dhead { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
 /* client details header: Close | colours | Next client on one line, then the logo, then the name right under it (2026-12-02) */
-.dclient { display: flex; flex-direction: column; margin-bottom: 12px; }
+.dclient { display: flex; flex-direction: column; margin-bottom: 4px; }
 .dtop { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .dtop .btn { flex: none; white-space: nowrap; font-size: 13px; padding: 7px 12px; }
 .dhead h1 { margin: 0; }
@@ -137,8 +137,8 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 /* a real image sized to the logo, so its box ends where the logo does and the name sits right under it */
 .dhero { display: block; max-width: 100%; max-height: 170px; width: auto; height: auto; margin: 0 auto; }
 /* name, website, town and stage under the logo */
-.dtitle { flex: none; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; }
-.dtitle h1 { margin: 0; }
+.dtitle { flex: none; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 0; line-height: 1.15; }
+.dtitle h1 { margin: 0; line-height: 1.15; }
 .btn.green { background: var(--ok); color: #fff; }
 .btn.green:hover { background: #155c34; }
 /* website on its own line under the name; the stage shows as plain text, no pill over the tiled logo (2026-12-02) */
