@@ -150,10 +150,10 @@ views.find = async (el) => {
   mineIds = new Set((await api('listProspects')).prospects.map((p) => p.id));
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
   const everyone = pool ? (pool.dbAll ||= [...pool.items, ...(pool.rejected || []).map((r) => ({ ...r, stopped: true }))]) : [];
-  const cats = [...new Set(everyone.map((i) => i.category).filter(Boolean))].sort();
+  const cats = [...new Set(everyone.map((i) => baseCat(i.category)).filter(Boolean))].sort();
   const states = [...new Set(everyone.map((i) => i.state).filter(Boolean))].sort();
   const pick = (cur, list) => list.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`).join('');
-  const opt = (list, cur, all) => `<option value="">${all}</option>` + list.map((x) => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  const opt = (list, cur, all) => `<option value="">${all}</option>` + list.map((x) => `<option value="${esc(x)}"${x === cur ? ' selected' : ''}>${esc(list === cats ? tradeName(x) : x)}</option>`).join('');
   el.innerHTML = `
     <h1>Database</h1>
     <div class="card">
@@ -192,7 +192,7 @@ views.find = async (el) => {
   const list = () => {
     const q = F.q.toLowerCase();
     const contactOk = (i) => { const c = contactOf(i); return !F.contact || (F.contact === 'noemail' ? c !== 'email' : c === F.contact); };
-    const found = everyone.filter((i) => (!F.cat || i.category === F.cat) && (!F.state || i.state === F.state) && (!F.status || (F.status === 'stopped') === !!i.stopped)
+    const found = everyone.filter((i) => (!F.cat || baseCat(i.category) === F.cat) && (!F.state || i.state === F.state) && (!F.status || (F.status === 'stopped') === !!i.stopped)
       && contactOk(i) && (!F.logo || (F.logo === 'ok') === !!i.canMake) && (!F.name || (F.name === 'flagged') === !!i.hardName)
       && (!F.added || (F.added === 'yes') === mineIds.has(i.domain))
       && i.reviews >= F.min && (!q || `${i.name} ${i.city} ${i.domain}`.toLowerCase().includes(q))).sort((a, b) => b.reviews - a.reviews);
@@ -305,10 +305,11 @@ const readyList = (which) => async (el) => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
-    el.innerHTML = `<div class="head-row"><h1>${notready ? 'Not ready' : 'Factory floor'}</h1>
-        ${all.length ? `<button class="btn green" id="pipe-start">Start processing · ${shown().toLocaleString()}</button>` : ''}
-        <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span> <select id="pipe-cat"><option value="">Every industry</option>${cats.filter((c) => n(c) || c === catFilter).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></label></div>
-      ${rej ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px"><label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Contact</span> <select id="proc-contact">${Object.entries(PROC_CONTACT).map(([k, v]) => `<option value="${k}"${k === procContact ? ' selected' : ''}>${v}</option>`).join('')}</select></label><button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</button></div>` : ''}
+    el.innerHTML = `<h1>${notready ? 'Not ready' : 'Factory floor'}</h1>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter((c) => n(c) || c === catFilter).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select>
+        ${rej ? `<select id="proc-contact" aria-label="Contact">${Object.entries(PROC_CONTACT).map(([k, v]) => `<option value="${k}"${k === procContact ? ' selected' : ''}>${v}</option>`).join('')}</select>` : ''}</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green" id="pipe-start">${notready ? 'Process not ready' : 'Process ready'} · ${shown().toLocaleString()}</button>` : ''}
+        ${rej ? `<button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</button>` : ''}</div>
       <p class="soft">${notready
         ? `In the factory but missing something. Add an email on a business and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}).`
         : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are <a href="#notready">not ready</a>.`}</p>
@@ -388,7 +389,6 @@ async function buildRejected() {
   return { lists, skipped };
 }
 // what a Process button walks through, A to Z, in one industry (or all)
-const baseCat = (c) => String(c || '').replace(/^winter:/, '');
 const rejectToDo = (lists, kind, cat, contact = '') => lists[kind].filter((x) => (!cat || baseCat(x.category) === baseCat(cat)) && x.status === 'pending' && x.domain && (!contact || (contact === 'form' ? ['form', 'page'].includes(contactOf(x.src || {})) : contactOf(x.src || {}) === contact))).sort((a, c) => String(a.name).localeCompare(String(c.name)));
 function startReview(el, kind, list) {
   if (!list.length) { toast('Nothing to process in that list.', true); return; }
@@ -405,7 +405,7 @@ views.rejected = async (el) => {
   // every industry with anything rejected; the count is each business once, whatever its reasons
   const allCats = new Map();
   { const seen = new Set();
-    for (const k of Object.keys(TABS)) for (const x of lists[k]) { const key = x.domain || x.id; if (seen.has(key)) continue; seen.add(key); allCats.set(x.category || '', (allCats.get(x.category || '') || 0) + 1); } }
+    for (const k of Object.keys(TABS)) for (const x of lists[k]) { const key = x.domain || x.id; if (seen.has(key)) continue; seen.add(key); allCats.set(baseCat(x.category), (allCats.get(baseCat(x.category)) || 0) + 1); } }
   const total = [...allCats.values()].reduce((a, b) => a + b, 0);
   const cats = [...allCats.keys()].filter(Boolean).sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (R.cat && !allCats.has(R.cat)) R.cat = '';
@@ -417,7 +417,7 @@ views.rejected = async (el) => {
         <button class="btn" data-set="approved">Keep, with this note</button>
         ${n.status === 'rejected' ? '' : '<button class="btn ghost" data-set="rejected">Reject</button>'}
         ${n.status === 'pending' ? '' : '<button class="btn ghost" data-set="pending">Back to undecided</button>'}</div>` : ''}</div>`;
-  const inCat = (list) => R.cat ? list.filter((x) => (x.category || '') === R.cat) : list;
+  const inCat = (list) => R.cat ? list.filter((x) => baseCat(x.category) === R.cat) : list;
   // what a Process button walks through, A to Z (its button shows how many)
   // tabs with a decision count only what is still to decide, so they match the Process buttons (the user, 2026-12-02)
   const DECIDE = ['names', 'logo', 'several'];
@@ -791,6 +791,7 @@ async function paintProspect(id) {
 
 // ---------------------------------------------------------------- lead data
 const STEPS = [['website', 'Website reading'], ['logo', 'Logo check'], ['name', 'Name check'], ['summary', 'Website summaries'], ['ready', 'Ready for an ad'], ['contact', 'Contact search']];
+function baseCat(c) { return String(c || '').replace(/^winter:/, ''); }
 const tradeName = (t) => { const s = String(t || 'other').replace(/^winter:/, '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 views.leads = async (el) => {
   const { leads: d } = await api('leadStats');
