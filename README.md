@@ -103,24 +103,20 @@ The package is only offered while nothing on the page has been bought one by one
 
 `privacy.html` and `terms.html` are plain-English starting drafts, not legal advice. Have them checked before launch.
 
-## To do: record the buyer's TV market (DMA) after checkout (noted 2026-11-25)
+## Local area (built 2026-12-03; replaces the TV-market plan)
 
-Each business should have a **TV broadcast area** field (a Nielsen DMA; there are about 210 in the U.S.). It is worked out
-**once, when someone checks out**, not in a batch, so there are no bulk Firestore writes and no automatic triggers wake up.
+Each business gets a **local area**: its county, except that a county of more than 400,000 people is split into the Census's
+PUMAs (areas of about 100k-200k people). That makes about 4,300 areas (~2,960 whole counties, ~1,380 parts of the 185 biggest;
+Los Angeles County is 71). TV markets (DMAs) were dropped because there are only about 210.
 
-How:
-1. After a successful Stripe payment (the webhook, or the success page), take the business's county (from its address or
-   lat/lng, using the free Census geocoder) and look it up in a county-to-DMA table.
-2. Save the DMA name on that one business's record.
-
-Data: no free, current, official list exists (Nielsen sells the official ZIP-by-DMA files for about $2,500 to $8,300, licensed
-for 12 months). A free county-to-DMA list is saved at `C:\Mikes Stuff\ProfilePilot\Website\data-dma\dma.csv`, from GitHub
-`alex-patton/US-TVDMA-BY-COUNTY` (3,149 counties, 212 DMAs, repo updated March 2026, no licence stated, matches by state and
-county NAME with no county codes, so names like "DE KALB" and "ST. JOHNS" need normalising against the Census county list).
-Treat it as a good approximation; if it ever matters, buy Nielsen's file.
-
-Not built yet: the lookup. (The checkout is built: see Prospect pages. The webhook branch to hook it into is the
-`pwToken` one in ProfilePilot's `stripeWebhook`.)
+- Code: ProfilePilot `maps-leads/area.mjs` (`SPLIT_OVER`), with Census 2024 county populations in `maps-leads/county-pop.json`.
+  It uses the free Census geocoder (no key, no cost). Try it with `node maps-leads/area.mjs <lat> <lng>`.
+- Where the business is: its most-reviewed Maps listing (`lat`/`lng` columns in `sites.db`, filled when pulls are loaded).
+- Worked out **once per client page** when the factory makes the page (`video-editor/client-page.mjs`), saved as
+  `pwOffers/<slug>.area` = `{ id, name, county, countyFips, state, split }`. The id is `c<county FIPS>` or `p<PUMA GEOID>`.
+  The order copies it (`pwOrders/<session>.area`). If the area can't be found (no listing, a business outside the U.S., or the
+  geocoder is down), it's left out and the next ad for that client tries again.
+- The old county-to-DMA list is still at `data-dma/dma.csv` if TV markets are ever needed again.
 
 Above the payment form the buyer confirms the website and phone number in the video; a correction remakes it before it is sent
 (ProfilePilot `video-editor/ad-factory/apply-fix.mjs`).
