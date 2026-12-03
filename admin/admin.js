@@ -279,6 +279,77 @@ views.pipeline = async (el) => {
   paint();
 };
 
+// ---------------------------------------------------------------- rejected
+// Rejected (the user's ask, 2026-12-02): every business left out, grouped by why, filterable by industry.
+// Flagged names = names rejected on the Flagged names page or excluded by the name check; Logo and Specialist come
+// from the pool's canMake mark (its "why" says which logo problem, once the pool is rebuilt); By hand = Reject on the
+// details panel (stage skip). The pool is a Storage file, so only the flagged names and by-hand lists cost reads.
+const WHY = { 'no logo': 'No logo found', 'logo background': 'Logo background not plain', 'logo source': 'Logo not from their site\'s logo tag', 'logo not screened': 'Logo not checked yet', 'logo format': 'Logo file type (AVIF)', specialist: 'Specialist plumber' };
+const R = { tab: 'names', cat: '', why: '', q: '', page: 0 };
+views.rejected = async (el) => {
+  if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
+  const [{ names }, { prospects: skipped }] = await Promise.all([api('listFlaggedNames'), api('listProspects', { stage: 'skip' })]);
+  const byDomain = new Map((pool ? pool.items : []).map((i) => [i.domain, i]));
+  const fromPool = (i, reason) => ({ id: i.domain, name: i.name, domain: i.domain, category: i.category, city: i.city, state: i.state, reason });
+  const named = new Map();
+  for (const n of names.filter((x) => x.status === 'rejected')) {
+    const i = byDomain.get(n.domain || n.id) || {};
+    named.set(n.domain || n.id, { id: n.domain || n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || 'Rejected on Flagged names' });
+  }
+  for (const i of pool ? pool.items : []) if (i.hardName && !named.has(i.domain)) named.set(i.domain, fromPool(i, 'The voice got it wrong'));
+  const noMake = pool ? pool.items.filter((i) => !i.canMake) : [];
+  const lists = {
+    names: [...named.values()],
+    logo: noMake.filter((i) => i.why !== 'specialist').map((i) => fromPool(i, WHY[i.why] || 'No usable logo')),
+    specialist: noMake.filter((i) => i.why === 'specialist').map((i) => fromPool(i, WHY.specialist)),
+    hand: skipped.map((p) => ({ id: p.id, name: p.business, domain: p.domain || p.id, category: p.category, city: p.city, state: p.state, reason: p.notes ? String(p.notes).slice(0, 120) : 'Rejected on its details panel', open: true }))
+  };
+  const TABS = { names: 'Flagged names', logo: 'Logo', specialist: 'Specialist', hand: 'Rejected by hand' };
+  if (!lists.specialist.length && !noMake.some((i) => i.why)) delete TABS.specialist;   // an old pool has no reasons yet
+  if (!TABS[R.tab]) R.tab = 'names';
+  const paint = () => {
+    const base = lists[R.tab];
+    const cats = [...new Set(base.map((x) => x.category).filter(Boolean))].sort();
+    if (R.cat && !cats.includes(R.cat)) R.cat = '';
+    const inCat = base.filter((x) => !R.cat || x.category === R.cat);
+    const whys = R.tab === 'logo' ? [...new Set(inCat.map((x) => x.reason))].sort() : [];
+    if (!whys.includes(R.why)) R.why = '';
+    const q = R.q.toLowerCase();
+    const found = inCat.filter((x) => (!R.why || x.reason === R.why) && (!q || `${x.name} ${x.domain} ${x.city}`.toLowerCase().includes(q))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const pages = Math.max(1, Math.ceil(found.length / 50)); R.page = Math.min(R.page, pages - 1);
+    const count = (c) => base.filter((x) => x.category === c).length;
+    el.innerHTML = `<h1>Rejected</h1>
+      <div class="chips">${Object.entries(TABS).map(([k, label]) => `<button class="chip${k === R.tab ? ' on' : ''}" data-tab="${k}">${label} ${lists[k].length.toLocaleString()}</button>`).join('')}</div>
+      ${R.tab === 'names' ? '<p class="small soft">Names still waiting for a decision are on <a href="#flagged">Flagged names</a>.</p>' : ''}
+      ${!pool && R.tab !== 'hand' ? '<p class="warn">The pool hasn\'t been built yet, so only names rejected by hand show here.</p>' : ''}
+      ${R.tab === 'logo' && pool && !noMake.some((i) => i.why) ? '<p class="small soft">Rebuild the pool under Prospects to see which logo problem each one has.</p>' : ''}
+      <div class="card">
+        <div class="grid">
+          <label>Industry<select id="r-cat"><option value="">Every industry (${base.length.toLocaleString()})</option>${cats.map((c) => `<option value="${esc(c)}"${c === R.cat ? ' selected' : ''}>${esc(tradeName(c))} (${count(c).toLocaleString()})</option>`).join('')}</select></label>
+          ${whys.length > 1 ? `<label>Logo problem<select id="r-why"><option value="">Every problem</option>${whys.map((w) => `<option${w === R.why ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>` : ''}
+          <label>Search<input id="r-q" type="search" value="${esc(R.q)}" placeholder="name, city or website"></label>
+        </div>
+        <p class="soft" style="margin:12px 0 4px">${found.length.toLocaleString()} business${found.length === 1 ? '' : 'es'}</p>
+        ${found.length ? `<div class="scroll"><table><thead><tr><th>Business</th><th>Industry</th><th>Where</th><th>Why</th></tr></thead><tbody>
+          ${found.slice(R.page * 50, R.page * 50 + 50).map((x) => `<tr${x.open ? ` class="click" data-open="${esc(x.id)}"` : ''}>
+            <td>${x.open ? `<button class="link"><b>${esc(x.name)}</b></button>` : `<b>${esc(x.name)}</b>`}<br><a class="small soft" href="https://${esc(x.domain)}" target="_blank" rel="noopener noreferrer">${esc(x.domain)}</a></td>
+            <td>${x.category ? esc(tradeName(x.category)) : ''}</td>
+            <td>${esc([x.city, x.state].filter(Boolean).join(', '))}</td>
+            <td class="small">${esc(x.reason)}</td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="r-prev"${R.page ? '' : ' disabled'}>Back</button><span class="soft">Page ${R.page + 1} of ${pages}</span><button class="btn ghost" id="r-next"${R.page < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here.</p>'}
+      </div>`;
+    on(el, '[data-tab]', (b) => { R.tab = b.dataset.tab; R.cat = ''; R.why = ''; R.page = 0; paint(); });
+    $('#r-cat', el).onchange = (e) => { R.cat = e.target.value; R.page = 0; paint(); };
+    if ($('#r-why', el)) $('#r-why', el).onchange = (e) => { R.why = e.target.value; R.page = 0; paint(); };
+    const qBox = $('#r-q', el);
+    qBox.oninput = () => { R.q = qBox.value; R.page = 0; paint(); const b = $('#r-q', el); b.focus(); b.setSelectionRange(b.value.length, b.value.length); };
+    if ($('#r-prev', el)) { $('#r-prev', el).onclick = () => { R.page--; paint(); }; $('#r-next', el).onclick = () => { R.page++; paint(); }; }
+    wireRows(el);
+  };
+  paint();
+};
+
 // ---------------------------------------------------------------- outreach
 views.outreach = async (el) => {
   const all = (await api('listProspects')).prospects;
