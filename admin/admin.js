@@ -108,8 +108,8 @@ views.today = async (el) => {
       ${stat(d.toDeliver, 'orders to deliver', '#orders', d.toDeliver)}
       ${stat(d.unread, 'unanswered messages', '#inbox', d.unread)}
     </div>
-    <h2 style="margin-top:20px">Factory floor</h2>
-    <div class="grid">${STAGES.filter((s) => s !== 'skip').map((s) => stat(d.counts[s], s, '#pipeline')).join('')}</div>
+    <h2 style="margin-top:20px">By stage</h2>
+    <div class="grid">${STAGES.filter((s) => s !== 'skip').map((s) => stat(d.counts[s], s, '#ready')).join('')}</div>
     <h2 style="margin-top:20px">Money and limits</h2>
     <div class="grid">
       ${stat(money(d.revenue), `sales, ${d.orders} order${d.orders === 1 ? '' : 's'}`, '#orders')}
@@ -122,7 +122,21 @@ views.today = async (el) => {
 
 // ---------------------------------------------------------------- find prospects
 let pool = null, mineIds = null;
-const F = { q: '', cat: '', state: '', email: true, make: true, hard: true, min: 0, page: 0 };
+// Database (the user, 2026-12-02; was "Prospects"): every business we have, the pool AND the ones that stopped earlier,
+// filtered by what they're missing. An email address beats a contact form.
+const F = { q: '', cat: '', state: '', status: '', contact: '', logo: '', name: '', added: '', min: 0, page: 0 };
+const contactOf = (i) => (i.email ? 'email' : web(i.contactForm) ? (i.hasForm === 0 ? 'page' : 'form') : 'none');
+const DB_WHY = { 'no logo': 'no logo', 'logo background': 'logo background', 'logo source': 'logo not from their site', 'logo not screened': 'logo not checked', 'logo format': 'logo file type',
+  specialist: 'specialist', 'several locations': 'several locations', website: 'website down', 'no contact': 'no email or form', 'summary failed': 'summary failed', name: 'name flagged' };
+function missing(i) {
+  const out = [];
+  if (i.stopped) out.push('stopped: ' + (DB_WHY[i.why] || i.why));
+  const c = contactOf(i);
+  if (c !== 'email') out.push(c === 'none' ? 'no email or form' : c === 'form' ? 'form, no email' : 'contact page, no email');
+  if (!i.canMake && !i.stopped) out.push(DB_WHY[i.why] || 'no usable logo');
+  if (i.hardName && i.why !== 'name') out.push('name flagged');
+  return out;
+}
 const picks = new Set();
 async function loadPool() {
   const bytes = new Uint8Array(await getBytes(ref(getStorage(app), 'exports/pocketwatch/pool.json.gz')));
@@ -135,23 +149,27 @@ async function loadPool() {
 views.find = async (el) => {
   mineIds = new Set((await api('listProspects')).prospects.map((p) => p.id));
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
-  const cats = pool ? [...new Set(pool.items.map((i) => i.category))].sort() : [];
-  const states = pool ? [...new Set(pool.items.map((i) => i.state).filter(Boolean))].sort() : [];
+  const everyone = pool ? (pool.dbAll ||= [...pool.items, ...(pool.rejected || []).map((r) => ({ ...r, stopped: true }))]) : [];
+  const cats = [...new Set(everyone.map((i) => i.category).filter(Boolean))].sort();
+  const states = [...new Set(everyone.map((i) => i.state).filter(Boolean))].sort();
+  const pick = (cur, list) => list.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`).join('');
   const opt = (list, cur, all) => `<option value="">${all}</option>` + list.map((x) => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
   el.innerHTML = `
-    <h1>Prospects</h1>
+    <h1>Database</h1>
     <div class="card">
-      <div class="row"><span class="grow soft">${pool ? `${pool.items.length.toLocaleString()} businesses in the pool, built ${when(pool.at)}` : 'The pool hasn\'t been built yet.'}</span>
+      <div class="row"><span class="grow soft">${pool ? `${(pool.items.length + (pool.rejected || []).length).toLocaleString()} businesses (${pool.items.length.toLocaleString()} can be pitched), built ${when(pool.at)}` : 'The pool hasn\'t been built yet.'}</span>
         <button class="btn ghost" id="repool">Rebuild the pool</button></div>
       ${pool ? `<div class="grid" style="margin-top:12px">
         <label>Search<input id="q" type="search" value="${esc(F.q)}" placeholder="name, city or website"></label>
         <label>Trade<select id="cat">${opt(cats, F.cat, 'Every trade')}</select></label>
         <label>State<select id="state">${opt(states, F.state, 'Every state')}</select></label>
         <label>At least this many reviews<input id="min" type="number" min="0" value="${F.min}"></label></div>
-        <div class="row" style="margin-top:10px">
-          <label class="check"><input id="make" type="checkbox"${F.make ? ' checked' : ''}> Can make a commercial</label>
-          <label class="check"><input id="email" type="checkbox"${F.email ? ' checked' : ''}> Has an email</label>
-          <label class="check"><input id="hard" type="checkbox"${F.hard ? ' checked' : ''}> Hide names the voice got wrong</label></div>` : ''}
+        <div class="grid" style="margin-top:10px">
+          <label>Status<select id="status">${pick(F.status, [['', 'Everyone'], ['pool', 'Can be pitched'], ['stopped', 'Stopped earlier']])}</select></label>
+          <label>Contact<select id="contact">${pick(F.contact, [['', 'Any'], ['email', 'Has an email'], ['noemail', 'No email'], ['form', 'Contact form only'], ['page', 'Contact page only'], ['none', 'No email or form']])}</select></label>
+          <label>Logo<select id="logo">${pick(F.logo, [['', 'Any'], ['ok', 'Commercial can be made'], ['no', 'No usable logo']])}</select></label>
+          <label>Name<select id="name">${pick(F.name, [['', 'Any'], ['ok', 'Name is fine'], ['flagged', 'Name flagged']])}</select></label>
+          <label>In the factory<select id="added">${pick(F.added, [['', 'Any'], ['no', 'Not added yet'], ['yes', 'Already added']])}</select></label></div>` : ''}
     </div>
     <div id="results"></div>
     <div class="card"><h2>Add one by hand</h2>
@@ -167,29 +185,33 @@ views.find = async (el) => {
   $('#manual', el).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target;
-    act($('button', f), () => api('addProspects', { items: [{ domain: f.domain.value, business: f.business.value, email: f.email.value }] }), 'Added to the pipeline.').then((r) => r && f.reset());
+    act($('button', f), () => api('addProspects', { items: [{ domain: f.domain.value, business: f.business.value, email: f.email.value }] }), 'Added to the factory.').then((r) => r && f.reset());
   };
   if (!pool) return;
   const results = $('#results', el);
   const list = () => {
     const q = F.q.toLowerCase();
-    const found = pool.items.filter((i) => (!F.cat || i.category === F.cat) && (!F.state || i.state === F.state) && (!F.make || i.canMake) && (!F.email || i.email)
-      && (!F.hard || !i.hardName) && i.reviews >= F.min && (!q || `${i.name} ${i.city} ${i.domain}`.toLowerCase().includes(q))).sort((a, b) => b.reviews - a.reviews);
+    const contactOk = (i) => { const c = contactOf(i); return !F.contact || (F.contact === 'noemail' ? c !== 'email' : c === F.contact); };
+    const found = everyone.filter((i) => (!F.cat || i.category === F.cat) && (!F.state || i.state === F.state) && (!F.status || (F.status === 'stopped') === !!i.stopped)
+      && contactOk(i) && (!F.logo || (F.logo === 'ok') === !!i.canMake) && (!F.name || (F.name === 'flagged') === !!i.hardName)
+      && (!F.added || (F.added === 'yes') === mineIds.has(i.domain))
+      && i.reviews >= F.min && (!q || `${i.name} ${i.city} ${i.domain}`.toLowerCase().includes(q))).sort((a, b) => b.reviews - a.reviews);
     const pages = Math.max(1, Math.ceil(found.length / 50)); F.page = Math.min(F.page, pages - 1);
     results.innerHTML = `<div class="card">
       <div class="row"><span class="grow">${found.length.toLocaleString()} match</span>
-        <button class="btn red" id="add"${picks.size ? '' : ' disabled'}>Add ${picks.size || ''} to the pipeline</button></div>
-      <div class="scroll"><table><thead><tr><th></th><th>Business</th><th>Where</th><th>Reviews</th><th>Reach them by</th></tr></thead><tbody>
+        <button class="btn red" id="add"${picks.size ? '' : ' disabled'}>Add ${picks.size || ''} to the factory</button></div>
+      <div class="scroll"><table><thead><tr><th></th><th>Business</th><th>Where</th><th>Reviews</th><th>Reach them by</th><th>Missing</th></tr></thead><tbody>
       ${found.slice(F.page * 50, F.page * 50 + 50).map((i) => `<tr>
-        <td>${mineIds.has(i.domain) ? tag('added') : `<input type="checkbox" data-pick="${esc(i.domain)}"${picks.has(i.domain) ? ' checked' : ''} aria-label="Pick ${esc(i.name)}">`}</td>
+        <td>${mineIds.has(i.domain) ? tag('added') : i.stopped ? '' : `<input type="checkbox" data-pick="${esc(i.domain)}"${picks.has(i.domain) ? ' checked' : ''} aria-label="Pick ${esc(i.name)}">`}</td>
         <td><b>${esc(i.name)}</b><br><a class="small soft" href="https://${esc(i.domain)}" target="_blank" rel="noopener noreferrer">${esc(i.domain)}</a></td>
         <td>${esc([i.city, i.state].filter(Boolean).join(', '))}</td>
         <td>${i.reviews ? `${i.reviews}${i.rating ? ` <span class="soft">(${i.rating})</span>` : ''}` : ''}</td>
-        <td class="small">${[i.email && esc(i.email), web(i.contactForm) && `<a href="${esc(i.contactForm)}" target="_blank" rel="noopener noreferrer">${i.hasForm === 0 ? 'contact page' : 'contact form'}</a>`, !i.email && !i.contactForm && '<span class="soft">no email or form found</span>', i.phone && esc(i.phone), !i.canMake && '<span class="soft">no usable logo</span>'].filter(Boolean).join('<br>')}</td></tr>`).join('')}
+        <td class="small">${[i.email && esc(i.email), web(i.contactForm) && `<a href="${esc(i.contactForm)}" target="_blank" rel="noopener noreferrer">${i.hasForm === 0 ? 'contact page' : 'contact form'}</a>`, !i.email && !i.contactForm && '<span class="soft">no email or form found</span>', i.phone && esc(i.phone)].filter(Boolean).join('<br>')}</td>
+        <td class="small">${missing(i).map((m) => `<span class="tag">${esc(m)}</span>`).join(' ') || '<span class="soft">nothing</span>'}</td></tr>`).join('')}
       </tbody></table></div>
       <div class="row"><button class="btn ghost" id="prev"${F.page ? '' : ' disabled'}>Back</button><span class="soft">Page ${F.page + 1} of ${pages}</span><button class="btn ghost" id="next"${F.page < pages - 1 ? '' : ' disabled'}>Next</button></div>
     </div>`;
-    on(results, '[data-pick]', (c) => { if (c.checked) picks.add(c.dataset.pick); else picks.delete(c.dataset.pick); const b = $('#add', results); b.disabled = !picks.size; b.textContent = `Add ${picks.size || ''} to the pipeline`; }, 'change');
+    on(results, '[data-pick]', (c) => { if (c.checked) picks.add(c.dataset.pick); else picks.delete(c.dataset.pick); const b = $('#add', results); b.disabled = !picks.size; b.textContent = `Add ${picks.size || ''} to the factory`; }, 'change');
     $('#prev', results).onclick = () => { F.page--; list(); };
     $('#next', results).onclick = () => { F.page++; list(); };
     $('#add', results).onclick = (e) => act(e.target, async () => {
@@ -197,9 +219,9 @@ views.find = async (el) => {
       await api('addProspects', { items });
       for (const i of items) { mineIds.add(i.domain); picks.delete(i.domain); }
       list();
-    }, 'Added to the pipeline.');
+    }, 'Added to the factory.');
   };
-  for (const [id, key] of [['q', 'q'], ['cat', 'cat'], ['state', 'state'], ['min', 'min'], ['make', 'make'], ['email', 'email'], ['hard', 'hard']]) {
+  for (const [id, key] of [['q', 'q'], ['cat', 'cat'], ['state', 'state'], ['min', 'min'], ['status', 'status'], ['contact', 'contact'], ['logo', 'logo'], ['name', 'name'], ['added', 'added']]) {
     $('#' + id, el).addEventListener('input', (e) => { F[key] = e.target.type === 'checkbox' ? e.target.checked : key === 'min' ? Number(e.target.value) || 0 : e.target.value; F.page = 0; list(); });
   }
   list();
@@ -239,11 +261,11 @@ function addItem(item) {
   return { domain: item.domain || item.id, business: i.name || item.name, category: i.category || item.category || '', city: i.city || item.city || '', state: i.state || item.state || '',
     email: i.email || '', phone: i.phone || '', contactForm: i.contactForm || '', reviews: i.reviews || 0, rating: i.rating || 0, canMake: !!i.canMake, showLogo: true, stage: 'review' };
 }
-function prospectTable(list, namesOnly) {
+function prospectTable(list, namesOnly, why) {
   // the Factory floor shows just the names, a little bigger, with no header row (the user's ask, 2026-12-02)
   if (namesOnly) return `<div class="scroll"><table><tbody>
     ${list.map((p) => `<tr class="click" data-open="${esc(p.id)}">
-      <td><button class="link" style="font-size:1.15rem;font-weight:600">${esc(p.business)}</button><br><span class="small soft">${esc([p.city, p.state, p.category].filter(Boolean).join(' · '))}</span></td></tr>`).join('')}
+      <td><button class="link" style="font-size:1.15rem;font-weight:600">${esc(p.business)}</button><br><span class="small soft">${esc([p.city, p.state, p.category].filter(Boolean).join(' · '))}</span>${why ? ' ' + whyNot(p).map(tag).join(' ') : ''}</td></tr>`).join('')}
   </tbody></table></div>`;
   return `<div class="scroll"><table><thead><tr><th>Business</th><th>Stage</th><th>Page views</th><th>Contacts</th><th>Next</th></tr></thead><tbody>
     ${list.map((p) => `<tr class="click" data-open="${esc(p.id)}">
@@ -259,28 +281,39 @@ const wireRows = (el) => {
   on(el, '[data-open]', (tr, e) => { if (!e.target.matches('input,a')) openProspect(tr.dataset.open); });
 };
 
-views.pipeline = async (el) => {
-  // the server counts every stage for real but sends at most 500 rows, so a stage click loads that stage's rows
-  // industries come from the pool (a Storage file, no database reads); without it, from the loaded rows
+// Ready / Not ready (the user, 2026-12-02): Ready = the factory can make it AND it has a real email address. Everything
+// else in the factory is Not ready, with why: only a contact form, no email or form at all, or no usable logo.
+let notReason = '';
+const NOT_WHY = { form: 'Contact form, no email', none: 'No email or form', logo: 'No usable logo' };
+const whyNot = (p) => [!p.canMake && 'no usable logo', !p.email && (p.contactForm ? 'form only' : 'no email or form')].filter(Boolean);
+const readyList = (which) => async (el) => {
+  // the server counts for real but sends at most 500 rows; industries come from the pool (a Storage file, no database reads)
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
-  const load = (cats) => api('listProspects', { ready: true, categories: cats, ...(catFilter ? { category: catFilter } : {}) });
+  const notready = which === 'notready';
+  const load = (cats) => api('listReady', { which, categories: cats, ...(catFilter ? { category: catFilter } : {}), ...(notready && notReason ? { reason: notReason } : {}) });
   let cats = pool ? [...new Set(pool.items.map((i) => i.category).filter(Boolean))].sort() : [];
   let res = await load(cats);
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => p.category).filter(Boolean))].sort();
   let all = res.prospects;
   const n = (c) => (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => p.category === c).length);
+  const shown = () => (notready && notReason ? res.reasons[notReason] : res.total);
   const paint = () => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
-    el.innerHTML = `<div class="head-row"><h1>Factory floor</h1>
-        ${all.length ? `<button class="btn green" id="pipe-start">Start processing · ${(catFilter ? n(catFilter) : res.total ?? all.length).toLocaleString()}</button>` : ''}
+    el.innerHTML = `<div class="head-row"><h1>${notready ? 'Not ready' : 'Ready'}</h1>
+        ${all.length ? `<button class="btn green" id="pipe-start">Start processing · ${shown().toLocaleString()}</button>` : ''}
         <button class="chip${catFilter ? ' on' : ''}" id="pipe-filters" aria-expanded="${filtersOpen}">${filtersOpen ? 'Hide filters' : catFilter ? `Industry: ${esc(catFilter)}` : 'Filters'}</button>
         <div class="chips"${filtersOpen ? '' : ' hidden'}>${['', ...cats.filter((c) => n(c) || c === catFilter)].map((c) => `<button class="chip${c === catFilter ? ' on' : ''}" data-cat="${esc(c)}">${c ? esc(c) : 'all'} ${c ? n(c) : res.total}</button>`).join('')}</div></div>
+      <p class="soft">${notready
+        ? `In the factory but missing something. Add an email on a business and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}).`
+        : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are <a href="#notready">not ready</a>.`}</p>
+      ${notready ? `<div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['', 'form', 'none', 'logo'].map((r) => `<button class="chip${r === notReason ? ' on' : ''}" data-why="${r}">${r ? NOT_WHY[r] : 'Every reason'} ${(r ? res.reasons[r] : res.total).toLocaleString()}</button>`).join('')}</div>` : ''}
       <div class="card">
-        ${list.length ? prospectTable(list, true) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (newest 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here. Pick businesses under Prospects.</p>'}
+        ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`;
     on(el, '[data-cat]', async (b) => { catFilter = b.dataset.cat; pipePage = 0; res = await load(cats); all = res.prospects; paint(); });
+    on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = res.prospects; paint(); });
     $('#pipe-filters', el).onclick = () => { filtersOpen = !filtersOpen; paint(); };
     wireRows(el);
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
@@ -292,6 +325,9 @@ views.pipeline = async (el) => {
   };
   paint();
 };
+views.ready = readyList('ready');
+views.notready = readyList('notready');
+views.pipeline = async () => { location.hash = '#ready'; };   // old links
 
 // ---------------------------------------------------------------- rejected
 // Rejected (the user's ask, 2026-12-02): every business left out, grouped by why, filterable by industry.
@@ -581,7 +617,7 @@ async function paintProspect(id) {
           <label>Stage<select name="stage">${STAGES.map((s) => `<option${s === p.stage ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         </div>
         <label style="margin-top:10px">Notes<textarea name="notes" rows="3">${esc(p.notes)}</textarea></label>
-        <div class="row" style="margin-top:10px"><button class="btn">Save</button>${(p.touches || []).length ? '' : '<button type="button" class="link" data-remove>Remove from pipeline</button>'}</div>
+        <div class="row" style="margin-top:10px"><button class="btn">Save</button>${(p.touches || []).length ? '' : '<button type="button" class="link" data-remove>Remove from the factory</button>'}</div>
         <p class="small soft">Name, phone and colour take effect the next time the commercial is made. Advance saves them first.</p>
       </form>
     </div>
@@ -637,7 +673,7 @@ async function paintProspect(id) {
     return patch;
   };
   $('#details', body).onsubmit = (e) => { e.preventDefault(); act($('button', e.target), () => api('saveProspect', { id, patch: details() }), 'Saved.').then((r) => r && again()); };
-  on(body, '[data-remove]', (b) => confirm(`Remove ${p.business} from the pipeline?`) && act(b, () => api('removeProspect', { id }), 'Removed.').then((r) => r && drawer.close()));
+  on(body, '[data-remove]', (b) => confirm(`Remove ${p.business} from the factory?`) && act(b, () => api('removeProspect', { id }), 'Removed.').then((r) => r && drawer.close()));
   const goNext = () => { if (nextId) paintProspect(nextId); };
   on(body, '[data-next]', goNext);
   const pick = $('#brand-color', body);
@@ -759,7 +795,7 @@ views.leads = async (el) => {
       <div class="scroll"><table><thead><tr><th>Step</th><th>Waiting</th><th>Done today</th><th>Daily limit</th><th>Last run</th></tr></thead><tbody>
       ${STEPS.map(([k, label]) => { const s = (d.stages || {})[k]; return `<tr><td>${label}</td><td>${n(sum(waits[k]))}</td><td>${n((d.today || {})[k])}</td><td>${n((d.caps[k] || {}).day)}</td><td class="small">${s ? `${esc(s.text)}<br><span class="soft">${when(s.at)}</span>` : 'not run yet'}</td></tr>`; }).join('')}
       </tbody></table></div><p class="small soft">"Done today" counts what each run was given to work on.</p></div>
-    ${table('Ready to make a commercial', [['ready', 'Logo works'], ['goodName', 'and the name is fine to say'], ['riskyName', 'name flagged as risky'], ['waitingName', 'name not checked yet'], ['summarisedGood', 'Summarised, so in Prospects'], ['readyEmail', 'Has an email'], ['readyForm', 'No email, contact page or form'], ['best', 'Fine name and an email']])}
+    ${table('Ready to make a commercial', [['ready', 'Logo works'], ['goodName', 'and the name is fine to say'], ['riskyName', 'name flagged as risky'], ['waitingName', 'name not checked yet'], ['summarisedGood', 'Summarised, so in the Database'], ['readyEmail', 'Has an email'], ['readyForm', 'No email, contact page or form'], ['best', 'Fine name and an email']])}
     ${table('How far each business has got', [['total', 'Total'], ['notRead', 'Website not read yet'], ['waitingSummary', 'Qualified, waiting to be summarised'], ['summarised', 'Summarised'], ['unreachable', 'Website did not load'], ['noText', 'Website had almost no text'], ['waitingContact', 'Waiting for the contact search']])}`;
   $('#reload', el).onclick = () => draw(false);
 };
@@ -1027,7 +1063,7 @@ views.inbox = async (el) => {
 };
 
 // ---------------------------------------------------------------- flagged names
-// Moved into Prospects > Rejected (the user, 2026-12-02). Old #flagged links land on that tab.
+// Moved into Ready > Rejected (the user, 2026-12-02). Old #flagged links land on that tab.
 let flaggedTab = "pending";
 views.flagged = async () => { R.tab = "names"; location.hash = "#rejected"; };
 
