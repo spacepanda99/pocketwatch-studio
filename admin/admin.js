@@ -127,7 +127,8 @@ async function loadPool() {
   const body = new Response(bytes).body;
   const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? await new Response(body.pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(bytes);
   const d = JSON.parse(text);
-  return { at: d.at, items: d.items.map((r) => Object.fromEntries(d.fields.map((f, i) => [f, r[i]]))) };
+  const obj = (r) => Object.fromEntries(d.fields.map((f, i) => [f, r[i]]));
+  return { at: d.at, items: d.items.map(obj), rejected: d.rejected ? d.rejected.map(obj) : null };   // rejected: businesses that stopped before the pool
 }
 views.find = async (el) => {
   mineIds = new Set((await api('listProspects')).prospects.map((p) => p.id));
@@ -292,19 +293,26 @@ views.pipeline = async (el) => {
 
 // ---------------------------------------------------------------- rejected
 // Rejected (the user's ask, 2026-12-02): every business left out, grouped by why, filterable by industry.
-// Flagged names = names rejected on the Flagged names page or excluded by the name check; Logo and Specialist come
-// from the pool's canMake mark (its "why" says which logo problem, once the pool is rebuilt); By hand = Reject on the
-// details panel (stage skip). The pool is a Storage file, so only the flagged names and by-hand lists cost reads.
-const WHY = { 'no logo': 'No logo found', 'logo background': 'Logo background not plain', 'logo source': 'Logo not from their site\'s logo tag', 'logo not screened': 'Logo not checked yet', 'logo format': 'Logo file type (AVIF)', specialist: 'Specialist plumber' };
-const R = { tab: 'names', cats: new Set(), why: '', q: '', page: 0, help: false };
+// The pool file carries both the businesses the factory can pitch (items) and, since 2026-12-02, every business that
+// stopped earlier (rejected: site down, several locations, name, logo...), each with its reason, so all of them show
+// here. Flagged names come from Firestore; By hand = Reject on the details panel (stage skip). The industry pick comes
+// first and every count below it (tabs, To decide / Rejected, logo problems) follows it.
+const WHY = { 'no logo': 'No logo found', 'logo background': 'Logo background not plain', 'logo source': 'Logo not from their site\'s logo tag', 'logo not screened': 'Logo not checked yet', 'logo format': 'Logo file type (AVIF)', specialist: 'Specialist plumber',
+  'several locations': 'Several locations', website: 'Website down or empty', 'no contact': 'No email, form or logo', 'summary failed': 'Website summary failed' };
+const R = { tab: 'names', cat: '', why: '', q: '', page: 0, help: false, done: 'todo' };
 // Process rejected names / logos (the user, 2026-12-02): go through a Rejected list one by one in the details panel.
 // review = { mode: 'names' | 'logo', items: Map(domain -> list item) }; each business becomes a prospect when it opens.
 // Approve = the whole Advance run (names skip the name check; logos use the pasted logo); Reject = skip.
 let review = null;
+// businesses confirmed as rejected (pwConfig/rejectDone): domain -> tab; loaded with the page
+let rejectDone = {};
+const sameName = (s) => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').replace(/\b(llc|inc|co|corp|ltd|the)\b/g, '').trim();
 views.rejected = async (el) => {
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
-  const [{ names }, { prospects: skipped }] = await Promise.all([api('listFlaggedNames'), api('listProspects', { stage: 'skip' })]);
-  const byDomain = new Map((pool ? pool.items : []).map((i) => [i.domain, i]));
+  const [{ names }, { prospects: skipped }, { done }] = await Promise.all([api('listFlaggedNames'), api('listProspects', { stage: 'skip' }), api('listRejectDone')]);
+  rejectDone = done || {};
+  const items = pool ? pool.items : [], stopped = pool ? pool.rejected || [] : [];
+  const byDomain = new Map([...stopped, ...items].map((i) => [i.domain, i]));
   const fromPool = (i, reason) => ({ id: i.domain, name: i.name, domain: i.domain, category: i.category, city: i.city, state: i.state, reason, src: i });
   // Flagged names live here now (the user, 2026-12-02: moved off Factory floor), every status, with Keep / Reject.
   const named = new Map();
@@ -312,63 +320,82 @@ views.rejected = async (el) => {
     const i = byDomain.get(n.domain || n.id) || {};
     named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status || 'pending', say: n.say || '', updatedAt: n.updatedAt, flagged: true, src: i });
   }
-  for (const i of pool ? pool.items : []) if (i.hardName && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, 'The voice got it wrong'), status: 'rejected' });
-  const noMake = pool ? pool.items.filter((i) => !i.canMake) : [];
+  for (const i of items) if (i.hardName && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, i.note || 'The voice got it wrong'), status: 'rejected' });
+  for (const i of stopped) if (i.why === 'name' && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, i.note || 'Failed the name check'), status: 'rejected' });
+  const noMake = items.filter((i) => !i.canMake);
+  const LOGO = ['no logo', 'logo background', 'logo source', 'logo not screened', 'logo format'];
+  const markDone = (list) => list.map((x) => ({ ...x, status: rejectDone[x.domain] ? 'rejected' : 'pending' }));
   const lists = {
     names: [...named.values()],
-    logo: noMake.filter((i) => i.why !== 'specialist').map((i) => fromPool(i, WHY[i.why] || 'No usable logo')),
-    specialist: noMake.filter((i) => i.why === 'specialist').map((i) => fromPool(i, WHY.specialist)),
+    logo: markDone([...noMake.filter((i) => i.why !== 'specialist'), ...stopped.filter((i) => LOGO.includes(i.why))].map((i) => fromPool(i, WHY[i.why] || 'No usable logo'))),
+    several: markDone(stopped.filter((i) => i.why === 'several locations').map((i) => fromPool(i, WHY['several locations']))),
+    specialist: [...noMake, ...stopped].filter((i) => i.why === 'specialist').map((i) => fromPool(i, WHY.specialist)),
+    website: stopped.filter((i) => i.why === 'website').map((i) => fromPool(i, WHY.website)),
+    other: stopped.filter((i) => ['no contact', 'summary failed'].includes(i.why)).map((i) => fromPool(i, WHY[i.why])),
     hand: skipped.map((p) => ({ id: p.id, name: p.business, domain: p.domain || p.id, category: p.category, city: p.city, state: p.state, reason: p.notes ? String(p.notes).slice(0, 120) : 'Rejected on its details panel', open: true }))
   };
-  const TABS = { names: 'Flagged names', logo: 'Logo', specialist: 'Specialist', hand: 'Rejected by hand' };
-  if (!lists.specialist.length && !noMake.some((i) => i.why)) delete TABS.specialist;   // an old pool has no reasons yet
+  const TABS = { names: 'Names', logo: 'Logo', several: 'Several locations', specialist: 'Specialist', website: 'Website down', other: 'Other', hand: 'Rejected by hand' };
+  for (const k of Object.keys(TABS)) if (k !== 'names' && k !== 'hand' && !lists[k].length) delete TABS[k];
   if (!TABS[R.tab]) R.tab = 'names';
+  // every industry with anything rejected; the count is each business once, whatever its reasons
+  const allCats = new Map();
+  { const seen = new Set();
+    for (const k of Object.keys(TABS)) for (const x of lists[k]) { const key = x.domain || x.id; if (seen.has(key)) continue; seen.add(key); allCats.set(x.category || '', (allCats.get(x.category || '') || 0) + 1); } }
+  const total = [...allCats.values()].reduce((a, b) => a + b, 0);
+  const cats = [...allCats.keys()].filter(Boolean).sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
+  if (R.cat && !allCats.has(R.cat)) R.cat = '';
   const FL = { pending: 'To decide', approved: 'Kept (with note)', rejected: 'Rejected' };
+  const DONE = { todo: 'To decide', done: 'Rejected' };   // Logo and Several locations: confirmed or not
   const nameCard = (n) => `<div class="card" data-id="${esc(n.id)}"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(n.name)}</b>${n.category ? ` <span class="small soft">· ${esc(tradeName(n.category))}</span>` : ''}<br>
       <span class="small soft"><a class="soft" href="https://${esc(n.domain)}" target="_blank" rel="noopener noreferrer">${esc(n.domain)}</a>${[n.city, n.state].filter(Boolean).length ? ' · ' + esc([n.city, n.state].filter(Boolean).join(', ')) : ''}${n.reason ? ' · ' + esc(n.reason) : ''}${n.updatedAt ? ' · ' + when(n.updatedAt) : ''}</span></div></div>
       ${n.flagged ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><input class="grow" data-say placeholder="How it is said, written as a respelling, e.g. Zachow = Zack-cow" value="${esc(n.say)}" style="min-width:240px">
         <button class="btn" data-set="approved">Keep, with this note</button>
         ${n.status === 'rejected' ? '' : '<button class="btn ghost" data-set="rejected">Reject</button>'}
         ${n.status === 'pending' ? '' : '<button class="btn ghost" data-set="pending">Back to undecided</button>'}</div>` : ''}</div>`;
+  const inCat = (list) => R.cat ? list.filter((x) => (x.category || '') === R.cat) : list;
+  // what a Process button walks through, A to Z (its button shows how many)
+  const toDo = (kind) => inCat(lists[kind]).filter((x) => x.status === 'pending' && x.domain).sort((a, c) => String(a.name).localeCompare(String(c.name)));
+  const hasDone = () => R.tab === 'logo' || R.tab === 'several';
   const paint = () => {
-    const all = lists[R.tab];
-    const base = R.tab === 'names' ? all.filter((n) => n.status === flaggedTab) : all;
-    const cats = [...new Set(base.map((x) => x.category).filter(Boolean))].sort();
-    for (const c of R.cats) if (!cats.includes(c)) R.cats.delete(c);
-    const inCat = base.filter((x) => !R.cats.size || R.cats.has(x.category));
-    const whys = R.tab === 'logo' ? [...new Set(inCat.map((x) => x.reason))].sort() : [];
+    const all = inCat(lists[R.tab]);
+    const base = R.tab === 'names' ? all.filter((n) => n.status === flaggedTab) : hasDone() ? all.filter((x) => (x.status === 'rejected') === (R.done === 'done')) : all;
+    const whyCount = {};
+    for (const x of base) whyCount[x.reason] = (whyCount[x.reason] || 0) + 1;
+    const whys = Object.keys(whyCount).sort();
     if (!whys.includes(R.why)) R.why = '';
     const q = R.q.toLowerCase();
-    const found = inCat.filter((x) => (!R.why || x.reason === R.why) && (!q || `${x.name} ${x.domain} ${x.city}`.toLowerCase().includes(q))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const found = base.filter((x) => (!R.why || x.reason === R.why) && (!q || `${x.name} ${x.domain} ${x.city}`.toLowerCase().includes(q))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     const pages = Math.max(1, Math.ceil(found.length / 50)); R.page = Math.min(R.page, pages - 1);
-    const count = (c) => base.filter((x) => x.category === c).length;
-    el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><h1 style="margin:0">Rejected</h1>${R.tab === 'names' ? '<button class="chip" id="r-q-help" title="How flagged names work" aria-expanded="' + R.help + '">?</button>' : ''}
-        <span class="grow"></span><button class="btn blue" data-process="names">Process rejected names</button><button class="btn green" data-process="logo">Process rejected logos</button></div>
+    const row = (x) => `<tr${x.open ? ` class="click" data-open="${esc(x.id)}"` : ''}>
+            <td>${x.open ? `<button class="link"><b>${esc(x.name)}</b></button>` : `<b>${esc(x.name)}</b>`}<br><a class="small soft" href="https://${esc(x.domain)}" target="_blank" rel="noopener noreferrer">${esc(x.domain)}</a></td>
+            <td>${x.category ? esc(tradeName(x.category)) : ''}</td>
+            <td>${esc([x.city, x.state].filter(Boolean).join(', '))}</td>
+            <td class="small">${esc(x.reason)}</td>${R.tab === 'several' && x.status !== 'rejected' ? `<td><button class="btn red" data-reject-name="${esc(x.domain)}" style="white-space:nowrap">Reject all named this</button></td>` : ''}</tr>`;
+    el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><h1 style="margin:0">Rejected</h1><label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span> <select id="r-cat"><option value="">Every industry (${total.toLocaleString()})</option>${cats.map((c) => `<option value="${esc(c)}"${R.cat === c ? ' selected' : ''}>${esc(tradeName(c))} (${allCats.get(c).toLocaleString()})</option>`).join('')}</select></label>${R.tab === 'names' ? '<button class="chip" id="r-q-help" title="How flagged names work" aria-expanded="' + R.help + '">?</button>' : ''}
+        <span class="grow"></span><button class="btn blue" data-process="names">Process rejected names (${toDo("names").length.toLocaleString()})</button><button class="btn green" data-process="logo">Process rejected logos (${toDo("logo").length.toLocaleString()})</button></div>
       ${R.tab === 'names' ? `<p class="soft card" id="r-help"${R.help ? '' : ' hidden'}>The name check isn't sure the AI voice can say these. Reject one and it is skipped for good, or write how it is said and it stays in. <b>Write it with an equals sign: the word as written, then how to spell it so the voice says it right, like <code>Zachow = Zack-cow</code>.</b> Several are fine, separated by commas. A note without an equals sign changes nothing. Numbers like 1st, 24/7 and AAA are already handled. The factory picks up your answers the next time <code>flagged-sync.mjs</code> runs.</p>` : ''}
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:12px"><label>Industry<select id="r-cat"><option value="">Every industry (${base.length.toLocaleString()})</option>${cats.map((c) => `<option value="${esc(c)}"${R.cats.has(c) ? ' selected' : ''}>${esc(tradeName(c))} (${count(c).toLocaleString()})</option>`).join('')}</select></label></div>
-      <div class="chips">${Object.entries(TABS).map(([k, label]) => `<button class="chip${k === R.tab ? ' on' : ''}" data-tab="${k}">${label} ${lists[k].length.toLocaleString()}</button>`).join('')}</div>
+      <div class="chips">${Object.entries(TABS).map(([k, label]) => `<button class="chip${k === R.tab ? ' on' : ''}" data-tab="${k}">${label} ${inCat(lists[k]).length.toLocaleString()}</button>`).join('')}</div>
       ${R.tab === 'names' ? `
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(FL).map((k) => `<button class="btn ${k === flaggedTab ? '' : 'ghost'}" data-fl="${k}">${FL[k]} (${all.filter((n) => n.status === k).length.toLocaleString()})</button>`).join('')}</div>` : ''}
+      ${hasDone() ? `
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${Object.keys(DONE).map((k) => `<button class="btn ${k === R.done ? '' : 'ghost'}" data-done="${k}">${DONE[k]} (${all.filter((x) => (x.status === 'rejected') === (k === 'done')).length.toLocaleString()})</button>`).join('')}</div>` : ''}
       ${!pool && R.tab !== 'hand' ? '<p class="warn">The pool hasn\'t been built yet, so only names rejected by hand show here.</p>' : ''}
-      ${R.tab === 'logo' && pool && !noMake.some((i) => i.why) ? '<p class="small soft">Rebuild the pool under Prospects to see which logo problem each one has.</p>' : ''}
+      ${pool && !pool.rejected ? '<p class="small soft">This pool is older than the full rejected list. It refreshes by itself within six hours.</p>' : ''}
       <div class="card">
         <div class="grid">
-          ${whys.length > 1 ? `<label>Logo problem<select id="r-why"><option value="">Every problem</option>${whys.map((w) => `<option${w === R.why ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>` : ''}
+          ${whys.length > 1 ? `<label>Why<select id="r-why"><option value="">Every reason (${base.length.toLocaleString()})</option>${whys.map((w) => `<option value="${esc(w)}"${w === R.why ? ' selected' : ''}>${esc(w)} (${whyCount[w].toLocaleString()})</option>`).join('')}</select></label>` : ''}
           <label>Search<input id="r-q" type="search" value="${esc(R.q)}" placeholder="name, city or website"></label>
         </div>
         <p class="soft" style="margin:12px 0 4px">${found.length.toLocaleString()} business${found.length === 1 ? '' : 'es'}</p>
         ${found.length && R.tab === 'names' ? `</div>${found.slice(R.page * 50, R.page * 50 + 50).map(nameCard).join('')}<div class="card">` : ''}
-        ${found.length ? `${R.tab === 'names' ? '' : `<div class="scroll"><table><thead><tr><th>Business</th><th>Industry</th><th>Where</th><th>Why</th></tr></thead><tbody>
-          ${found.slice(R.page * 50, R.page * 50 + 50).map((x) => `<tr${x.open ? ` class="click" data-open="${esc(x.id)}"` : ''}>
-            <td>${x.open ? `<button class="link"><b>${esc(x.name)}</b></button>` : `<b>${esc(x.name)}</b>`}<br><a class="small soft" href="https://${esc(x.domain)}" target="_blank" rel="noopener noreferrer">${esc(x.domain)}</a></td>
-            <td>${x.category ? esc(tradeName(x.category)) : ''}</td>
-            <td>${esc([x.city, x.state].filter(Boolean).join(', '))}</td>
-            <td class="small">${esc(x.reason)}</td></tr>`).join('')}
+        ${found.length ? `${R.tab === 'names' ? '' : `<div class="scroll"><table><thead><tr><th>Business</th><th>Industry</th><th>Where</th><th>Why</th>${R.tab === 'several' && R.done === 'todo' ? '<th></th>' : ''}</tr></thead><tbody>
+          ${found.slice(R.page * 50, R.page * 50 + 50).map(row).join('')}
         </tbody></table></div>`}
         <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="r-prev"${R.page ? '' : ' disabled'}>Back</button><span class="soft">Page ${R.page + 1} of ${pages}</span><button class="btn ghost" id="r-next"${R.page < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '<p class="empty">Nothing here.</p>'}
       </div>`;
-    on(el, '[data-tab]', (b) => { R.tab = b.dataset.tab; R.cats.clear(); R.why = ''; R.page = 0; paint(); });
+    on(el, '[data-tab]', (b) => { R.tab = b.dataset.tab; R.why = ''; R.done = 'todo'; R.page = 0; paint(); });
     on(el, '[data-fl]', (b) => { flaggedTab = b.dataset.fl; R.page = 0; paint(); });
+    on(el, '[data-done]', (b) => { R.done = b.dataset.done; R.why = ''; R.page = 0; paint(); });
     on(el, '[data-set]', (b) => {
       const card = b.closest('[data-id]'), say = $('[data-say]', card).value.trim();
       if (b.dataset.set === 'approved' && !say) { toast('Write how it is said first.', true); return; }
@@ -379,12 +406,19 @@ views.rejected = async (el) => {
         paint();
       });
     });
-    $('#r-cat', el).onchange = (e) => { R.cats.clear(); if (e.target.value) R.cats.add(e.target.value); R.page = 0; paint(); };
+    // Several locations: rejecting one rejects every business with the same name (the user, 2026-12-02)
+    on(el, '[data-reject-name]', (b) => {
+      const one = lists.several.find((x) => x.domain === b.dataset.rejectName); if (!one) return;
+      const key = sameName(one.name), same = lists.several.filter((x) => x.status !== 'rejected' && sameName(x.name) === key);
+      act(b, async () => { for (let i = 0; i < same.length; i += 500) await api('markRejectDone', { ids: same.slice(i, i + 500).map((x) => x.domain), tab: 'several' }); return true; },
+        `Rejected ${same.length.toLocaleString()} named ${one.name}.`).then((r) => { if (!r) return; for (const x of same) { x.status = 'rejected'; rejectDone[x.domain] = 'several'; } paint(); });
+    });
+    $('#r-cat', el).onchange = (e) => { R.cat = e.target.value; R.why = ''; R.page = 0; paint(); };
     if ($('#r-q-help', el)) $('#r-q-help', el).onclick = () => { R.help = !R.help; paint(); };
-    // the list on screen when it is that tab (its filters apply), else the whole tab (names: the undecided ones)
+    // every undecided one of that kind in the chosen industry: the number on its button
     on(el, '[data-process]', (b) => {
       const kind = b.dataset.process;
-      const list = (R.tab === kind ? found : lists[kind].filter((x) => kind !== 'names' || x.status === 'pending').sort((a, c) => String(a.name).localeCompare(String(c.name)))).filter((x) => x.domain);
+      const list = toDo(kind);
       if (!list.length) { toast('Nothing to process in that list.', true); return; }
       wireRows(el);
       review = { mode: kind, items: new Map(list.map((x) => [x.domain, x])) };
@@ -655,6 +689,7 @@ async function paintProspect(id) {
   }, 'Approved. The factory PC makes it now; follow it under Processed.').then((r) => r && (nextId ? goNext() : again())));
   on(body, '[data-rv-reject]', (b) => act(b, async () => {
     if (rv.mode === 'names' && item.flagged) { await api('saveFlaggedName', { id: item.id, status: 'rejected', say: $('#say', body).value.trim() }); item.status = 'rejected'; }
+    if (rv.mode !== 'names') { await api('markRejectDone', { ids: [id], tab: rv.mode }); item.status = 'rejected'; rejectDone[id] = rv.mode; }
     if (p.stage !== 'skip') await api('saveProspect', { id, patch: { stage: 'skip' } });
     return true;
   }, 'Rejected.').then((r) => r && (nextId ? goNext() : again())));
