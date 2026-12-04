@@ -382,6 +382,14 @@ const AD_LIST = [
   ...AD_SAMPLES_TBD.map((id, i) => ({ id, quote: '', tag: `plumber ad ${i + 3}`, industry: 'plumbing' })),
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
+const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)
+let adPage = 0;
+// Tools under the ads (the user, 2026-12-04): the players we use to look at work together. They open in a new tab.
+const AD_TOOLS = [
+  { name: 'Blender viewer', about: 'The Blockout Player: plays the Blender scene so we can review it together.', url: 'https://profilepilot.online/admin/blockout/' },
+  { name: 'Code viewer', about: 'Plays the plumber ad that is drawn live in code (three.js).', url: 'https://profilepilot.online/admin/plumber-ad/' },
+];
+const toolCard = (t) => `<div class="card" style="margin:0"><p style="font-weight:600;margin:0 0 6px">${esc(t.name)}</p><p class="small soft" style="margin:0 0 12px">${esc(t.about)}</p><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open</a></div>`;
 const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">${esc(ad.quote ? `“${ad.quote}” -${ad.tag}` : `TBD -${ad.tag}`)}</p>
         <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${esc(ad.id)}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
 views.ads = async (el) => {
@@ -389,9 +397,22 @@ views.ads = async (el) => {
   if (adFilter && !cats.includes(adFilter)) adFilter = '';
   const count = (c) => AD_LIST.filter((ad) => ad.industry === c).length;
   el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px"><h1 class="grow" style="margin:0">Ads</h1>
-    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span><select id="ad-cat" aria-label="Industry"><option value="">Every industry (${AD_LIST.length})</option>${cats.map((c) => `<option value="${esc(c)}"${c === adFilter ? ' selected' : ''}>${esc(tradeName(c))} (${count(c)})</option>`).join('')}</select></label></div><div id="ad-list"></div>`;
-  const paint = () => { $('#ad-list', el).innerHTML = AD_LIST.filter((ad) => !adFilter || ad.industry === adFilter).map(adCard).join('') || '<p class="soft">No ads for this industry yet.</p>'; };
-  $('#ad-cat', el).addEventListener('change', (e) => { adFilter = e.target.value; paint(); });
+    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span><select id="ad-cat" aria-label="Industry"><option value="">Every industry (${AD_LIST.length})</option>${cats.map((c) => `<option value="${esc(c)}"${c === adFilter ? ' selected' : ''}>${esc(tradeName(c))} (${count(c)})</option>`).join('')}</select></label></div><div id="ad-list"></div><div id="ad-pager"></div>
+    <h2 style="margin:28px 0 12px">Tools</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
+  // 4 ads a page (the user, 2026-12-04), Previous / Next under them
+  const paint = () => {
+    const list = AD_LIST.filter((ad) => !adFilter || ad.industry === adFilter);
+    const pages = Math.max(1, Math.ceil(list.length / AD_PAGE));
+    if (adPage >= pages) adPage = pages - 1;
+    const from = adPage * AD_PAGE, shown = list.slice(from, from + AD_PAGE);
+    $('#ad-list', el).innerHTML = shown.map(adCard).join('') || '<p class="soft">No ads for this industry yet.</p>';
+    $('#ad-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adPage + 1} of ${pages}</span><button class="btn ghost" id="ad-prev"${adPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="ad-next"${adPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
+    const go = (n) => { adPage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
+    if ($('#ad-prev', el)) $('#ad-prev', el).onclick = () => go(adPage - 1);
+    if ($('#ad-next', el)) $('#ad-next', el).onclick = () => go(adPage + 1);
+  };
+  $('#ad-cat', el).addEventListener('change', (e) => { adFilter = e.target.value; adPage = 0; paint(); });
   paint();
 };
 views.ready = readyList('ready');
