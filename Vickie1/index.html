@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сантехнік Дніпро · Pocket Watch Studio</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/favicon.png?v=2" type="image/png">
+  <link rel="stylesheet" href="/styles.css?v=12">
+  <!-- One-off (2026-12-04): the Ukrainian Plumber 2 commercial, a joke for a friend. Plays in the client player (embed mode). -->
+  <style>
+    body { margin: 0; background: #14110f; color: #fff; }
+    .one { max-width: 1100px; margin: 0 auto; padding: 24px 16px 40px; }
+    .one h1 { font-size: clamp(22px, 4vw, 34px); margin: 0 0 16px; text-align: center; }
+    .vid-tl { border-radius: 12px; overflow: hidden; }
+  </style>
+</head>
+<body>
+  <main class="one">
+    <h1>Сантехнік Дніпро</h1>
+    <div class="vid-tl"><iframe src="https://profilepilot-e9d73.web.app/admin/timeline/?embed=1&c=ua-plumber2" title="Сантехнік Дніпро" allow="autoplay; fullscreen" allowfullscreen></iframe></div>
+  </main>
+  <script>
+  // the player asks this page to fill the screen where the phone has no full-screen mode for it (iPhone), same as watch.js
+  window.addEventListener('message', function (e) {
+    if (e.origin !== 'https://profilepilot-e9d73.web.app' || !e.data || typeof e.data !== 'object') return;
+    if ('pwFs' in e.data) { var on = !!e.data.pwFs; document.querySelector('.vid-tl').classList.toggle('vid-tl-fs', on); document.documentElement.classList.toggle('vid-fs-open', on); }
+  });
+  </script>
+</body>
+</html>
