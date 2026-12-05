@@ -893,7 +893,7 @@ function baseCat(c) { return String(c || '').replace(/^winter:/, ''); }
 const tradeName = (t) => { const s = String(t || 'other').replace(/^winter:/, '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 // ---------------------------------------------------------------- Research > Ad library (the user, 2026-12-05)
 // The real local-business commercials the YouTube ad finder collected (ProfilePilot youtube-ads/, Storage exports/youtubeAds/advertisers.json.gz,
-// the same file as ProfilePilot's Advertising page "Proven Advertisers"). Read-only here: industry pull-down, search, 6 businesses a page.
+// the same file as ProfilePilot's Advertising page "Proven Advertisers"). Read-only here: industry pull-down, search, 5 ads a page (the user, 2026-12-05).
 let adlib = null, adlibCat = '', adlibQ = '', adlibPage = 0;
 const ADLIB_PAGE = 5;   // the user, 2026-12-05
 async function loadAdlib() {
@@ -903,9 +903,9 @@ async function loadAdlib() {
   return JSON.parse(text);
 }
 const adlibNum = (n) => (n == null ? '' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n));
-const adlibCard = (a) => `<div class="card"><p style="font-size:1.1rem;font-weight:600;margin:0 0 4px">${esc(a.name || a.website || a.channel || '')}</p>
+const adlibCard = (a, ads = a.ads) => `<div class="card"><p style="font-size:1.1rem;font-weight:600;margin:0 0 4px">${esc(a.name || a.website || a.channel || '')}</p>
   <p class="small soft" style="margin:0 0 10px">${esc([a.category, [a.city, a.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}${a.website ? ` · <a href="https://${esc(a.website)}" target="_blank" rel="noopener">${esc(a.website)}</a>` : ''}${a.phone ? ' · ' + esc(a.phone) : ''}</p>
-  ${(a.ads || []).map((v) => `<div style="margin:0 0 8px"><div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
+  ${(ads || []).map((v) => `<div style="margin:0 0 8px"><div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
     <span class="grow">${esc(v.title || v.id)} <span class="small soft">${[v.seconds ? v.seconds + ' s' : '', v.views != null ? adlibNum(v.views) + ' views' : '', (v.published || '').slice(0, 4)].filter(Boolean).join(' · ')}</span></span>
     <a class="small soft" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">Open on YouTube</a></div>
     <div data-adlib-box="${esc(v.id)}" style="margin-top:6px">${adlibThumb(v.id)}</div></div>`).join('')}</div>`;
@@ -933,11 +933,14 @@ views.adlib = async (el) => {
   const paint = () => {
     const q = adlibQ.trim().toLowerCase();
     const list = all.filter((a) => (!adlibCat || a.category === adlibCat) && (!q || [a.name, a.city, a.state, a.website, a.channel].join(' ').toLowerCase().includes(q)));
-    const pages = Math.max(1, Math.ceil(list.length / ADLIB_PAGE));
+    // page by ad, not by business: 5 videos a page, grouped under their business
+    const items = list.flatMap((a) => (a.ads || []).map((v) => ({ a, v })));
+    const pages = Math.max(1, Math.ceil(items.length / ADLIB_PAGE));
     if (adlibPage >= pages) adlibPage = pages - 1;
-    const from = adlibPage * ADLIB_PAGE, shown = list.slice(from, from + ADLIB_PAGE);
-    $('#adlib-list', el).innerHTML = shown.map(adlibCard).join('') || '<p class="soft">No businesses match.</p>';
-    $('#adlib-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adlibPage + 1} of ${pages}</span><button class="btn ghost" id="adlib-prev"${adlibPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="adlib-next"${adlibPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
+    const from = adlibPage * ADLIB_PAGE, shown = items.slice(from, from + ADLIB_PAGE);
+    const groups = []; for (const it of shown) { const g = groups[groups.length - 1]; if (g && g.a === it.a) g.ads.push(it.v); else groups.push({ a: it.a, ads: [it.v] }); }
+    $('#adlib-list', el).innerHTML = groups.map((g) => adlibCard(g.a, g.ads)).join('') || '<p class="soft">No ads match.</p>';
+    $('#adlib-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">Ads ${from + 1}–${from + shown.length} of ${items.length} · page ${adlibPage + 1} of ${pages}</span><button class="btn ghost" id="adlib-prev"${adlibPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="adlib-next"${adlibPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
     const go = (n) => { adlibPage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#adlib-prev', el)) $('#adlib-prev', el).onclick = () => go(adlibPage - 1);
     if ($('#adlib-next', el)) $('#adlib-next', el).onclick = () => go(adlibPage + 1);
