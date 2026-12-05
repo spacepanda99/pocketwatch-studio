@@ -391,7 +391,9 @@ const readyList = (which) => async (el) => {
 const AD_LIST = [
   { id: AD_SAMPLE, quote: 'Ignoring problems doesn\'t make them go away', tag: 'plumber1', industry: 'plumbing' },
   { id: AD_SAMPLE2, quote: 'Need saving from scary noises???', tag: 'scary noise', industry: 'plumbing' },
-  ...AD_SAMPLES_TBD.map((id, i) => ({ id, quote: '', tag: `plumber ad ${i + 3}`, industry: 'plumbing' })),
+  // Plumber 3's title (the user, 2026-12-05)
+  { id: 'lead-plumber3', quote: 'Plumbing Problems Are Nothing to Lose Sleep Over', tag: 'plumber ad 3', industry: 'plumbing' },
+  ...AD_SAMPLES_TBD.filter((id) => id !== 'lead-plumber3').map((id, i) => ({ id, quote: '', tag: `plumber ad ${i + 4}`, industry: 'plumbing' })),
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)
@@ -402,7 +404,7 @@ const AD_TOOLS = [
   { name: 'Code viewer', about: 'Plays the plumber ad that is drawn live in code (three.js).', url: 'https://profilepilot.online/admin/plumber-ad/' },
 ];
 const toolCard = (t) => `<div class="card" style="margin:0"><p style="font-weight:600;margin:0 0 6px">${esc(t.name)}</p><p class="small soft" style="margin:0 0 12px">${esc(t.about)}</p><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open</a></div>`;
-const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">${esc(ad.quote ? `“${ad.quote}” -${ad.tag}` : `TBD -${ad.tag}`)}</p>
+const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">${esc(ad.quote ? `“${ad.quote}”` : 'TBD')}</p>
         <div class="vid-tl"><iframe data-ad-frame="${esc(ad.id)}" src="${TIMELINE_PLAYER}?embed=1&c=${esc(ad.id)}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
         <details class="ad-det" data-ad="${esc(ad.id)}"><summary>Details</summary><div class="ad-det-body"><p class="small soft">Loading…</p></div></details></div>`;
 
