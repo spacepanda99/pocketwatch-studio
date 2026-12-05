@@ -417,15 +417,55 @@ const TITLE_FONTS = [['clay', 'Claymation (Fredoka)'], ['plex', 'Clean (IBM Plex
 const VOLS = [['musicVol', 'Music volume'], ['voiceVol', 'Narration volume'], ['sfxVol', 'Sound effects volume']];
 const getPublic = async (u) => { try { const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
 const looks = {};   // id -> the saved look, kept while the page is open
-async function openAdDetails(box) {
-  const id = box.dataset.ad, body = $('.ad-det-body', box);
-  const [tl, shotsDoc, saved] = await Promise.all([getPublic(TL_BUCKET + id + '/timeline.json'), getPublic(TL_BUCKET + id + '/shots.json'), getPublic(TL_BUCKET + id + '/look.json')]);
-  if (!tl) { body.innerHTML = '<p class="small soft">This ad has no timeline yet.</p>'; return; }
-  const look = looks[id] = { ...(saved || {}) }; delete look.at;
+// SHARED LOOK (the user, 2026-12-05: "One version of the look and sound details up above ... it will change it for all the plumber
+// videos, and then they can still have their own individual shots"). The ads of an industry listed here share one end card
+// (timelines/shared/<key>-endcard.json), so they share one look: the panel above the ads saves timelines/shared/<key>-look.json
+// (pwAdmin saveAdLook, id "shared-<key>"), which the player uses for every ad on that end card IN PLACE OF the ad's own look.json.
+// Each ad's Details then shows only its own shots.
+const SHARED_LOOK = { plumbing: { key: 'plumber', name: 'plumber' } };
+const pct = (v) => Math.round((v == null || v === '' ? 1 : Number(v)) * 100);
+const lookHtml = (look, tl) => {
   const tracks = (tl.audio || []).filter((a) => a.music && a.id);
   const opt = (list, cur, def) => list.map(([v, t]) => `<option value="${esc(v)}"${v === (cur || def) ? ' selected' : ''}>${esc(t)}${v === def ? ' · default' : ''}</option>`).join('');
   const musicList = tracks.map((a) => [a.id, a.label || a.id]).concat([['none', 'No music']]);
-  const pct = (v) => Math.round((v == null || v === '' ? 1 : Number(v)) * 100);
+  return `<label>Phone number effect<select data-k="digitFx">${opt(DIGIT_FX, look.digitFx, 'flash')}</select></label>
+      <label>Business name font<select data-k="titleFont">${opt(TITLE_FONTS, look.titleFont, 'clay')}</select></label>
+      <label>Website effect<select data-k="webFx">${opt(WEB_FX, look.webFx, 'bounce')}</select></label>
+      <label>Music<select data-k="music">${opt(musicList, look.music, tl.musicDefault || (tracks[0] && tracks[0].id) || 'none')}</select></label>
+      ${VOLS.map(([k, t]) => `<label>${t}: <b data-out="${k}">${pct(look[k])}%</b><input type="range" min="0" max="200" step="10" value="${pct(look[k])}" data-k="${k}"></label>`).join('')}`;
+};
+// the look controls in "body" (its .ad-look, [data-status] and [data-reset]): every change saves to "saveId", then reload() refreshes the players
+function wireLook(body, look, tl, saveId, reload, savedMsg) {
+  const status = $('[data-status]', body); let timer = null;
+  const save = () => { clearTimeout(timer); status.textContent = 'Saving…'; timer = setTimeout(async () => {
+    try { const r = await api('saveAdLook', { id: saveId, look }); for (const k of Object.keys(look)) delete look[k]; Object.assign(look, r.look); status.textContent = savedMsg; reload(); }
+    catch (e) { status.textContent = 'Not saved: ' + (e.message || e); } }, 700); };
+  body.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k || e.target.type !== 'range') return; $(`[data-out="${k}"]`, body).textContent = e.target.value + '%'; });
+  body.addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return;
+    if (e.target.type === 'range') { const n = Number(e.target.value) / 100; if (n === 1) delete look[k]; else look[k] = n; }
+    else look[k] = e.target.value;
+    save(); });
+  $('[data-reset]', body).onclick = () => { for (const k of Object.keys(look)) delete look[k]; $('.ad-look', body).innerHTML = lookHtml(look, tl); save(); };
+}
+const reloadAd = (id) => { const fr = document.querySelector(`iframe[data-ad-frame="${CSS.escape(id)}"]`); if (fr) fr.src = `${TIMELINE_PLAYER}?embed=1&c=${encodeURIComponent(id)}&t=${Date.now()}`; };
+// the shared panel above the ads, one per industry in SHARED_LOOK that has ads in the list
+async function openSharedLook(holder, industry) {
+  const { key, name } = SHARED_LOOK[industry], ads = AD_LIST.filter((ad) => ad.industry === industry);
+  const [tl, saved] = await Promise.all([getPublic(TL_BUCKET + ads[0].id + '/timeline.json'), getPublic(TL_BUCKET + 'shared/' + key + '-look.json')]);
+  if (!tl) { holder.innerHTML = '<p class="small soft">Could not load the ' + esc(name) + ' ads.</p>'; return; }
+  const look = { ...(saved || {}) }; delete look.at;
+  holder.innerHTML = `<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px;font-size:16px">Look and sound: all ${ads.length} ${esc(name)} ads</h3>
+    <p class="small soft" style="margin:0 0 10px">One setting for every ${esc(name)} ad. Each ad's own shots are under its Details.</p>
+    <div class="ad-look">${lookHtml(look, tl)}</div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0"><span class="small soft grow" data-status>Changes save by themselves and every ${esc(name)} ad below reloads with them.</span>
+      <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ads as made</button></div></div>`;
+  wireLook(holder, look, tl, 'shared-' + key, () => ads.forEach((ad) => reloadAd(ad.id)), `Saved. Every ${name} ad has the new look.`);
+}
+async function openAdDetails(box) {
+  const id = box.dataset.ad, body = $('.ad-det-body', box), ad = AD_LIST.find((x) => x.id === id) || {}, shared = SHARED_LOOK[ad.industry];
+  const [tl, shotsDoc, saved] = await Promise.all([getPublic(TL_BUCKET + id + '/timeline.json'), getPublic(TL_BUCKET + id + '/shots.json'), shared ? null : getPublic(TL_BUCKET + id + '/look.json')]);
+  if (!tl) { body.innerHTML = '<p class="small soft">This ad has no timeline yet.</p>'; return; }
+  const look = looks[id] = { ...(saved || {}) }; delete look.at;
   const shots = (shotsDoc && shotsDoc.shots) || [];
   const shotRow = (sh, n) => `<div class="ad-shot">
       ${sh.thumb ? `<img src="${esc(sh.thumb)}?v=${shotsDoc.version || 0}" alt="" loading="lazy">` : `<div class="ad-shot-none small soft">${sh.type === 'phone-tap' ? 'Phone tap: drawn live, not generated' : sh.type === 'black' ? 'Blank' : 'No picture'}</div>`}
@@ -433,31 +473,15 @@ async function openAdDetails(box) {
         <p class="small soft" style="margin:0 0 6px">${sh.duration ? sh.duration.toFixed(2) + ' s' : ''}${sh.model ? ' · ' + esc(sh.model) : ''}</p>
         ${sh.refs && sh.refs.length ? `<p class="small soft" style="margin:0 0 4px">Reference images</p><div class="ad-refs">${sh.refs.map((r) => typeof r === 'string' ? `<span class="small soft">${esc(r)}</span>` : r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.name)}"><img src="${esc(r.url)}?v=${shotsDoc.version || 0}" alt="${esc(r.name)}" loading="lazy"></a>` : `<span class="small soft">${esc(r.name)} (missing)</span>`).join('')}</div>` : ''}
         ${sh.prompt ? `<pre class="ad-prompt">${esc(sh.prompt)}</pre><button class="btn ghost" data-copy="${n}" style="padding:7px 12px;font-size:13px">Copy prompt</button>` : (sh.type === 'video' ? '<p class="small soft" style="margin:0">No saved prompt for this shot.</p>' : '')}</div></div>`;
-  body.innerHTML = `<h3 style="margin:10px 0 8px;font-size:15px">Look and sound</h3>
-    <div class="ad-look">
-      <label>Phone number effect<select data-k="digitFx">${opt(DIGIT_FX, look.digitFx, 'flash')}</select></label>
-      <label>Business name font<select data-k="titleFont">${opt(TITLE_FONTS, look.titleFont, 'clay')}</select></label>
-      <label>Website effect<select data-k="webFx">${opt(WEB_FX, look.webFx, 'bounce')}</select></label>
-      <label>Music<select data-k="music">${opt(musicList, look.music, tl.musicDefault || (tracks[0] && tracks[0].id) || 'none')}</select></label>
-      ${VOLS.map(([k, t]) => `<label>${t}: <b data-out="${k}">${pct(look[k])}%</b><input type="range" min="0" max="200" step="10" value="${pct(look[k])}" data-k="${k}"></label>`).join('')}
-    </div>
+  body.innerHTML = (shared ? `<p class="small soft" style="margin:10px 0 4px">Look and sound are set above, for all the ${esc(shared.name)} ads. <a target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(id)}">Open the full editor player</a></p>`
+    : `<h3 style="margin:10px 0 8px;font-size:15px">Look and sound</h3>
+    <div class="ad-look">${lookHtml(look, tl)}</div>
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px"><span class="small soft grow" data-status>Changes save by themselves and the player above reloads with them.</span>
       <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ad as made</button>
-      <a class="btn ghost" style="padding:8px 14px" target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(id)}">Open the full editor player</a></div>
+      <a class="btn ghost" style="padding:8px 14px" target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(id)}">Open the full editor player</a></div>`) + `
     <h3 style="margin:18px 0 8px;font-size:15px">Shots (${shots.length || (tl.segments || []).length})</h3>
     ${shots.length ? shots.map(shotRow).join('') : '<p class="small soft">The shot list for this ad has not been built yet (video-editor/ad-factory/ad-details.mjs).</p>'}`;
-  const status = $('[data-status]', body), frame = document.querySelector(`iframe[data-ad-frame="${CSS.escape(id)}"]`);
-  let timer = null;
-  const reloadPlayer = () => { if (frame) frame.src = `${TIMELINE_PLAYER}?embed=1&c=${encodeURIComponent(id)}&t=${Date.now()}`; };
-  const save = () => { clearTimeout(timer); status.textContent = 'Saving…'; timer = setTimeout(async () => {
-    try { const r = await api('saveAdLook', { id, look }); looks[id] = { ...r.look }; status.textContent = 'Saved. The player above has the new look.'; reloadPlayer(); }
-    catch (e) { status.textContent = 'Not saved: ' + (e.message || e); } }, 700); };
-  body.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k || e.target.type !== 'range') return; $(`[data-out="${k}"]`, body).textContent = e.target.value + '%'; });
-  body.addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return;
-    if (e.target.type === 'range') { const n = Number(e.target.value) / 100; if (n === 1) delete look[k]; else look[k] = n; }
-    else look[k] = e.target.value;
-    save(); });
-  $('[data-reset]', body).onclick = () => { for (const k of Object.keys(look)) delete look[k]; save(); openAdDetails(box); };
+  if (!shared) wireLook(body, look, tl, id, () => reloadAd(id), 'Saved. The player above has the new look.');
   body.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (!b) return; const sh = shots[Number(b.dataset.copy)];
     navigator.clipboard.writeText(sh.prompt).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy prompt'), 1500); }, () => { b.textContent = 'Copy failed'; }); });
 }
@@ -466,7 +490,7 @@ views.ads = async (el) => {
   if (adFilter && !cats.includes(adFilter)) adFilter = '';
   const count = (c) => AD_LIST.filter((ad) => ad.industry === c).length;
   el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px"><h1 class="grow" style="margin:0">Ads</h1>
-    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span><select id="ad-cat" aria-label="Industry"><option value="">Every industry (${AD_LIST.length})</option>${cats.map((c) => `<option value="${esc(c)}"${c === adFilter ? ' selected' : ''}>${esc(tradeName(c))} (${count(c)})</option>`).join('')}</select></label></div><div id="ad-list"></div><div id="ad-pager"></div>
+    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span><select id="ad-cat" aria-label="Industry"><option value="">Every industry (${AD_LIST.length})</option>${cats.map((c) => `<option value="${esc(c)}"${c === adFilter ? ' selected' : ''}>${esc(tradeName(c))} (${count(c)})</option>`).join('')}</select></label></div><div id="ad-shared"></div><div id="ad-list"></div><div id="ad-pager"></div>
     <h2 style="margin:28px 0 12px">Tools</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
   // 4 ads a page (the user, 2026-12-04), Previous / Next under them
@@ -475,6 +499,9 @@ views.ads = async (el) => {
     const pages = Math.max(1, Math.ceil(list.length / AD_PAGE));
     if (adPage >= pages) adPage = pages - 1;
     const from = adPage * AD_PAGE, shown = list.slice(from, from + AD_PAGE);
+    const sh = Object.keys(SHARED_LOOK).filter((c) => list.some((ad) => ad.industry === c)), holder = $('#ad-shared', el);
+    if (holder.dataset.for !== sh.join()) { holder.dataset.for = sh.join(); holder.innerHTML = sh.map((c) => `<div data-shared="${esc(c)}"></div>`).join('');
+      for (const c of sh) openSharedLook($(`[data-shared="${CSS.escape(c)}"]`, holder), c).catch((e) => { $(`[data-shared="${CSS.escape(c)}"]`, holder).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); }
     $('#ad-list', el).innerHTML = shown.map(adCard).join('') || '<p class="soft">No ads for this industry yet.</p>';
     for (const d of el.querySelectorAll('details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
     $('#ad-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adPage + 1} of ${pages}</span><button class="btn ghost" id="ad-prev"${adPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="ad-next"${adPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
