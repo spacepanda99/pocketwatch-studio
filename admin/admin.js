@@ -335,6 +335,10 @@ const readyList = (which) => async (el) => {
   let all = withExtra();
   const n = (c) => notready ? ((res.catCounts && res.catCounts[c]) || 0) + (extraByCat[c] || 0)
     : (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => baseCat(p.category) === c).length);
+  // Approve's menu also lists a trade that only has rejected names / logos to process (the user, 2026-12-05: house
+  // cleaning was missing because none of its businesses are ready yet)
+  const procN = (c) => rej ? rejectToDo(rej.lists, 'names', c, procContact).length + rejectToDo(rej.lists, 'logo', c, procContact).length : 0;
+  const listed = (c) => n(c) || c === catFilter || (!notready && procN(c));
   const chip = (r) => `<button class="chip${r === notReason ? ' on' : ''}" data-why="${r}">${r ? NOT_WHY[r] : 'All'} ${reasonN(r).toLocaleString()}</button>`;
   const shown = () => (notready ? reasonN(notReason) : res.total);
   const paint = () => {
@@ -342,7 +346,7 @@ const readyList = (which) => async (el) => {
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     el.innerHTML = `<h1>${notready ? 'Rejected' : 'Approve'}</h1>
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter((c) => n(c) || c === catFilter).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></div>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green" id="pipe-start">${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</button>` : ''}
         ${rej && !notready ? `<button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</button>` : ''}</div>
       <p class="soft">${notready
