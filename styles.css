@@ -300,6 +300,11 @@ a.w-secure[hidden] { display: none; }
 .co-ok span { min-width: 0; overflow-wrap: anywhere; }
 .co-field[data-kind="phone"] strong { white-space: nowrap; }
 .co-field > input[type="text"], .co-field > input[type="tel"] { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px 14px; font: inherit; font-size: 16px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--white); }
+.co-logo { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.co-logo img { max-width: 200px; max-height: 90px; object-fit: contain; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
+.co-logo img:not([src]) { display: none; }
+.co-logo-msg { flex-basis: 100%; margin: 0; font-size: 15px; color: var(--ink-soft); }
+.co-logo-msg.is-bad { color: #b3261e; }
 .co-fix-note { margin: 0; font-size: 15px; color: var(--ink-soft); }
 .co-empty { margin: 14px 0 0; text-align: center; color: var(--ink-soft); }
 .co-head { margin-top: 10px; text-align: center; }

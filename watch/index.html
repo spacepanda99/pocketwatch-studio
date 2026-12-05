@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="../assets/favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="../styles.css?v=26">
+  <link rel="stylesheet" href="../styles.css?v=27">
 </head>
 <body class="watch-page">
   <header class="top">
@@ -85,6 +85,16 @@
             <label class="co-ok"><input type="checkbox" id="ok-phone" checked> <span>Phone number is correct: <strong></strong></span></label>
             <input type="tel" id="fix-phone" autocomplete="tel" maxlength="30" placeholder="Enter correct phone number" aria-label="Enter correct phone number" hidden>
           </div>
+          <!-- the logo (2026-12-05): unticked shows it with a button to upload the right one, which goes into the remake -->
+          <div class="co-field" data-kind="logo" hidden>
+            <label class="co-ok"><input type="checkbox" id="ok-logo" checked> <span>Logo is correct</span></label>
+            <div class="co-logo" id="fix-logo" hidden>
+              <img id="co-logo-img" alt="Your logo">
+              <button type="button" class="btn co-logo-btn" id="co-logo-btn">Replace logo</button>
+              <input type="file" id="co-logo-file" accept="image/png,image/jpeg,image/webp" hidden>
+              <p class="co-logo-msg" id="co-logo-msg" role="status" hidden></p>
+            </div>
+          </div>
           <p class="co-fix-note" id="co-fix-note" hidden>We'll remake your video with the new details, including the voice, before we send it to you.</p>
         </div>
 
@@ -127,6 +137,6 @@
     </div>
   </div>
   <script src="player.js?v=2"></script>
-  <script src="watch.js?v=22"></script>
+  <script src="watch.js?v=23"></script>
 </body>
 </html>

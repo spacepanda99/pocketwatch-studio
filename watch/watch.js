@@ -170,6 +170,10 @@ const usable = {
   phone: (v) => { const d = v.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) ? d : ''; },
 };
 const KINDS = { website: 'website address', phone: 'phone number' };
+// "Logo is correct" (2026-12-05): unticked shows the logo and a Replace logo button. The picture is uploaded at once
+// (pwLogoUpload keeps it private and answers with an id) and the id goes with the checkout, so the remake uses it.
+let logoId = '', logoBusy = false;
+const logoWrong = () => !!data.logo && !$('ok-logo').checked;
 function corrections() {
   const send = {}, missing = [];
   for (const k of Object.keys(KINDS)) {
@@ -177,7 +181,30 @@ function corrections() {
     const v = usable[k]($('fix-' + k).value);
     if (v) send[k] = v; else missing.push(KINDS[k]);
   }
-  return { send, missing };
+  let logo = false;
+  if (logoWrong()) { if (logoId && !logoBusy) send.logo = logoId; else logo = true; }
+  return { send, missing, logo };
+}
+function fixNote() {
+  const words = Object.keys(KINDS).some((x) => data[x] && !$('ok-' + x).checked);
+  $('co-fix-note').hidden = !words && !logoWrong();
+  $('co-fix-note').textContent = words ? `We'll remake your video with the new details, including the voice, before we send it to you.` : `We'll remake your video with your new logo before we send it to you.`;
+}
+function logoMsg(text, bad) { const m = $('co-logo-msg'); m.textContent = text; m.hidden = !text; m.classList.toggle('is-bad', !!bad); }
+async function pickLogo(file) {
+  if (!file) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return logoMsg('Please choose a PNG, JPG or WebP picture.', true);
+  if (file.size > 5 * 1024 * 1024) return logoMsg('That picture is too big. Please choose one under 5 MB.', true);
+  logoBusy = true; $('co-logo-btn').disabled = true; logoMsg('Uploading your logo…');
+  refresh();
+  try {
+    const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('That file couldn\'t be read.')); r.readAsDataURL(file); });
+    logoId = (await call('pwLogoUpload', { token, type: file.type, data: b64 })).logo;
+    $('co-logo-img').src = URL.createObjectURL(file);
+    logoMsg('New logo uploaded. It goes into your video.');
+  } catch (e) { logoMsg(e.message || 'Your logo didn\'t upload. Please try again.', true); }
+  logoBusy = false; $('co-logo-btn').disabled = false; $('co-logo-file').value = '';
+  refresh();
 }
 function checks() {
   let any = false;
@@ -190,11 +217,20 @@ function checks() {
     const ok = $('ok-' + k), input = $('fix-' + k);
     ok.onchange = () => {
       input.hidden = ok.checked;
-      $('co-fix-note').hidden = Object.keys(KINDS).every((x) => !data[x] || $('ok-' + x).checked);
+      fixNote();
       if (!ok.checked) input.focus();
       refresh();
     };
     input.oninput = () => refresh();
+  }
+  const lbox = document.querySelector('.co-field[data-kind="logo"]');
+  lbox.hidden = !data.logo;
+  if (data.logo) {
+    any = true;
+    if (!logoId) $('co-logo-img').src = data.logo;
+    $('ok-logo').onchange = () => { $('fix-logo').hidden = $('ok-logo').checked; fixNote(); refresh(); };
+    $('co-logo-btn').onclick = () => $('co-logo-file').click();
+    $('co-logo-file').onchange = () => pickLogo($('co-logo-file').files[0]);
   }
   $('co-check').hidden = !any;
 }
@@ -235,11 +271,15 @@ function refresh() {
   o.fix = fix.send;
   const key = o.key && o.key + JSON.stringify(fix.send);
   heading(o);
-  if (key && !fix.missing.length && key === formKey) return;
+  if (key && !fix.missing.length && !fix.logo && key === formKey) return;
   closeForm();
   if (!o.count || !near) return;
   $('co-status').hidden = false;
-  if (fix.missing.length) { $('co-status').textContent = `Enter the correct ${fix.missing.join(' and ')} to continue to payment.`; return; }
+  if (fix.missing.length || fix.logo) {
+    const logo = fix.logo ? (logoBusy ? 'wait for your logo to finish uploading' : 'upload your new logo') : '';
+    $('co-status').textContent = fix.missing.length ? `Enter the correct ${fix.missing.join(' and ')}${logo ? ' and ' + logo : ''} to continue to payment.` : `Please ${logo} to continue to payment.`;
+    return;
+  }
   const mine = run;
   formKey = key;
   $('co-status').textContent = 'Loading secure payment…';
@@ -307,7 +347,8 @@ async function done(id, o) {
   $('co-head').hidden = $('co-empty').hidden = $('co-note').hidden = $('co-title').hidden = $('co-send').hidden = true;
   $('co-done').hidden = false;
   $('co-check').hidden = true;
-  if (Object.keys(o.fix).length) $('co-done').querySelector('p').textContent = "We're remaking your video with your new details, including the voice, then making the full-quality files. We'll email you the download link as soon as they're ready. Stripe has emailed you a receipt.";
+  if (Object.keys(o.fix).length === 1 && o.fix.logo) $('co-done').querySelector('p').textContent = "We're remaking your video with your new logo, then making the full-quality files. We'll email you the download link as soon as they're ready. Stripe has emailed you a receipt.";
+  else if (Object.keys(o.fix).length) $('co-done').querySelector('p').textContent = "We're remaking your video with your new details, including the voice, then making the full-quality files. We'll email you the download link as soon as they're ready. Stripe has emailed you a receipt.";
   for (const v of data.videos) {
     if (!bought.has(v.id)) continue;
     v.paid = true;
