@@ -461,6 +461,38 @@ async function openSharedLook(holder, industry) {
       <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ads as made</button></div></div>`;
   wireLook(holder, look, tl, 'shared-' + key, () => ads.forEach((ad) => reloadAd(ad.id)), `Saved. Every ${name} ad has the new look.`);
 }
+// COST (the user, 2026-12-05: "log the cost for each video, including regenerations ... list it in the details of each video").
+// shots.json carries it (video-editor/ad-factory/ad-details.mjs, from the ad factory's cost log): costs = what this ad paid for, by kind,
+// models and regenerations, plus "borrowed" shots another ad paid for (the shared plumber template); shots[].cost = the clip and the
+// pictures it was made from, every try counted. Spend before 2026-12-05 was added from the old generation logs and given to an ad by date.
+const COST_KIND = { video: 'AI video', image: 'Pictures', voice: 'Voice', music: 'Music', sfx: 'Sound effects', script: 'Script' };
+const MODEL_NAME = (m) => String(m)
+  .replace('bytedance/seedance-2.0/mini/reference-to-video', 'Seedance 2.0 mini').replace('bytedance/seedance-2.0/reference-to-video', 'Seedance 2.0')
+  .replace('fal-ai/bytedance/seedream/v4.5/text-to-image', 'Seedream 4.5').replace('fal-ai/bytedance/seedream/v4.5/edit', 'Seedream 4.5 edit')
+  .replace('fal-ai/kling-video/o1/image-to-video', 'Kling O1').replace('fal-ai/elevenlabs/sound-effects/v2', 'ElevenLabs sound effects')
+  .replace('gemini-3.1-flash-image', 'Gemini image').replace(/^lyria-.*/, 'Lyria music').replace(/^gemini-.*-tts$/, 'Gemini voice').replace(/^gemini-.*-lite$/, 'Gemini Flash-Lite');
+const costUsd = (n) => '$' + (n || 0).toFixed(n && n < 0.1 ? 3 : 2);
+const AD_NAME = (id) => (id === 'template-plumber1' ? 'the Plumber 1 template' : (AD_LIST.find((x) => x.id === id) || {}).tag || id);
+function costHtml(c) {
+  if (!c) return '<p class="small soft">No cost breakdown yet (video-editor/ad-factory/ad-details.mjs builds it).</p>';
+  const lent = (c.borrowed || []).reduce((a, b) => a + b.usd, 0), kinds = Object.entries(c.steps || {}).sort((a, b) => b[1].usd - a[1].usd);
+  const models = Object.entries(c.models || {}).sort((a, b) => b[1] - a[1]);
+  const from = [...new Set((c.borrowed || []).map((b) => b.from))].map(AD_NAME).join(', ');
+  return `<div class="ad-cost">
+      <div class="ad-cost-big"><b>${costUsd(c.total)}</b><span class="small soft">paid for this ad</span></div>
+      ${lent ? `<div class="ad-cost-big"><b>${costUsd(lent)}</b><span class="small soft">shared shots it plays (paid under ${esc(from)})</span></div>
+      <div class="ad-cost-big"><b>${costUsd(c.total + lent)}</b><span class="small soft">everything on screen</span></div>` : ''}
+      <div class="ad-cost-big"><b>${c.regenerations || 0}</b><span class="small soft">regenerations (extra tries)</span></div></div>
+    ${kinds.length ? `<div class="ad-cost-kinds">${kinds.map(([k, v]) => `<span><b>${esc(COST_KIND[k] || k)}</b> ${costUsd(v.usd)} <span class="soft">· ${v.calls} call${v.calls === 1 ? '' : 's'}</span></span>`).join('')}</div>` : ''}
+    ${models.length ? `<p class="small soft" style="margin:6px 0 0">Models: ${models.map(([m, n]) => `${esc(MODEL_NAME(m))} ×${n}`).join(', ')}</p>` : ''}
+    ${c.unpriced ? `<p class="small soft" style="margin:4px 0 0">${c.unpriced} older call${c.unpriced === 1 ? '' : 's'} with no price on file, counted as $0.</p>` : ''}`;
+}
+function shotCost(sc) {
+  if (!sc) return '';
+  const models = [...new Set(sc.parts.flatMap((p) => p.models || []))].map(MODEL_NAME), regen = sc.tries - sc.parts.length;
+  return `<p class="small ad-shot-cost"><b>${costUsd(sc.usd)}</b> · ${sc.tries} tries${regen > 0 ? ` (${regen} regeneration${regen === 1 ? '' : 's'})` : ''} · ${esc(models.join(', '))}</p>
+    <p class="small soft" style="margin:0 0 6px">${sc.parts.map((p) => `${esc(p.shot)} ${p.step === 'image' ? 'picture' : 'clip'}: ${p.tries}× ${costUsd(p.usd)}${p.from ? ` (from ${esc(p.from.split(', ').map(AD_NAME).join(', '))})` : ''}`).join(' · ')}</p>`;
+}
 async function openAdDetails(box) {
   const id = box.dataset.ad, body = $('.ad-det-body', box), ad = AD_LIST.find((x) => x.id === id) || {}, shared = SHARED_LOOK[ad.industry];
   const [tl, shotsDoc, saved] = await Promise.all([getPublic(TL_BUCKET + id + '/timeline.json'), getPublic(TL_BUCKET + id + '/shots.json'), shared ? null : getPublic(TL_BUCKET + id + '/look.json')]);
@@ -471,6 +503,7 @@ async function openAdDetails(box) {
       ${sh.thumb ? `<img src="${esc(sh.thumb)}?v=${shotsDoc.version || 0}" alt="" loading="lazy">` : `<div class="ad-shot-none small soft">${sh.type === 'phone-tap' ? 'Phone tap: drawn live, not generated' : sh.type === 'black' ? 'Blank' : 'No picture'}</div>`}
       <div style="min-width:0"><p style="font-weight:600;margin:0 0 2px">${n + 1}. ${esc(sh.label)}</p>
         <p class="small soft" style="margin:0 0 6px">${sh.duration ? sh.duration.toFixed(2) + ' s' : ''}${sh.model ? ' · ' + esc(sh.model) : ''}</p>
+        ${shotCost(sh.cost)}
         ${sh.refs && sh.refs.length ? `<p class="small soft" style="margin:0 0 4px">Reference images</p><div class="ad-refs">${sh.refs.map((r) => typeof r === 'string' ? `<span class="small soft">${esc(r)}</span>` : r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.name)}"><img src="${esc(r.url)}?v=${shotsDoc.version || 0}" alt="${esc(r.name)}" loading="lazy"></a>` : `<span class="small soft">${esc(r.name)} (missing)</span>`).join('')}</div>` : ''}
         ${sh.prompt ? `<pre class="ad-prompt">${esc(sh.prompt)}</pre><button class="btn ghost" data-copy="${n}" style="padding:7px 12px;font-size:13px">Copy prompt</button>` : (sh.type === 'video' ? '<p class="small soft" style="margin:0">No saved prompt for this shot.</p>' : '')}</div></div>`;
   body.innerHTML = (shared ? `<p class="small soft" style="margin:10px 0 4px">Look and sound are set above, for all the ${esc(shared.name)} ads. <a target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(id)}">Open the full editor player</a></p>`
@@ -479,6 +512,8 @@ async function openAdDetails(box) {
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px"><span class="small soft grow" data-status>Changes save by themselves and the player above reloads with them.</span>
       <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ad as made</button>
       <a class="btn ghost" style="padding:8px 14px" target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(id)}">Open the full editor player</a></div>`) + `
+    <h3 style="margin:18px 0 8px;font-size:15px">Cost</h3>
+    ${costHtml(shotsDoc && shotsDoc.costs)}
     <h3 style="margin:18px 0 8px;font-size:15px">Shots (${shots.length || (tl.segments || []).length})</h3>
     ${shots.length ? shots.map(shotRow).join('') : '<p class="small soft">The shot list for this ad has not been built yet (video-editor/ad-factory/ad-details.mjs).</p>'}`;
   if (!shared) wireLook(body, look, tl, id, () => reloadAd(id), 'Saved. The player above has the new look.');

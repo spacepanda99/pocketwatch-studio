@@ -193,5 +193,10 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .ad-shot img { padding: 0; }
 .ad-prompt { max-height: 140px; margin: 0 0 8px; }
 @media (max-width: 640px) { .ad-shot { grid-template-columns: 1fr; } .ad-shot img, .ad-shot-none { width: 100%; } }
+.ad-cost { display: flex; flex-wrap: wrap; gap: 8px; }
+.ad-cost-big { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; min-width: 120px; }
+.ad-cost-big b { font-size: 20px; }
+.ad-cost-kinds { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; font-size: 13px; }
+.ad-shot-cost { margin: 0 0 2px; }
 .ad-refs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .ad-refs img { height: 64px; width: auto; max-width: 140px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
