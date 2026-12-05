@@ -413,7 +413,7 @@ const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weigh
 const TL_BUCKET = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 const DIGIT_FX = [['flash', 'Flash (each digit lights up as it is said)'], ['enamel', 'Enamel fill (black fills the engraving, brass plate only)'], ['none', 'None']];
 const WEB_FX = [['bounce', 'Bounce (letters hop left to right)'], ['marker', 'Marker (yellow highlighter stroke)'], ['shine', 'Shine (a light sweep)'], ['water', 'Water fill (the box fills with water, letters turn white)'], ['stamp', 'Rubber stamp (box slams down, ink ring bursts out)'], ['flap', 'Split-flap (letters flip like an airport board)'], ['none', 'None']];
-const TITLE_FONTS = [['clay', 'Claymation (Fredoka)'], ['plex', 'Clean (IBM Plex Sans)'], ['block', 'Heavy block (Archivo Black)'], ['serif', 'Serif (Roboto Slab)']];   // the company name on the end card (2026-12-05)
+const TITLE_FONTS = [['clay', 'Claymation (Fredoka)'], ['plex', 'Clean (IBM Plex Sans)'], ['block', 'Heavy block (Archivo Black)'], ['serif', 'Serif (Roboto Slab)'], ['nunito', 'Rounded 3D (Nunito)'], ['baloo', 'Chunky rounded 3D (Baloo 2)'], ['mplus', 'Soft rounded 3D (M PLUS Rounded)']];   // the company name on the end card (2026-12-05)
 const VOLS = [['musicVol', 'Music volume'], ['voiceVol', 'Narration volume'], ['sfxVol', 'Sound effects volume']];
 const getPublic = async (u) => { try { const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
 const looks = {};   // id -> the saved look, kept while the page is open
