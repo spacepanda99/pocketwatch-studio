@@ -403,7 +403,62 @@ const AD_TOOLS = [
 ];
 const toolCard = (t) => `<div class="card" style="margin:0"><p style="font-weight:600;margin:0 0 6px">${esc(t.name)}</p><p class="small soft" style="margin:0 0 12px">${esc(t.about)}</p><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open</a></div>`;
 const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">${esc(ad.quote ? `“${ad.quote}” -${ad.tag}` : `TBD -${ad.tag}`)}</p>
-        <div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${esc(ad.id)}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
+        <div class="vid-tl"><iframe data-ad-frame="${esc(ad.id)}" src="${TIMELINE_PLAYER}?embed=1&c=${esc(ad.id)}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+        <details class="ad-det" data-ad="${esc(ad.id)}"><summary>Details</summary><div class="ad-det-body"><p class="small soft">Loading…</p></div></details></div>`;
+
+// AD DETAILS (the user, 2026-12-05): a "Details" section under each ad, closed until opened. It picks the phone-number
+// effect, the website effect, the music and three volumes (saved by pwAdmin saveAdLook to timelines/<id>/look.json,
+// which the player reads), and lists every shot as a thumbnail with the prompt that made it (timelines/<id>/shots.json,
+// built by video-editor/ad-factory/ad-details.mjs; README rule "Every ad keeps its shot prompts").
+const TL_BUCKET = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
+const DIGIT_FX = [['flash', 'Flash (each digit lights up as it is said)'], ['enamel', 'Enamel fill (black fills the engraving, brass plate only)'], ['none', 'None']];
+const WEB_FX = [['bounce', 'Bounce (letters hop left to right)'], ['marker', 'Marker (yellow highlighter stroke)'], ['shine', 'Shine (a light sweep)'], ['none', 'None']];
+const VOLS = [['musicVol', 'Music volume'], ['voiceVol', 'Narration volume'], ['sfxVol', 'Sound effects volume']];
+const getPublic = async (u) => { try { const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
+const looks = {};   // id -> the saved look, kept while the page is open
+async function openAdDetails(box) {
+  const id = box.dataset.ad, body = $('.ad-det-body', box);
+  const [tl, shotsDoc, saved] = await Promise.all([getPublic(TL_BUCKET + id + '/timeline.json'), getPublic(TL_BUCKET + id + '/shots.json'), getPublic(TL_BUCKET + id + '/look.json')]);
+  if (!tl) { body.innerHTML = '<p class="small soft">This ad has no timeline yet.</p>'; return; }
+  const look = looks[id] = { ...(saved || {}) }; delete look.at;
+  const tracks = (tl.audio || []).filter((a) => a.music && a.id);
+  const opt = (list, cur, def) => list.map(([v, t]) => `<option value="${esc(v)}"${v === (cur || def) ? ' selected' : ''}>${esc(t)}${v === def ? ' · default' : ''}</option>`).join('');
+  const musicList = tracks.map((a) => [a.id, a.label || a.id]).concat([['none', 'No music']]);
+  const pct = (v) => Math.round((v == null || v === '' ? 1 : Number(v)) * 100);
+  const shots = (shotsDoc && shotsDoc.shots) || [];
+  const shotRow = (sh, n) => `<div class="ad-shot">
+      ${sh.thumb ? `<img src="${esc(sh.thumb)}?v=${shotsDoc.version || 0}" alt="" loading="lazy">` : `<div class="ad-shot-none small soft">${sh.type === 'phone-tap' ? 'Phone tap: drawn live, not generated' : sh.type === 'black' ? 'Blank' : 'No picture'}</div>`}
+      <div style="min-width:0"><p style="font-weight:600;margin:0 0 2px">${n + 1}. ${esc(sh.label)}</p>
+        <p class="small soft" style="margin:0 0 6px">${sh.duration ? sh.duration.toFixed(2) + ' s' : ''}${sh.model ? ' · ' + esc(sh.model) : ''}</p>
+        ${sh.refs && sh.refs.length ? `<p class="small soft" style="margin:0 0 4px">Reference images</p><div class="ad-refs">${sh.refs.map((r) => typeof r === 'string' ? `<span class="small soft">${esc(r)}</span>` : r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.name)}"><img src="${esc(r.url)}?v=${shotsDoc.version || 0}" alt="${esc(r.name)}" loading="lazy"></a>` : `<span class="small soft">${esc(r.name)} (missing)</span>`).join('')}</div>` : ''}
+        ${sh.prompt ? `<pre class="ad-prompt">${esc(sh.prompt)}</pre><button class="btn ghost" data-copy="${n}" style="padding:7px 12px;font-size:13px">Copy prompt</button>` : (sh.type === 'video' ? '<p class="small soft" style="margin:0">No saved prompt for this shot.</p>' : '')}</div></div>`;
+  body.innerHTML = `<h3 style="margin:10px 0 8px;font-size:15px">Look and sound</h3>
+    <div class="ad-look">
+      <label>Phone number effect<select data-k="digitFx">${opt(DIGIT_FX, look.digitFx, 'flash')}</select></label>
+      <label>Website effect<select data-k="webFx">${opt(WEB_FX, look.webFx, 'bounce')}</select></label>
+      <label>Music<select data-k="music">${opt(musicList, look.music, tl.musicDefault || (tracks[0] && tracks[0].id) || 'none')}</select></label>
+      ${VOLS.map(([k, t]) => `<label>${t}: <b data-out="${k}">${pct(look[k])}%</b><input type="range" min="0" max="200" step="10" value="${pct(look[k])}" data-k="${k}"></label>`).join('')}
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px"><span class="small soft grow" data-status>Changes save by themselves and the player above reloads with them.</span>
+      <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ad as made</button>
+      <a class="btn ghost" style="padding:8px 14px" target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(id)}">Open the full editor player</a></div>
+    <h3 style="margin:18px 0 8px;font-size:15px">Shots (${shots.length || (tl.segments || []).length})</h3>
+    ${shots.length ? shots.map(shotRow).join('') : '<p class="small soft">The shot list for this ad has not been built yet (video-editor/ad-factory/ad-details.mjs).</p>'}`;
+  const status = $('[data-status]', body), frame = document.querySelector(`iframe[data-ad-frame="${CSS.escape(id)}"]`);
+  let timer = null;
+  const reloadPlayer = () => { if (frame) frame.src = `${TIMELINE_PLAYER}?embed=1&c=${encodeURIComponent(id)}&t=${Date.now()}`; };
+  const save = () => { clearTimeout(timer); status.textContent = 'Saving…'; timer = setTimeout(async () => {
+    try { const r = await api('saveAdLook', { id, look }); looks[id] = { ...r.look }; status.textContent = 'Saved. The player above has the new look.'; reloadPlayer(); }
+    catch (e) { status.textContent = 'Not saved: ' + (e.message || e); } }, 700); };
+  body.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k || e.target.type !== 'range') return; $(`[data-out="${k}"]`, body).textContent = e.target.value + '%'; });
+  body.addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return;
+    if (e.target.type === 'range') { const n = Number(e.target.value) / 100; if (n === 1) delete look[k]; else look[k] = n; }
+    else look[k] = e.target.value;
+    save(); });
+  $('[data-reset]', body).onclick = () => { for (const k of Object.keys(look)) delete look[k]; save(); openAdDetails(box); };
+  body.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (!b) return; const sh = shots[Number(b.dataset.copy)];
+    navigator.clipboard.writeText(sh.prompt).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy prompt'), 1500); }, () => { b.textContent = 'Copy failed'; }); });
+}
 views.ads = async (el) => {
   const cats = [...new Set(AD_LIST.map((ad) => ad.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (adFilter && !cats.includes(adFilter)) adFilter = '';
@@ -419,6 +474,7 @@ views.ads = async (el) => {
     if (adPage >= pages) adPage = pages - 1;
     const from = adPage * AD_PAGE, shown = list.slice(from, from + AD_PAGE);
     $('#ad-list', el).innerHTML = shown.map(adCard).join('') || '<p class="soft">No ads for this industry yet.</p>';
+    for (const d of el.querySelectorAll('details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
     $('#ad-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adPage + 1} of ${pages}</span><button class="btn ghost" id="ad-prev"${adPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="ad-next"${adPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
     const go = (n) => { adPage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#ad-prev', el)) $('#ad-prev', el).onclick = () => go(adPage - 1);
