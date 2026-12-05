@@ -891,6 +891,61 @@ async function paintProspect(id) {
 const STEPS = [['website', 'Website reading'], ['logo', 'Logo check'], ['name', 'Name check'], ['summary', 'Website summaries'], ['ready', 'Ready for an ad'], ['contact', 'Contact search']];
 function baseCat(c) { return String(c || '').replace(/^winter:/, ''); }
 const tradeName = (t) => { const s = String(t || 'other').replace(/^winter:/, '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+// ---------------------------------------------------------------- Research > Ad library (the user, 2026-12-05)
+// The real local-business commercials the YouTube ad finder collected (ProfilePilot youtube-ads/, Storage exports/youtubeAds/advertisers.json.gz,
+// the same file as ProfilePilot's Advertising page "Proven Advertisers"). Read-only here: industry pull-down, search, 6 businesses a page.
+let adlib = null, adlibCat = '', adlibQ = '', adlibPage = 0;
+const ADLIB_PAGE = 6;
+async function loadAdlib() {
+  const bytes = new Uint8Array(await getBytes(ref(getStorage(app), 'exports/youtubeAds/advertisers.json.gz')));
+  const body = new Response(bytes).body;
+  const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? await new Response(body.pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(bytes);
+  return JSON.parse(text);
+}
+const adlibNum = (n) => (n == null ? '' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n));
+const adlibCard = (a) => `<div class="card"><p style="font-size:1.1rem;font-weight:600;margin:0 0 4px">${esc(a.name || a.website || a.channel || '')}</p>
+  <p class="small soft" style="margin:0 0 10px">${esc([a.category, [a.city, a.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}${a.website ? ` · <a href="https://${esc(a.website)}" target="_blank" rel="noopener">${esc(a.website)}</a>` : ''}${a.phone ? ' · ' + esc(a.phone) : ''}</p>
+  ${(a.ads || []).map((v) => `<div style="margin:0 0 8px"><div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
+    <span class="grow">${esc(v.title || v.id)} <span class="small soft">${[v.seconds ? v.seconds + ' s' : '', v.views != null ? adlibNum(v.views) + ' views' : '', (v.published || '').slice(0, 4)].filter(Boolean).join(' · ')}</span></span>
+    <button class="btn ghost" data-adlib-play="${esc(v.id)}">Play</button></div><div data-adlib-box hidden></div></div>`).join('')}</div>`;
+views.adlib = async (el) => {
+  if (!adlib) {
+    try { adlib = await loadAdlib(); }
+    catch (e) { if (e.code !== 'storage/object-not-found') throw e; el.innerHTML = '<div class="card"><p>No ad library yet.</p></div>'; return; }
+  }
+  const all = adlib.advertisers || [];
+  const counts = {}; for (const a of all) if (a.category) counts[a.category] = (counts[a.category] || 0) + 1;
+  const cats = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px"><h1 class="grow" style="margin:0">Ad library</h1>
+    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span><select id="adlib-cat" aria-label="Industry"><option value="">Every industry (${all.length})</option>${cats.map((c) => `<option value="${esc(c)}"${c === adlibCat ? ' selected' : ''}>${esc(c)} (${counts[c]})</option>`).join('')}</select></label>
+    <input id="adlib-q" type="search" placeholder="Search name, city, website" aria-label="Search" value="${esc(adlibQ)}" style="max-width:240px"></div>
+    <p class="small soft" style="margin:0 0 12px">Real local-business commercials found on YouTube${adlib.generatedAt ? ', updated ' + esc(new Date(adlib.generatedAt).toLocaleDateString()) : ''}.</p>
+    <div id="adlib-list"></div><div id="adlib-pager"></div>`;
+  const paint = () => {
+    const q = adlibQ.trim().toLowerCase();
+    const list = all.filter((a) => (!adlibCat || a.category === adlibCat) && (!q || [a.name, a.city, a.state, a.website, a.channel].join(' ').toLowerCase().includes(q)));
+    const pages = Math.max(1, Math.ceil(list.length / ADLIB_PAGE));
+    if (adlibPage >= pages) adlibPage = pages - 1;
+    const from = adlibPage * ADLIB_PAGE, shown = list.slice(from, from + ADLIB_PAGE);
+    $('#adlib-list', el).innerHTML = shown.map(adlibCard).join('') || '<p class="soft">No businesses match.</p>';
+    $('#adlib-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adlibPage + 1} of ${pages}</span><button class="btn ghost" id="adlib-prev"${adlibPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="adlib-next"${adlibPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
+    const go = (n) => { adlibPage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
+    if ($('#adlib-prev', el)) $('#adlib-prev', el).onclick = () => go(adlibPage - 1);
+    if ($('#adlib-next', el)) $('#adlib-next', el).onclick = () => go(adlibPage + 1);
+  };
+  // one player open at a time
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-adlib-play]'); if (!b) return;
+    for (const x of el.querySelectorAll('[data-adlib-box]')) { x.innerHTML = ''; x.hidden = true; }
+    const id = encodeURIComponent(b.dataset.adlibPlay), box = b.parentElement.nextElementSibling;
+    box.innerHTML = `<div class="vid-tl"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="Commercial" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>
+      <a class="small soft" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Won't play? Open on YouTube</a>`;
+    box.hidden = false;
+  });
+  $('#adlib-cat', el).addEventListener('change', (e) => { adlibCat = e.target.value; adlibPage = 0; paint(); });
+  $('#adlib-q', el).addEventListener('input', (e) => { adlibQ = e.target.value; adlibPage = 0; paint(); });
+  paint();
+};
 views.leads = async (el) => {
   const { leads: d } = await api('leadStats');
   if (!d) { el.innerHTML = '<h1>Lead data</h1><div class="card"><p class="empty">The factory PC has not reported yet.</p></div>'; return; }
