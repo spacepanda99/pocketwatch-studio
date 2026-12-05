@@ -895,7 +895,7 @@ const tradeName = (t) => { const s = String(t || 'other').replace(/^winter:/, ''
 // The real local-business commercials the YouTube ad finder collected (ProfilePilot youtube-ads/, Storage exports/youtubeAds/advertisers.json.gz,
 // the same file as ProfilePilot's Advertising page "Proven Advertisers"). Read-only here: industry pull-down, search, 6 businesses a page.
 let adlib = null, adlibCat = '', adlibQ = '', adlibPage = 0;
-const ADLIB_PAGE = 6;
+const ADLIB_PAGE = 5;   // the user, 2026-12-05
 async function loadAdlib() {
   const bytes = new Uint8Array(await getBytes(ref(getStorage(app), 'exports/youtubeAds/advertisers.json.gz')));
   const body = new Response(bytes).body;
@@ -907,7 +907,16 @@ const adlibCard = (a) => `<div class="card"><p style="font-size:1.1rem;font-weig
   <p class="small soft" style="margin:0 0 10px">${esc([a.category, [a.city, a.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}${a.website ? ` · <a href="https://${esc(a.website)}" target="_blank" rel="noopener">${esc(a.website)}</a>` : ''}${a.phone ? ' · ' + esc(a.phone) : ''}</p>
   ${(a.ads || []).map((v) => `<div style="margin:0 0 8px"><div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
     <span class="grow">${esc(v.title || v.id)} <span class="small soft">${[v.seconds ? v.seconds + ' s' : '', v.views != null ? adlibNum(v.views) + ' views' : '', (v.published || '').slice(0, 4)].filter(Boolean).join(' · ')}</span></span>
-    <button class="btn ghost" data-adlib-play="${esc(v.id)}">Play</button></div><div data-adlib-box hidden></div></div>`).join('')}</div>`;
+    <a class="small soft" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">Open on YouTube</a></div>
+    <div data-adlib-box="${esc(v.id)}" style="margin-top:6px">${adlibThumb(v.id)}</div></div>`).join('')}</div>`;
+// the player shows its thumbnail first (the user, 2026-12-05); a click swaps in the real YouTube player
+const ADLIB_FRAME = 'position:relative;width:100%;max-width:640px;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden';
+function adlibThumb(id) {
+  const i = encodeURIComponent(id);
+  return `<button type="button" data-adlib-play="${esc(id)}" aria-label="Play commercial" style="${ADLIB_FRAME};display:block;padding:0;border:0;cursor:pointer;background:#000 url('https://i.ytimg.com/vi/${i}/hqdefault.jpg') center/cover no-repeat">
+    <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:68px;height:48px;border-radius:12px;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center">
+    <span style="width:0;height:0;border-left:18px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:4px"></span></span></button>`;
+}
 views.adlib = async (el) => {
   if (!adlib) {
     try { adlib = await loadAdlib(); }
@@ -936,11 +945,9 @@ views.adlib = async (el) => {
   // one player open at a time
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-adlib-play]'); if (!b) return;
-    for (const x of el.querySelectorAll('[data-adlib-box]')) { x.innerHTML = ''; x.hidden = true; }
-    const id = encodeURIComponent(b.dataset.adlibPlay), box = b.parentElement.nextElementSibling;
-    box.innerHTML = `<div class="vid-tl"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="Commercial" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>
-      <a class="small soft" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Won't play? Open on YouTube</a>`;
-    box.hidden = false;
+    for (const x of el.querySelectorAll('[data-adlib-box]')) if (x.querySelector('iframe')) x.innerHTML = adlibThumb(x.dataset.adlibBox);
+    const id = encodeURIComponent(b.dataset.adlibPlay), box = b.parentElement;
+    box.innerHTML = `<div style="${ADLIB_FRAME}"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="Commercial" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>`;
   });
   $('#adlib-cat', el).addEventListener('change', (e) => { adlibCat = e.target.value; adlibPage = 0; paint(); });
   $('#adlib-q', el).addEventListener('input', (e) => { adlibQ = e.target.value; adlibPage = 0; paint(); });
