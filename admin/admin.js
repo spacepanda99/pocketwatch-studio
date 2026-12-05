@@ -385,7 +385,7 @@ const readyList = (which) => async (el) => {
   };
   paint();
 };
-// Ads (the user, 2026-12-03): the three plumber ads, now their own tab under Factory (moved off Human work)
+// Ads (the user, 2026-12-03): the three plumber ads, their own tab under Creative (moved off Human work, then off Factory, 2026-12-05)
 // Each ad's industry (the user, 2026-12-03: all four are plumbing). One Industry pull-down at the top of the Ads tab
 // filters by it; the ads themselves have no pull-down. A new ad gets its industry here.
 const AD_LIST = [
