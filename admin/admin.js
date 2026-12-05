@@ -413,6 +413,7 @@ const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weigh
 const TL_BUCKET = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 const DIGIT_FX = [['flash', 'Flash (each digit lights up as it is said)'], ['enamel', 'Enamel fill (black fills the engraving, brass plate only)'], ['none', 'None']];
 const WEB_FX = [['bounce', 'Bounce (letters hop left to right)'], ['marker', 'Marker (yellow highlighter stroke)'], ['shine', 'Shine (a light sweep)'], ['none', 'None']];
+const TITLE_FONTS = [['clay', 'Claymation (Fredoka)'], ['plex', 'Clean (IBM Plex Sans)'], ['block', 'Heavy block (Archivo Black)'], ['serif', 'Serif (Roboto Slab)']];   // the company name on the end card (2026-12-05)
 const VOLS = [['musicVol', 'Music volume'], ['voiceVol', 'Narration volume'], ['sfxVol', 'Sound effects volume']];
 const getPublic = async (u) => { try { const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
 const looks = {};   // id -> the saved look, kept while the page is open
@@ -435,6 +436,7 @@ async function openAdDetails(box) {
   body.innerHTML = `<h3 style="margin:10px 0 8px;font-size:15px">Look and sound</h3>
     <div class="ad-look">
       <label>Phone number effect<select data-k="digitFx">${opt(DIGIT_FX, look.digitFx, 'flash')}</select></label>
+      <label>Business name font<select data-k="titleFont">${opt(TITLE_FONTS, look.titleFont, 'clay')}</select></label>
       <label>Website effect<select data-k="webFx">${opt(WEB_FX, look.webFx, 'bounce')}</select></label>
       <label>Music<select data-k="music">${opt(musicList, look.music, tl.musicDefault || (tracks[0] && tracks[0].id) || 'none')}</select></label>
       ${VOLS.map(([k, t]) => `<label>${t}: <b data-out="${k}">${pct(look[k])}%</b><input type="range" min="0" max="200" step="10" value="${pct(look[k])}" data-k="${k}"></label>`).join('')}
