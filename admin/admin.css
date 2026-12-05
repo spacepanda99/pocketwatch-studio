@@ -39,6 +39,7 @@ textarea { resize: vertical; }
 .navwrap { position: sticky; top: 0; z-index: 5; }
 .tabs.sub { background: #fafafb; padding-left: 14px; }
 .tabs.sub a { padding: 8px 11px; font-size: 14px; }
+.tabs.sub2 { background: #f3f3f6; padding-left: 28px; }
 .tabs a { padding: 12px 11px; text-decoration: none; white-space: nowrap; color: var(--soft); border-bottom: 3px solid transparent; }
 .tabs a.on { color: var(--ink); border-color: var(--red); font-weight: 600; }
 #view { max-width: 1180px; margin: 0 auto; padding: 20px 14px 60px; }

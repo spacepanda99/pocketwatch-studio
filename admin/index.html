@@ -6,7 +6,7 @@
   <title>Admin · Pocket Watch Studio</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="../assets/favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="admin.css?v=23">
+  <link rel="stylesheet" href="admin.css?v=24">
 </head>
 <body>
   <main id="login" hidden>
@@ -31,7 +31,8 @@
         <a href="#costs">Costs</a><a href="#pages">Processing</a><a href="#completed">Completed</a><a href="#orders">Orders</a><a href="#inbox">Communication</a><a href="#settings">Settings</a>
       </nav>
       <nav class="tabs sub" data-for="find" aria-label="Database" hidden><a href="#find">Database</a><a href="#leads">Lead data</a></nav>
-      <nav class="tabs sub" data-for="ready" aria-label="Human work" hidden><a href="#ready">Approve</a><a href="#ads">Ads</a><a href="#notready">Rejected</a><a href="#factory">Status</a><a href="#diagram">Factory diagram</a></nav>
+      <nav class="tabs sub" data-for="ready" aria-label="Factory" hidden><a href="#ready">Process</a><a href="#ads">Ads</a><a href="#factory">Status</a><a href="#diagram">Live</a></nav>
+      <nav class="tabs sub sub2" data-for="ready" data-level="2" aria-label="Process" hidden><a href="#ready">Approve</a><a href="#notready">Rejected</a></nav>
       <nav class="tabs sub" data-for="inbox" aria-label="Communication" hidden><a href="#inbox">Messages</a><a href="#outreach">Outreach</a><a href="#campaigns">Ad Campaigns</a></nav>
     </div>
     <main id="view"></main>
@@ -40,6 +41,6 @@
   <dialog id="drawer"><div id="drawer-body"></div></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="../watch/player.js?v=1"></script>
-  <script type="module" src="admin.js?v=55"></script>
+  <script type="module" src="admin.js?v=56"></script>
 </body>
 </html>

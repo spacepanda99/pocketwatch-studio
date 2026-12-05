@@ -64,12 +64,19 @@ function route() {
   if (!auth.currentUser) return;
   view = (location.hash.slice(1) || 'today').split('/')[0];
   if (!views[view]) view = 'today';
-  for (const a of $$('.tabs a')) a.classList.toggle('on', a.hash === '#' + view);
-  // sub-tab rows: show the row that holds this view, and keep its parent lit in the main row
-  for (const sub of $$('.tabs.sub')) {
-    const here = [...sub.querySelectorAll('a')].some((x) => x.hash === '#' + view);
-    sub.hidden = !here;
-    if (here) $(`.tabs:not(.sub) a[href="#${sub.dataset.for}"]`).classList.add('on');
+  // tab rows: main (level 0), sub rows (level 1), and Factory > Process's own row (level 2, the user, 2026-12-05).
+  // Start at the deepest row holding this view, light its link, then walk up lighting each parent link and showing its row.
+  const rows = $$('.tabs'), lvl = (r) => !r.classList.contains('sub') ? 0 : +(r.dataset.level || 1);
+  for (const a of $$('.tabs a')) a.classList.remove('on');
+  for (const r of rows) if (lvl(r)) r.hidden = true;
+  const has = (r, h) => [...r.querySelectorAll('a')].find((x) => x.hash === h);
+  let row = rows.filter((r) => has(r, '#' + view)).sort((a, b) => lvl(b) - lvl(a))[0], h = '#' + view;
+  while (row) {
+    has(row, h).classList.add('on'); row.hidden = false;
+    if (!lvl(row)) break;
+    h = '#' + row.dataset.for;
+    const up = lvl(row) - 1;
+    row = rows.find((r) => lvl(r) === up && has(r, h));
   }
   clearTimeout(timer);
   draw(true);
@@ -357,9 +364,10 @@ const readyList = (which) => async (el) => {
         <div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${['form', 'none', 'logo'].map(chip).join('')}</div>
         <p class="small soft" style="margin:0 0 4px"><b>Turned down before the factory, no email</b> · ${extraN().toLocaleString()}</p>
         <div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['rnames', 'rlogo'].map(chip).join('')}</div>` : ''}
-      <div class="card">
+      ${!notready ? '' : `<div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
-      </div>`;
+      </div>`}`;
+    // Approve shows only its buttons, not the list of businesses (the user, 2026-12-05)
     $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; res = await load(cats); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
