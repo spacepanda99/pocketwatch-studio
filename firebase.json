@@ -40,6 +40,13 @@
           }
         ]
       }
+    ],
+    "redirects": [
+      {
+        "regex": "^/vickie1/?$",
+        "destination": "/Vickie1/",
+        "type": 301
+      }
     ]
   }
 }
