@@ -69,7 +69,7 @@ function card(v) {
       : `<div class="vid-frame ${v.shape}">${v.composite ? '' : `<div class="vid-soon"><span>Preview coming soon</span></div>`}</div>`}
     <div class="vid-info">
       <h3>${esc(v.title || 'Commercial')}${v.lang ? ` <span>· ${esc(v.lang)}</span>` : ''}</h3>
-      <p class="vid-use">${v.shape === 'tall' ? 'Vertical 9:16' : 'Widescreen 16:9'}</p>
+      <p class="vid-use">${v.shape === 'tall' ? 'Vertical 9:16' : 'Widescreen 16:9 · HD 720p'}</p>
       ${v.paid ? `<div class="vid-buy"><span class="vid-paid">✓ Bought. We'll email your file.</span></div>` : ''}
     </div>`;
   if (v.composite && !v.timeline) PWPlayer.mount(el.querySelector('.vid-frame'), v.composite);
