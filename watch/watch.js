@@ -249,7 +249,8 @@ function heading(o) {
   $('pkg-btn').textContent = setOn ? '✓ Selected' : 'Get the full set';
   $('pkg-btn').setAttribute('aria-pressed', String(setOn));
   $('co-empty').hidden = !!o.count;
-  $('co-head').hidden = !o.count;
+  // Stripe's form right below names the set and its price, so this line stays hidden (it said the same thing twice; the user, 2026-12-05)
+  $('co-head').hidden = true;
   if (!o.count) return;
   $('co-head-title').textContent = o.title;
   $('co-head-sum').textContent = money(o.total);
