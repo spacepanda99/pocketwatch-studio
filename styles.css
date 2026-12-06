@@ -381,3 +381,8 @@ html.vid-fs-open .w-bar, html.vid-fs-open .top { visibility: hidden; }
 
 /* the full set, selected by default (2026-12-02) */
 .pkg.is-picked { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* watch page: the client's logo on the right of the brand row (2026-12-05); the secure-checkout link steps aside on phones to make room */
+.w-client-logo { height: 58px; width: auto; max-width: 160px; object-fit: contain; margin-left: 16px; }
+.watch-page .top-in .w-secure { margin-left: auto; }
+@media (max-width: 600px) { .has-client-logo .top-in .w-secure { display: none; } .w-client-logo { height: 54px; max-width: 130px; } }

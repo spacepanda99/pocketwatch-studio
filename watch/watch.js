@@ -98,6 +98,8 @@ function render(d) {
   const vids = d.videos || [], wide = vids.filter((v) => v.shape !== 'tall'), tall = vids.filter((v) => v.shape === 'tall');
   const anyPaid = vids.some((v) => v.paid), unpaid = vids.filter((v) => !v.paid);
   document.title = `Commercials for ${d.business} · Pocket Watch Studio`;
+  // the client's logo on the right of the brand row (the user, 2026-12-05)
+  if (d.logo) { const cl = $('client-logo'); cl.onload = () => { cl.hidden = false; document.body.classList.add('has-client-logo'); }; cl.alt = d.business || ''; cl.src = d.logo; }
   $('thanks').hidden = !d.justPaid;
   // Pete and Ross are only in the plumber commercial (a video with a timeline), so other trades never see their names
   $('plumber-rights').hidden = !vids.some((v) => v.timeline);
