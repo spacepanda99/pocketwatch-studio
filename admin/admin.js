@@ -485,11 +485,11 @@ function costHtml(c) {
   const lent = (c.borrowed || []).reduce((a, b) => a + b.usd, 0), kinds = Object.entries(c.steps || {}).sort((a, b) => b[1].usd - a[1].usd);
   const models = Object.entries(c.models || {}).sort((a, b) => b[1] - a[1]);
   const from = [...new Set((c.borrowed || []).map((b) => b.from))].map(AD_NAME).join(', ');
+  // the headline is THE total (the user, 2026-12-05): every paid try, regenerations included, plus the shared shots it plays
   return `<div class="ad-cost">
-      <div class="ad-cost-big"><b>${costUsd(c.total)}</b><span class="small soft">paid for this ad</span></div>
-      ${lent ? `<div class="ad-cost-big"><b>${costUsd(lent)}</b><span class="small soft">shared shots it plays (paid under ${esc(from)})</span></div>
-      <div class="ad-cost-big"><b>${costUsd(c.total + lent)}</b><span class="small soft">everything on screen</span></div>` : ''}
+      <div class="ad-cost-big"><b>${costUsd(c.total + lent)}</b><span class="small soft">total, every try included</span></div>
       <div class="ad-cost-big"><b>${c.regenerations || 0}</b><span class="small soft">regenerations (extra tries)</span></div></div>
+    <p class="small soft" style="margin:4px 0 0">${costUsd(c.total)} made for this ad${lent ? ` + ${costUsd(lent)} of shared shots (paid under ${esc(from)})` : ''}${c.at ? ` · as of ${esc(new Date(c.at).toLocaleString())}` : ''}</p>
     ${kinds.length ? `<div class="ad-cost-kinds">${kinds.map(([k, v]) => `<span><b>${esc(COST_KIND[k] || k)}</b> ${costUsd(v.usd)} <span class="soft">· ${v.calls} call${v.calls === 1 ? '' : 's'}</span></span>`).join('')}</div>` : ''}
     ${models.length ? `<p class="small soft" style="margin:6px 0 0">Models: ${models.map(([m, n]) => `${esc(MODEL_NAME(m))} ×${n}`).join(', ')}</p>` : ''}
     ${c.unpriced ? `<p class="small soft" style="margin:4px 0 0">${c.unpriced} older call${c.unpriced === 1 ? '' : 's'} with no price on file, counted as $0.</p>` : ''}`;
@@ -502,7 +502,7 @@ function shotCost(sc) {
 }
 async function openAdDetails(box) {
   const id = box.dataset.ad, body = $('.ad-det-body', box), ad = AD_LIST.find((x) => x.id === id) || {}, shared = SHARED_LOOK[ad.industry];
-  const [tl, shotsDoc, saved] = await Promise.all([getPublic(TL_BUCKET + id + '/timeline.json'), getPublic(TL_BUCKET + id + '/shots.json'), shared ? null : getPublic(TL_BUCKET + id + '/look.json')]);
+  const [tl, shotsDoc, saved, costsNow] = await Promise.all([getPublic(TL_BUCKET + id + '/timeline.json'), getPublic(TL_BUCKET + id + '/shots.json'), shared ? null : getPublic(TL_BUCKET + id + '/look.json'), getPublic(TL_BUCKET + id + '/costs.json')]);
   if (!tl) { body.innerHTML = '<p class="small soft">This ad has no timeline yet.</p>'; return; }
   const look = looks[id] = { ...(saved || {}) }; delete look.at;
   const shots = (shotsDoc && shotsDoc.shots) || [];
@@ -520,7 +520,7 @@ async function openAdDetails(box) {
       <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ad as made</button>
       <a class="btn ghost" style="padding:8px 14px" target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(id)}">Open the full editor player</a></div>`) + `
     <h3 style="margin:18px 0 8px;font-size:15px">Cost</h3>
-    ${costHtml(shotsDoc && shotsDoc.costs)}
+    ${costHtml(costsNow || (shotsDoc && shotsDoc.costs))}
     <h3 style="margin:18px 0 8px;font-size:15px">Shots (${shots.length || (tl.segments || []).length})</h3>
     ${shots.length ? shots.map(shotRow).join('') : '<p class="small soft">The shot list for this ad has not been built yet (video-editor/ad-factory/ad-details.mjs).</p>'}`;
   if (!shared) wireLook(body, look, tl, id, () => reloadAd(id), 'Saved. The player above has the new look.');
