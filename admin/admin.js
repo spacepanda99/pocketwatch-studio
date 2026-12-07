@@ -418,6 +418,8 @@ const gfxKind = (t) => GFX_KIND[t] || (String(t).startsWith('remotion-') ? 'Remo
 const GFX_PLACES = ['Top left', 'Top right', 'Bottom left', 'Bottom centre', 'Full screen', 'Other'];
 const GFX_PLACE_OF = { 'lower-third': 'Bottom left', 'contact-bug': 'Bottom left', badge: 'Top right', checklist: 'Top right', headline: 'Bottom centre', offer: 'Bottom centre', 'logo-bug': 'Top left' };
 const gfxPlace = (t) => GFX_PLACE_OF[t] || (String(t).includes('end-card') ? 'Full screen' : 'Other');
+// which shared-look key each graphic kind's concept choice is saved under (the name plate and contact plate share one), see views.graphics and the player
+const GFX_FX_KEY = { 'lower-third': 'lowerThirdFx', 'contact-bug': 'lowerThirdFx', headline: 'headlineFx', badge: 'badgeFx', 'logo-bug': 'logoFx' };
 const gfxCache = {};   // ad id -> its graphics list, kept while the page is open
 async function gfxOf(id) {
   if (!gfxCache[id]) { const tl = await getPublic(TL_BUCKET + encodeURIComponent(id) + '/timeline.json'); gfxCache[id] = ((tl && tl.graphics) || []).filter((g) => g && g.doc); }
@@ -468,28 +470,54 @@ views.graphics = async (el) => {
     const kinds = Object.keys(groups).sort((x, y) => GFX_PLACES.indexOf(x) - GFX_PLACES.indexOf(y));
     const endcard = await gfxEndCard(gfxIndustry);
     if (!kinds.length && !endcard) { body.innerHTML = `<div class="card"><p class="small soft" style="margin:0">No graphics found for ${esc(tradeName(gfxIndustry))} yet (no published ad timelines with graphics).</p></div>`; return; }
+    // NEW CONCEPTS (the user, 2026-12-07): 3 more designs per placement, from timelines/shared/<key>-gfx-concepts.json (video-editor/graphics/publish-concepts.mjs).
+    // Select saves the choice in the industry's shared look (lowerThirdFx / headlineFx / badgeFx / logoFx), so it is already picked in Ads > Look and sound.
+    const sh = SHARED_LOOK[gfxIndustry], [gal, savedLook] = sh ? await Promise.all([getPublic(TL_BUCKET + 'shared/' + sh.key + '-gfx-concepts.json'), getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json')]) : [null, null];
+    const look = { ...(savedLook || {}) }; delete look.at;
+    const fresh = {};
+    for (const c of (gal && gal.concepts) || []) { if (!GFX_FX_KEY[c.template]) continue; const pl = gfxPlace(c.template); (fresh[pl] = fresh[pl] || []).push({ g: { template: c.template, duration: c.duration, doc: c.doc }, name: c.name, about: c.about, kind: gfxKind(c.template), fx: [GFX_FX_KEY[c.template], c.id] }); }
+    for (const k of Object.keys(fresh)) if (!groups[k]) kinds.push(k);
+    kinds.sort((x, y) => GFX_PLACES.indexOf(x) - GFX_PLACES.indexOf(y));
     const items = [];
-    body.innerHTML = (endcard || '') + kinds.map((k) => `<h2 style="margin:18px 0 8px;font-size:1.05rem">${esc(k)} <span class="small soft">(${groups[k].length})</span></h2>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${groups[k].map((x) => { items.push(x); return `<div class="card" style="margin:0;padding:10px">
+    const selBtn = (x) => !sh || !x.fx ? '' : `<button type="button" class="btn ghost" style="padding:4px 12px" data-gfx-sel="${items.length - 1}">Select</button>`;
+    const cardOf = (x) => { items.push(x); return `<div class="card" style="margin:0;padding:10px">
         <div class="gfx-stage" style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,#3a4a63,#1b2433 60%,#5a3d2b)"><iframe data-gfx="${items.length - 1}" scrolling="no" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent"></iframe></div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px"><span class="small soft">${esc(x.kind)} · ${esc(x.ad)} · ${(+x.g.duration || 0).toFixed(1)} s</span><button type="button" class="btn ghost" style="padding:4px 12px" data-gfx-play="${items.length - 1}">Play</button></div></div>`; }).join('')}</div>`).join('');
+        ${x.name ? `<p style="font-weight:600;margin:8px 0 2px">${esc(x.name)}</p><p class="small soft" style="margin:0">${esc(x.about || '')}</p>` : ''}
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px"><span class="small soft">${esc(x.kind)}${x.ad ? ' · ' + esc(x.ad) : ''} · ${(+x.g.duration || 0).toFixed(1)} s</span>${selBtn(x)}</div></div>`; };
+    const grid = (list) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${list.map(cardOf).join('')}</div>`;
+    for (const k of kinds) for (const x of groups[k] || []) if (GFX_FX_KEY[x.g.template]) x.fx = [GFX_FX_KEY[x.g.template], 'original'];
+    body.innerHTML = (endcard || '') + kinds.map((k) => `<h2 style="margin:18px 0 8px;font-size:1.05rem">${esc(k)} <span class="small soft">(${(groups[k] || []).length + (fresh[k] || []).length})</span></h2>
+      ${groups[k] ? grid(groups[k]) : ''}
+      ${fresh[k] ? `<h3 style="margin:14px 0 8px;font-size:.95rem">New concepts <span class="small soft">· claymation, brass and pipes</span></h3>${grid(fresh[k])}` : ''}`).join('');
     // one effect player at a time: loading one puts the last one back to its button
     if (!body.dataset.fxWired) { body.dataset.fxWired = '1'; body.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-fx-load]'); if (!b) return;
       for (const old of $$('iframe[data-fx-frame]', body)) { const bb = document.createElement('button'); bb.type = 'button'; bb.dataset.fxLoad = old.dataset.fxFrame; bb.style.cssText = old.dataset.btnCss; bb.textContent = old.dataset.btnText; old.replaceWith(bb); }
       const fr = document.createElement('iframe'); fr.dataset.fxFrame = b.dataset.fxLoad; fr.dataset.btnCss = b.style.cssText; fr.dataset.btnText = b.textContent;
       fr.src = b.dataset.fxLoad; fr.allow = 'autoplay; fullscreen'; fr.allowFullscreen = true; b.replaceWith(fr); }); }
-    const setT = (fr, t) => { try { fr.contentWindow.__setT(t); } catch { try { fr.contentWindow.postMessage({ __t: t }, '*'); } catch {} } };
-    for (const fr of $$('iframe[data-gfx]', body)) {
-      const g = items[+fr.dataset.gfx].g, still = Math.max(0.2, Math.min(+g.duration || 3, 3) * 0.7);
-      fr.addEventListener('load', () => setT(fr, still), { once: true }); fr.srcdoc = g.doc;
-    }
-    for (const b of $$('[data-gfx-play]', body)) b.onclick = () => {
-      const fr = $(`iframe[data-gfx="${b.dataset.gfxPlay}"]`, body), g = items[+b.dataset.gfxPlay].g, D = +g.duration || 3, t0 = performance.now();
-      b.disabled = true; b.textContent = 'Playing';
-      const tick = (now) => { const t = (now - t0) / 1000; if (!document.body.contains(fr) || t >= D) { setT(fr, Math.min(D, 3) * 0.7); b.disabled = false; b.textContent = 'Play'; return; } setT(fr, t); requestAnimationFrame(tick); };
-      requestAnimationFrame(tick);
+    // SELECT: the chosen card of each look key reads "Selected"; the name plate and the contact plate share one key, so both switch together
+    const marks = () => { for (const b of $$('[data-gfx-sel]', body)) { const [k, v] = items[+b.dataset.gfxSel].fx, on = (look[k] || 'original') === v; b.textContent = on ? 'Selected ✓' : 'Select'; b.className = on ? 'btn' : 'btn ghost'; } };
+    marks();
+    for (const b of $$('[data-gfx-sel]', body)) b.onclick = async () => {
+      const [k, v] = items[+b.dataset.gfxSel].fx, before = look[k]; look[k] = v; marks(); b.textContent = 'Saving…';
+      try { const r = await api('saveAdLook', { id: 'shared-' + sh.key, look }); for (const kk of Object.keys(look)) delete look[kk]; Object.assign(look, r.look); delete look.at; marks(); }
+      catch (e) { if (before == null) delete look[k]; else look[k] = before; marks(); alert('Not saved: ' + (e.message || e)); }
     };
+    // AUTOPLAY (the user, 2026-12-07: "just play and then wait a brief moment and then replay"): every card loops 0 → its length, holds the last
+    // frame 0.9 s, then starts again. One shared clock at ~25 fps, and only cards on screen are loaded and moved, so a long page stays light.
+    const setT = (fr, t) => { try { fr.contentWindow.__setT(t); } catch { try { fr.contentWindow.postMessage({ __t: t }, '*'); } catch {} } };
+    const live = new Map(), HOLD = 0.9;
+    const io = new IntersectionObserver((es) => { for (const e of es) { const fr = e.target;
+      if (e.isIntersecting) { if (!fr.dataset.ready) { fr.dataset.ready = '1'; fr.addEventListener('load', () => { fr.dataset.loaded = '1'; }, { once: true }); fr.srcdoc = items[+fr.dataset.gfx].g.doc; } live.set(fr, { t0: performance.now(), last: -1 }); }
+      else live.delete(fr); } }, { rootMargin: '100px' });
+    for (const fr of $$('iframe[data-gfx]', body)) io.observe(fr);
+    let prev = 0; const run = body.dataset.gfxRun = String(Date.now() + Math.random());
+    const tick = (now) => {
+      if (!document.body.contains(body) || body.dataset.gfxRun !== run) { io.disconnect(); return; }
+      if (now - prev >= 40) { prev = now; for (const [fr, st] of live) { if (!fr.dataset.loaded) continue; const D = +items[+fr.dataset.gfx].g.duration || 3, t = ((now - st.t0) / 1000) % (D + HOLD), tt = Math.min(t, D - 0.01);
+        if (tt !== st.last) { st.last = tt; setT(fr, tt); } } }
+      requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
   }
   await fill();
 };
@@ -510,6 +538,8 @@ const DIGIT_FX = [['flash', 'Flash (each digit lights up as it is said)'], ['ena
 const WEB_FX = [['bounce', 'Bounce (letters hop left to right)'], ['marker', 'Marker (yellow highlighter stroke)'], ['shine', 'Shine (a light sweep)'], ['water', 'Water fill (the box fills with water, letters turn white)'], ['stamp', 'Rubber stamp (box slams down, ink ring bursts out)'], ['flap', 'Split-flap (letters flip like an airport board)'], ['burst', 'Burst (letters jump out and spring back, a ring pops)'], ['domino', 'Domino (letters tip over in turn and rock back)'], ['browser', 'Browser bar (typed into an address bar, then clicked)'], ['none', 'None']];
 const NAME_FX = [['fade', 'Fade in'], ['drop', 'Drop (the plaque falls in, squashes and puffs dust)'], ['hinge', 'Hinge (the plaque swings down from its top edge)'], ['pop', 'Pop (springs out with a twist, then a shine and sparkles)']];   // the business name's entrance (2026-12-07, admin/timeline/namefx.js)
 const TITLE_FONTS = [['clay', 'Claymation (Fredoka)'], ['plex', 'Clean (IBM Plex Sans)'], ['block', 'Heavy block (Archivo Black)'], ['serif', 'Serif (Roboto Slab)'], ['nunito', 'Rounded 3D (Nunito)'], ['baloo', 'Chunky rounded 3D (Baloo 2)'], ['mplus', 'Soft rounded 3D (M PLUS Rounded)']];   // the company name on the end card (2026-12-05)
+// GRAPHIC CONCEPTS (2026-12-07): picked here or with Select on Motion Graphics; the player swaps in timelines/<id>/gfx-alt.json
+const CONCEPT_FX = [['lowerThirdFx', 'Name and contact plates', [['pipe', 'Pipe run'], ['brass', 'Brass plate'], ['label', 'Label maker']]], ['headlineFx', 'Headline banner', [['drop', 'Gravity drop'], ['water', 'Water fill'], ['tape', 'Tape measure']]], ['badgeFx', 'Badges', [['gauge', 'Pressure gauge'], ['sign', 'Hanging sign'], ['coin', 'Brass coin']]], ['logoFx', 'Logo', [['magnet', 'Magnet snap'], ['scroll', 'Scroll unroll'], ['lid', 'Pocket-watch lid']]]];
 const VOLS = [['musicVol', 'Music volume'], ['voiceVol', 'Voice volume (narration and announcer)'], ['sfxVol', 'Sound effects volume']];
 const getPublic = async (u) => { try { const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
 const looks = {};   // id -> the saved look, kept while the page is open
@@ -532,6 +562,7 @@ const lookHtml = (look, tl) => {
       <label data-orig${hide}>Business name font<select data-k="titleFont">${opt(TITLE_FONTS, look.titleFont, 'clay')}</select></label>
       <label data-orig${hide}>Business name effect<select data-k="nameFx">${opt(NAME_FX, look.nameFx, 'fade')}</select></label>
       <label data-orig${hide}>Website effect<select data-k="webFx">${opt(WEB_FX, look.webFx, 'bounce')}</select></label>
+      ${CONCEPT_FX.map(([k, t, list]) => `<label>${esc(t)}<select data-k="${k}">${opt([['original', 'Original']].concat(list), look[k], 'original')}</select></label>`).join('')}
       <label>Music<select data-k="music">${opt(musicList, look.music, tl.musicDefault || (tracks[0] && tracks[0].id) || 'none')}</select></label>
       ${VOLS.map(([k, t]) => `<label>${t}: <b data-out="${k}">${pct(look[k])}%</b><input type="range" min="0" max="200" step="10" value="${pct(look[k])}" data-k="${k}"></label>`).join('')}`;
 };
