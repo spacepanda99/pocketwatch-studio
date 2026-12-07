@@ -406,10 +406,55 @@ const AD_TOOLS = [
   { name: 'Remotion viewer', about: 'Plays the Remotion graphics (animated end card and badges) live, scrub the time and pick the package.', url: 'https://profilepilot.online/admin/remotion-viewer' },
 ];
 const toolCard = (t) => `<div class="card" style="margin:0"><p style="font-weight:600;margin:0 0 6px">${esc(t.name)}</p><p class="small soft" style="margin:0 0 12px">${esc(t.about)}</p><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open</a></div>`;
-// Graphics, motion graphics (the user, 2026-12-07): a new tab under Creative. Empty placeholder for now.
+// Graphics, motion graphics (the user, 2026-12-07): pick an industry first, then see every graphic the ads of that industry use
+// (name plates, contact plates, headlines, badges, offer banners, end cards), pulled from each ad's published timeline.json
+// (graphics[]: { template, start, duration, doc }). Each one is the same iframe the ad player lays over a shot; the clock is set
+// with __setT(seconds since the graphic started). Nothing is rendered or paid for. Drawn over a stand-in picture.
+let gfxIndustry = 'plumbing';
+const GFX_KIND = { 'lower-third': 'Name plate / contact plate', headline: 'Headline banner', badge: 'Badge', checklist: 'Checklist', offer: 'Offer banner', 'contact-bug': 'Contact bug', 'logo-bug': 'Logo bug', 'end-card': 'End card' };
+const gfxKind = (t) => GFX_KIND[t] || (String(t).startsWith('remotion-') ? 'Remotion: ' + String(t).slice(9).replace(/-/g, ' ') : String(t).replace(/-/g, ' '));
+const gfxCache = {};   // ad id -> its graphics list, kept while the page is open
+async function gfxOf(id) {
+  if (!gfxCache[id]) { const tl = await getPublic(TL_BUCKET + encodeURIComponent(id) + '/timeline.json'); gfxCache[id] = ((tl && tl.graphics) || []).filter((g) => g && g.doc); }
+  return gfxCache[id];
+}
 views.graphics = async (el) => {
+  const inds = [...new Set(AD_LIST.map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
+  if (!inds.includes(gfxIndustry)) gfxIndustry = inds[0];
   el.innerHTML = `<h1>Graphics, motion graphics</h1>
-    <div class="card"><p class="small soft" style="margin:0">Nothing here yet.</p></div>`;
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px"><label style="min-width:220px">Industry<select id="gfx-ind">${inds.map((i) => `<option value="${esc(i)}"${i === gfxIndustry ? ' selected' : ''}>${esc(tradeName(i))}</option>`).join('')}</select></label>
+      <a class="btn ghost" href="https://profilepilot.online/admin/remotion-viewer" target="_blank" rel="noopener">Remotion viewer</a></div>
+    <div id="gfx-body"><p class="empty">Loading…</p></div>`;
+  const body = $('#gfx-body', el);
+  $('#gfx-ind', el).onchange = (e) => { gfxIndustry = e.target.value; fill(); };
+  async function fill() {
+    body.innerHTML = '<p class="empty">Loading…</p>';
+    const ads = AD_LIST.filter((a) => a.industry === gfxIndustry), got = await Promise.all(ads.map(async (a) => [a, await gfxOf(a.id)]));
+    const groups = {}, seen = new Set();
+    for (const [a, list] of got) for (const g of list) {
+      const sig = g.template + '|' + g.doc; if (seen.has(sig)) continue; seen.add(sig);
+      (groups[gfxKind(g.template)] = groups[gfxKind(g.template)] || []).push({ g, ad: a.tag || a.id });
+    }
+    const kinds = Object.keys(groups).sort();
+    if (!kinds.length) { body.innerHTML = `<div class="card"><p class="small soft" style="margin:0">No graphics found for ${esc(tradeName(gfxIndustry))} yet (no published ad timelines with graphics).</p></div>`; return; }
+    const items = [];
+    body.innerHTML = kinds.map((k) => `<h2 style="margin:18px 0 8px;font-size:1.05rem">${esc(k)} <span class="small soft">(${groups[k].length})</span></h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${groups[k].map((x) => { items.push(x); return `<div class="card" style="margin:0;padding:10px">
+        <div class="gfx-stage" style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,#3a4a63,#1b2433 60%,#5a3d2b)"><iframe data-gfx="${items.length - 1}" scrolling="no" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent"></iframe></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px"><span class="small soft">${esc(x.ad)} · ${(+x.g.duration || 0).toFixed(1)} s</span><button type="button" class="btn ghost" style="padding:4px 12px" data-gfx-play="${items.length - 1}">Play</button></div></div>`; }).join('')}</div>`).join('');
+    const setT = (fr, t) => { try { fr.contentWindow.__setT(t); } catch { try { fr.contentWindow.postMessage({ __t: t }, '*'); } catch {} } };
+    for (const fr of $$('iframe[data-gfx]', body)) {
+      const g = items[+fr.dataset.gfx].g, still = Math.max(0.2, Math.min(+g.duration || 3, 3) * 0.7);
+      fr.addEventListener('load', () => setT(fr, still), { once: true }); fr.srcdoc = g.doc;
+    }
+    for (const b of $$('[data-gfx-play]', body)) b.onclick = () => {
+      const fr = $(`iframe[data-gfx="${b.dataset.gfxPlay}"]`, body), g = items[+b.dataset.gfxPlay].g, D = +g.duration || 3, t0 = performance.now();
+      b.disabled = true; b.textContent = 'Playing';
+      const tick = (now) => { const t = (now - t0) / 1000; if (!document.body.contains(fr) || t >= D) { setT(fr, Math.min(D, 3) * 0.7); b.disabled = false; b.textContent = 'Play'; return; } setT(fr, t); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    };
+  }
+  await fill();
 };
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
