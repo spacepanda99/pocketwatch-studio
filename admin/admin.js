@@ -573,11 +573,11 @@ async function openSharedLook(holder, industry) {
   const [tl, saved] = await Promise.all([getPublic(TL_BUCKET + ads[0].id + '/timeline.json'), getPublic(TL_BUCKET + 'shared/' + key + '-look.json')]);
   if (!tl) { holder.innerHTML = '<p class="small soft">Could not load the ' + esc(name) + ' ads.</p>'; return; }
   const look = { ...(saved || {}) }; delete look.at;
-  holder.innerHTML = `<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px;font-size:16px">Look and sound: all ${ads.length} ${esc(name)} ads</h3>
+  holder.innerHTML = `<div class="card" style="margin-bottom:14px"><details><summary style="cursor:pointer"><h3 style="display:inline;margin:0;font-size:16px">Look and sound: all ${ads.length} ${esc(name)} ads</h3></summary>
     <p class="small soft" style="margin:0 0 10px">One setting for every ${esc(name)} ad. Each ad's own shots are under its Details.</p>
     <div class="ad-look">${lookHtml(look, tl)}</div>
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0"><span class="small soft grow" data-status>Changes save by themselves and every ${esc(name)} ad below reloads with them.</span>
-      <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ads as made</button></div></div>`;
+      <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ads as made</button></div></details></div>`;
   wireLook(holder, look, tl, 'shared-' + key, () => ads.forEach((ad) => reloadAd(ad.id)), `Saved. Every ${name} ad has the new look.`);
 }
 // COST (the user, 2026-12-05: "log the cost for each video, including regenerations ... list it in the details of each video").
