@@ -1114,6 +1114,18 @@ views.leads = async (el) => {
   $('#reload', el).onclick = () => draw(false);
 };
 
+// ---------------------------------------------------------------- analysis
+// Research > Analysis (the user, 2026-12-07): charts of where leads, ads and money stand (analysis.js, loaded on first visit).
+views.analysis = async (el) => {
+  const { mountAnalysis } = await import('./analysis.js?v=1');
+  const json = async (p) => JSON.parse(new TextDecoder().decode(await getBytes(ref(getStorage(app), p))));
+  await mountAnalysis(el, {
+    api, json, reload: () => draw(false), whyLabel: (w) => DB_WHY[w] || w,
+    getPool: async () => { if (!pool) pool = await loadPool(); return pool; },
+    openDb: ({ state, cat }) => { Object.assign(F, { state, cat: cat || '', page: 0 }); location.hash = '#find'; },
+  });
+};
+
 // ---------------------------------------------------------------- factory
 const openLogs = new Set();
 // ---------------------------------------------------------------- factory diagram
