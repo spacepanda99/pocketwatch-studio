@@ -406,7 +406,7 @@ const AD_TOOLS = [
   { name: 'Remotion viewer', about: 'Plays the Remotion graphics (animated end card and badges) live, scrub the time and pick the package.', url: 'https://profilepilot.online/admin/remotion-viewer' },
 ];
 const toolCard = (t) => `<div class="card" style="margin:0"><p style="font-weight:600;margin:0 0 6px">${esc(t.name)}</p><p class="small soft" style="margin:0 0 12px">${esc(t.about)}</p><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open</a></div>`;
-// Graphics, motion graphics (the user, 2026-12-07): pick an industry first, then see every graphic the ads of that industry use
+// Motion Graphics (the user, 2026-12-07): pick an industry first, then see every graphic the ads of that industry use
 // (name plates, contact plates, headlines, badges, offer banners, end cards), pulled from each ad's published timeline.json
 // (graphics[]: { template, start, duration, doc }). Each one is the same iframe the ad player lays over a shot; the clock is set
 // with __setT(seconds since the graphic started). Nothing is rendered or paid for. Drawn over a stand-in picture.
@@ -442,7 +442,7 @@ async function gfxEndCard(industry) {
 views.graphics = async (el) => {
   const inds = [...new Set(AD_LIST.map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (!inds.includes(gfxIndustry)) gfxIndustry = inds[0];
-  el.innerHTML = `<h1>Graphics, motion graphics</h1>
+  el.innerHTML = `<h1>Motion Graphics</h1>
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px"><label style="min-width:220px">Industry<select id="gfx-ind">${inds.map((i) => `<option value="${esc(i)}"${i === gfxIndustry ? ' selected' : ''}>${esc(tradeName(i))}</option>`).join('')}</select></label>
       <a class="btn ghost" href="https://profilepilot.online/admin/remotion-viewer" target="_blank" rel="noopener">Remotion viewer</a></div>
     <div id="gfx-body"><p class="empty">Loading…</p></div>`;
