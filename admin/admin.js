@@ -403,6 +403,7 @@ let adPage = 0;
 const AD_TOOLS = [
   { name: 'Blender viewer', about: 'The Blockout Player: plays the Blender scene so we can review it together.', url: 'https://profilepilot.online/admin/blockout/' },
   { name: 'Code viewer', about: 'Plays the plumber ad that is drawn live in code (three.js).', url: 'https://profilepilot.online/admin/plumber-ad/' },
+  { name: 'Remotion viewer', about: 'Plays the Remotion graphics (animated end card and badges) live, scrub the time and pick the package.', url: 'https://profilepilot.online/admin/remotion-viewer' },
 ];
 const toolCard = (t) => `<div class="card" style="margin:0"><p style="font-weight:600;margin:0 0 6px">${esc(t.name)}</p><p class="small soft" style="margin:0 0 12px">${esc(t.about)}</p><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open</a></div>`;
 views.tools = async (el) => {
@@ -430,14 +431,18 @@ const looks = {};   // id -> the saved look, kept while the page is open
 // (pwAdmin saveAdLook, id "shared-<key>"), which the player uses for every ad on that end card IN PLACE OF the ad's own look.json.
 // Each ad's Details then shows only its own shots.
 const SHARED_LOOK = { plumbing: { key: 'plumber', name: 'plumber' } };
+const GFX_PACKS = [['original', 'Original (pictures with effects)'], ['remotion-1', 'Remotion package 1 (animated, drawn live)']];
 const pct = (v) => Math.round((v == null || v === '' ? 1 : Number(v)) * 100);
 const lookHtml = (look, tl) => {
   const tracks = (tl.audio || []).filter((a) => a.music && a.id);
   const opt = (list, cur, def) => list.map(([v, t]) => `<option value="${esc(v)}"${v === (cur || def) ? ' selected' : ''}>${esc(t)}${v === def ? ' · default' : ''}</option>`).join('');
   const musicList = tracks.map((a) => [a.id, a.label || a.id]).concat([['none', 'No music']]);
-  return `<label>Phone number effect<select data-k="digitFx">${opt(DIGIT_FX, look.digitFx, 'flash')}</select></label>
-      <label>Business name font<select data-k="titleFont">${opt(TITLE_FONTS, look.titleFont, 'clay')}</select></label>
-      <label>Website effect<select data-k="webFx">${opt(WEB_FX, look.webFx, 'bounce')}</select></label>
+  const rem = look.graphics === 'remotion-1', hide = rem ? ' style="display:none"' : '';
+  // GRAPHICS PACKAGE (the user, 2026-12-06): one level above the three style pickers. Original = the pictures with the effects below; Remotion package 1 = the animated end card drawn live (the player reads look.graphics).
+  return `<label>Graphics package<select data-k="graphics">${GFX_PACKS.map(([v, t]) => `<option value="${v}"${v === (look.graphics || 'original') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label data-orig${hide}>Phone number effect<select data-k="digitFx">${opt(DIGIT_FX, look.digitFx, 'flash')}</select></label>
+      <label data-orig${hide}>Business name font<select data-k="titleFont">${opt(TITLE_FONTS, look.titleFont, 'clay')}</select></label>
+      <label data-orig${hide}>Website effect<select data-k="webFx">${opt(WEB_FX, look.webFx, 'bounce')}</select></label>
       <label>Music<select data-k="music">${opt(musicList, look.music, tl.musicDefault || (tracks[0] && tracks[0].id) || 'none')}</select></label>
       ${VOLS.map(([k, t]) => `<label>${t}: <b data-out="${k}">${pct(look[k])}%</b><input type="range" min="0" max="200" step="10" value="${pct(look[k])}" data-k="${k}"></label>`).join('')}`;
 };
@@ -451,6 +456,7 @@ function wireLook(body, look, tl, saveId, reload, savedMsg) {
   body.addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return;
     if (e.target.type === 'range') { const n = Number(e.target.value) / 100; if (n === 1) delete look[k]; else look[k] = n; }
     else look[k] = e.target.value;
+    if (k === 'graphics') $$('[data-orig]', body).forEach((l) => { l.style.display = look.graphics === 'remotion-1' ? 'none' : ''; });
     save(); });
   $('[data-reset]', body).onclick = () => { for (const k of Object.keys(look)) delete look[k]; $('.ad-look', body).innerHTML = lookHtml(look, tl); save(); };
 }
