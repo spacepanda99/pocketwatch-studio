@@ -414,9 +414,9 @@ let gfxIndustry = 'plumbing';
 const GFX_KIND = { 'lower-third': 'Name plate / contact plate', headline: 'Headline banner', badge: 'Badge', checklist: 'Checklist', offer: 'Offer banner', 'contact-bug': 'Contact bug', 'logo-bug': 'Logo bug', 'end-card': 'End card' };
 const gfxKind = (t) => GFX_KIND[t] || (String(t).startsWith('remotion-') ? 'Remotion: ' + String(t).slice(9).replace(/-/g, ' ') : String(t).replace(/-/g, ' '));
 // The headings are PLACEMENTS on the picture (the user, 2026-12-07: "the titles are just motion graphics placement"). Where each kind sits:
-// name plate and phone/website plate bottom left, badges top right, headline and offer banner along the bottom, logo top left.
-const GFX_PLACES = ['Top left', 'Top right', 'Bottom left', 'Bottom centre', 'Full screen', 'Other'];
-const GFX_PLACE_OF = { 'lower-third': 'Bottom left', 'contact-bug': 'Bottom left', badge: 'Top right', checklist: 'Top right', headline: 'Bottom centre', offer: 'Bottom centre', 'logo-bug': 'Top left' };
+// name plate and phone/website plate bottom left, badges top right, headline and offer banner along the bottom, logo bottom right.
+const GFX_PLACES = ['Top left', 'Top right', 'Bottom left', 'Bottom centre', 'Bottom right', 'Full screen', 'Other'];
+const GFX_PLACE_OF = { 'lower-third': 'Bottom left', 'contact-bug': 'Bottom left', badge: 'Top right', checklist: 'Top right', headline: 'Bottom centre', offer: 'Bottom centre', 'logo-bug': 'Bottom right' };
 const gfxPlace = (t) => GFX_PLACE_OF[t] || (String(t).includes('end-card') ? 'Full screen' : 'Other');
 // which shared-look key each graphic kind's concept choice is saved under (the name plate and contact plate share one), see views.graphics and the player
 const GFX_FX_KEY = { 'lower-third': 'lowerThirdFx', 'contact-bug': 'lowerThirdFx', headline: 'headlineFx', badge: 'badgeFx', 'logo-bug': 'logoFx' };
