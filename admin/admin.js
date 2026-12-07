@@ -1063,14 +1063,14 @@ async function paintProspect(id) {
   on(body, '[data-advance]', (b) => act(b, async () => {
     await api('saveProspect', { id, patch: details() });
     const say = await saveSay();
-    return api('queueJob', {
-      type: 'produce', id, paid: true, confirmPaid: true,
+    return api('queueBatch', {
+      id, paid: true, confirmPaid: true,
       // a remake or a pronunciation note records the voice again, so the note is really used
       redo: p.composite || say ? ['voice', 'music'] : [],
       forceName: !!$('#force', body)?.checked,
       skipManager: !!$('#skip-manager', body)?.checked
     });
-  }, 'Queued. The factory PC picks it up within half a minute.').then((r) => r && again()));
+  }, 'Added to the batch queue. The count is under Processing.').then((r) => r && again()));
   // review (Process rejected names / logos)
   let pastedPng = null;
   onPasteImage = rv ? async (blob) => {
@@ -1101,8 +1101,8 @@ async function paintProspect(id) {
     const say = await saveSay();
     const pasted = !!pastedPng;
     if (pasted) { await api('pasteLogo', { id, png: pastedPng }); pastedPng = null; }
-    const r = await api('queueJob', {
-      type: 'produce', id, paid: true, confirmPaid: true,
+    const r = await api('queueBatch', {
+      id, paid: true, confirmPaid: true,
       redo: p.composite ? ['voice', 'music', ...(pasted ? ['video'] : [])] : say ? ['voice', 'music'] : [],
       forceName: rvMode === 'names' || !!$('#force', body)?.checked,
       skipManager: !!$('#skip-manager', body)?.checked
@@ -1111,7 +1111,7 @@ async function paintProspect(id) {
     item.status = 'approved'; rejectDone[id] = 'kept';
     await api('markRejectDone', { ids: [id], tab: 'kept' }).catch(() => {});
     return r;
-  }, 'Approved. The factory PC makes it now; follow it under Processing.').then((r) => r && (nextId ? goNext() : again())));
+  }, 'Approved. It is in the batch queue; the count is under Processing.').then((r) => r && (nextId ? goNext() : again())));
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
   on(body, '[data-rv-reject]', (b) => act(b, async () => {
     const was = { stage: p.stage, status: item.status, flagged: rvMode === 'names' && item.flagged };
@@ -1465,11 +1465,26 @@ const procCard = (list, empty) => `<div class="card">${list.length ? list.map((x
         <span class="small soft">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.progress.queued ? ` · ${when(x.progress.queued)}` : ''}</span>
         ${x.progress.live && x.slug ? `<a class="small" href="${pageUrl(x.slug)}" target="_blank" rel="noopener" style="margin-left:auto">See the page</a>` : ''}</div>
       ${progressSteps(x.progress, x.id)}</div>`).join('') : `<p class="empty">${empty}</p>`}</div>`;
+// Batch queue (the user, 2026-12-07): approved businesses wait here, one queue per commercial, and go to the factory together so their scripts are
+// written at half price. A queue starts by itself when it reaches the batch size; "Process now" starts it early.
+const commercialName = (k) => (k === 'plumber' ? 'Plumber' : String(k || 'other').replace(/[-:]+/g, ' ').replace(/^./, (c) => c.toUpperCase())) + ' commercial';
+const batchCard = ({ size, groups }) => `<div class="card" id="batch-card"><div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px">
+    <h2 style="margin:0">Batch queue</h2><span class="small soft">Each commercial fills its own queue and starts by itself when it is full.</span>
+    <label class="small" style="margin-left:auto">Batch size <input id="batch-size" type="number" min="1" max="100" value="${size}" style="width:64px"></label></div>
+  ${groups.length ? groups.map((g) => `<div class="proc" style="margin-top:12px">
+    <div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px"><strong>${esc(commercialName(g.commercial))}</strong>
+      <span class="small">${g.items.length} of ${size}</span>
+      <progress max="${size}" value="${Math.min(size, g.items.length)}" style="flex:1;min-width:120px"></progress>
+      <button class="btn" data-release="${esc(g.commercial)}">Process now</button></div>
+    <div class="small soft" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 12px">${g.items.map((i) => `<span>${esc(i.business)} <button class="link" data-unbatch="${esc(i.id)}" title="Take out of the queue">remove</button></span>`).join('')}</div></div>`).join('') : `<p class="empty">Nothing waiting. Approved businesses wait here until a commercial has ${size} of them.</p>`}</div>`;
 views.pages = async (el) => {
-  const { items: all } = await api('listProcessed'), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
+  const [{ items: all }, batch] = await Promise.all([api('listProcessed'), api('listBatch')]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
   failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
-  el.innerHTML = `<h1>Processing</h1>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
+  el.innerHTML = `<h1>Processing</h1>${batchCard(batch)}<h2 style="margin-top:20px">Running</h2>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
   order = items.map((x) => x.id);
+  on(el, '[data-release]', (b) => act(b, async () => { const r = await api('releaseBatch', { commercial: b.dataset.release }); toast(r.message); return r; }, '').then((r) => r && draw(false)));
+  on(el, '[data-unbatch]', (b) => act(b, () => api('removeBatch', { id: b.dataset.unbatch }), 'Taken out of the queue.').then((r) => r && draw(false)));
+  on(el, '#batch-size', (i) => act(i, () => api('saveSettings', { patch: { batchSize: Number(i.value) } }), 'Batch size saved.').then((r) => r && draw(false)), 'change');
   on(el, '[data-open]', (b) => openProspect(b.dataset.open));
   on(el, '[data-fail]', (b) => { const x = items.find((y) => y.id === b.dataset.fail); failedList = [x, ...failedList.filter((y) => y.id !== x.id)]; openFailed(x); });
   // look again every 20 seconds while a run is still going, only while this page is open and in front
