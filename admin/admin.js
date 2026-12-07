@@ -425,31 +425,21 @@ async function gfxOf(id) {
   if (!gfxCache[id]) { const tl = await getPublic(TL_BUCKET + encodeURIComponent(id) + '/timeline.json'); gfxCache[id] = ((tl && tl.graphics) || []).filter((g) => g && g.doc); }
   return gfxCache[id];
 }
-// END CARD (the user, 2026-12-07: "they need to all show up on the motion graphics page so I can look at them all ... the end card stuff,
-// the phone number, and all that too"). The real ad player, opened just before the phone number (?from=fx), with the industry's saved look,
-// then one card per effect: phone number on the brass bag and the van, website, business name. Each card loads the player with only that
-// effect changed (?digitfx= / ?webfx= / ?namefx=), and only when asked, one at a time, so the page stays light.
+// MOTION GRAPHICS PAGE (the user, 2026-12-07): pick an industry, then every graphic its ads use, grouped by where it sits on the picture.
+// "Everything on the motion graphics page should show the live preview and be selectable ... a consistent layout so the select button
+// is always in the same place." So every card is the same: a 16:9 live preview that loops by itself, a name, two lines about it, then
+// one footer row with the details on the left and Select on the right. Select saves to the industry's shared look (SHARED_LOOK), the one
+// Ads > Look and sound shows and every ad of the industry plays.
+//  - Small graphics (plates, badges, headline, logo): the same iframe the ad player lays over a shot, its clock set with __setT; one ~25 fps clock.
+//  - End card (phone number, website, business name, graphics package): the real ad player in its silent loop mode (?loop=1&from=fx),
+//    with only that one choice changed, so it shows exactly what the ad will play.
+// Only cards on screen run; an end-card player is unloaded again once it is well off screen, so a long page stays light.
 const FX_GROUPS = () => [
-  ['Phone number', 'digitfx', DIGIT_FX.filter(([v]) => v !== 'none'), 'On the bag the number is etched in brass: the digits never move, only the engraving lights up.'],
-  ['Website', 'webfx', WEB_FX.filter(([v]) => v !== 'none'), ''],
-  ['Business name', 'namefx', NAME_FX, 'How the company name comes in on the end card.']];
-async function gfxEndCard(industry) {
-  const ad = AD_LIST.find((a) => a.industry === industry); if (!ad) return '';
-  const sh = SHARED_LOOK[industry], look = (sh && await getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json')) || {};
-  const card = (src, title, sub, big) => `<div class="card" style="margin:0;padding:10px${big ? ';max-width:720px' : ''}"><div class="vid-tl" style="border-radius:8px;overflow:hidden">${big
-      ? `<iframe src="${esc(src)}" title="${esc(title)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`
-      : `<button type="button" data-fx-load="${esc(src)}" style="position:absolute;inset:0;width:100%;border:0;cursor:pointer;background:linear-gradient(135deg,#3a4a63,#1b2433 60%,#5a3d2b);color:#fff;font:600 15px system-ui">Load ${esc(title)}</button>`}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-top:8px"><b style="font-size:14px">${esc(title)}</b><span class="small soft">${esc(sub)}</span></div></div>`;
-  const base = `${TIMELINE_PLAYER}?embed=1&from=fx&c=${encodeURIComponent(ad.id)}`;
-  const cur = [look.digitFx || 'flash', look.webFx || 'bounce', look.nameFx || 'fade'];
-  return `<h2 style="margin:18px 0 8px;font-size:1.05rem">Full screen <span class="small soft">· End card, shared by every ${esc(tradeName(industry).toLowerCase())} ad: phone number, website, company name</span></h2>
-    ${card(base, 'End card as saved', `${ad.tag || ad.id}, starting at the phone number. Press play.`, true)}
-    ${FX_GROUPS().map(([name, p, list, note], gi) => `<h2 style="margin:22px 0 4px;font-size:1.05rem">${esc(name)} effects <span class="small soft">(${list.length})</span></h2>
-      ${note ? `<p class="small soft" style="margin:0 0 8px">${esc(note)}</p>` : ''}
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${list.map(([v, t]) => {
-        const [title, ...rest] = String(t).split(' ('), sub = (rest.join(' (').replace(/\)$/, '') || '') + (v === cur[gi] ? ' · in use' : '');
-        return card(`${base}&${p}=${encodeURIComponent(v)}`, title, sub, false); }).join('')}</div>`).join('')}`;
-}
+  ['Phone number', 'digitFx', 'digitfx', DIGIT_FX.filter(([v]) => v !== 'none'), 'On the bag the number is etched in brass: the digits never move, only the engraving lights up.'],
+  ['Website', 'webFx', 'webfx', WEB_FX.filter(([v]) => v !== 'none'), ''],
+  ['Business name', 'nameFx', 'namefx', NAME_FX, 'How the company name comes in on the end card.']];
+const LOOK_DEFAULT = { digitFx: 'flash', webFx: 'bounce', nameFx: 'fade', graphics: 'original', lowerThirdFx: 'original', headlineFx: 'original', badgeFx: 'original', logoFx: 'original' };
+const GFX_SEC = (title, n, sub) => `<h2 style="margin:22px 0 4px;font-size:1.05rem">${esc(title)} <span class="small soft">(${n})</span></h2>${sub ? `<p class="small soft" style="margin:0 0 8px">${esc(sub)}</p>` : '<div style="height:4px"></div>'}`;
 views.graphics = async (el) => {
   const inds = [...new Set(AD_LIST.map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (!inds.includes(gfxIndustry)) gfxIndustry = inds[0];
@@ -461,60 +451,61 @@ views.graphics = async (el) => {
   $('#gfx-ind', el).onchange = (e) => { gfxIndustry = e.target.value; fill(); };
   async function fill() {
     body.innerHTML = '<p class="empty">Loading…</p>';
-    const ads = AD_LIST.filter((a) => a.industry === gfxIndustry), got = await Promise.all(ads.map(async (a) => [a, await gfxOf(a.id)]));
+    const ads = AD_LIST.filter((a) => a.industry === gfxIndustry), sh = SHARED_LOOK[gfxIndustry];
+    const [got, gal, savedLook] = await Promise.all([Promise.all(ads.map(async (a) => [a, await gfxOf(a.id)])),
+      sh ? getPublic(TL_BUCKET + 'shared/' + sh.key + '-gfx-concepts.json') : null, sh ? getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json') : null]);
+    const look = { ...(savedLook || {}) }; delete look.at;
+    // the small graphics: the ads' own ("Original") and the new concepts, by placement
     const groups = {}, seen = new Set();
     for (const [a, list] of got) for (const g of list) {
       const sig = g.template + '|' + g.doc; if (seen.has(sig)) continue; seen.add(sig);
-      const pl = gfxPlace(g.template); (groups[pl] = groups[pl] || []).push({ g, ad: a.tag || a.id, kind: gfxKind(g.template) });
+      const k = GFX_FX_KEY[g.template]; (groups[gfxPlace(g.template)] = groups[gfxPlace(g.template)] || []).push({ doc: g.doc, D: +g.duration || 3, name: 'Original', about: `As made for ${a.tag || a.id}.`, meta: gfxKind(g.template), fx: k ? [k, 'original'] : null });
     }
+    for (const c of (gal && gal.concepts) || []) { const k = GFX_FX_KEY[c.template]; if (!k) continue;
+      (groups[gfxPlace(c.template)] = groups[gfxPlace(c.template)] || []).push({ doc: c.doc, D: +c.duration || 3, name: c.name, about: c.about, meta: gfxKind(c.template) + ' · new', fx: [k, c.id] }); }
     const kinds = Object.keys(groups).sort((x, y) => GFX_PLACES.indexOf(x) - GFX_PLACES.indexOf(y));
-    const endcard = await gfxEndCard(gfxIndustry);
-    if (!kinds.length && !endcard) { body.innerHTML = `<div class="card"><p class="small soft" style="margin:0">No graphics found for ${esc(tradeName(gfxIndustry))} yet (no published ad timelines with graphics).</p></div>`; return; }
-    // NEW CONCEPTS (the user, 2026-12-07): 3 more designs per placement, from timelines/shared/<key>-gfx-concepts.json (video-editor/graphics/publish-concepts.mjs).
-    // Select saves the choice in the industry's shared look (lowerThirdFx / headlineFx / badgeFx / logoFx), so it is already picked in Ads > Look and sound.
-    const sh = SHARED_LOOK[gfxIndustry], [gal, savedLook] = sh ? await Promise.all([getPublic(TL_BUCKET + 'shared/' + sh.key + '-gfx-concepts.json'), getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json')]) : [null, null];
-    const look = { ...(savedLook || {}) }; delete look.at;
-    const fresh = {};
-    for (const c of (gal && gal.concepts) || []) { if (!GFX_FX_KEY[c.template]) continue; const pl = gfxPlace(c.template); (fresh[pl] = fresh[pl] || []).push({ g: { template: c.template, duration: c.duration, doc: c.doc }, name: c.name, about: c.about, kind: gfxKind(c.template), fx: [GFX_FX_KEY[c.template], c.id] }); }
-    for (const k of Object.keys(fresh)) if (!groups[k]) kinds.push(k);
-    kinds.sort((x, y) => GFX_PLACES.indexOf(x) - GFX_PLACES.indexOf(y));
+    // the end card: the real player, looping from just before the phone number, with one choice changed per card
+    const ad0 = ads[0], base = ad0 ? `${TIMELINE_PLAYER}?embed=1&loop=1&from=fx&c=${encodeURIComponent(ad0.id)}` : '';
+    const endSecs = !ad0 ? [] : [['Graphics package', 'Original draws the pictures with the effects below. Remotion package 1 is one animated end card drawn live (the effects below then do not apply).',
+        GFX_PACKS.map(([v, t]) => { const [name, ...r] = t.split(' ('); return { src: `${base}&graphics=${v}`, name, about: r.join(' (').replace(/\)$/, ''), meta: 'End card', fx: ['graphics', v] }; })]]
+      .concat(FX_GROUPS().map(([name, k, p, list, note]) => [name + ' effects', note, list.map(([v, t]) => { const [n, ...r] = String(t).split(' (');
+        return { src: `${base}&graphics=original&${p}=${encodeURIComponent(v)}`, name: n, about: r.join(' (').replace(/\)$/, ''), meta: name, fx: [k, v] }; })]));
+    if (!kinds.length && !endSecs.length) { body.innerHTML = `<div class="card"><p class="small soft" style="margin:0">No graphics found for ${esc(tradeName(gfxIndustry))} yet (no published ad timelines with graphics).</p></div>`; return; }
     const items = [];
-    const selBtn = (x) => !sh || !x.fx ? '' : `<button type="button" class="btn ghost" style="padding:4px 12px" data-gfx-sel="${items.length - 1}">Select</button>`;
-    const cardOf = (x) => { items.push(x); return `<div class="card" style="margin:0;padding:10px">
-        <div class="gfx-stage" style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,#3a4a63,#1b2433 60%,#5a3d2b)"><iframe data-gfx="${items.length - 1}" scrolling="no" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent"></iframe></div>
-        ${x.name ? `<p style="font-weight:600;margin:8px 0 2px">${esc(x.name)}</p><p class="small soft" style="margin:0">${esc(x.about || '')}</p>` : ''}
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px"><span class="small soft">${esc(x.kind)}${x.ad ? ' · ' + esc(x.ad) : ''} · ${(+x.g.duration || 0).toFixed(1)} s</span>${selBtn(x)}</div></div>`; };
+    const cardOf = (x) => { items.push(x); const i = items.length - 1; return `<div class="card gfx-card" style="margin:0;padding:10px;display:flex;flex-direction:column">
+        <div style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:${x.src ? '#000' : 'linear-gradient(135deg,#3a4a63,#1b2433 60%,#5a3d2b)'}"><iframe data-gfx="${i}" scrolling="no" tabindex="-1" allow="autoplay" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;pointer-events:none"></iframe></div>
+        <p style="font-weight:600;margin:8px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)}</p>
+        <p class="small soft" style="margin:0;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden" title="${esc(x.about || '')}">${esc(x.about || '')}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:auto;padding-top:8px"><span class="small soft">${esc(x.meta)}${x.D ? ' · ' + x.D.toFixed(1) + ' s' : ''}</span>
+          <button type="button" class="btn ghost" style="padding:4px 12px;min-width:104px" data-gfx-sel="${i}"${sh && x.fx ? '' : ' disabled title="Only industries with one shared look can pick graphics"'}>Select</button></div></div>`; };
     const grid = (list) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${list.map(cardOf).join('')}</div>`;
-    for (const k of kinds) for (const x of groups[k] || []) if (GFX_FX_KEY[x.g.template]) x.fx = [GFX_FX_KEY[x.g.template], 'original'];
-    body.innerHTML = (endcard || '') + kinds.map((k) => `<h2 style="margin:18px 0 8px;font-size:1.05rem">${esc(k)} <span class="small soft">(${(groups[k] || []).length + (fresh[k] || []).length})</span></h2>
-      ${groups[k] ? grid(groups[k]) : ''}
-      ${fresh[k] ? `<h3 style="margin:14px 0 8px;font-size:.95rem">New concepts <span class="small soft">· claymation, brass and pipes</span></h3>${grid(fresh[k])}` : ''}`).join('');
-    // one effect player at a time: loading one puts the last one back to its button
-    if (!body.dataset.fxWired) { body.dataset.fxWired = '1'; body.addEventListener('click', (ev) => {
-      const b = ev.target.closest('[data-fx-load]'); if (!b) return;
-      for (const old of $$('iframe[data-fx-frame]', body)) { const bb = document.createElement('button'); bb.type = 'button'; bb.dataset.fxLoad = old.dataset.fxFrame; bb.style.cssText = old.dataset.btnCss; bb.textContent = old.dataset.btnText; old.replaceWith(bb); }
-      const fr = document.createElement('iframe'); fr.dataset.fxFrame = b.dataset.fxLoad; fr.dataset.btnCss = b.style.cssText; fr.dataset.btnText = b.textContent;
-      fr.src = b.dataset.fxLoad; fr.allow = 'autoplay; fullscreen'; fr.allowFullscreen = true; b.replaceWith(fr); }); }
-    // SELECT: the chosen card of each look key reads "Selected"; the name plate and the contact plate share one key, so both switch together
-    const marks = () => { for (const b of $$('[data-gfx-sel]', body)) { const [k, v] = items[+b.dataset.gfxSel].fx, on = (look[k] || 'original') === v; b.textContent = on ? 'Selected ✓' : 'Select'; b.className = on ? 'btn' : 'btn ghost'; } };
+    body.innerHTML = (sh ? `<p class="small soft" style="margin:0 0 4px">Select saves the choice for all ${ads.length} ${esc(sh.name)} ads; Ads > Look and sound shows it and the ads play it.</p>` : '')
+      + (endSecs.length ? `<h2 style="margin:18px 0 0;font-size:1.15rem">Full screen <span class="small soft">· End card, shared by every ${esc(tradeName(gfxIndustry).toLowerCase())} ad</span></h2>` : '')
+      + endSecs.map(([t, note, list]) => GFX_SEC(t, list.length, note) + grid(list)).join('')
+      + kinds.map((k) => GFX_SEC(k, groups[k].length, '') + grid(groups[k])).join('');
+    // SELECT: every card with the chosen value of its look key reads "Selected ✓" (the name plate and contact plate share one key)
+    const marks = () => { for (const b of $$('[data-gfx-sel]', body)) { const x = items[+b.dataset.gfxSel]; if (!x.fx || !sh) continue; const [k, v] = x.fx, on = (look[k] || LOOK_DEFAULT[k]) === v;
+      b.textContent = on ? 'Selected ✓' : 'Select'; b.className = on ? 'btn' : 'btn ghost'; } };
     marks();
     for (const b of $$('[data-gfx-sel]', body)) b.onclick = async () => {
       const [k, v] = items[+b.dataset.gfxSel].fx, before = look[k]; look[k] = v; marks(); b.textContent = 'Saving…';
       try { const r = await api('saveAdLook', { id: 'shared-' + sh.key, look }); for (const kk of Object.keys(look)) delete look[kk]; Object.assign(look, r.look); delete look.at; marks(); }
       catch (e) { if (before == null) delete look[k]; else look[k] = before; marks(); alert('Not saved: ' + (e.message || e)); }
     };
-    // AUTOPLAY (the user, 2026-12-07: "just play and then wait a brief moment and then replay"): every card loops 0 → its length, holds the last
-    // frame 0.9 s, then starts again. One shared clock at ~25 fps, and only cards on screen are loaded and moved, so a long page stays light.
+    // LIVE PREVIEWS: load when on screen; small graphics loop on one shared clock (plays, holds its last frame 0.9 s, plays again);
+    // end-card players loop themselves and are unloaded once far off screen
     const setT = (fr, t) => { try { fr.contentWindow.__setT(t); } catch { try { fr.contentWindow.postMessage({ __t: t }, '*'); } catch {} } };
     const live = new Map(), HOLD = 0.9;
-    const io = new IntersectionObserver((es) => { for (const e of es) { const fr = e.target;
-      if (e.isIntersecting) { if (!fr.dataset.ready) { fr.dataset.ready = '1'; fr.addEventListener('load', () => { fr.dataset.loaded = '1'; }, { once: true }); fr.srcdoc = items[+fr.dataset.gfx].g.doc; } live.set(fr, { t0: performance.now(), last: -1 }); }
-      else live.delete(fr); } }, { rootMargin: '100px' });
-    for (const fr of $$('iframe[data-gfx]', body)) io.observe(fr);
+    const near = new IntersectionObserver((es) => { for (const e of es) { const fr = e.target, x = items[+fr.dataset.gfx];
+      if (e.isIntersecting) { if (fr.dataset.ready) { if (!x.src) live.set(fr, { t0: performance.now(), last: -1 }); continue; } fr.dataset.ready = '1';
+        if (x.src) fr.src = x.src; else { fr.addEventListener('load', () => { fr.dataset.loaded = '1'; }, { once: true }); fr.srcdoc = x.doc; live.set(fr, { t0: performance.now(), last: -1 }); } }
+      else { live.delete(fr); } } }, { rootMargin: '100px' });
+    const far = new IntersectionObserver((es) => { for (const e of es) { const fr = e.target; if (!e.isIntersecting && fr.dataset.ready && items[+fr.dataset.gfx].src) { delete fr.dataset.ready; fr.src = 'about:blank'; } } }, { rootMargin: '900px' });
+    for (const fr of $$('iframe[data-gfx]', body)) { near.observe(fr); if (items[+fr.dataset.gfx].src) far.observe(fr); }
     let prev = 0; const run = body.dataset.gfxRun = String(Date.now() + Math.random());
     const tick = (now) => {
-      if (!document.body.contains(body) || body.dataset.gfxRun !== run) { io.disconnect(); return; }
-      if (now - prev >= 40) { prev = now; for (const [fr, st] of live) { if (!fr.dataset.loaded) continue; const D = +items[+fr.dataset.gfx].g.duration || 3, t = ((now - st.t0) / 1000) % (D + HOLD), tt = Math.min(t, D - 0.01);
+      if (!document.body.contains(body) || body.dataset.gfxRun !== run) { near.disconnect(); far.disconnect(); return; }
+      if (now - prev >= 40) { prev = now; for (const [fr, st] of live) { if (!fr.dataset.loaded) continue; const x = items[+fr.dataset.gfx], t = ((now - st.t0) / 1000) % (x.D + HOLD), tt = Math.min(t, x.D - 0.01);
         if (tt !== st.last) { st.last = tt; setT(fr, tt); } } }
       requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
