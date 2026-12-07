@@ -330,8 +330,8 @@ export async function mountAnalysis(el, opts) {
     const kpi = (v, label, color, extra = '', href = '', suf = '') => `<${href ? `a href="${href}"` : 'div'} class="an-kpi" style="--k:${color}"><b data-count="${typeof v === 'number' ? v : ''}" data-suf="${suf}">${typeof v === 'number' ? n(v) + suf : esc(v)}</b><span>${label}</span>${extra}</${href ? 'a' : 'div'}>`;
     const diskK = free == null ? null : free < 250 ? 'critical' : free < 1500 ? 'warning' : 'good';
     parts.push(`<div class="an-kpis">
-      ${ok(pool) ? kpi(pitchNow.length, 'ready to pitch now<br>(logo, sayable name, email)', C.blue, '', '#find') : ''}
-      ${ok(lead) ? kpi(lead.readyStock || 0, `plumbers checked and stocked, of ${n(lead.stockMax)}`, C.aqua, '', '#leads') : ''}
+      ${ok(pool) ? kpi(pitchNow.length, `${st.cat ? esc(trade(st.cat)) : 'every trade'}: logo, sayable name and email<br>(Database file, ${new Date(pool.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`, C.blue, '', '#find') : ''}
+      ${ok(lead) ? kpi(lead.readyStock || 0, `passed the last ad check, every trade (room for ${n(lead.stockMax)})`, C.aqua, '', '#leads') : ''}
       ${free == null ? '' : kpi(free, 'MB free on the factory PC', S[diskK][0], badge(diskK, diskK === 'good' ? 'Room to work' : diskK === 'warning' ? 'Some steps stopped' : 'Most steps stopped'), '', '')}
       ${kpi(totals.length ? dur(median(totals)) : '–', `typical time from queued to a live page${totals.length ? ` (${totals.length} ads)` : ''}`, C.orange)}
       ${success == null ? '' : kpi(Math.round(success * 100), 'of ad runs finished', success >= 0.9 ? S.good[0] : success >= 0.7 ? S.warning[0] : S.critical[0], badge(success >= 0.9 ? 'good' : success >= 0.7 ? 'warning' : 'critical', `${failed.length} failed`), '#completed', '%')}

@@ -132,6 +132,17 @@ let pool = null, mineIds = null;
 // Database (the user, 2026-12-02; was "Prospects"): every business we have, the pool AND the ones that stopped earlier,
 // filtered by what they're missing. An email address beats a contact form.
 const F = { q: '', cat: '', state: '', status: '', contact: '', logo: '', name: '', added: '', min: 0, page: 0 };
+// Process button icons (the user, 2026-12-07: "if it has an email, an envelope icon"): what a list already has. A "?" is
+// the thing you check while processing it.
+const PI_SVG = {
+  logo: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg>',
+  name: '<svg viewBox="0 0 24 24"><path d="M4 5h16v10H9l-5 4z"/></svg>',
+  email: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+  form: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>'
+};
+const PI_LABEL = { logo: 'Logo', name: 'Name the voice can say', email: 'Email address', form: 'Contact form on their website' };
+// icons('logo', 'name?', 'email'): a trailing ? marks the one you check
+const icons = (...keys) => `<span class="pi" aria-hidden="true">${keys.map((k) => { const q = k.endsWith('?'), key = k.replace('?', ''); return `<span class="pi-i${q ? ' q' : ''}" title="${PI_LABEL[key]}${q ? ': you check it' : ''}">${PI_SVG[key]}${q ? '<b>?</b>' : ''}</span>`; }).join('')}</span>`;
 const contactOf = (i) => (i.email ? 'email' : web(i.contactForm) ? (i.hasForm === 0 ? 'page' : 'form') : 'none');
 const DB_WHY = { 'no logo': 'no logo', 'logo background': 'logo background', 'logo source': 'logo not from their site', 'logo not screened': 'logo not checked', 'logo format': 'logo file type',
   specialist: 'specialist', 'several locations': 'several locations', website: 'website down', 'no contact': 'no email or form', 'summary failed': 'summary failed', name: 'name flagged' };
@@ -319,7 +330,10 @@ const readyList = (which) => async (el) => {
   const load = (cats) => api('listReady', { which, categories: cats, ...(catFilter ? { category: catFilter } : {}), ...(notready && notReason && !REJ_WHY[notReason] ? { reason: notReason } : {}) });
   // one industry per trade: "winter:plumbing" and "plumbing" are the same menu entry (the server matches both)
   let cats = pool ? [...new Set(pool.items.map((i) => baseCat(i.category)).filter(Boolean))].sort() : [];
-  let [res, rej] = await Promise.all([load(cats), buildRejected().catch(() => null)]);
+  // Process email forms (the user, 2026-12-07): can be made, has a contact form but no email. Hidden if it can't load
+  // (a new database index takes a few minutes to build).
+  const loadForms = () => (notready ? Promise.resolve(null) : api('listReady', { which: 'forms', ...(catFilter ? { category: catFilter } : {}) }).catch(() => null));
+  let [res, rej, forms] = await Promise.all([load(cats), buildRejected().catch(() => null), loadForms()]);
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => baseCat(p.category)).filter(Boolean))].sort();
   // Not ready's industry menu counts both groups per trade (in the factory + turned down with no email), and lists every
   // trade that has any, so the trades add up to the total (the user, 2026-12-03: 16,000 here but only 2,000 plumbers)
@@ -354,8 +368,10 @@ const readyList = (which) => async (el) => {
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     el.innerHTML = `<h1>${notready ? 'Rejected' : 'Approve'}</h1>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></div>
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green" id="pipe-start">${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</button>` : ''}
-        ${rej && !notready ? `<button class="btn blue" data-process="names">Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</button><button class="btn yellow" data-process="logo">Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</button>` : ''}</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green pbtn" id="pipe-start">${notready ? '' : icons('logo', 'name', 'email')}<span>${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</span></button>` : ''}
+        ${rej && !notready ? `<button class="btn blue pbtn" data-process="names">${icons('name?', 'email')}<span>Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</span></button><button class="btn yellow pbtn" data-process="logo">${icons('logo?', 'email')}<span>Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</span></button>` : ''}
+        ${!notready && forms && forms.total ? `<button class="btn violet pbtn" id="pipe-forms">${icons('logo', 'name', 'form')}<span>Process email forms (${forms.total.toLocaleString()})</span></button>` : ''}</div>
+      ${notready ? '' : `<p class="pi-key">${['logo', 'name', 'email', 'form'].map((k) => `<span>${icons(k)} ${PI_LABEL[k]}</span>`).join('')}<span>${icons('name?')} you check it</span></p>`}
       <p class="soft">${notready
         ? `${res.total.toLocaleString()} are in the factory but missing something: add an email and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}). The other ${extraN().toLocaleString()} were turned down on their name or logo before reaching the factory, and have no email.`
         : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are <a href="#notready">not ready</a>.`}</p>
@@ -368,7 +384,7 @@ const readyList = (which) => async (el) => {
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`}`;
     // Approve shows only its buttons, not the list of businesses (the user, 2026-12-05)
-    $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; res = await load(cats); all = withExtra(); paint(); };
+    $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
     wireRows(el);
@@ -378,6 +394,7 @@ const readyList = (which) => async (el) => {
     reviewAll();
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
     for (const p of all) known.set(p.id, p);
+    if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openProspect(order[0]); else toast('Nothing to process in that list.', true); };
     if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0]); };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
@@ -923,6 +940,7 @@ async function paintProspect(id) {
       </div>
       <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><label for="say" style="white-space:nowrap;margin:0">Pronunciation note</label><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></div>
       <div class="pitch" style="margin-top:12px"><b class="small">Pitch</b>
+        ${!p.email && web(p.contactForm) ? `<div style="margin:4px 0 8px"><a class="btn violet pbtn" href="${esc(p.contactForm)}" target="_blank" rel="noopener noreferrer">${icons('form')}<span>Pitch: open their ${p.hasForm === 0 ? 'contact page' : 'contact form'}</span></a></div>` : ''}
         ${(d.campaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px">
           <select id="pitch-campaign" aria-label="Ad campaign" style="flex:1;min-width:180px">${d.campaigns.map((c) => `<option value="${esc(c.id)}"${p.pitch && p.pitch.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
           ${p.pitch ? `<select id="pitch-variant" aria-label="Subject" style="flex:2;min-width:220px">${['A', 'B'].map((v) => { const c = d.campaigns.find((x) => x.id === p.pitch.campaignId); return `<option value="${v}"${p.pitch.variant === v ? ' selected' : ''}>${esc(c && c.subjects ? c.subjects[v] : '')}</option>`; }).join('')}</select>` : ''}</div>`
