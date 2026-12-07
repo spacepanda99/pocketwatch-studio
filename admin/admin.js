@@ -418,6 +418,22 @@ async function gfxOf(id) {
   if (!gfxCache[id]) { const tl = await getPublic(TL_BUCKET + encodeURIComponent(id) + '/timeline.json'); gfxCache[id] = ((tl && tl.graphics) || []).filter((g) => g && g.doc); }
   return gfxCache[id];
 }
+// The END CARD every ad of an industry shares (timelines/shared/<key>-endcard.json + <key>-look.json): the van clip with the
+// company name, then the phone number and website laid over it as picture overlays. A still here, the full effects (digits
+// lighting up as they are said, the website effect) run in the ad player, so there is a link to it.
+async function gfxEndCard(industry) {
+  const sh = SHARED_LOOK[industry]; if (!sh) return '';
+  const [ec, look] = await Promise.all([getPublic(TL_BUCKET + 'shared/' + sh.key + '-endcard.json'), getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json')]);
+  if (!ec || !ec.src) return '';
+  const nm = ((ec.overlays || []).find((o) => o.fonts) || {}), nameSrc = (nm.fonts && nm.fonts[(look && look.titleFont) || 'clay']) || nm.src;
+  const num = (ec.overlays || []).find((o) => o.fire), t0 = (+ec.in || 0) + 3.2, ad = AD_LIST.find((a) => a.industry === industry);
+  const layers = (num ? `<img src="${esc(num.src)}" alt="" style="position:absolute;inset:0;width:100%;height:100%">` : '') + (nameSrc ? `<img src="${esc(nameSrc)}" alt="" style="position:absolute;inset:0;width:100%;height:100%">` : '');
+  return `<h2 style="margin:18px 0 8px;font-size:1.05rem">End card <span class="small soft">(shared by every ${esc(tradeName(industry).toLowerCase())} ad: company name, phone number, website)</span></h2>
+    <div class="card" style="margin:0;padding:10px;max-width:640px"><div style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#1b2433">
+      <video data-ec-video data-t0="${t0}" src="${esc(ec.src)}" muted playsinline preload="auto" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>${layers}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px"><span class="small soft">Still from the van clip; Capeway's name and number as the example</span>
+      ${ad ? `<a class="btn ghost" style="padding:4px 12px" target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(ad.id)}">Play in the ad player</a>` : ''}</div></div>`;
+}
 views.graphics = async (el) => {
   const inds = [...new Set(AD_LIST.map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (!inds.includes(gfxIndustry)) gfxIndustry = inds[0];
@@ -436,12 +452,14 @@ views.graphics = async (el) => {
       (groups[gfxKind(g.template)] = groups[gfxKind(g.template)] || []).push({ g, ad: a.tag || a.id });
     }
     const kinds = Object.keys(groups).sort();
-    if (!kinds.length) { body.innerHTML = `<div class="card"><p class="small soft" style="margin:0">No graphics found for ${esc(tradeName(gfxIndustry))} yet (no published ad timelines with graphics).</p></div>`; return; }
+    const endcard = await gfxEndCard(gfxIndustry);
+    if (!kinds.length && !endcard) { body.innerHTML = `<div class="card"><p class="small soft" style="margin:0">No graphics found for ${esc(tradeName(gfxIndustry))} yet (no published ad timelines with graphics).</p></div>`; return; }
     const items = [];
-    body.innerHTML = kinds.map((k) => `<h2 style="margin:18px 0 8px;font-size:1.05rem">${esc(k)} <span class="small soft">(${groups[k].length})</span></h2>
+    body.innerHTML = (endcard || '') + kinds.map((k) => `<h2 style="margin:18px 0 8px;font-size:1.05rem">${esc(k)} <span class="small soft">(${groups[k].length})</span></h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${groups[k].map((x) => { items.push(x); return `<div class="card" style="margin:0;padding:10px">
         <div class="gfx-stage" style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,#3a4a63,#1b2433 60%,#5a3d2b)"><iframe data-gfx="${items.length - 1}" scrolling="no" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent"></iframe></div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px"><span class="small soft">${esc(x.ad)} · ${(+x.g.duration || 0).toFixed(1)} s</span><button type="button" class="btn ghost" style="padding:4px 12px" data-gfx-play="${items.length - 1}">Play</button></div></div>`; }).join('')}</div>`).join('');
+    for (const v of $('video[data-ec-video]', body)) v.addEventListener('loadedmetadata', () => { try { v.currentTime = +v.dataset.t0; } catch {} }, { once: true });
     const setT = (fr, t) => { try { fr.contentWindow.__setT(t); } catch { try { fr.contentWindow.postMessage({ __t: t }, '*'); } catch {} } };
     for (const fr of $$('iframe[data-gfx]', body)) {
       const g = items[+fr.dataset.gfx].g, still = Math.max(0.2, Math.min(+g.duration || 3, 3) * 0.7);
