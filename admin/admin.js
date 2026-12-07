@@ -406,6 +406,11 @@ const AD_TOOLS = [
   { name: 'Remotion viewer', about: 'Plays the Remotion graphics (animated end card and badges) live, scrub the time and pick the package.', url: 'https://profilepilot.online/admin/remotion-viewer' },
 ];
 const toolCard = (t) => `<div class="card" style="margin:0"><p style="font-weight:600;margin:0 0 6px">${esc(t.name)}</p><p class="small soft" style="margin:0 0 12px">${esc(t.about)}</p><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open</a></div>`;
+// Graphics, motion graphics (the user, 2026-12-07): a new tab under Creative. Empty placeholder for now.
+views.graphics = async (el) => {
+  el.innerHTML = `<h1>Graphics, motion graphics</h1>
+    <div class="card"><p class="small soft" style="margin:0">Nothing here yet.</p></div>`;
+};
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
