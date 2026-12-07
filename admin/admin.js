@@ -423,21 +423,30 @@ async function gfxOf(id) {
   if (!gfxCache[id]) { const tl = await getPublic(TL_BUCKET + encodeURIComponent(id) + '/timeline.json'); gfxCache[id] = ((tl && tl.graphics) || []).filter((g) => g && g.doc); }
   return gfxCache[id];
 }
-// The END CARD every ad of an industry shares (timelines/shared/<key>-endcard.json + <key>-look.json): the van clip with the
-// company name, then the phone number and website laid over it as picture overlays. A still here, the full effects (digits
-// lighting up as they are said, the website effect) run in the ad player, so there is a link to it.
+// END CARD (the user, 2026-12-07: "they need to all show up on the motion graphics page so I can look at them all ... the end card stuff,
+// the phone number, and all that too"). The real ad player, opened just before the phone number (?from=fx), with the industry's saved look,
+// then one card per effect: phone number on the brass bag and the van, website, business name. Each card loads the player with only that
+// effect changed (?digitfx= / ?webfx= / ?namefx=), and only when asked, one at a time, so the page stays light.
+const FX_GROUPS = () => [
+  ['Phone number', 'digitfx', DIGIT_FX.filter(([v]) => v !== 'none'), 'On the bag the number is etched in brass: the digits never move, only the engraving lights up.'],
+  ['Website', 'webfx', WEB_FX.filter(([v]) => v !== 'none'), ''],
+  ['Business name', 'namefx', NAME_FX, 'How the company name comes in on the end card.']];
 async function gfxEndCard(industry) {
-  const sh = SHARED_LOOK[industry]; if (!sh) return '';
-  const [ec, look] = await Promise.all([getPublic(TL_BUCKET + 'shared/' + sh.key + '-endcard.json'), getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json')]);
-  if (!ec || !ec.src) return '';
-  const nm = ((ec.overlays || []).find((o) => o.fonts) || {}), nameSrc = (nm.fonts && nm.fonts[(look && look.titleFont) || 'clay']) || nm.src;
-  const num = (ec.overlays || []).find((o) => o.fire), t0 = (+ec.in || 0) + 3.2, ad = AD_LIST.find((a) => a.industry === industry);
-  const layers = (num ? `<img src="${esc(num.src)}" alt="" style="position:absolute;inset:0;width:100%;height:100%">` : '') + (nameSrc ? `<img src="${esc(nameSrc)}" alt="" style="position:absolute;inset:0;width:100%;height:100%">` : '');
-  return `<h2 style="margin:18px 0 8px;font-size:1.05rem">Full screen <span class="small soft">· End card, shared by every ${esc(tradeName(industry).toLowerCase())} ad: company name, phone number, website)</span></h2>
-    <div class="card" style="margin:0;padding:10px;max-width:640px"><div style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#1b2433">
-      <video data-ec-video data-t0="${t0}" src="${esc(ec.src)}" muted playsinline preload="auto" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>${layers}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px"><span class="small soft">Still from the van clip; Capeway's name and number as the example</span>
-      ${ad ? `<a class="btn ghost" style="padding:4px 12px" target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(ad.id)}">Play in the ad player</a>` : ''}</div></div>`;
+  const ad = AD_LIST.find((a) => a.industry === industry); if (!ad) return '';
+  const sh = SHARED_LOOK[industry], look = (sh && await getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json')) || {};
+  const card = (src, title, sub, big) => `<div class="card" style="margin:0;padding:10px${big ? ';max-width:720px' : ''}"><div class="vid-tl" style="border-radius:8px;overflow:hidden">${big
+      ? `<iframe src="${esc(src)}" title="${esc(title)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`
+      : `<button type="button" data-fx-load="${esc(src)}" style="position:absolute;inset:0;width:100%;border:0;cursor:pointer;background:linear-gradient(135deg,#3a4a63,#1b2433 60%,#5a3d2b);color:#fff;font:600 15px system-ui">Load ${esc(title)}</button>`}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-top:8px"><b style="font-size:14px">${esc(title)}</b><span class="small soft">${esc(sub)}</span></div></div>`;
+  const base = `${TIMELINE_PLAYER}?embed=1&from=fx&c=${encodeURIComponent(ad.id)}`;
+  const cur = [look.digitFx || 'flash', look.webFx || 'bounce', look.nameFx || 'fade'];
+  return `<h2 style="margin:18px 0 8px;font-size:1.05rem">Full screen <span class="small soft">· End card, shared by every ${esc(tradeName(industry).toLowerCase())} ad: phone number, website, company name</span></h2>
+    ${card(base, 'End card as saved', `${ad.tag || ad.id}, starting at the phone number. Press play.`, true)}
+    ${FX_GROUPS().map(([name, p, list, note], gi) => `<h2 style="margin:22px 0 4px;font-size:1.05rem">${esc(name)} effects <span class="small soft">(${list.length})</span></h2>
+      ${note ? `<p class="small soft" style="margin:0 0 8px">${esc(note)}</p>` : ''}
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${list.map(([v, t]) => {
+        const [title, ...rest] = String(t).split(' ('), sub = (rest.join(' (').replace(/\)$/, '') || '') + (v === cur[gi] ? ' · in use' : '');
+        return card(`${base}&${p}=${encodeURIComponent(v)}`, title, sub, false); }).join('')}</div>`).join('')}`;
 }
 views.graphics = async (el) => {
   const inds = [...new Set(AD_LIST.map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
@@ -464,7 +473,12 @@ views.graphics = async (el) => {
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${groups[k].map((x) => { items.push(x); return `<div class="card" style="margin:0;padding:10px">
         <div class="gfx-stage" style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,#3a4a63,#1b2433 60%,#5a3d2b)"><iframe data-gfx="${items.length - 1}" scrolling="no" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent"></iframe></div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px"><span class="small soft">${esc(x.kind)} · ${esc(x.ad)} · ${(+x.g.duration || 0).toFixed(1)} s</span><button type="button" class="btn ghost" style="padding:4px 12px" data-gfx-play="${items.length - 1}">Play</button></div></div>`; }).join('')}</div>`).join('');
-    for (const v of $$('video[data-ec-video]', body)) v.addEventListener('loadedmetadata', () => { try { v.currentTime = +v.dataset.t0; } catch {} }, { once: true });
+    // one effect player at a time: loading one puts the last one back to its button
+    if (!body.dataset.fxWired) { body.dataset.fxWired = '1'; body.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-fx-load]'); if (!b) return;
+      for (const old of $$('iframe[data-fx-frame]', body)) { const bb = document.createElement('button'); bb.type = 'button'; bb.dataset.fxLoad = old.dataset.fxFrame; bb.style.cssText = old.dataset.btnCss; bb.textContent = old.dataset.btnText; old.replaceWith(bb); }
+      const fr = document.createElement('iframe'); fr.dataset.fxFrame = b.dataset.fxLoad; fr.dataset.btnCss = b.style.cssText; fr.dataset.btnText = b.textContent;
+      fr.src = b.dataset.fxLoad; fr.allow = 'autoplay; fullscreen'; fr.allowFullscreen = true; b.replaceWith(fr); }); }
     const setT = (fr, t) => { try { fr.contentWindow.__setT(t); } catch { try { fr.contentWindow.postMessage({ __t: t }, '*'); } catch {} } };
     for (const fr of $$('iframe[data-gfx]', body)) {
       const g = items[+fr.dataset.gfx].g, still = Math.max(0.2, Math.min(+g.duration || 3, 3) * 0.7);
