@@ -417,7 +417,9 @@ const AD_LIST = [
   { id: AD_SAMPLE2, quote: 'Need saving from scary noises???', tag: 'scary noise', industry: 'plumbing' },
   // Plumber 3's title (the user, 2026-12-05)
   { id: 'lead-plumber3', quote: 'Plumbing Problems Are Nothing to Lose Sleep Over', tag: 'plumber ad 3', industry: 'plumbing' },
-  ...AD_SAMPLES_TBD.filter((id) => id !== 'lead-plumber3').map((id, i) => ({ id, quote: '', tag: `plumber ad ${i + 4}`, industry: 'plumbing' })),
+  // Plumber 4's title (the user, 2026-12-07)
+  { id: 'lead-plumber4', quote: 'Is your water heater giving you the cold shoulder?', tag: 'plumber ad 4', industry: 'plumbing' },
+  ...AD_SAMPLES_TBD.filter((id) => id !== 'lead-plumber3' && id !== 'lead-plumber4').map((id, i) => ({ id, quote: '', tag: `plumber ad ${i + 4}`, industry: 'plumbing' })),
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)
