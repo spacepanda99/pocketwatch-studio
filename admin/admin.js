@@ -360,16 +360,22 @@ const readyList = (which) => async (el) => {
   // cleaning was missing because none of its businesses are ready yet)
   const procN = (c) => rej ? rejectToDo(rej.lists, 'names', c, procContact).length + rejectToDo(rej.lists, 'logo', c, procContact).length : 0;
   const listed = (c) => n(c) || c === catFilter || (!notready && procN(c));
+  // Process problematic (the user, 2026-12-07): turned down on the name or the logo, no email, but a contact form or
+  // page to pitch through. Each one opens with why it was turned down at the top.
+  const probList = () => { if (!rej || notready) return []; const seen = new Set(), out = [];
+    for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, catFilter, 'form')) if (!seen.has(x.domain)) { seen.add(x.domain); out.push({ ...x, mode: k }); }
+    return out.sort((a, c) => String(a.name).localeCompare(String(c.name))); };
   const chip = (r) => `<button class="chip${r === notReason ? ' on' : ''}" data-why="${r}">${r ? NOT_WHY[r] : 'All'} ${reasonN(r).toLocaleString()}</button>`;
   const shown = () => (notready ? reasonN(notReason) : res.total);
   const paint = () => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
-    el.innerHTML = `<h1>${notready ? 'Rejected' : 'Approve'}</h1>
+    el.innerHTML = `<h1>${notready ? 'Rejected' : 'Process'}</h1>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></div>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green pbtn" id="pipe-start">${notready ? '' : icons('logo', 'name', 'email')}<span>${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</span></button>` : ''}
         ${rej && !notready ? `<button class="btn blue pbtn" data-process="names">${icons('name?', 'email')}<span>Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</span></button><button class="btn yellow pbtn" data-process="logo">${icons('logo?', 'email')}<span>Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</span></button>` : ''}
+        ${!notready && probList().length ? `<button class="btn red pbtn" id="pipe-prob">${icons('logo?', 'name?', 'form')}<span>Process problematic (${probList().length.toLocaleString()})</span></button>` : ''}
         ${!notready && forms && forms.total ? `<button class="btn violet pbtn" id="pipe-forms">${icons('logo', 'name', 'form')}<span>Process email forms (${forms.total.toLocaleString()})</span></button>` : ''}</div>
       ${notready ? '' : `<p class="pi-key">${['logo', 'name', 'email', 'form'].map((k) => `<span>${icons(k)} ${PI_LABEL[k]}</span>`).join('')}<span>${icons('name?')} you check it</span></p>`}
       <p class="soft">${notready
@@ -394,6 +400,7 @@ const readyList = (which) => async (el) => {
     reviewAll();
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
     for (const p of all) known.set(p.id, p);
+    if ($('#pipe-prob', el)) $('#pipe-prob', el).onclick = () => startReview(el, 'logo', probList());
     if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openProspect(order[0]); else toast('Nothing to process in that list.', true); };
     if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0]); };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
@@ -928,7 +935,7 @@ async function paintProspect(id) {
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
       <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
-      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv && rvMode === 'names' ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">Flagged name${item.reason ? `: ${esc(item.reason)}` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
+      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : 'Turned down: logo'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
       <div class="say-wrap"><input id="say" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
