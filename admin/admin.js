@@ -439,13 +439,11 @@ const FX_GROUPS = () => [
   ['Website', 'webFx', 'webfx', WEB_FX.filter(([v]) => v !== 'none'), ''],
   ['Business name', 'nameFx', 'namefx', NAME_FX, 'How the company name comes in on the end card.']];
 const LOOK_DEFAULT = { digitFx: 'flash', webFx: 'bounce', nameFx: 'fade', graphics: 'original', lowerThirdFx: 'original', headlineFx: 'original', badgeFx: 'original', logoFx: 'original' };
-const GFX_SEC = (title, n, sub) => `<h2 style="margin:22px 0 4px;font-size:1.05rem">${esc(title)} <span class="small soft">(${n})</span></h2>${sub ? `<p class="small soft" style="margin:0 0 8px">${esc(sub)}</p>` : '<div style="height:4px"></div>'}`;
+const GFX_SEC = (title, n, sub, inner) => `<details style="margin:14px 0"><summary style="cursor:pointer;font-size:1.05rem;font-weight:600">${esc(title)} <span class="small soft">(${n})</span></summary>${sub ? `<p class="small soft" style="margin:4px 0 8px">${esc(sub)}</p>` : '<div style="height:8px"></div>'}${inner}</details>`;
 views.graphics = async (el) => {
   const inds = [...new Set(AD_LIST.map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (!inds.includes(gfxIndustry)) gfxIndustry = inds[0];
-  el.innerHTML = `<h1>Motion Graphics</h1>
-    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px"><label style="min-width:220px">Industry<select id="gfx-ind">${inds.map((i) => `<option value="${esc(i)}"${i === gfxIndustry ? ' selected' : ''}>${esc(tradeName(i))}</option>`).join('')}</select></label>
-      <a class="btn ghost" href="https://profilepilot.online/admin/remotion-viewer" target="_blank" rel="noopener">Remotion viewer</a></div>
+  el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px"><label style="min-width:220px">Industry<select id="gfx-ind">${inds.map((i) => `<option value="${esc(i)}"${i === gfxIndustry ? ' selected' : ''}>${esc(tradeName(i))}</option>`).join('')}</select></label></div>
     <div id="gfx-body"><p class="empty">Loading…</p></div>`;
   const body = $('#gfx-body', el);
   $('#gfx-ind', el).onchange = (e) => { gfxIndustry = e.target.value; fill(); };
@@ -466,8 +464,7 @@ views.graphics = async (el) => {
     const kinds = Object.keys(groups).sort((x, y) => GFX_PLACES.indexOf(x) - GFX_PLACES.indexOf(y));
     // the end card: the real player, looping from just before the phone number, with one choice changed per card
     const ad0 = ads[0], base = ad0 ? `${TIMELINE_PLAYER}?embed=1&loop=1&from=fx&c=${encodeURIComponent(ad0.id)}` : '';
-    const endSecs = !ad0 ? [] : [['Graphics package', 'Original draws the pictures with the effects below. Remotion package 1 is one animated end card drawn live (the effects below then do not apply).',
-        GFX_PACKS.map(([v, t]) => { const [name, ...r] = t.split(' ('); return { src: `${base}&graphics=${v}`, name, about: r.join(' (').replace(/\)$/, ''), meta: 'End card', fx: ['graphics', v] }; })]]
+    const endSecs = !ad0 ? [] : []
       .concat(FX_GROUPS().map(([name, k, p, list, note]) => [name + ' effects', note, list.map(([v, t]) => { const [n, ...r] = String(t).split(' (');
         return { src: `${base}&graphics=original&${p}=${encodeURIComponent(v)}`, name: n, about: r.join(' (').replace(/\)$/, ''), meta: name, fx: [k, v] }; })]));
     if (!kinds.length && !endSecs.length) { body.innerHTML = `<div class="card"><p class="small soft" style="margin:0">No graphics found for ${esc(tradeName(gfxIndustry))} yet (no published ad timelines with graphics).</p></div>`; return; }
@@ -479,10 +476,8 @@ views.graphics = async (el) => {
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:auto;padding-top:8px"><span class="small soft">${esc(x.meta)}${x.D ? ' · ' + x.D.toFixed(1) + ' s' : ''}</span>
           <button type="button" class="btn ghost" style="padding:4px 12px;min-width:104px" data-gfx-sel="${i}"${sh && x.fx ? '' : ' disabled title="Only industries with one shared look can pick graphics"'}>Select</button></div></div>`; };
     const grid = (list) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${list.map(cardOf).join('')}</div>`;
-    body.innerHTML = (sh ? `<p class="small soft" style="margin:0 0 4px">Select saves the choice for all ${ads.length} ${esc(sh.name)} ads; Ads > Look and sound shows it and the ads play it.</p>` : '')
-      + (endSecs.length ? `<h2 style="margin:18px 0 0;font-size:1.15rem">Full screen <span class="small soft">· End card, shared by every ${esc(tradeName(gfxIndustry).toLowerCase())} ad</span></h2>` : '')
-      + endSecs.map(([t, note, list]) => GFX_SEC(t, list.length, note) + grid(list)).join('')
-      + kinds.map((k) => GFX_SEC(k, groups[k].length, '') + grid(groups[k])).join('');
+    body.innerHTML = endSecs.map(([t, note, list]) => GFX_SEC(t, list.length, note, grid(list))).join('')
+      + kinds.map((k) => GFX_SEC(k, groups[k].length, '', grid(groups[k]))).join('');
     // SELECT: every card with the chosen value of its look key reads "Selected ✓" (the name plate and contact plate share one key)
     const marks = () => { for (const b of $$('[data-gfx-sel]', body)) { const x = items[+b.dataset.gfxSel]; if (!x.fx || !sh) continue; const [k, v] = x.fx, on = (look[k] || LOOK_DEFAULT[k]) === v;
       b.textContent = on ? 'Selected ✓' : 'Select'; b.className = on ? 'btn' : 'btn ghost'; } };
