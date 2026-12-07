@@ -37,8 +37,8 @@ const badge = (k, word) => `<span class="an-badge an-${k}"><i aria-hidden="true"
 
 // ---------------------------------------------------------------- the lead worker's steps (fixed colour per step)
 const STEPS = [['website', 'Website reading', 'notRead'], ['logo', 'Logo check', 'waitingLogo'], ['name', 'Name check', 'waitingName'],
-  ['summary', 'Website summaries', 'waitingSummary'], ['ready', 'Ready for an ad', 'waitingReady'], ['contact', 'Contact search', 'waitingContact']];
-const RUN_STAGES = [['website', 'Website reading'], ['logo', 'Logo check'], ['name', 'Name check'], ['summary', 'Summaries'], ['ready', 'Ready for an ad'],
+  ['summary', 'Website summaries', 'waitingSummary'], ['ready', 'Final check', 'waitingReady'], ['contact', 'Contact search', 'waitingContact']];
+const RUN_STAGES = [['website', 'Website reading'], ['logo', 'Logo check'], ['name', 'Name check'], ['summary', 'Summaries'], ['ready', 'Final check'],
   ['contact', 'Contact search'], ['laptop', 'Laptop batches'], ['archive', 'Logo archive']];
 // the factory's ad steps, from one tick to the next (pw-worker.mjs runAd)
 const AD_SEGS = [['started', 'Waiting in the queue', NEUTRAL], ['script', 'Script written', C.blue], ['checked', 'Script checked', C.orange], ['made', 'Voice and video', C.aqua], ['live', 'Client page', C.yellow]];
@@ -371,7 +371,7 @@ export async function mountAnalysis(el, opts) {
         meter(free, 2000, { color: S[diskK][0], marks: Object.entries(byNeed).map(([v, names]) => ({ v: +v, label: n(v) + ' MB', tip: `${names.join(', ')} need ${n(v)} MB free` })) }) +
         `<p class="small" style="margin:10px 0 0">${badge(diskK, `${n(free)} MB free`)} ${Object.entries(byNeed).filter(([v]) => free < +v).map(([, names]) => names.join(', ')).join(', ') ? 'Stopped: ' + esc(Object.entries(byNeed).filter(([v]) => free < +v).flatMap(([, names]) => names).join(', ')) : 'Every step has room.'}</p>`,
         tableOf(['Needs (MB)', 'Steps', 'Runs now?'], Object.entries(byNeed).map(([v, names]) => [n(v), esc(names.join(', ')), free >= +v ? 'yes' : 'no'])))}
-        ${fig('Ready for an ad, in stock', 'Fully checked plumbers waiting for an ad, after every run.', lineChart([{ name: 'In stock', color: C.aqua, pts: hr.filter((r) => r[1] === 'stock').map((r) => [r[0], r[3]]) }]),
+        ${fig('Plumbers fully checked, waiting for an ad', 'Plumbers that passed every check and are queued for an ad, counted after every run.', lineChart([{ name: 'In stock', color: C.aqua, pts: hr.filter((r) => r[1] === 'stock').map((r) => [r[0], r[3]]) }]),
           tableOf(['When', 'In stock'], hr.filter((r) => r[1] === 'stock').slice(-30).reverse().map((r) => [new Date(r[0]).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric' }), n(r[3])])))}</div>`);
 
       // heatmap: stage x day

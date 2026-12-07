@@ -1117,7 +1117,7 @@ views.leads = async (el) => {
 // ---------------------------------------------------------------- analysis
 // Research > Analysis (the user, 2026-12-07): charts of where leads, ads and money stand (analysis.js, loaded on first visit).
 views.analysis = async (el) => {
-  const { mountAnalysis } = await import('./analysis.js?v=1');
+  const { mountAnalysis } = await import('./analysis.js?v=2');
   const json = async (p) => JSON.parse(new TextDecoder().decode(await getBytes(ref(getStorage(app), p))));
   await mountAnalysis(el, {
     api, json, reload: () => draw(false), whyLabel: (w) => DB_WHY[w] || w,
