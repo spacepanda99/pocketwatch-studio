@@ -464,7 +464,7 @@ views.graphics = async (el) => {
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">${groups[k].map((x) => { items.push(x); return `<div class="card" style="margin:0;padding:10px">
         <div class="gfx-stage" style="position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,#3a4a63,#1b2433 60%,#5a3d2b)"><iframe data-gfx="${items.length - 1}" scrolling="no" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent"></iframe></div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px"><span class="small soft">${esc(x.kind)} · ${esc(x.ad)} · ${(+x.g.duration || 0).toFixed(1)} s</span><button type="button" class="btn ghost" style="padding:4px 12px" data-gfx-play="${items.length - 1}">Play</button></div></div>`; }).join('')}</div>`).join('');
-    for (const v of $('video[data-ec-video]', body)) v.addEventListener('loadedmetadata', () => { try { v.currentTime = +v.dataset.t0; } catch {} }, { once: true });
+    for (const v of $$('video[data-ec-video]', body)) v.addEventListener('loadedmetadata', () => { try { v.currentTime = +v.dataset.t0; } catch {} }, { once: true });
     const setT = (fr, t) => { try { fr.contentWindow.__setT(t); } catch { try { fr.contentWindow.postMessage({ __t: t }, '*'); } catch {} } };
     for (const fr of $$('iframe[data-gfx]', body)) {
       const g = items[+fr.dataset.gfx].g, still = Math.max(0.2, Math.min(+g.duration || 3, 3) * 0.7);
