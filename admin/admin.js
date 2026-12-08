@@ -1124,10 +1124,14 @@ function wireRedoLogo(body, id, p) {
   box.addEventListener('toggle', () => {
     if (!box.open || view.childElementCount) return;
     const st = (p.logoDraw || {}).status;
-    if (spec) show(); else if (st === 'wanted' || st === 'working') { waiting(); poll(); } else start();
+    if (spec) show(); else if (st === 'wanted' || st === 'working') { waiting(); poll(); }
   });
   if (box.open) { if (spec) show(); else { waiting(); poll(); } }
   again.addEventListener('click', start);
+  // Redo logo opens the options (collection, use client's logo); only Draw logo calls Claude (the user, 2026-12-08)
+  const opts = $('.redo-opts', body);
+  $('[data-redo-opts]', body)?.addEventListener('click', () => { if (opts) opts.hidden = !opts.hidden; });
+  $('[data-ldraw-go]', body)?.addEventListener('click', () => { box.hidden = false; box.open = true; start(); });
   use.addEventListener('click', () => act(use, async () => {
     const png = await svgToPng(await logoKit(), specSvg(await logoKit(), spec));
     if (onPasteImage) return onPasteImage(png);   // a turned-down business: Approve uses it, like a pasted logo
@@ -1253,9 +1257,11 @@ async function paintProspect(id) {
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
       <div class="row logo-tools" style="justify-content:center;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:6px 0 0">${rv && (rvMode === 'logo' || !p.canMake) ? '<button class="btn ghost" data-paste style="padding:3px 10px;font-size:12px">Paste logo</button>' : ''}
-        <label class="small" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Collection <select data-lcol>${LOGO_COLLECTIONS.map(([k, n]) => `<option value="${k}"${k === ((p.logoDraw || {}).collection || LOGO_COLLECTIONS[0][0]) ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+<button type="button" class="btn ghost" data-redo-opts style="padding:3px 10px;font-size:12px">Redo logo</button></div>
+      <div class="redo-opts row" hidden style="justify-content:center;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:6px 0 0"><label class="small" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Collection <select data-lcol>${LOGO_COLLECTIONS.map(([k, n]) => `<option value="${k}"${k === ((p.logoDraw || {}).collection || LOGO_COLLECTIONS[0][0]) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="small redo-use"><input type="checkbox" data-luselogo> Use client's logo</label><button type="button" class="btn" data-ldraw-go style="padding:3px 12px;font-size:12px">Send to Claude</button></div>
       <div class="redo-wrap">
-      <details class="redo-logo"${['wanted', 'working', 'done'].includes((p.logoDraw || {}).status) ? ' open' : ''}><summary><label class="small redo-use"><input type="checkbox" data-luselogo> Use client's logo</label><span class="redo-name">Redo logo</span></summary>
+      <details class="redo-logo"${['wanted', 'working', 'done'].includes((p.logoDraw || {}).status) ? ' open' : ' hidden'}><summary><span class="redo-name">Redo logo</span></summary>
         <div class="lview" aria-live="polite"></div>
         <div class="lctl" hidden></div>
         <p class="small soft lwhy"></p>
