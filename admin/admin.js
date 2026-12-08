@@ -1268,7 +1268,7 @@ async function paintProspect(id) {
         <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" class="btn ghost" data-ldraw hidden>Draw another</button><button type="button" class="btn" data-luse hidden>Use this logo</button></div>
       </details></div>
       <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
-      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : rvMode === 'logo' ? 'Turned down: logo' : 'Stopped earlier'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
+      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : rvMode === 'logo' ? 'Turned down: logo' : 'Stopped earlier'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}<span class="row" style="flex-basis:100%;gap:6px 10px;flex-wrap:wrap;align-items:center;margin-top:4px"><span class="small" data-email-status></span><button type="button" class="btn ghost" data-paste-email style="padding:3px 10px;font-size:12px">Paste email</button></span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
       <div class="say-wrap"><input id="say" value="${esc(p.say || sayStart)}" placeholder="How to say it, in your own words (Claude writes the respelling)" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
@@ -1368,6 +1368,18 @@ async function paintProspect(id) {
     if (f.elements.stage.value !== p.stage) patch.stage = f.elements.stage.value;
     return patch;
   };
+  // Email status and Paste email (the user, 2026-12-08): copy the address off their website, press the button, it is saved as theirs
+  const showEmail = () => { const st = $('[data-email-status]', body); if (st) st.innerHTML = p.email ? `${icons('email')} <b>${esc(p.email)}</b>` : web(p.contactForm) ? 'No email. It has a contact form.' : '<span class="warn">No email or contact form yet.</span>'; };
+  showEmail();
+  on(body, '[data-paste-email]', (b) => act(b, async () => {
+    let t = ''; try { t = await navigator.clipboard.readText(); } catch { throw new Error('The browser would not read the clipboard. Paste the address into Email under Details and press Save.'); }
+    const m = String(t).match(/[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+.[A-Za-z]{2,}/);
+    if (!m) throw new Error('There is no email address on the clipboard. Copy it from their website first.');
+    const email = m[0].toLowerCase();
+    await api('saveProspect', { id, patch: { email } });
+    p.email = email; const inp = $('#details', body).elements.email; if (inp) inp.value = email; showEmail();
+    return email;
+  }, 'Email saved.'));
   $('#details', body).onsubmit = (e) => { e.preventDefault(); act($('button', e.target), () => api('saveProspect', { id, patch: details() }), 'Saved.').then((r) => r && again()); };
   on(body, '[data-remove]', (b) => confirm(`Remove ${p.business} from the factory?`) && act(b, () => api('removeProspect', { id }), 'Removed.').then((r) => r && drawer.close()));
   const goNext = () => { if (nextId) paintProspect(nextId); };
