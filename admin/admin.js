@@ -368,7 +368,9 @@ const readyList = (which) => async (el) => {
   const rejSet = (c) => { const s = new Set(); if (rej && !notready) for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, c, procContact)) s.add(x.domain); return s; };
   const formsN = (c) => (!forms || notready ? 0 : (c === catFilter ? forms.total : (forms.catCounts || {})[c] || 0));
   // every rejected name or logo whatever its contact, plus every business still in the factory that is not ready (the email forms are among those)
-  const rejAllN = (c) => { const s = new Set(); if (rej) for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, c, '')) s.add(x.domain); return s.size; };
+  const HARD = ['several', 'specialist', 'website', 'other'];
+  const hardN = (k) => rej ? rejectToDo(rej.lists, k, catFilter, '').length : 0;
+  const rejAllN = (c) => { const s = new Set(); if (rej) for (const k of ['names', 'logo', ...HARD]) for (const x of rejectToDo(rej.lists, k, c, '')) s.add(x.domain); return s.size; };
   const notReadyOf = (c) => c === catFilter ? (res.notReadyN || 0) : ((res.notReadyCats || {})[c] || 0);
   const totalN = (c) => notready ? n(c) : n(c) + rejAllN(c) + notReadyOf(c);
   const listExtras = () => { if (notready) return []; const seen = new Set(all.map((p) => p.id)), out = [], add = (x) => { if (!seen.has(x.id)) { seen.add(x.id); out.push(x); } };
@@ -409,9 +411,10 @@ const readyList = (which) => async (el) => {
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select></div>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green pbtn" id="pipe-start">${notready ? '' : icons('logo', 'name', 'email')}<span>${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</span></button>` : ''}
         ${rej && !notready ? `<button class="btn blue pbtn" data-process="names">${icons('name?', 'email')}<span>Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</span></button><button class="btn pbtn" data-process="logo">${icons('logo?', 'email')}<span>Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</span></button>` : ''}
+        ${!notready && forms && forms.total ? `<button class="btn violet pbtn" id="pipe-forms">${icons('logo', 'name', 'form')}<span>Process email forms (${forms.total.toLocaleString()})</span></button>` : ''}
         ${!notready && probList().length ? `<button class="btn red pbtn" id="pipe-prob">${icons('logo?', 'name?', 'form')}<span>Process problematic (${probList().length.toLocaleString()})</span></button>` : ''}
         ${!notready && notReadyTotal() ? `<button class="btn yellow pbtn" id="pipe-notready">${icons('logo?', 'name?')}<span>Process not ready (${notReadyTotal().toLocaleString()})</span></button>` : ''}
-        ${!notready && forms && forms.total ? `<button class="btn violet pbtn" id="pipe-forms">${icons('logo', 'name', 'form')}<span>Process email forms (${forms.total.toLocaleString()})</span></button>` : ''}</div>
+        ${!notready ? [['several', 'Process several locations'], ['specialist', 'Process specialists'], ['website', 'Process website down'], ['other', 'Process no contact or summary failed']].map(([k, t]) => hardN(k) ? `<button class="btn slate pbtn" data-process="${k}">${icons('logo?', 'name?')}<span>${t} (${hardN(k).toLocaleString()})</span></button>` : '').join('') : ''}</div>
       ${notready ? '' : `<p class="pi-key">${['logo', 'name', 'email', 'form'].map((k) => `<span>${icons(k)} ${PI_LABEL[k]}</span>`).join('')}<span>${icons('name?')} you check it</span></p>`}
       <p class="soft">${notready
         ? `${res.total.toLocaleString()} are in the factory but missing something: add an email and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}). The other ${extraN().toLocaleString()} were turned down on their name or logo before reaching the factory, and have no email.`
@@ -860,9 +863,9 @@ async function buildRejected() {
     names: [...named.values()],
     logo: markDone([...noMake.filter((i) => i.why !== 'specialist'), ...stopped.filter((i) => LOGO.includes(i.why) && !nameHeld(i.domain))].map((i) => fromPool(i, WHY[i.why] || 'No usable logo'))),
     several: markDone(stopped.filter((i) => i.why === 'several locations').map((i) => fromPool(i, WHY['several locations']))),
-    specialist: [...noMake, ...stopped].filter((i) => i.why === 'specialist').map((i) => fromPool(i, WHY.specialist)),
-    website: stopped.filter((i) => i.why === 'website').map((i) => fromPool(i, WHY.website)),
-    other: stopped.filter((i) => ['no contact', 'summary failed'].includes(i.why)).map((i) => fromPool(i, WHY[i.why])),
+    specialist: markDone([...noMake, ...stopped].filter((i) => i.why === 'specialist').map((i) => fromPool(i, WHY.specialist))),
+    website: markDone(stopped.filter((i) => i.why === 'website').map((i) => fromPool(i, WHY.website))),
+    other: markDone(stopped.filter((i) => ['no contact', 'summary failed'].includes(i.why)).map((i) => fromPool(i, WHY[i.why]))),
     hand: skipped.map((p) => ({ id: p.id, name: p.business, domain: p.domain || p.id, category: p.category, city: p.city, state: p.state, reason: p.notes ? String(p.notes).slice(0, 120) : 'Rejected on its details panel', open: true }))
   };
   return { lists, skipped };
@@ -1259,7 +1262,7 @@ async function paintProspect(id) {
         <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" class="btn ghost" data-ldraw hidden>Draw another</button><button type="button" class="btn" data-luse hidden>Use this logo</button></div>
       </details></div>
       <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
-      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : 'Turned down: logo'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
+      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : rvMode === 'logo' ? 'Turned down: logo' : 'Stopped earlier'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
       <div class="say-wrap"><input id="say" value="${esc(p.say || sayStart)}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
@@ -1276,7 +1279,7 @@ async function paintProspect(id) {
       ${!busy && last && last.status === 'failed' && /manager stopped/i.test(last.error || '') ? '<label class="check"><input type="checkbox" id="skip-manager"> Make it anyway despite the manager</label>' : ''}
       ${!busy ? managerNotes(p.manager) : ''}
       ${rv ? `<div class="review-box" style="margin-top:12px">
-        ${rvMode !== 'names' ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(item.reason || 'rejected')}</p>` : !p.canMake ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(WHY[(item.src || {}).why] || 'Logo not checked yet (the name stopped it first)')}</p>` : ''}
+        ${rvMode !== 'names' ? `<p class="small" style="margin:0 0 8px"><b>${rvMode === 'logo' ? 'Logo problem' : 'Why it stopped'}:</b> ${esc(item.reason || 'rejected')}</p>` : !p.canMake ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(WHY[(item.src || {}).why] || 'Logo not checked yet (the name stopped it first)')}</p>` : ''}
         ${specialBox}
         <div class="row" style="flex-wrap:wrap;gap:8px">
           <button class="btn red" data-rv-reject style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Reject</button>
