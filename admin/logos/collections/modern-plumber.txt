@@ -1,0 +1,34 @@
+LOGO PROMPT: MODERN PLUMBER collection (v1, 2026-12-08)
+The user: "We want modern looking, which is kind of the opposite of retro." Claude reads this for every logo in this collection.
+Each correction becomes a dated rule at the bottom.
+
+THE LOOK
+- Clean, flat and confident, like a well-funded local tech-savvy company, not a 1970s van door.
+- Few parts and lots of empty space. If a part can come out without losing meaning, take it out.
+- One brand colour plus one accent. Flat fills only: no shading, highlights, sheens, drop shadows, outlines or textures (the kit draws these layouts flat).
+- A clean geometric sans with real lower case (Poppins, Outfit, Sora, Montserrat), or a tall clean caps face (Bebas Neue, Oswald) for very short names.
+- Title case or lower case usually looks more modern than all caps; all caps only for a short, strong name.
+- Never: badges, shields, ribbons, banners, stars, sunbursts, EST. years, slogans, script words, warped or arched names.
+
+THE THREE LAYOUTS (pick one per logo)
+- modern: the mark on the left, the name beside it, a quiet spaced services line under the name. The everyday choice.
+- stacked: the mark centred over the name and services line. Good for square spaces (avatars, van doors) and short names.
+- wordmark: the name alone, big, with the icon shrunk to a small solid accent-coloured "full stop" after it. Best when the name itself is strong and distinctive.
+
+THE MARK
+- One simple symbol, drawn flat. It sits alone, or reversed out (white) of a rounded square or a circle in the brand colour (tile).
+- A tile makes a strong, app-icon-like mark; no tile is lighter and airier. Use a tile when the icon is detailed, none when it is a simple shape.
+
+COLOUR
+- Use the client's brand colours if they have them (main = the darker, accent = the brighter). Otherwise one of the modern palettes (cobalt-mint, slate-coral, teal-sun, indigo-sky) or a clean blue + one bright accent.
+- The name is in the main colour; the services line is a quiet grey-ink; the accent appears once (the mark or the full stop).
+
+SERVICES LINE
+- Three short services, small, spaced caps, quiet. It is supporting text, never a feature.
+
+RULES THAT CARRY OVER FROM THE RETRO COLLECTION
+- 2026-12-08 (the user): the name's MEANING comes first. Think hard about what the name says (Summit = a mountain peak, Harbor = a lighthouse or cove, Delta/Pyramid = a triangle, a first letter that looks like a shape) and choose the mark from that, never an arbitrary trade icon. If the library has no picture for it, draw a new icon from scratch (simple, flat, few shapes); it is saved to the library for later logos. Plain surnames and initials use a trade icon.
+- 2026-12-08 (the user): SPACING AND ALIGNMENT are the code's job, never yours, and are always tight and centred.
+- Use the client's name exactly as spelled; lead with the memorable word if the full name is long.
+
+RULES ADDED FROM CORRECTIONS

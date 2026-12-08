@@ -1,5 +1,5 @@
 // Logo parts kit (the user, 2026-12-08): every logo Claude draws is assembled from these parts, which keeps it consistent,
-// while layout x frame x icon x palette x font x name shape gives the variety. Rules live in logos/logo-prompt.txt; this file is the kit.
+// while layout x frame x icon x palette x font x name shape gives the variety. Rules live in each collection's prompt (logos/collections.json); this file is the kit.
 // All fonts are Google Fonts under the SIL Open Font License (free for commercial logos).
 // Parts take a palette c = { main, accent, accent2, ink, light } and return SVG markup.
 // 2026-12-08 polish pass (the user: "make them look like a professional graphic designer made them"): every icon redrawn on one
@@ -7,8 +7,9 @@
 // stitching; badges got an even inset keyline; four new plumber layouts (7-10); name shapes (fit to frame, arch, bulge...).
 
 export const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Alfa+Slab+One'
-  + '&family=Montserrat:ital,wght@0,800;0,900;1,900&family=Oswald:wght@700&family=Russo+One&family=Bungee&family=Righteous'
-  + '&family=Passion+One:wght@700&family=Pacifico&family=Yellowtail&family=Lobster&family=Kaushan+Script&display=block';
+  + '&family=Montserrat:ital,wght@0,600;0,800;0,900;1,900&family=Oswald:wght@700&family=Russo+One&family=Bungee&family=Righteous'
+  + '&family=Passion+One:wght@700&family=Pacifico&family=Yellowtail&family=Lobster&family=Kaushan+Script'
+  + '&family=Poppins:wght@700&family=Outfit:wght@700&family=Sora:wght@700&display=block';
 
 // name fonts: heavy, readable across the street. italic: a true italic exists (else the slanted layout skews it)
 export const NAME_FONTS = [
@@ -17,6 +18,9 @@ export const NAME_FONTS = [
   { id: 'montserrat', f: 'Montserrat', w: 900, italic: true, note: 'modern geometric' }, { id: 'oswald', f: 'Oswald', w: 700, note: 'condensed' },
   { id: 'russo', f: 'Russo One', w: 400, note: 'technical' }, { id: 'bungee', f: 'Bungee', w: 400, note: 'signage' },
   { id: 'righteous', f: 'Righteous', w: 400, note: 'rounded retro' }, { id: 'passion', f: 'Passion One', w: 700, note: 'friendly heavy' },
+  // modern collection (2026-12-08): clean geometric sans with real lower case
+  { id: 'poppins', f: 'Poppins', w: 700, note: 'modern geometric, round' }, { id: 'outfit', f: 'Outfit', w: 700, note: 'modern clean' },
+  { id: 'sora', f: 'Sora', w: 700, note: 'modern tech' },
 ];
 export const SCRIPT_FONTS = [
   { id: 'pacifico', f: 'Pacifico', w: 400 }, { id: 'yellowtail', f: 'Yellowtail', w: 400 },
@@ -36,6 +40,11 @@ export const PALETTES = [
   { id: 'royal-sky', name: 'Royal + sky blue (Beacon, Same Day)', main: '#233e99', accent: '#29a8e0', accent2: '#ffffff', ink: '#13225a', light: '#ffffff' },
   { id: 'bronze', name: 'Charcoal + bronze (Precision)', main: '#2b2b2b', accent: '#b07a3c', accent2: '#e8c48f', ink: '#151515', light: '#fbf6ee' },
   { id: 'neon', name: 'Night + pink + ice (Current Flow)', main: '#1c1440', accent: '#ff4f9a', accent2: '#7fdcff', ink: '#0d0922', light: '#ffffff' },
+  // modern collection (2026-12-08): one clean brand colour + one bright accent
+  { id: 'cobalt-mint', name: 'Cobalt + mint (modern)', main: '#1f4fd8', accent: '#2ed3a3', accent2: '#2ed3a3', ink: '#0e1b3d', light: '#ffffff' },
+  { id: 'slate-coral', name: 'Slate + coral (modern)', main: '#1e2a38', accent: '#ff6b4a', accent2: '#ff6b4a', ink: '#111a24', light: '#ffffff' },
+  { id: 'teal-sun', name: 'Deep teal + sun (modern)', main: '#0b6e6e', accent: '#ffb627', accent2: '#ffb627', ink: '#06383a', light: '#ffffff' },
+  { id: 'indigo-sky', name: 'Indigo + sky (modern)', main: '#3a2fb8', accent: '#38bdf8', accent2: '#38bdf8', ink: '#1b1660', light: '#ffffff' },
 ];
 
 const X = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -43,8 +52,10 @@ let uid = 0; const id = (p) => `${p}${++uid}`;
 const r1 = (v) => Number(v.toFixed(1));
 
 // darken (-) or lighten (+) a #rrggbb colour (anything else comes back as it is)
+// FLAT (modern layouts, 2026-12-08): while one is drawn every shade is the colour itself, so icons and shapes come out flat
+let FLAT = false;
 export const shade = (hex, p) => {
-  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return hex;
+  if (FLAT || !/^#[0-9a-f]{6}$/i.test(hex || '')) return hex;
   const n = parseInt(hex.slice(1), 16), ch = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(p < 0 ? v * (1 + p) : v + (255 - v) * p));
   return `#${ch.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 };
@@ -146,7 +157,7 @@ const HOUSE = 'M50 10 92 47 86 54 82 50V92H18V50L14 54 8 47Z';
 const clip = (d, inner) => { const k = id('ic'); return `<clipPath id="${k}"><path d="${d}"/></clipPath><g clip-path="url(#${k})">${inner}</g>`; };
 // a filled shape with the darker right/bottom band
 const solid = (d, col, dark, dx = -5, dy = -6) => `<path d="${d}" fill="${dark}"/>` + clip(d, `<path d="${d}" transform="translate(${dx} ${dy})" fill="${col}"/>`);
-const dropArt = (col, dark, hl) => solid(DROP, col, dark) + (hl ? `<path d="M29 65c0-9 4-17 9-23" stroke="${hl}" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="31.5" cy="76.5" r="3.3" fill="${hl}"/>` : '');
+const dropArt = (col, dark, hl) => solid(DROP, col, dark) + (hl && !FLAT ?`<path d="M29 65c0-9 4-17 9-23" stroke="${hl}" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="31.5" cy="76.5" r="3.3" fill="${hl}"/>` : '');
 const about = (cx, cy, k, inner) => `<g transform="translate(${cx} ${cy}) scale(${k}) translate(${-cx} ${-cy})">${inner}</g>`;
 const at = (x, y, k, inner) => `<g transform="translate(${x} ${y}) scale(${k})">${inner}</g>`;
 const snow = (col, w = 7) => [0, 60, 120, 180, 240, 300].map((a) => `<g transform="rotate(${a} 50 50)" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M50 50V8M50 22 40 13M50 22 60 13M50 36 42 29M50 36 58 29"/></g>`).join('')
@@ -310,6 +321,42 @@ const sunburst = (cx, cy, r, col) => Array.from({ length: 18 }, (_, i) => {
   const a = (i / 18) * Math.PI * 2, b = a + Math.PI / 18;
   return `<path d="M${cx} ${cy}L${r1(cx + r * Math.cos(a))} ${r1(cy + r * Math.sin(a))}L${r1(cx + r * Math.cos(b))} ${r1(cy + r * Math.sin(b))}Z" fill="${col}" opacity=".6"/>`;
 }).join('');
+
+// ---------- modern helpers (2026-12-08) ----------
+// the user: "modern looking, kind of the opposite of retro". One brand colour + one accent, flat, a quiet spaced services line
+const QUIET = { f: 'Montserrat', w: 600 };
+const descent = (str, font, size) => { measure(str, font, size); const d = ctx ? ctx.measureText(str).actualBoundingBoxDescent : 0; return d > 0 ? d : 0; };
+const nameCase = (o) => (o.case === 'upper' ? o.name.toUpperCase() : o.case === 'lower' ? o.name.toLowerCase() : o.name);
+const quietLine = (s) => (s || []).filter(Boolean).map((w) => w.toUpperCase()).join('  ·  ');
+// one line, or two balanced lines when one line would come out smaller than min; every line the same size
+const nameLines = (name, font, maxW, max, min) => {
+  const one = fit(name, font, maxW, max), words = name.split(/\s+/).filter(Boolean);
+  if (one >= min || words.length < 2) return { lines: [name], size: one };
+  let best = 1, gap = 1e9;
+  for (let i = 1; i < words.length; i++) { const d = Math.abs(measure(words.slice(0, i).join(' '), font, 100) - measure(words.slice(i).join(' '), font, 100)); if (d < gap) { gap = d; best = i; } }
+  const lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+  return { lines, size: Math.min(...lines.map((l) => fit(l, font, maxW, max))) };
+};
+// the name lines and the quiet services line as one measured block; draw(x, top, anchor) places it
+const nameBlock = (o, lines, size, extraW = 0) => {
+  const f = o.font, c = o.c, lw = lines.map((l) => measure(l, f, size)), wN = Math.max(...lw.map((w, i) => w + (i === lines.length - 1 ? extraW : 0)));
+  const a0 = ascent(lines[0], f, size), lh = size * 1.04, lastBase = a0 + (lines.length - 1) * lh, nameBot = lastBase + descent(lines[lines.length - 1], f, size);
+  const sl = quietLine(o.services), ss = sl ? Math.min(17, fit(sl, QUIET, Math.max(wN, 200), 17, 0.2)) : 0;
+  const sBase = sl ? nameBot + Math.max(14, size * 0.24) + ascent(sl, QUIET, ss) : 0, h = sl ? sBase + 2 : nameBot;
+  const w = Math.max(wN, sl ? measure(sl, QUIET, ss, 0.2) : 0);
+  const draw = (x, top, anchor) => lines.map((l, i) => text(l, x, top + a0 + i * lh, { font: f, size, fill: o.nameColor || c.main, anchor })).join('')
+    + (sl ? text(sl, x, top + sBase, { font: QUIET, size: ss, fill: c.ink, anchor, spacing: 0.2 }).replace('<text ', '<text opacity=".7" ') : '');
+  return { w, h, lastBase, draw };
+};
+// the mark: the icon, flat, alone or reversed out of a rounded square or a circle in the brand colour
+const mark = (o, cx, cy, S) => {
+  const c = o.c, k = o.icon && ICONS[o.icon] ? o.icon : null, tile = o.tile || (o.ring ? 'square' : 'none');
+  if (!k) return '';
+  if (tile === 'none') return placeFit(k, c, cx, cy, S);
+  const bg = tile === 'circle' ? `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(S / 2)}" fill="${c.main}"/>`
+    : `<rect x="${r1(cx - S / 2)}" y="${r1(cy - S / 2)}" width="${r1(S)}" height="${r1(S)}" rx="${r1(S * 0.24)}" fill="${c.main}"/>`;
+  return bg + placeFit(k, { ...c, main: c.light, ink: c.light, light: c.main }, cx, cy, S * (tile === 'circle' ? 0.56 : 0.6));
+};
 
 // the name shape a spec asked for; shaped tops default to fitting the frame (spec.warp false, from before the options, = straight)
 const shapeOf = (o, dflt) => (NAME_SHAPES[o.nameShape] ? o.nameShape : o.warp === false ? 'none' : dflt);
@@ -535,8 +582,38 @@ export const LAYOUTS = {
     if (o.slogan) { s += text(o.slogan.toUpperCase(), W / 2, end + 20, { font: SERVICE, size: 13, fill: c.accent, spacing: 0.28 }); end += 28; }
     return { vb: `0 ${r1(y0)} ${W} ${r1(end + 10 - y0)}`, s };
   } },
+  // ----- modern collection (2026-12-08): flat colour, a geometric sans with real lower case, a simple mark, lots of space -----
+  modern: { name: 'M1. Mark + name (modern)', flat: true, draw: (o) => {
+    const c = o.c, f = o.font, S = 150, M = 16, GAP = 34, name = nameCase(o);
+    const { lines, size } = nameLines(name, f, 440, 96, 56), b = nameBlock(o, lines, size), tx = M + (o.icon ? S + GAP : 0);
+    const H = Math.max(S, b.h), CY = M + H / 2, top = CY - b.h / 2;
+    const s = (o.icon ? mark(o, M + S / 2, CY, S) : '') + b.draw(tx, top, 'start');
+    return { vb: `0 0 ${r1(tx + b.w + M)} ${r1(H + 2 * M)}`, s };
+  } },
+  stacked: { name: 'M2. Mark over name (modern)', flat: true, draw: (o) => {
+    const c = o.c, f = o.font, S = 140, M = 18, name = nameCase(o);
+    const { lines, size } = nameLines(name, f, 420, 88, 50), b = nameBlock(o, lines, size), W = Math.max(b.w, S) + 2 * M;
+    const gap = o.icon ? Math.max(22, size * 0.32) : 0, my = M + (o.icon ? S : 0) + gap;
+    const s = (o.icon ? mark(o, W / 2, M + S / 2, S) : '') + b.draw(W / 2, my, 'middle');
+    return { vb: `0 0 ${r1(W)} ${r1(my + b.h + M)}`, s };
+  } },
+  wordmark: { name: 'M3. Wordmark with a mark for a full stop (modern)', flat: true, draw: (o) => {
+    // the name alone, big, with the icon as a small solid accent-coloured "full stop" after it
+    const c = o.c, f = o.font, M = 16, name = nameCase(o);
+    const { lines, size } = nameLines(name, f, 500, 130, 64), last = lines[lines.length - 1], cap = ascent(last, f, size), d = cap * 0.62;
+    const b = nameBlock(o, lines, size, o.icon ? d * 1.25 : 0);
+    let s = b.draw(M, M, 'start');
+    if (o.icon && ICONS[o.icon]) {
+      const solidC = { main: c.accent, accent: c.accent, accent2: c.accent, ink: c.accent, light: c.accent };
+      s += placeFit(o.icon, solidC, M + measure(last, f, size) + d * 0.2 + d / 2, M + b.lastBase - d / 2, d);
+    }
+    return { vb: `0 0 ${r1(b.w + 2 * M)} ${r1(b.h + 2 * M)}`, s };
+  } },
 };
-export const drawLogo = (layout, o) => { const r = LAYOUTS[layout].draw(o); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r.vb}">${r.s}</svg>`; };
+export const drawLogo = (layout, o) => {
+  FLAT = !!LAYOUTS[layout].flat;
+  try { const r = LAYOUTS[layout].draw(o); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r.vb}">${r.s}</svg>`; } finally { FLAT = false; }
+};
 
 // ---------- a random mix, for seeing the variety ----------
 const SAMPLE = [
@@ -566,6 +643,6 @@ export const loadFonts = () => fontsReady || (fontsReady = (async () => {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; l.dataset.logoFonts = '1'; document.head.appendChild(l);
     await new Promise((res) => { l.onload = res; l.onerror = res; });
   }
-  await Promise.all([...NAME_FONTS, ...SCRIPT_FONTS, SERVICE, { f: 'Montserrat', w: 900, italic: true }].map((f) =>
+  await Promise.all([...NAME_FONTS, ...SCRIPT_FONTS, SERVICE, QUIET, { f: 'Montserrat', w: 900, italic: true }].map((f) =>
     document.fonts.load(`${f.italic ? 'italic ' : ''}${f.w} 40px "${f.f}"`).catch(() => null)));
 })());

@@ -1,4 +1,4 @@
-LOGO PROMPT: PLUMBERS (v1, 2026-12-08)
+LOGO PROMPT: RETRO PLUMBER collection (v1, 2026-12-08; was the only prompt until the Modern plumber collection was added the same day)
 Written once from the 22 favorites (contact sheets: ProfilePilot/Website/logo-department/sheets). Claude reads this, not the pictures,
 for every logo. Each correction becomes a dated rule at the bottom.
 

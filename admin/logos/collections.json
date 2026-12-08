@@ -1,0 +1,21 @@
+{
+  "default": "modern-plumber",
+  "collections": {
+    "modern-plumber": {
+      "name": "Modern plumber",
+      "prompt": "collections/modern-plumber.txt",
+      "badge": false,
+      "layouts": ["modern", "stacked", "wordmark"],
+      "fonts": ["poppins", "outfit", "sora", "montserrat", "bebas", "oswald"],
+      "palettes": ["cobalt-mint", "slate-coral", "teal-sun", "indigo-sky", "royal-sky", "ocean-sun", "navy-gold", "teal-coral", "green-navy", "black-orange", "patriot"]
+    },
+    "retro-plumber": {
+      "name": "Retro plumber",
+      "prompt": "collections/retro-plumber.txt",
+      "badge": true,
+      "layouts": ["badge", "side", "slant", "script", "geo", "seal", "emblem", "pipeframe", "monogram", "roofline"],
+      "fonts": ["anton", "archivo", "bebas", "alfa", "montserrat", "oswald", "russo", "bungee", "righteous", "passion"],
+      "palettes": ["patriot", "ocean-sun", "navy-gold", "teal-coral", "green-navy", "black-orange", "retro", "royal-sky", "bronze", "neon"]
+    }
+  }
+}
