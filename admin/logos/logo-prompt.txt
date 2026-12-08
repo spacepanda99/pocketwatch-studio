@@ -39,4 +39,4 @@ CLIENT (filled in per logo)
 Business: [name]   Short name: [word]   Services line: [3 services]   Colors: [hex]   Layout: [1-6]   Icon: [one]   Slogan / est.: [optional]
 
 RULES ADDED FROM CORRECTIONS
-(none yet)
+- 2026-12-08 (the user): the name's MEANING comes first. Think hard about what the name says (Summit = a mountain peak, Harbor = a lighthouse or cove, Delta/Pyramid = a triangle, a first letter that looks like a shape) and choose every part from that, never an arbitrary trade icon. If the library has no picture for it, draw a new icon from scratch; it is saved to the library for later logos. Plain surnames and initials use a trade icon.

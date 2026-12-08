@@ -537,7 +537,7 @@ views.graphics = async (el) => {
 // 2026-12-08: the page shows the Logo prompt (logos/logo-prompt.txt, the style rules written once from the favorites), the
 // favorites (collapsed) and Components: the parts kit in logos/parts.js that every logo Claude draws is assembled from.
 views.logos = async (el) => {
-  const [list, prompt, P] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=3').then((r) => r.text()), import('./logos/parts.js?v=1')]);
+  const [list, prompt, P] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=4').then((r) => r.text()), logoKit()]);
   await P.loadFonts();
   const c0 = P.PALETTES[0], cell = (inner, label) => `<div class="card" style="margin:0;display:flex;flex-direction:column;gap:6px;align-items:center"><div style="background:#fff;border-radius:8px;width:100%;display:flex;align-items:center;justify-content:center;padding:10px;min-height:120px">${inner}</div><p class="small" style="margin:0;text-align:center">${esc(label)}</p></div>`;
   const grid = (min, items) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(${min}px,1fr));gap:12px;margin:0 0 18px">${items.join('')}</div>`;
@@ -929,9 +929,20 @@ function unBlack(g, w, h) {
 // Opening "Redo logo" asks the factory PC's Claude (Sonnet) for a design: it picks parts from the logo kit (logos/parts.js,
 // the style guide logos/logo-prompt.txt) and this page draws the SVG. pwAdmin drawLogo; pw-worker.mjs drawLogosNow.
 let kitP = null;
-const logoKit = () => kitP || (kitP = import('./logos/parts.js?v=1').then(async (P) => { await P.loadFonts(); return P; }));
+// Icons Sonnet drew for names the kit had no picture for (pwLogoIcons) join the kit: {main} {accent}... in their SVG become the palette colours
+function addIcon(P, ic) {
+  if (!ic || !ic.key || !ic.svg || P.ICONS[ic.key]) return;
+  P.ICONS[ic.key] = { name: ic.name || ic.key, svg: (c) => ic.svg.replace(/{(main|accent|accent2|ink|light)}/g, (m, k) => c[k] || '#000') };
+  if (!P.SMALL_ICONS.includes(ic.key)) P.SMALL_ICONS.push(ic.key);
+}
+const logoKit = () => kitP || (kitP = import('./logos/parts.js?v=1').then(async (P) => {
+  await P.loadFonts();
+  try { for (const ic of (await api('listLogoIcons')).icons) addIcon(P, ic); } catch {}
+  return P;
+}));
 const LOADER_ICONS = ['drop', 'flame', 'wrench', 'house', 'snowflake', 'faucet', 'bolt', 'shield'];
 function specSvg(P, spec) {
+  addIcon(P, spec.newIcon);
   const o = { ...spec, c: spec.colors, font: P.NAME_FONTS.find((f) => f.id === spec.font) || P.NAME_FONTS[1],
     scriptFont: P.SCRIPT_FONTS.find((f) => f.id === spec.scriptFont) || P.SCRIPT_FONTS[0], est: spec.est || null };
   return P.drawLogo(P.LAYOUTS[spec.layout] ? spec.layout : 'side', o);
@@ -967,7 +978,7 @@ function wireRedoLogo(body, id, p) {
   const waiting = async () => {
     const P = await logoKit(), c = { main: '#1b2f6b', accent: '#d62828', accent2: '#7cc6f2', ink: '#0d1736', light: '#ffffff' };
     view.innerHTML = `<div class="lwait"><div class="lorb"><div class="lring"></div><div class="licons">${LOADER_ICONS.map((k, i) => `<span style="--i:${i}">${P.iconSvg(k, c, 64)}</span>`).join('')}</div></div>
-      <div class="lclock">Sonnet is designing <b>0:00</b></div></div>`;
+      <div class="lclock">Sonnet is thinking about the name <b>0:00</b></div></div>`;
     again.hidden = use.hidden = true; why.textContent = '';
     const t0 = Date.now(), b = $('.lclock b', view);
     const tick = setInterval(() => { if (!b.isConnected) return clearInterval(tick); const s = Math.floor((Date.now() - t0) / 1000); b.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
@@ -975,14 +986,14 @@ function wireRedoLogo(body, id, p) {
   const show = async () => {
     const P = await logoKit();
     view.innerHTML = `<div class="lsvg">${specSvg(P, spec)}</div>`;
-    why.textContent = spec.why || ''; again.hidden = use.hidden = false;
+    why.textContent = [spec.meaning, spec.newIcon ? `New icon added to the library: ${spec.newIcon.name}.` : ''].filter(Boolean).join(' ') || spec.why || ''; again.hidden = use.hidden = false;
   };
   const fail = (msg) => { view.innerHTML = `<p class="warn" style="margin:0">${esc(msg)}</p>`; again.hidden = false; use.hidden = !spec; };
   const poll = () => {
     const mine = ++polling; let tries = 0;
     const look = async () => {
       if (mine !== polling || !alive()) return;
-      if (++tries > 90) return fail('No answer from the factory PC after 6 minutes. Is it on?');
+      if (++tries > 150) return fail('No answer from the factory PC after 10 minutes. Is it on?');
       try {
         const d = (await api('getProspect', { id })).prospect.logoDraw || {};
         if (d.status === 'done' && d.spec) { spec = d.spec; return show(); }
