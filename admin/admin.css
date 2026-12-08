@@ -285,7 +285,7 @@ html[data-theme="dark"] .steps li.done .dot { color: #111; }
 html[data-theme="dark"] .pi-key .pi-i { background: var(--line); }
 html[data-theme="dark"] .ad-look input[type=range] { background: transparent; }
 html[data-theme="dark"] .swatch, html[data-theme="dark"] .lctl .swatch { border-color: var(--card); }
-html[data-theme="dark"] .dtitle h1 { -webkit-text-stroke-color: #fff; color: #19191c; } /* sits over the white logo panel, so stays dark on white */
+html[data-theme="dark"] .dtitle h1 { -webkit-text-stroke: 0; color: #fff; }   /* white name, no outline (the user, 2026-12-08) */
 html[data-theme="dark"] .toast-undo { color: #1f5fbf; }
 /* settings switch */
 .switch { display: flex; align-items: center; gap: 12px; color: var(--ink); font-size: 15px; cursor: pointer; }

@@ -41,7 +41,7 @@ async function act(btn, work, done) {
   finally { if (btn) btn.disabled = false; }
 }
 // keeps only finished "Word = sound" entries, so an untouched prefill "Word = " is not saved
-function cleanSay(v) { return String(v || '').split(/[,;]/).map((x) => x.trim()).filter((x) => !/=s*$/.test(x) && x).join(', '); }
+function cleanSay(v) { const t = String(v || '').trim(); return t.includes('=') ? t.split(/[,;]/).map((x) => x.trim()).filter((x) => !/=s*$/.test(x) && x).join(', ') : t; }
 function on(el, sel, handler, type = 'click') { for (const x of $$(sel, el)) x.addEventListener(type, (e) => handler(x, e)); }
 
 // ---------------------------------------------------------------- sign in
@@ -1271,12 +1271,10 @@ async function paintProspect(id) {
       <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : rvMode === 'logo' ? 'Turned down: logo' : 'Stopped earlier'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
-      <div class="say-wrap"><input id="say" value="${esc(p.say || sayStart)}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
+      <div class="say-wrap"><input id="say" value="${esc(p.say || sayStart)}" placeholder="How to say it, in your own words (Claude writes the respelling)" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
       <div class="say-tip" hidden>
-        <p><b>Name as written = how to say it.</b> The voice reads whatever comes after the = exactly as you spell it.</p>
-        <ul><li><code>Zachow = Zack-cow</code></li><li><code>Tiny's = Tie-neez</code></li><li><code>Kowalczyk Plumbing = Ko-wall-chick Plumbing</code> (a whole phrase works)</li></ul>
-        <p>More than one: separate them with a comma or semicolon, like <code>Zachow = Zack-cow, Gerrit = Jerr-it</code>. So no commas inside the sounded-out part.</p>
-        <p class="soft">Spell it how it sounds, hyphens between the parts. Capitals don't matter. Only whole words are swapped, never part of a word. A word fixed here is said that way in every ad.</p>
+        <p><b>Just say it in plain words.</b> For example: <i>"Zachow is said Zack-cow"</i> or <i>"the second word sounds like Jerr-it"</i>. Claude turns it into the exact respelling the voice reads, when the commercial is made.</p>
+        <p>You can still write it yourself: <code>Zachow = Zack-cow, Gerrit = Jerr-it</code>. That is used exactly as typed.</p>
       </div>
       <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><label for="say" style="white-space:nowrap;margin:0">Pronunciation note</label><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></div>
       ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
