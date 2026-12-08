@@ -372,6 +372,9 @@ const readyList = (which) => async (el) => {
   const listed = (c) => totalN(c) || c === catFilter;
   // Process problematic (the user, 2026-12-07): turned down on the name or the logo, no email, but a contact form or
   // page to pitch through. Each one opens with why it was turned down at the top.
+  // Process not ready (the user, 2026-12-08, replaces the Rejected tab): everything that is not ready, one by one, each opening with why. In the
+  // factory but missing an email or logo, plus the rejected names and logos with no email. Rows load when you press it (up to 500 reads).
+  const notReadyTotal = () => notready ? 0 : (res.notReadyN || 0) + (rej ? rejNoEmail(rej, 'names').length + rejNoEmail(rej, 'logo').length : 0);
   const probList = () => { if (!rej || notready) return []; const seen = new Set(), out = [];
     for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, catFilter, 'form')) if (!seen.has(x.domain)) { seen.add(x.domain); out.push({ ...x, mode: k }); }
     return out.sort((a, c) => String(a.name).localeCompare(String(c.name))); };
@@ -401,11 +404,12 @@ const readyList = (which) => async (el) => {
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green pbtn" id="pipe-start">${notready ? '' : icons('logo', 'name', 'email')}<span>${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</span></button>` : ''}
         ${rej && !notready ? `<button class="btn blue pbtn" data-process="names">${icons('name?', 'email')}<span>Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</span></button><button class="btn yellow pbtn" data-process="logo">${icons('logo?', 'email')}<span>Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</span></button>` : ''}
         ${!notready && probList().length ? `<button class="btn red pbtn" id="pipe-prob">${icons('logo?', 'name?', 'form')}<span>Process problematic (${probList().length.toLocaleString()})</span></button>` : ''}
+        ${!notready && notReadyTotal() ? `<button class="btn pbtn" id="pipe-notready">${icons('logo?', 'name?')}<span>Process not ready (${notReadyTotal().toLocaleString()})</span></button>` : ''}
         ${!notready && forms && forms.total ? `<button class="btn violet pbtn" id="pipe-forms">${icons('logo', 'name', 'form')}<span>Process email forms (${forms.total.toLocaleString()})</span></button>` : ''}</div>
       ${notready ? '' : `<p class="pi-key">${['logo', 'name', 'email', 'form'].map((k) => `<span>${icons(k)} ${PI_LABEL[k]}</span>`).join('')}<span>${icons('name?')} you check it</span></p>`}
       <p class="soft">${notready
         ? `${res.total.toLocaleString()} are in the factory but missing something: add an email and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}). The other ${extraN().toLocaleString()} were turned down on their name or logo before reaching the factory, and have no email.`
-        : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are <a href="#notready">not ready</a>.`}</p>
+        : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are not ready.`}</p>
       ${notready ? `<div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${chip('')}</div>
         <p class="small soft" style="margin:0 0 4px"><b>In the factory, missing something</b> · ${res.total.toLocaleString()}</p>
         <div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${['form', 'none', 'logo'].map(chip).join('')}</div>
@@ -433,6 +437,14 @@ const readyList = (which) => async (el) => {
     reviewAll();
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
     for (const p of [...all, ...listExtras()]) known.set(p.id, p);
+    if ($('#pipe-notready', el)) $('#pipe-notready', el).onclick = (b) => act($('#pipe-notready', el), async () => {
+      const r2 = await api('listReady', { which: 'notready', categories: [], ...(catFilter ? { category: catFilter } : {}) });
+      const rows = [...r2.prospects, ...(rej ? [...rejNoEmail(rej, 'names'), ...rejNoEmail(rej, 'logo')] : [])], seen = new Set(), list = rows.filter((x) => !seen.has(x.id) && seen.add(x.id));
+      if (!list.length) { toast('Nothing to process in that list.', true); return; }
+      for (const p of list) known.set(p.id, p);
+      const rr = list.filter((p) => p.rejected); review = rr.length ? { mode: 'names', items: new Map(rr.map((x) => [x.domain, x])) } : null;
+      order = list.map((p) => p.id); openProspect(order[0]);
+    });
     if ($('#pipe-prob', el)) $('#pipe-prob', el).onclick = () => startReview(el, 'logo', probList());
     if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openProspect(order[0]); else toast('Nothing to process in that list.', true); };
     if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0]); };
