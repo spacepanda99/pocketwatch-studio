@@ -537,7 +537,7 @@ views.graphics = async (el) => {
 // 2026-12-08: the page shows the Logo prompt (logos/logo-prompt.txt, the style rules written once from the favorites), the
 // favorites (collapsed) and Components: the parts kit in logos/parts.js that every logo Claude draws is assembled from.
 views.logos = async (el) => {
-  const [list, prompt, P] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=4').then((r) => r.text()), logoKit()]);
+  const [list, prompt, P] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=5').then((r) => r.text()), logoKit()]);
   await P.loadFonts();
   const c0 = P.PALETTES[0], cell = (inner, label) => `<div class="card" style="margin:0;display:flex;flex-direction:column;gap:6px;align-items:center"><div style="background:#fff;border-radius:8px;width:100%;display:flex;align-items:center;justify-content:center;padding:10px;min-height:120px">${inner}</div><p class="small" style="margin:0;text-align:center">${esc(label)}</p></div>`;
   const grid = (min, items) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(${min}px,1fr));gap:12px;margin:0 0 18px">${items.join('')}</div>`;
@@ -935,7 +935,7 @@ function addIcon(P, ic) {
   P.ICONS[ic.key] = { name: ic.name || ic.key, svg: (c) => ic.svg.replace(/{(main|accent|accent2|ink|light)}/g, (m, k) => c[k] || '#000') };
   if (!P.SMALL_ICONS.includes(ic.key)) P.SMALL_ICONS.push(ic.key);
 }
-const logoKit = () => kitP || (kitP = import('./logos/parts.js?v=1').then(async (P) => {
+const logoKit = () => kitP || (kitP = import('./logos/parts.js?v=2').then(async (P) => {
   await P.loadFonts();
   try { for (const ic of (await api('listLogoIcons')).icons) addIcon(P, ic); } catch {}
   return P;
@@ -979,13 +979,28 @@ function wireRedoLogo(body, id, p) {
     const P = await logoKit(), c = { main: '#1b2f6b', accent: '#d62828', accent2: '#7cc6f2', ink: '#0d1736', light: '#ffffff' };
     view.innerHTML = `<div class="lwait"><div class="lorb"><div class="lring"></div><div class="licons">${LOADER_ICONS.map((k, i) => `<span style="--i:${i}">${P.iconSvg(k, c, 64)}</span>`).join('')}</div></div>
       <div class="lclock">Sonnet is thinking about the name <b>0:00</b></div></div>`;
-    again.hidden = use.hidden = true; why.textContent = '';
+    again.hidden = use.hidden = true; why.textContent = ''; $('.lctl', box).hidden = true;
     const t0 = Date.now(), b = $('.lclock b', view);
     const tick = setInterval(() => { if (!b.isConnected) return clearInterval(tick); const s = Math.floor((Date.now() - t0) / 1000); b.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
   };
+  // controls under the picture: they change the drawing at once, no new request to Sonnet
+  const controls = (P) => {
+    const ctl = $('.lctl', box), cs = Object.values(spec.colors || {}), badge = spec.layout === 'badge';
+    const opts = (o, cur) => Object.entries(o).map(([k, v]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(v.name || k)}</option>`).join('');
+    const placeAt = { top: { name: 'Over the top' }, bottom: { name: 'Over the bottom' }, left: { name: 'Over the left side' }, right: { name: 'Over the right side' }, none: { name: 'No icon' } };
+    ctl.innerHTML = `<label>Text colour<span class="lcol"><input type="color" data-lc="nameColor" value="${esc(spec.nameColor || (badge ? spec.colors.light : spec.colors.main))}">${cs.filter((c, i) => cs.indexOf(c) === i).map((c) => `<button type="button" class="swatch" data-lsw="${esc(c)}" style="background:${esc(c)}" aria-label="Text colour ${esc(c)}"></button>`).join('')}</span></label>
+      <label>Icon<select data-lc="icon">${opts(P.ICONS, spec.icon)}</select></label>
+      ${badge ? `<label>Icon placement<select data-lc="iconAt">${opts(placeAt, spec.iconAt || 'top')}</select></label>
+      <label>Top shape<select data-lc="top">${opts({ ...P.TOPS, ...(spec.topPoints ? { custom: { name: 'Custom (Sonnet drew it)' } } : {}) }, spec.top || P.FRAMES[spec.frame]?.top)}</select></label>
+      <label>Bottom shape<select data-lc="bottom">${opts(P.BOTTOMS, spec.bottom || P.FRAMES[spec.frame]?.bottom)}</select></label>` : ''}`;
+    ctl.hidden = false;
+    const redraw = () => { const v = $('.lsvg', view); if (v) { v.classList.remove('pop'); v.innerHTML = specSvg(P, spec); } };
+    ctl.oninput = (e) => { const k = e.target.dataset.lc; if (!k) return; spec[k] = e.target.value; if (k === 'icon' && badge && spec.iconAt === 'none') { spec.iconAt = 'top'; $('[data-lc=iconAt]', ctl).value = 'top'; } redraw(); };
+    ctl.onclick = (e) => { const b = e.target.closest('[data-lsw]'); if (!b) return; spec.nameColor = b.dataset.lsw; $('[data-lc=nameColor]', ctl).value = b.dataset.lsw; redraw(); };
+  };
   const show = async () => {
     const P = await logoKit();
-    view.innerHTML = `<div class="lsvg">${specSvg(P, spec)}</div>`;
+    view.innerHTML = `<div class="lsvg pop">${specSvg(P, spec)}</div>`; controls(P);
     why.textContent = [spec.meaning, spec.newIcon ? `New icon added to the library: ${spec.newIcon.name}.` : ''].filter(Boolean).join(' ') || spec.why || ''; again.hidden = use.hidden = false;
   };
   const fail = (msg) => { view.innerHTML = `<p class="warn" style="margin:0">${esc(msg)}</p>`; again.hidden = false; use.hidden = !spec; };
@@ -1098,6 +1113,7 @@ async function paintProspect(id) {
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
       <details class="redo-logo"${['wanted', 'working'].includes((p.logoDraw || {}).status) ? ' open' : ''}><summary>Redo logo</summary>
         <div class="lview" aria-live="polite"></div>
+        <div class="lctl" hidden></div>
         <p class="small soft lwhy"></p>
         <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" class="btn ghost" data-ldraw hidden>Draw another</button><button type="button" class="btn" data-luse hidden>Use this logo</button></div>
       </details>

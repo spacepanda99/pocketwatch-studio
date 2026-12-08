@@ -29,7 +29,7 @@ TYPE
 - Services line: bold sans in caps, letter spacing 0.1 to 0.2 em.
 
 RULES FOR DRAWING
-- Output one SVG, built only from the parts kit (admin/logos/parts.js: 6 layouts, 8 badge frames, 22 icons, 10 palettes, 14 fonts). Text converted to outlines in the final file.
+- Output one SVG, built only from the parts kit (admin/logos/parts.js: 6 layouts, 11 badge frames (a top edge x a bottom edge), 22 icons, 10 palettes, 14 fonts). Text converted to outlines in the final file.
 - Use the client's name exactly as spelled; lead with the memorable word if the full name is long (Morrison, not the whole legal name).
 - Use the client's brand colors if they have them; otherwise red + navy.
 - Must read on white and on a dark background; also make a one-color version.
@@ -40,3 +40,4 @@ Business: [name]   Short name: [word]   Services line: [3 services]   Colors: [h
 
 RULES ADDED FROM CORRECTIONS
 - 2026-12-08 (the user): the name's MEANING comes first. Think hard about what the name says (Summit = a mountain peak, Harbor = a lighthouse or cove, Delta/Pyramid = a triangle, a first letter that looks like a shape) and choose every part from that, never an arbitrary trade icon. If the library has no picture for it, draw a new icon from scratch; it is saved to the library for later logos. Plain surnames and initials use a trade icon.
+- 2026-12-08 (the user): BADGES fit their name. The name is stretched (distorted) to fill the badge completely, and the badge grows taller or shorter around the name, never the other way round. The icon is taken out of the badge's inside and rides over an edge (top centre by default; bottom, left or right also work). Be creative with the shape: the top edge can say the name (a mountain for Summit, a roof, waves, a castle wall, or a custom skyline). When the top shape already says it, leave the icon off or at the bottom so it does not hide the shape. The page lets the user change text colour, icon, icon placement and the top and bottom shapes by hand.

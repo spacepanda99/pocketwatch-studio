@@ -46,6 +46,8 @@ const measure = (str, font, size, spacing = 0) => {
   ctx.font = `${font.italic ? 'italic ' : ''}${font.w} ${size}px "${font.f}"`;
   return ctx.measureText(str).width + spacing * size * Math.max(0, str.length - 1);
 };
+// height of the letters (above the baseline) as the browser draws them
+const ascent = (str, font, size) => { measure(str, font, size); const a = ctx ? ctx.measureText(str).actualBoundingBoxAscent : 0; return a > 0 ? a : size * 0.72; };
 // font size that makes str fit maxW, at most max
 export const fit = (str, font, maxW, max, spacing = 0) => Math.min(max, maxW / (measure(str, font, 100, spacing) / 100));
 // one line of text; o: { font, size, fill, anchor, spacing (em), shadow, stroke, italic, rotate }
@@ -97,17 +99,41 @@ const small = (k) => (SMALL_ICONS.includes(k) ? k : 'drop');
 export const iconSvg = (k, c, size = 100) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}">${ICONS[k].svg(c)}</svg>`;
 const place = (k, c, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s / 100})">${ICONS[k].svg(c)}</g>`;
 
-// ---------- badge frames (400 x 300 box) ----------
-// each: path; nameY/nameW where the name sits; ribbonY for the services ribbon; iconY for a small icon on top (or null)
+// ---------- badge shapes ----------
+// A badge is a top edge + a bottom edge (point lists: x 0..1 across, y 0..1 = how far the edge dips, 0 = highest) and is SIZED TO ITS NAME
+// (the user, 2026-12-08): the name is stretched to fill the badge's width, and the badge gets taller or shorter around it.
+const sample = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+const ell = (u) => Math.sqrt(Math.max(0, 1 - u * u));
+const merlons = (() => { const m = 0.14, g = 0.075, p = []; for (let k = 0; k < 5; k++) { const x = k * (m + g); p.push([x, 0], [x + m, 0]); if (k < 4) p.push([x + m, 1], [x + m + g, 1]); } return p; })();
+export const TOPS = {
+  flat: { name: 'Flat', h: 0, pts: [[0, 0], [1, 0]] },
+  notch: { name: 'Cut corners', h: 18, pts: [[0, 1], [0.07, 0], [0.93, 0], [1, 1]] },
+  dome: { name: 'Dome', h: 60, pts: sample(24, (x) => [x, 1 - ell(2 * x - 1)]) },
+  gable: { name: 'Roof peak', h: 54, pts: [[0, 1], [0.5, 0], [1, 1]] },
+  mountain: { name: 'Mountain range, snowy summit', h: 86, cap: true, pts: [[0, 1], [0.13, 0.6], [0.22, 0.68], [0.36, 0.3], [0.43, 0.4], [0.5, 0], [0.58, 0.34], [0.66, 0.26], [0.82, 0.64], [0.9, 0.56], [1, 1]] },
+  waves: { name: 'Waves', h: 30, pts: sample(48, (x) => [x, 0.5 + 0.5 * Math.sin(Math.PI * 6 * x)]) },
+  castle: { name: 'Castle wall', h: 24, pts: merlons },
+};
+export const BOTTOMS = {
+  flat: { name: 'Flat', h: 0, pts: [[0, 0], [1, 0]] },
+  point: { name: 'Shield point', h: 58, pts: [[0, 0], [0.5, 1], [1, 0]] },
+  round: { name: 'Round', h: 50, pts: sample(24, (x) => [x, ell(2 * x - 1)]) },
+  notch: { name: 'Cut corners', h: 16, pts: [[0, 0], [0.07, 1], [0.93, 1], [1, 0]] },
+  waves: { name: 'Waves', h: 26, pts: sample(48, (x) => [x, 0.5 - 0.5 * Math.sin(Math.PI * 6 * x)]) },
+};
+// presets: a named favourite = a top + a bottom (+ extras). A spec can still set top / bottom / topPoints itself
 export const FRAMES = {
-  shield: { name: 'Hex shield (Same Day)', d: 'M200 12 372 66V184L200 290 28 184V66Z', nameTop: 102, nameW: 270, ribbonY: 196, iconY: 32, estY: 244 },
-  oval: { name: 'Oval (Continental)', d: 'M200 30A186 120 0 1 1 199.9 30Z', nameTop: 70, nameW: 300, ribbonY: 182, iconY: null, estY: 216, waves: true },
-  notched: { name: 'Notched sign (Morrison)', d: 'M44 42Q200 8 356 42L382 92V196L200 288 18 196V92Z', nameTop: 62, nameW: 300, ribbonY: 190, iconY: null, estY: 240 },
-  sign: { name: 'Retro sign (Bucky Holland)', d: 'M28 84Q28 54 58 52Q200 14 342 52Q372 54 372 84V206Q372 236 342 238Q200 270 58 238Q28 236 28 206Z', nameTop: 66, nameW: 300, ribbonY: 196, iconY: null, estY: 230, script: true },
-  arch: { name: 'Arched badge (Elkhorn)', d: 'M36 132A164 110 0 0 1 364 132V206L200 290 36 206Z', nameTop: 104, nameW: 290, ribbonY: 206, iconY: 34, estY: 250 },
-  ticket: { name: 'Ticket frame (Precision)', d: 'M72 50H328A22 22 0 0 0 350 72V228A22 22 0 0 0 328 250H72A22 22 0 0 0 50 228V72A22 22 0 0 0 72 50Z', nameTop: 80, nameW: 270, ribbonY: 196, iconY: 6, estY: 234, invert: true },
-  tilted: { name: 'Tilted panel (Current Flow)', d: 'M52 62 346 32Q370 30 368 54L358 232Q356 254 334 254L64 264Q42 264 42 242L32 86Q30 64 52 62Z', nameTop: 62, nameW: 280, ribbonY: 204, iconY: null, estY: 240, script: true },
-  capsule: { name: 'Capsule (Advanced)', d: 'M90 80H310A70 70 0 0 1 310 220H90A70 70 0 0 1 90 80Z', nameTop: 98, nameW: 300, ribbonY: 232, iconY: 6, estY: null },
+  shield: { name: 'Hex shield (Same Day)', top: 'notch', bottom: 'point' },
+  oval: { name: 'Oval (Continental)', top: 'dome', bottom: 'round', waves: true },
+  notched: { name: 'Notched sign (Morrison)', top: 'notch', bottom: 'notch' },
+  sign: { name: 'Retro sign (Bucky Holland)', top: 'flat', bottom: 'flat', script: true },
+  arch: { name: 'Arched badge (Elkhorn)', top: 'dome', bottom: 'point' },
+  ticket: { name: 'Ticket frame (Precision)', top: 'flat', bottom: 'notch', invert: true },
+  capsule: { name: 'Capsule (Advanced)', top: 'notch', bottom: 'round' },
+  mountain: { name: 'Mountain top (Summit)', top: 'mountain', bottom: 'flat' },
+  roof: { name: 'Roof top (home services)', top: 'gable', bottom: 'notch' },
+  castle: { name: 'Castle top (Keystone, Fortress)', top: 'castle', bottom: 'point' },
+  tide: { name: 'Wave top and bottom (Harbor)', top: 'waves', bottom: 'waves', script: true },
 };
 // services ribbon with folded ends, centred on cx, y = its middle
 export const ribbon = (cx, y, w, h, c, label) => {
@@ -144,27 +170,53 @@ const sunburst = (cx, cy, r, col) => Array.from({ length: 16 }, (_, i) => {
 const inset = (d, k, fill, stroke, sw) => `<path d="${d}" transform="translate(200 150) scale(${k}) translate(-200 -150)" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
 export const LAYOUTS = {
   badge: { name: '1. Badge / emblem', draw: (o) => {
-    const c = o.c, F = FRAMES[o.frame || 'shield'], inv = F.invert;
-    const body = inv ? c.light : c.main, nameFill = inv ? c.main : c.light;
-    let s = `<path d="${F.d}" fill="${c.ink}" stroke="${c.ink}" stroke-width="16" stroke-linejoin="round"/>`
-      + inset(F.d, 1, body, inv ? c.accent : c.light, 5) + inset(F.d, 0.9, 'none', inv ? c.main : shade(c.main, 0.25), 2);
-    if (F.waves) { const cl = id('cl'); s += `<clipPath id="${cl}"><path d="${F.d}"/></clipPath><path clip-path="url(#${cl})" d="M0 222q25-16 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0V300H0Z" fill="${c.accent2 === c.light ? shade(c.main, 0.3) : c.accent2}"/>`; }
-    if (F.iconY != null && o.icon) s += `<circle cx="200" cy="${F.iconY + 30}" r="34" fill="${body}" stroke="${c.ink}" stroke-width="6"/>` + place(small(o.icon), inv ? c : { ...c, main: c.light, light: c.main }, 174, F.iconY + 4, 52);
-    // the name's baseline sits just above the ribbon; its cap height (~0.8 em at most) must clear nameTop (and the script word)
-    let top = F.nameTop; const base = F.ribbonY - 30;
-    if (o.script && F.script) { const ss = fit(o.script, o.scriptFont, 180, 50); s += text(o.script, 200, top + 30, { font: o.scriptFont, size: ss, fill: c.accent2 === c.light ? c.accent : c.accent2, stroke: c.ink, rotate: -6 }); top += 44; }
-    const size = Math.min(fit(o.name.toUpperCase(), o.font, F.nameW, 96), (base - top) / 0.8);
-    s += text(o.name.toUpperCase(), 200, base, { font: o.font, size, fill: nameFill, shadow: inv ? c.accent2 === c.light ? shade(c.main, 0.6) : c.accent2 : c.ink });
-    s += ribbon(200, F.ribbonY, 290, 42, c, servicesLine(o.services));
-    if (o.est && F.estY) s += text(`EST. ${o.est}`, 200, F.estY, { font: SERVICE, size: 14, fill: inv ? c.main : c.light, spacing: 0.25 });
-    return { vb: '-30 -10 460 320', s };
+    const c = o.c, F = FRAMES[o.frame || 'shield'] || FRAMES.shield, inv = F.invert, font = o.font, W = 380, R = 36;
+    const T = o.top === 'custom' && o.topPoints ? { h: 60, pts: o.topPoints } : TOPS[o.top] || TOPS[F.top];
+    const bKey = BOTTOMS[o.bottom] ? o.bottom : F.bottom, B = BOTTOMS[bKey];
+    const at = o.iconAt || (o.icon ? 'top' : 'none'), hasIcon = !!(o.icon && ICONS[o.icon]) && at !== 'none';
+    const side = o.icon && ICONS[o.icon] && ['left', 'right'].includes(o.iconAt), PAD = side ? 54 : 32;   // a side icon takes a little of the name's width
+    const body = inv ? c.light : c.main, nameFill = o.nameColor || (inv ? c.main : c.light);
+    // the name: one line, or two when it is long; each line is stretched to fill the width and all lines get the same height
+    const words = o.name.toUpperCase().split(/\s+/).filter(Boolean), full = words.join(' '); let lines = [full];
+    if (words.length > 1 && fit(full, font, W - 2 * PAD, 400) < 52) {
+      let best = 1, gap = 1e9;
+      for (let i = 1; i < words.length; i++) { const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length); if (d < gap) { gap = d; best = i; } }
+      lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+    }
+    const sizes = lines.map((l) => fit(l, font, W - 2 * PAD, 400)), caps = sizes.map((z, i) => ascent(lines[i], font, z));
+    const Hi = Math.max(58, Math.min(140, (caps.reduce((a, b) => a + b, 0) / caps.length) * 1.35));
+    // the badge is built down from its name: top zone, name lines, services ribbon, est., bottom zone
+    const TH = T.h; let y = Math.max(TH + 22, hasIcon && at === 'top' ? R * 0.6 + 14 : 0), content = '';
+    if (o.script && F.script) { const ss = fit(o.script, o.scriptFont, 190, 50); content += text(o.script, W / 2, y + 34, { font: o.scriptFont, size: ss, fill: c.accent2 === c.light ? c.accent : c.accent2, stroke: c.ink, rotate: -6 }); y += 46; }
+    const nameTop = y;
+    lines.forEach((l, i) => { content += `<g transform="translate(${W / 2} ${(y + Hi).toFixed(1)}) scale(1 ${(Hi / caps[i]).toFixed(3)})">${text(l, 0, 0, { font, size: sizes[i], fill: nameFill, shadow: inv ? (c.accent2 === c.light ? shade(c.main, 0.6) : c.accent2) : c.ink })}</g>`; y += Hi + 8; });
+    const nameEnd = y - 8, ribY = nameEnd + 41; content += ribbon(W / 2, ribY, W - 20, 42, c, servicesLine(o.services));
+    let endY = ribY + 21, BH = B.h; const estFill = inv ? c.main : c.light, estLow = !!o.est && ['point', 'round'].includes(bKey) && !(hasIcon && at === 'bottom');
+    if (o.est && !estLow) { content += text(`EST. ${o.est}`, W / 2, endY + 24, { font: SERVICE, size: 14, fill: estFill, spacing: 0.25 }); endY += 34; }
+    if (estLow) BH = Math.max(BH, 58);
+    const shoulder = endY + 18, H = shoulder + BH;
+    if (estLow) content += text(`EST. ${o.est}`, W / 2, shoulder + 26, { font: SERVICE, size: 14, fill: estFill, spacing: 0.25 });
+    const pts = [...T.pts.map(([x, y2]) => [x * W, y2 * TH]), ...B.pts.map(([x, y2]) => [x * W, shoulder + y2 * BH]).reverse()];
+    const d = 'M' + pts.map(([x, y2]) => `${x.toFixed(1)} ${y2.toFixed(1)}`).join('L') + 'Z', cl = id('cl');
+    let s = `<path d="${d}" fill="${c.ink}" stroke="${c.ink}" stroke-width="16" stroke-linejoin="round"/>`
+      + `<path d="${d}" fill="${body}" stroke="${inv ? c.accent : c.light}" stroke-width="5" stroke-linejoin="round"/>`
+      + `<path d="${d}" transform="translate(${W / 2} ${H / 2}) scale(.94) translate(${-W / 2} ${-H / 2})" fill="none" stroke="${inv ? c.main : shade(c.main, 0.25)}" stroke-width="2" stroke-linejoin="round"/>`
+      + `<clipPath id="${cl}"><path d="${d}"/></clipPath>`;
+    if (T.cap) s += `<path clip-path="url(#${cl})" d="M${0.4 * W} -6H${0.6 * W}V${0.42 * TH}L${0.545 * W} ${0.27 * TH}L${0.5 * W} ${0.45 * TH}L${0.455 * W} ${0.27 * TH}L${0.4 * W} ${0.42 * TH}Z" fill="${c.light}"/>`;
+    if (F.waves) s += `<path clip-path="url(#${cl})" d="M-10 ${ribY + 34}${'q25-16 50 0t50 0 '.repeat(5)}${'t50 0 '.repeat(4)}V${H + 10}H-10Z" fill="${c.accent2 === c.light ? shade(c.main, 0.3) : c.accent2}"/>`;
+    s += content;
+    // the icon rides over an edge of the badge (top centre by default)
+    const spot = { top: [W / 2, -R * 0.4], bottom: [W / 2, H + R * 0.4], left: [-R * 0.35, (nameTop + nameEnd) / 2], right: [W + R * 0.35, (nameTop + nameEnd) / 2] }[at];
+    if (hasIcon && spot) s += `<circle cx="${spot[0]}" cy="${spot[1]}" r="${R}" fill="${body}" stroke="${c.ink}" stroke-width="6"/>` + place(o.icon, inv ? c : { ...c, main: c.light, light: c.main }, spot[0] - 28, spot[1] - 28, 56);
+    const ex = (k) => (hasIcon && at === k ? 40 : 0), mT = hasIcon && at === 'top' ? 56 : 14, mB = hasIcon && at === 'bottom' ? 62 : 14;
+    return { vb: `${-26 - ex('left')} ${-mT} ${W + 52 + ex('left') + ex('right')} ${H + mT + mB}`, s };
   } },
   side: { name: '2. Icon + wordmark', draw: (o) => {
     const c = o.c; let s = '';
     if (o.ring) s += `<circle cx="100" cy="100" r="88" fill="${c.main}"/><circle cx="100" cy="100" r="78" fill="none" stroke="${c.light}" stroke-width="3"/>` + place(o.icon, { ...c, main: c.light, light: c.main }, 50, 50, 100);
     else s += place(o.icon, c, 16, 16, 168);
     const name = o.name.toUpperCase(), size = fit(name, o.font, 330, 96);
-    s += text(name, 214, 98, { font: o.font, size, fill: c.main, anchor: 'start' });
+    s += text(name, 214, 98, { font: o.font, size, fill: o.nameColor || c.main, anchor: 'start' });
     const sl = servicesLine(o.services), ss = fit(sl, SERVICE, 330, 22, 0.1);
     s += text(sl, 214, 136, { font: SERVICE, size: ss, fill: c.accent, anchor: 'start', spacing: 0.1 });
     if (o.slogan) s += `<path d="M214 154H544" stroke="${c.main}" stroke-width="2"/>` + text(o.slogan.toUpperCase(), 214, 178, { font: SERVICE, size: Math.min(15, fit(o.slogan.toUpperCase(), SERVICE, 330, 15, 0.2)), fill: c.main, anchor: 'start', spacing: 0.2 });
@@ -173,7 +225,7 @@ export const LAYOUTS = {
   slant: { name: '3. Bold slanted wordmark', draw: (o) => {
     const c = o.c, name = o.name.toUpperCase(), f = o.font, size = fit(name, f, 460, 120);
     let s = [0, 1, 2].map((i) => `<path d="M${10 + i * 16} ${40 + i * 22}H${110 - i * 22}l-6 12H${4 + i * 16}Z" fill="${i === 1 ? c.main : c.accent}"/>`).join('');
-    s += `<g transform="skewX(${f.italic ? 0 : -12}) translate(${f.italic ? 0 : 22} 0)">${text(name, 290, 110, { font: f, size, fill: c.accent, shadow: c.main, italic: f.italic, stroke: c.light })}</g>`;
+    s += `<g transform="skewX(${f.italic ? 0 : -12}) translate(${f.italic ? 0 : 22} 0)">${text(name, 290, 110, { font: f, size, fill: o.nameColor || c.accent, shadow: c.main, italic: f.italic, stroke: c.light })}</g>`;
     const sl = servicesLine(o.services), ss = fit(sl, SERVICE, 400, 22, 0.06);
     s += `<path d="M70 132H540L520 176H50Z" fill="${c.main}"/>` + text(sl, 295, 162, { font: SERVICE, size: ss, fill: c.light, spacing: 0.06 });
     return { vb: '0 0 560 190', s };
@@ -182,7 +234,7 @@ export const LAYOUTS = {
     const c = o.c, name = o.name.toUpperCase(), sw = o.script || 'The';
     const ss = fit(sw, o.scriptFont, 220, 80); let s = text(sw, 150, 70, { font: o.scriptFont, size: ss, fill: c.accent, rotate: -6 });
     if (o.icon) s += place(small(o.icon), c, 150 + measure(sw, o.scriptFont, ss) / 2 + 16, 14, 64);
-    const size = fit(name, o.font, 440, 120); s += text(name, 240, 80 + size * 0.78, { font: o.font, size, fill: c.main });
+    const size = fit(name, o.font, 440, 120); s += text(name, 240, 80 + size * 0.78, { font: o.font, size, fill: o.nameColor || c.main });
     const sl = servicesLine(o.services), sz = fit(sl, SERVICE, 420, 26, 0.04), y = 80 + size * 0.78 + sz * 1.25 + 4;
     s += text(sl, 240, y, { font: SERVICE, size: sz, fill: c.accent, spacing: 0.04 });
     if (o.slogan) s += `<path d="M40 ${y + 14}H440" stroke="${c.main}" stroke-width="2"/>` + text(o.slogan.toUpperCase(), 240, y + 38, { font: SERVICE, size: 14, fill: c.main, spacing: 0.25 });
@@ -192,7 +244,7 @@ export const LAYOUTS = {
     const c = o.c, name = o.name.toUpperCase(), size = fit(name, o.font, 360, 100);
     let s = `<path d="M200 8 280 110H120Z" fill="${c.accent}"/>`;
     if (o.icon) s += place(small(o.icon), { ...c, main: c.light, accent: c.accent, light: c.accent }, 178, 56, 44);
-    s += text(name, 200, 124 + size * 0.75, { font: o.font, size, fill: c.main });
+    s += text(name, 200, 124 + size * 0.75, { font: o.font, size, fill: o.nameColor || c.main });
     const y = 150 + size * 0.75, sl = servicesLine(o.services), ss = fit(sl, SERVICE, 340, 24, 0.12);
     s += text(sl, 200, y, { font: SERVICE, size: ss, fill: c.main, spacing: 0.12 });
     s += `<path d="M110 ${y + 18}H290L340 ${y + 90}H60Z" fill="${c.accent}"/>`;
@@ -203,7 +255,7 @@ export const LAYOUTS = {
     let s = `<circle cx="180" cy="150" r="140" fill="${c.ink}"/><circle cx="180" cy="150" r="128" fill="${c.accent}"/>` + sunburst(180, 150, 124, c.accent2 === c.light ? shade(c.accent, 0.4) : c.accent2);
     s += place(o.icon || 'wrenches', { ...c, main: c.ink, accent: c.main }, 96, 58, 168);
     s += `<rect x="40" y="250" width="280" height="116" rx="16" fill="${c.ink}"/>`;
-    const size = fit(name, o.font, 250, 66); s += text(name, 180, 302 + size * 0.2, { font: o.font, size, fill: c.light });
+    const size = fit(name, o.font, 250, 66); s += text(name, 180, 302 + size * 0.2, { font: o.font, size, fill: o.nameColor || c.light });
     const sl = o.services.slice(0, 2).map((w) => w.toUpperCase()).join(' & '), ss = fit(sl, SERVICE, 240, 22, 0.05);
     s += text(sl, 180, 350, { font: SERVICE, size: ss, fill: c.accent, spacing: 0.05 });
     return { vb: '0 0 360 380', s };
