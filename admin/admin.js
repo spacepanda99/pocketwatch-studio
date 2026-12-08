@@ -1928,7 +1928,9 @@ views.settings = async (el) => {
   const s = (await api('getSettings')).settings;
   const check = (k, label) => `<label class="check"><input type="checkbox" name="${k}"${s[k] ? ' checked' : ''}> ${label}</label>`;
   const num = (name, label, v, step = 1) => `<label>${label}<input type="number" name="${name}" value="${v}" min="0" step="${step}"></label>`;
-  el.innerHTML = `<h1>Settings</h1><form id="settings">
+  el.innerHTML = `<h1>Settings</h1>
+    <div class="card"><h2>Appearance</h2><label class="switch"><input type="checkbox" id="dark-mode"${document.documentElement.dataset.theme === 'dark' ? ' checked' : ''}><span class="track"></span> Dark mode</label><p class="small soft" style="margin:8px 0 0">Applies to this admin only, and is remembered on this device.</p></div>
+    <form id="settings">
     <div class="card"><h2>Factory</h2>${check('paused', 'Pause the factory')}${check('paidAllowed', 'Allow paid steps (each one still asks you first)')}
       <div class="grid" style="margin-top:10px">${num('dailyJobCap', 'Jobs a day at most', s.dailyJobCap)}${num('dailyPaidCap', 'Paid jobs a day at most', s.dailyPaidCap)}</div></div>
     <div class="card"><h2>Pitch email</h2>
@@ -1942,6 +1944,11 @@ views.settings = async (el) => {
     <div class="card"><h2>The four notes</h2><p class="small soft">You can use {business}, {city}, {link} and {offer_end}. Day 0, 3, 7 and 13.</p>
       ${s.templates.map((t, i) => `<label style="margin-top:10px">Note ${i + 1} subject<input data-subject="${i}" value="${esc(t.subject)}"></label><label style="margin-top:6px">Note ${i + 1} message<textarea data-body="${i}" rows="6">${esc(t.body)}</textarea></label>`).join('')}</div>
     <button class="btn red">Save settings</button></form>`;
+  $('#dark-mode', el).onchange = (e) => {
+    const on = e.target.checked;
+    if (on) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+    try { localStorage.setItem('pwAdminTheme', on ? 'dark' : 'light'); } catch (_) {}
+  };
   $('#settings', el).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target.elements;
