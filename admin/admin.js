@@ -1130,8 +1130,8 @@ function keepSession(id) {
 // Open in Ad Factory (the user, 2026-12-08): the phone app "Open in Ad Factory" (form-filler-android, OpenInFactoryActivity) opens
 // /admin/?open=<website> in Chrome. That business's panel opens; if it is on the saved Process list, the list comes back with it.
 async function openFromLink(raw) {
-  const host = String(raw).toLowerCase().replace(/^[a-z]+:///, '').split(/[/?#]/)[0].replace(/:d+$/, '');
-  const tries = [...new Set([host, host.replace(/^www./, '')])].filter((h) => /^[a-z0-9-]+(.[a-z0-9-]+)+$/.test(h));
+  const host = String(raw).toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].replace(/:\d+$/, '');
+  const tries = [...new Set([host, host.replace(/^www\.?/, '')])].filter((h) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h));
   let s; try { s = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch {}
   for (const id of tries) {
     const inList = s && s.review && s.review.items.find(([d]) => d === id);
