@@ -1127,7 +1127,24 @@ function keepSession(id) {
     try { put(all); } catch { put(review && review.items.get(id) ? { mode: review.mode, items: [[id, review.items.get(id)]] } : null); }
   } catch {}
 }
+// Open in Ad Factory (the user, 2026-12-08): the phone app "Open in Ad Factory" (form-filler-android, OpenInFactoryActivity) opens
+// /admin/?open=<website> in Chrome. That business's panel opens; if it is on the saved Process list, the list comes back with it.
+async function openFromLink(raw) {
+  const host = String(raw).toLowerCase().replace(/^[a-z]+:///, '').split(/[/?#]/)[0].replace(/:d+$/, '');
+  const tries = [...new Set([host, host.replace(/^www./, '')])].filter((h) => /^[a-z0-9-]+(.[a-z0-9-]+)+$/.test(h));
+  let s; try { s = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch {}
+  for (const id of tries) {
+    const inList = s && s.review && s.review.items.find(([d]) => d === id);
+    if (inList) { order = Array.isArray(s.order) ? s.order : [id]; review = { mode: s.review.mode, items: new Map(s.review.items) }; return openProspect(id); }
+  }
+  for (const id of tries) {
+    try { await api('getProspect', { id }); review = null; order = [id]; return openProspect(id); } catch {}
+  }
+  toast(`${host || 'That website'} is not in the factory yet. Find it under Process first.`, true);
+}
 function restoreSession() {
+  const link = new URLSearchParams(location.search).get('open');
+  if (link) { history.replaceState(null, '', location.pathname + location.hash); openFromLink(link); return; }
   let s; try { s = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch {}
   if (!s || !s.id || Date.now() - s.at > 12 * 3600e3 || drawer.open) return;
   order = Array.isArray(s.order) ? s.order : [s.id];
