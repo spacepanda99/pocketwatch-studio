@@ -533,30 +533,18 @@ views.graphics = async (el) => {
   }
   await fill();
 };
-// Logos (the user, 2026-12-07): the logo building department. ~200 of the best plumbing logos from our lead database (picked by
-// logo-department/pick-plumbers.py: many reviews, clean file, real colour; a proxy, not a judgement). "Add to favorite logos" saves one to
-// pwLogoFavs; the user picks about 25 as the examples for building client logos. logo-department/export-favorites.mjs files them under plumbers.
+// Logos (the user, 2026-12-07): the logo building department. The user picked ~25 favorite plumbing logos out of 200 (pwLogoFavs);
+// 2026-12-08 the page shows only those favorites (logos/plumbing.json, logos/plumbing/), under the Logo prompt (logos/logo-prompt.txt),
+// the prompt Claude uses to design client logos with the favorites as examples. Placeholder text for now.
 views.logos = async (el) => {
-  const [list, { favs }] = await Promise.all([fetch('logos/plumbing.json?v=1').then((r) => r.json()), api('listLogoFavs', { category: 'plumbing' })]);
-  const fav = new Set(favs.map((f) => f.domain)); let only = false;
-  el.innerHTML = `<h1>Logos</h1><p class="small soft" style="margin:0 0 12px">Plumbers. ${list.items.length} logos picked from businesses with the most reviews. Mark the ones to use as examples.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px"><span id="lg-n" style="font-weight:600"></span><button type="button" class="btn ghost" id="lg-only"></button></div>
-    <div id="lg-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px"></div>`;
-  const grid = $('#lg-grid', el), n = $('#lg-n', el), onlyBtn = $('#lg-only', el);
-  const draw2 = () => {
-    n.textContent = `${fav.size} favorite logos`; onlyBtn.textContent = only ? 'Show all' : 'Show favorites only';
-    grid.innerHTML = list.items.filter((x) => !only || fav.has(x.domain)).map((x) => `<div class="card" style="margin:0;display:flex;flex-direction:column;gap:8px">
+  const [list, prompt] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=1').then((r) => r.text())]);
+  el.innerHTML = `<h1>Logos</h1>
+    <div class="card" style="margin:0 0 16px"><p style="font-weight:600;margin:0 0 8px">Logo prompt</p>
+      <pre style="white-space:pre-wrap;margin:0;font:inherit;font-size:.9rem">${esc(prompt)}</pre></div>
+    <p class="small soft" style="margin:0 0 12px">Plumbers. ${list.items.length} favorite logos, the examples for building client logos.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">${list.items.map((x) => `<div class="card" style="margin:0;display:flex;flex-direction:column;gap:8px">
       <div style="background:#fff;border-radius:8px;height:150px;display:flex;align-items:center;justify-content:center;padding:10px"><img src="logos/plumbing/${esc(x.img)}" alt="${esc(x.name)}" loading="lazy" style="max-width:100%;max-height:130px;object-fit:contain"></div>
-      <p style="font-weight:600;margin:0">${esc(x.name)}</p><p class="small soft" style="margin:0">${esc(x.domain)} · ${x.reviews} reviews</p>
-      <button type="button" class="btn${fav.has(x.domain) ? '' : ' ghost'}" data-d="${esc(x.domain)}" style="margin-top:auto">${fav.has(x.domain) ? 'Favorite logo (remove)' : 'Add to favorite logos'}</button></div>`).join('') || '<p class="empty">No favorites yet.</p>';
-  };
-  grid.onclick = (e) => {
-    const b = e.target.closest('button[data-d]'); if (!b) return;
-    const x = list.items.find((i) => i.domain === b.dataset.d), on = !fav.has(x.domain);
-    act(b, () => api('setLogoFav', { category: 'plumbing', domain: x.domain, on, name: x.name, reviews: x.reviews, orig: x.orig })).then((r) => { if (r) { on ? fav.add(x.domain) : fav.delete(x.domain); draw2(); } });
-  };
-  onlyBtn.onclick = () => { only = !only; draw2(); };
-  draw2();
+      <p style="font-weight:600;margin:0">${esc(x.name)}</p><p class="small soft" style="margin:0">${esc(x.domain)} · ${x.reviews} reviews</p></div>`).join('')}</div>`;
 };
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>

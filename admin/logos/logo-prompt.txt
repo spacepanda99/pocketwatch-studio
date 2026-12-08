@@ -1,0 +1,8 @@
+LOGO PROMPT (placeholder, to be written)
+
+Business: [business name]
+Trade: [plumbing]
+Look: [style notes taken from the favorite logos below]
+Colours: [colours]
+Must have: [name readable at small sizes, works on white and dark]
+Avoid: [things to avoid]
