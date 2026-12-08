@@ -1009,7 +1009,7 @@ function unBlack(g, w, h) {
 // the collection's style guide in logos/collections/) and this page draws the SVG. pwAdmin drawLogo; pw-worker.mjs drawLogosNow.
 let kitP = null;
 // logo collections (2026-12-08; the same ids as logos/collections.json and pwAdmin LOGO_COLLECTIONS, first = default)
-const LOGO_COLLECTIONS = [['modern-plumber', 'Modern plumber'], ['retro-plumber', 'Retro plumber'], ['modern-plumber-2', 'Plumber Modern 2'], ['modern-plumber-3', 'Plumber Modern 3']];
+const LOGO_COLLECTIONS = [['auto', 'Auto (Claude picks)'], ['modern-plumber', 'Modern plumber'], ['retro-plumber', 'Retro plumber'], ['modern-plumber-2', 'Plumber Modern 2'], ['modern-plumber-3', 'Plumber Modern 3']];
 // Icons Sonnet drew for names the kit had no picture for (pwLogoIcons) join the kit: {main} {accent}... in their SVG become the palette colours
 function addIcon(P, ic) {
   if (!ic || !ic.key || !ic.svg || P.ICONS[ic.key]) return;

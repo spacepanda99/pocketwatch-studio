@@ -5,35 +5,126 @@
       "name": "Modern plumber",
       "prompt": "collections/modern-plumber.txt",
       "badge": false,
-      "layouts": ["modern", "stacked", "wordmark"],
-      "fonts": ["poppins", "outfit", "sora", "montserrat", "bebas", "oswald"],
-      "palettes": ["cobalt-mint", "slate-coral", "teal-sun", "indigo-sky", "royal-sky", "ocean-sun", "navy-gold", "teal-coral", "green-navy", "black-orange", "patriot"]
+      "layouts": [
+        "modern",
+        "stacked",
+        "wordmark"
+      ],
+      "fonts": [
+        "poppins",
+        "outfit",
+        "sora",
+        "montserrat",
+        "bebas",
+        "oswald"
+      ],
+      "palettes": [
+        "cobalt-mint",
+        "slate-coral",
+        "teal-sun",
+        "indigo-sky",
+        "royal-sky",
+        "ocean-sun",
+        "navy-gold",
+        "teal-coral",
+        "green-navy",
+        "black-orange",
+        "patriot"
+      ],
+      "blurb": "Clean, flat, minimal: one simple symbol beside or over the name, lots of empty space. Best for short, strong, distinctive names and a modern tech-savvy feel. The safe everyday choice."
     },
     "retro-plumber": {
       "name": "Retro plumber",
       "prompt": "collections/retro-plumber.txt",
       "badge": true,
-      "layouts": ["badge", "side", "slant", "script", "geo", "seal", "emblem", "pipeframe", "monogram", "roofline"],
-      "fonts": ["anton", "archivo", "bebas", "alfa", "montserrat", "oswald", "russo", "bungee", "righteous", "passion"],
-      "palettes": ["patriot", "ocean-sun", "navy-gold", "teal-coral", "green-navy", "black-orange", "retro", "royal-sky", "bronze", "neon"]
+      "layouts": [
+        "badge",
+        "side",
+        "slant",
+        "script",
+        "geo",
+        "seal",
+        "emblem",
+        "pipeframe",
+        "monogram",
+        "roofline"
+      ],
+      "fonts": [
+        "anton",
+        "archivo",
+        "bebas",
+        "alfa",
+        "montserrat",
+        "oswald",
+        "russo",
+        "bungee",
+        "righteous",
+        "passion"
+      ],
+      "palettes": [
+        "patriot",
+        "ocean-sun",
+        "navy-gold",
+        "teal-coral",
+        "green-navy",
+        "black-orange",
+        "retro",
+        "royal-sky",
+        "bronze",
+        "neon"
+      ],
+      "blurb": "Old-school badge and van-door style: shields, ribbons, script words, EST. years, slogans. Best for heritage, family, Americana or tough names (Sons, Brothers, Old Town, Liberty, Eagle) and long-established companies."
     },
     "modern-plumber-2": {
       "name": "Plumber Modern 2",
       "prompt": "collections/modern-plumber-2.txt",
       "badge": false,
       "art": true,
-      "layouts": ["roundel"],
-      "fonts": ["bebas", "anton", "alfa", "oswald", "archivo", "russo"],
-      "palettes": ["m2-amber", "m2-teal", "m2-royal", "m2-plum", "m2-forest"]
+      "layouts": [
+        "roundel"
+      ],
+      "fonts": [
+        "bebas",
+        "anton",
+        "alfa",
+        "oswald",
+        "archivo",
+        "russo"
+      ],
+      "palettes": [
+        "m2-amber",
+        "m2-teal",
+        "m2-royal",
+        "m2-plum",
+        "m2-forest"
+      ],
+      "blurb": "Illustrated round emblem with one detailed, stylized picture and the name around it, like a craft-beer decal. Best when the name itself is a strong picture (an animal, a landmark, an object, a character) that an illustration can show."
     },
     "modern-plumber-3": {
       "name": "Plumber Modern 3",
       "prompt": "collections/modern-plumber-3.txt",
       "badge": false,
       "quad": true,
-      "layouts": ["quadstack", "quadside", "quadplate"],
-      "fonts": ["poppins", "outfit", "sora", "montserrat"],
-      "palettes": ["m3-navy", "m3-teal", "m3-red", "m3-forest", "m3-slate", "m3-violet"]
+      "layouts": [
+        "quadstack",
+        "quadside",
+        "quadplate"
+      ],
+      "fonts": [
+        "poppins",
+        "outfit",
+        "sora",
+        "montserrat"
+      ],
+      "palettes": [
+        "m3-navy",
+        "m3-teal",
+        "m3-red",
+        "m3-forest",
+        "m3-slate",
+        "m3-violet"
+      ],
+      "blurb": "A house split into four tiles, each holding a trade glyph (plunger, wrench, faucet, drop, flame, shower), with a two-tone name. Best for home-service names, names with a trade word (Plumbing, Service, Heating), and businesses that do several trades."
     }
   }
 }
