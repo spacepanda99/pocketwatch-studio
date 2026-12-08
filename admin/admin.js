@@ -54,7 +54,7 @@ onAuthStateChanged(auth, async (user) => {
   const admin = user && (await user.getIdTokenResult()).claims.admin === true;
   $('#login').hidden = !!admin; $('#app').hidden = !admin;
   if (user && !admin) { $('#login-msg').textContent = 'That account isn\'t an admin.'; await signOut(auth); }
-  if (admin) route();
+  if (admin) { route(); restoreSession(); }
 });
 
 // ---------------------------------------------------------------- routing
@@ -1114,8 +1114,27 @@ views.outreach = async (el) => {
 // ---------------------------------------------------------------- one business
 const drawer = $('#drawer');
 let player = null;
-drawer.addEventListener('close', () => { $('#drawer-body').classList.remove('has-logo'); player?.pause(); document.body.appendChild($('#toast')); draw(false); });
+drawer.addEventListener('close', () => { try { localStorage.removeItem(KEEP); } catch {} $('#drawer-body').classList.remove('has-logo'); player?.pause(); document.body.appendChild($('#toast')); draw(false); });
 drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(); });
+// Keep my place (the user, 2026-12-08): going off to look at a business's website must not lose the review. A background tab can be discarded and
+// reloaded by the browser, which used to drop the open panel and the whole Process list. The place (open business, the list, its order) is kept in
+// localStorage while the panel is open, put back after sign-in, and forgotten when the panel is closed on purpose (12 hours at most).
+const KEEP = 'pwKeepPlace';
+function keepSession(id) {
+  const put = (r) => localStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), hash: location.hash, id, order, review: r }));
+  try {
+    const all = review ? { mode: review.mode, items: [...review.items.entries()] } : null;
+    try { put(all); } catch { put(review && review.items.get(id) ? { mode: review.mode, items: [[id, review.items.get(id)]] } : null); }
+  } catch {}
+}
+function restoreSession() {
+  let s; try { s = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch {}
+  if (!s || !s.id || Date.now() - s.at > 12 * 3600e3 || drawer.open) return;
+  order = Array.isArray(s.order) ? s.order : [s.id];
+  review = s.review ? { mode: s.review.mode, items: new Map(s.review.items) } : null;
+  if (s.hash && location.hash !== s.hash) location.hash = s.hash;
+  openProspect(s.id);
+}
 async function openProspect(id) {
   $('#drawer-body').innerHTML = '<p class="empty">Loading…</p>';
   if (!drawer.open) drawer.showModal();
@@ -1141,6 +1160,7 @@ async function paintProspect(id) {
   let d;
   player?.pause();
   warmAhead(id);
+  keepSession(id);
   const rv = review && review.items.get(id) ? review : null, item = rv ? rv.items.get(id) : null;
   // a Not ready list mixes rejected names and logos, so each item can carry its own mode
   const rvMode = rv ? (item.mode || rv.mode) : null;
