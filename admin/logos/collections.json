@@ -16,6 +16,15 @@
       "layouts": ["badge", "side", "slant", "script", "geo", "seal", "emblem", "pipeframe", "monogram", "roofline"],
       "fonts": ["anton", "archivo", "bebas", "alfa", "montserrat", "oswald", "russo", "bungee", "righteous", "passion"],
       "palettes": ["patriot", "ocean-sun", "navy-gold", "teal-coral", "green-navy", "black-orange", "retro", "royal-sky", "bronze", "neon"]
+    },
+    "modern-plumber-2": {
+      "name": "Plumber Modern 2",
+      "prompt": "collections/modern-plumber-2.txt",
+      "badge": false,
+      "art": true,
+      "layouts": ["roundel"],
+      "fonts": ["bebas", "anton", "alfa", "oswald", "archivo", "russo"],
+      "palettes": ["m2-amber", "m2-teal", "m2-royal", "m2-plum", "m2-forest"]
     }
   }
 }

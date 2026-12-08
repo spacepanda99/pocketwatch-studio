@@ -1,0 +1,30 @@
+LOGO PROMPT: PLUMBER MODERN 2 collection (v1, 2026-12-08)
+The user showed a round beer-themed vinyl decal and said: "the beer is so stylized and detailed, and the rest is super cool with the two-tone,
+the writing on the top and the bottom, and the cool background behind it. Create a new plumber logo collection with ingredients based on this,
+equal in quality." Claude reads this for every logo in this collection. Each correction becomes a dated rule at the bottom.
+
+THE LOOK
+- A round decal / sticker. Bold and illustrated, not minimal: this is the opposite of the flat "Modern plumber" collection.
+- Dark outer disc and band, a second-tone crescent under the bottom text (the "two-tone"), and a bright ray-hatched disc behind the picture.
+- The picture is sticker art: thick dark outlines, flat fills with a darker side, white gloss dots. The kit draws it; you only choose it.
+- The name is set in caps along the top of the band. The services (two or three short words) run along the bottom crescent. Nothing else is written.
+- Never: EST. years, slogans, script words, ribbons, badges, a tile.
+
+THE ONE LAYOUT
+- roundel: name on the top arc, services on the bottom arc, the illustrated icon in the hatched disc, small stars at the sides.
+
+THE PICTURE (icon)
+- Pick the illustrated icon that says the name first (a splash for River/Harbor/Spring, a house for home or Keystone-style names, crossed wrenches for a tool-and-drop plumber,
+  a faucet for a classic plumber, a valve for pipes, gas or industrial names), otherwise the one that best fits the trade.
+- Only the illustrated (Art:) icons are available here. You cannot draw new ones.
+
+NAME AND FONT
+- Use the client's name exactly as spelled; lead with the memorable word if the full name is long (the kit shrinks long names to fit the arc).
+- Condensed heavy caps faces fit the arc best: Bebas Neue, Anton, Oswald; Alfa Slab or Archivo for a chunkier feel.
+- Services: two or three short words, e.g. Plumbing, Heating, Drains.
+
+COLOUR
+- Pick one of the m2 palettes exactly. Orange on navy (m2-amber) is the reference look; m2-royal is blue and gold; m2-teal, m2-plum and m2-forest are the calmer options.
+- Use the client's own colours only when they are given AND they fit these roles (main = dark, accent = bright, accent2 = soft second tone, light = cream).
+
+RULES ADDED FROM CORRECTIONS

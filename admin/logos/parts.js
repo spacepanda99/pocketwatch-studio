@@ -45,6 +45,12 @@ export const PALETTES = [
   { id: 'slate-coral', name: 'Slate + coral (modern)', main: '#1e2a38', accent: '#ff6b4a', accent2: '#ff6b4a', ink: '#111a24', light: '#ffffff' },
   { id: 'teal-sun', name: 'Deep teal + sun (modern)', main: '#0b6e6e', accent: '#ffb627', accent2: '#ffb627', ink: '#06383a', light: '#ffffff' },
   { id: 'indigo-sky', name: 'Indigo + sky (modern)', main: '#3a2fb8', accent: '#38bdf8', accent2: '#38bdf8', ink: '#1b1660', light: '#ffffff' },
+  // Plumber Modern 2 (2026-12-08): dark disc + bright background + a tan second tone + a cream highlight
+  { id: 'm2-amber', name: 'Navy + orange + tan (modern 2)', main: '#16223f', accent: '#f08a24', accent2: '#e8c98f', ink: '#0b1226', light: '#fff4dc' },
+  { id: 'm2-teal', name: 'Deep teal + coral + sage (modern 2)', main: '#0f3b46', accent: '#ff7a45', accent2: '#cfe8d5', ink: '#071d23', light: '#fff8e8' },
+  { id: 'm2-royal', name: 'Royal + gold + sky (modern 2)', main: '#1c2f78', accent: '#ffc233', accent2: '#9fd3f2', ink: '#0a1440', light: '#ffffff' },
+  { id: 'm2-plum', name: 'Plum + red + peach (modern 2)', main: '#2a1b3d', accent: '#ff5a4f', accent2: '#f4c9a0', ink: '#150d20', light: '#fff3e6' },
+  { id: 'm2-forest', name: 'Forest + amber + leaf (modern 2)', main: '#14352b', accent: '#f6b23c', accent2: '#cbe3b0', ink: '#0a1d17', light: '#fffaec' },
 ];
 
 const X = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -610,6 +616,63 @@ export const LAYOUTS = {
     return { vb: `0 0 ${r1(b.w + 2 * M)} ${r1(b.h + 2 * M)}`, s };
   } },
 };
+// ---------- Plumber Modern 2 (2026-12-08): illustrated round sticker, from a beer-decal reference ----------
+// icons here are "sticker art": thick dark outlines, flat fills with a darker side, white gloss dots (art:true keeps them out of the other collections)
+const m2 = (d, fill, c, w = 5) => `<path d="${d}" fill="${fill}" stroke="${c.ink}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const WATER = '#52bff0', WATER_D = '#2b8fd1';
+const gloss = (x, y, rx, ry, rot = 0) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".9" transform="rotate(${rot} ${x} ${y})"/>`;
+// a glossy water drop: tip at (cx, top), h tall, w wide
+const m2drop = (cx, top, w, h, c) => {
+  const r = w / 2, cy = top + h - r, f = (n) => +n.toFixed(1);
+  return m2(`M${cx} ${top}C${f(cx + r * 0.3)} ${f(top + h * 0.28)} ${f(cx + r)} ${f(cy - r * 0.35)} ${f(cx + r)} ${f(cy)}A${r} ${r} 0 0 1 ${f(cx - r)} ${f(cy)}C${f(cx - r)} ${f(cy - r * 0.35)} ${f(cx - r * 0.3)} ${f(top + h * 0.28)} ${cx} ${top}Z`, WATER, c)
+    + `<path d="M${f(cx + r * 0.6)} ${f(cy - r * 0.15)}A${f(r * 0.68)} ${f(r * 0.68)} 0 0 1 ${cx} ${f(cy + r * 0.7)}" fill="none" stroke="${WATER_D}" stroke-width="${f(r * 0.26)}" stroke-linecap="round"/>`
+    + gloss(f(cx - r * 0.38), f(cy - r * 0.2), f(r * 0.17), f(r * 0.34), 18) + gloss(f(cx - r * 0.12), f(cy + r * 0.5), f(r * 0.09), f(r * 0.09));
+};
+const m2wrench = (rot, fill, c) => `<g transform="rotate(${rot} 50 50)">${m2('M37 15Q37 3 46 3L46 16 54 16 54 3Q63 3 63 15Q63 25 55 29L55 84Q55 91 50 91Q45 91 45 84L45 29Q37 25 37 15Z', fill, c)}<circle cx="50" cy="80" r="2.6" fill="${c.ink}"/>${gloss(48, 52, 1.8, 12)}</g>`;
+ICONS['m2-faucet'] = { name: 'Art: faucet + drop', art: true, svg: (c) =>
+  m2('M2 36H10V66H2Z', c.accent2, c)
+  + m2('M10 40H56Q80 40 80 62V70H62V62Q62 58 56 58H10Z', c.main, c)
+  + m2('M56 70H86V79H56Z', c.accent2, c)
+  + m2('M34 40V28H42V40', c.light, c) + m2('M16 28Q16 17 38 17Q60 17 60 28Z', c.accent, c)
+  + `<path d="M16 47H52" stroke="${c.light}" stroke-width="3" stroke-linecap="round" opacity=".55"/>` + gloss(28, 22, 7, 2.2)
+  + m2drop(71, 82, 15, 17, c) + `<circle cx="88" cy="90" r="2.6" fill="${WATER}" stroke="${c.ink}" stroke-width="2"/><circle cx="54" cy="92" r="2.6" fill="${WATER}" stroke="${c.ink}" stroke-width="2"/>` };
+ICONS['m2-wrenches'] = { name: 'Art: crossed wrenches + drop', art: true, svg: (c) =>
+  m2wrench(-44, c.accent2, c) + m2wrench(44, c.light, c) + m2drop(50, 14, 40, 56, c) };
+ICONS['m2-splash'] = { name: 'Art: drop in a splash', art: true, svg: (c) =>
+  m2('M6 78Q50 56 94 78Q50 98 6 78Z', WATER_D, c) + `<path d="M20 78Q50 66 80 78" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>`
+  + m2drop(50, 4, 44, 66, c)
+  + [[14, 52, 5], [86, 50, 5], [26, 34, 4], [74, 30, 4.5], [8, 66, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${WATER}" stroke="${c.ink}" stroke-width="3"/>`).join('') };
+ICONS['m2-valve'] = { name: 'Art: pipe valve wheel', art: true, svg: (c) =>
+  m2('M6 68H94V90H6Z', c.main, c) + m2('M2 62H13V96H2Z', c.accent2, c) + m2('M87 62H98V96H87Z', c.accent2, c)
+  + m2('M25 70Q25 54 50 54Q75 54 75 70V92H25Z', c.accent2, c) + `<path d="M34 64V88" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>`
+  + m2('M44 36H56V56H44Z', c.light, c)
+  + `<circle cx="50" cy="24" r="23" fill="${c.ink}"/><circle cx="50" cy="24" r="17" fill="none" stroke="${c.accent}" stroke-width="9"/>`
+  + `<path d="M50 8V40M34 24H66M38.7 12.7 61.3 35.3M61.3 12.7 38.7 35.3" stroke="${c.accent}" stroke-width="4.5" stroke-linecap="round"/><circle cx="50" cy="24" r="7" fill="${c.light}" stroke="${c.ink}" stroke-width="3"/>`
+  + `<path d="M35 12A19 19 0 0 1 50 5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>` + gloss(20, 76, 5, 1.8) + gloss(80, 76, 5, 1.8) };
+ICONS['m2-house'] = { name: 'Art: house with a drop', art: true, svg: (c) =>
+  m2('M70 14H82V38H70Z', c.main, c)
+  + m2('M16 44H84V92H16Z', c.light, c) + `<path d="M70 48V88H80V48Z" fill="${c.accent2}" opacity=".55"/>`
+  + m2('M4 50L50 8 96 50Z', c.accent, c) + `<path d="M16 46 50 17" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".55"/>`
+  + m2drop(46, 46, 28, 38, c) + `<rect x="8" y="49" width="84" height="6" rx="3" fill="${c.ink}"/>` };
+
+LAYOUTS.roundel = { name: '11. Illustrated roundel (Modern 2)', art: true, draw: (o) => {
+  // a round decal: dark outer disc, a navy band with a tan crescent, the name arched over the top, the services under the bottom, and a ray-hatched
+  // bright disc behind a big sticker-art icon
+  const c = o.c, C = 200, name = o.name.toUpperCase(), font = o.font, sl = servicesLine(o.services).toUpperCase();
+  const ns = Math.min(46, fit(name, font, 300, 46, 0.06)), ss = Math.min(21, fit(sl, SERVICE, 215, 21, 0.1)), dk = shade(c.accent, -0.16);
+  let s = `<circle cx="${C}" cy="${C}" r="197" fill="${c.ink}"/><circle cx="${C}" cy="${C}" r="190" fill="${c.main}"/>`
+    + `<clipPath id="m2c"><circle cx="${C}" cy="${C}" r="190"/></clipPath><g clip-path="url(#m2c)"><circle cx="${C}" cy="${C}" r="190" fill="${c.accent2}"/><circle cx="${C}" cy="${C - 86}" r="190" fill="${c.main}"/></g>`
+    + `<circle cx="${C}" cy="${C}" r="190" fill="none" stroke="${c.ink}" stroke-width="4"/><circle cx="${C}" cy="${C}" r="181" fill="none" stroke="${c.light}" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" opacity=".7"/>`
+    + `<circle cx="${C}" cy="${C}" r="128" fill="${c.ink}"/><clipPath id="m2d"><circle cx="${C}" cy="${C}" r="120"/></clipPath><circle cx="${C}" cy="${C}" r="120" fill="${c.accent}"/><g clip-path="url(#m2d)">`
+    + Array.from({ length: 24 }, (_, i) => { const a = (i * 15 * Math.PI) / 180, b = ((i * 15 + 7.5) * Math.PI) / 180, R = 130, p = (t) => `${r1(C + R * Math.cos(t))} ${r1(C + R * Math.sin(t))}`; return `<path d="M${C} ${C}L${p(a)}L${p(b)}Z" fill="${dk}"/>`; }).join('')
+    + `</g><circle cx="${C}" cy="${C}" r="120" fill="none" stroke="${c.light}" stroke-width="3"/>`;
+  s += arcText(name, C, C, 134, false, { font, size: ns, fill: o.nameColor || c.light, spacing: 0.06 });
+  s += arcText(sl, C, C, 150, true, { font: SERVICE, size: ss, fill: c.ink, spacing: 0.12 });
+  s += star(C - 157, C - 4, 9, c.accent) + star(C + 157, C - 4, 9, c.accent);
+  if (o.icon && ICONS[o.icon]) s += placeFit(o.icon, c, C, C + 2, 168);
+  return { vb: '0 0 400 400', s };
+} };
+
 export const drawLogo = (layout, o) => {
   FLAT = !!LAYOUTS[layout].flat;
   try { const r = LAYOUTS[layout].draw(o); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r.vb}">${r.s}</svg>`; } finally { FLAT = false; }

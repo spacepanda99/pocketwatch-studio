@@ -1009,14 +1009,14 @@ function unBlack(g, w, h) {
 // the collection's style guide in logos/collections/) and this page draws the SVG. pwAdmin drawLogo; pw-worker.mjs drawLogosNow.
 let kitP = null;
 // logo collections (2026-12-08; the same ids as logos/collections.json and pwAdmin LOGO_COLLECTIONS, first = default)
-const LOGO_COLLECTIONS = [['modern-plumber', 'Modern plumber'], ['retro-plumber', 'Retro plumber']];
+const LOGO_COLLECTIONS = [['modern-plumber', 'Modern plumber'], ['retro-plumber', 'Retro plumber'], ['modern-plumber-2', 'Plumber Modern 2']];
 // Icons Sonnet drew for names the kit had no picture for (pwLogoIcons) join the kit: {main} {accent}... in their SVG become the palette colours
 function addIcon(P, ic) {
   if (!ic || !ic.key || !ic.svg || P.ICONS[ic.key]) return;
   P.ICONS[ic.key] = { name: ic.name || ic.key, svg: (c) => ic.svg.replace(/{(main|accent|accent2|ink|light)}/g, (m, k) => c[k] || '#000') };
   if (!P.SMALL_ICONS.includes(ic.key)) P.SMALL_ICONS.push(ic.key);
 }
-const logoKit = () => kitP || (kitP = import('./logos/parts.js?v=6').then(async (P) => {
+const logoKit = () => kitP || (kitP = import('./logos/parts.js?v=7').then(async (P) => {
   await P.loadFonts();
   try { for (const ic of (await api('listLogoIcons')).icons) addIcon(P, ic); } catch {}
   return P;
@@ -1066,15 +1066,15 @@ function wireRedoLogo(body, id, p) {
   };
   // controls under the picture: they change the drawing at once, no new request to Sonnet
   const controls = (P) => {
-    const ctl = $('.lctl', box), cs = Object.values(spec.colors || {}), badge = spec.layout === 'badge', flat = !!P.LAYOUTS[spec.layout]?.flat;
+    const ctl = $('.lctl', box), cs = Object.values(spec.colors || {}), badge = spec.layout === 'badge', flat = !!P.LAYOUTS[spec.layout]?.flat, art = !!P.LAYOUTS[spec.layout]?.art;
     const opts = (o, cur) => Object.entries(o).map(([k, v]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(v.name || k)}</option>`).join('');
     const placeAt = { top: { name: 'Over the top' }, bottom: { name: 'Over the bottom' }, left: { name: 'Over the left side' }, right: { name: 'Over the right side' }, none: { name: 'No icon' } };
     ctl.innerHTML = `<label>Text colour<span class="lcol"><input type="color" data-lc="nameColor" value="${esc(spec.nameColor || (badge ? spec.colors.light : spec.colors.main))}">${cs.filter((c, i) => cs.indexOf(c) === i).map((c) => `<button type="button" class="swatch" data-lsw="${esc(c)}" style="background:${esc(c)}" aria-label="Text colour ${esc(c)}"></button>`).join('')}</span></label>
-      <label>Icon<select data-lc="icon">${opts(P.ICONS, spec.icon)}</select></label>
+      <label>Icon<select data-lc="icon">${opts(Object.fromEntries(Object.entries(P.ICONS).filter(([, v]) => !!v.art === art)), spec.icon)}</select></label>
       ${flat ? `<label>Mark<select data-lc="tile">${opts({ square: { name: 'In a rounded square' }, circle: { name: 'In a circle' }, none: { name: 'Icon alone' } }, spec.tile || 'square')}</select></label>
       <label>Name case<select data-lc="case">${opts({ title: { name: 'As spelled' }, lower: { name: 'lower case' }, upper: { name: 'ALL CAPS' } }, spec.case || 'title')}</select></label>
       <label>Layout<select data-lc="layout">${opts(Object.fromEntries(Object.entries(P.LAYOUTS).filter(([, L]) => L.flat)), spec.layout)}</select></label>`
-      : `<label>Name shape<select data-lc="nameShape">${opts({ auto: { name: 'Automatic' }, ...P.NAME_SHAPES }, spec.nameShape || 'auto')}</select></label>`}
+      : (art ? '' : `<label>Name shape<select data-lc="nameShape">${opts({ auto: { name: 'Automatic' }, ...P.NAME_SHAPES }, spec.nameShape || 'auto')}</select></label>`)}
       ${badge ? `<label>Icon placement<select data-lc="iconAt">${opts(placeAt, spec.iconAt || 'top')}</select></label>
       <label>Top shape<select data-lc="top">${opts({ ...P.TOPS, ...(spec.topPoints ? { custom: { name: 'Custom (Sonnet drew it)' } } : {}) }, spec.top || P.FRAMES[spec.frame]?.top)}</select></label>
       <label>Bottom shape<select data-lc="bottom">${opts(P.BOTTOMS, spec.bottom || P.FRAMES[spec.frame]?.bottom)}</select></label>` : ''}`;
