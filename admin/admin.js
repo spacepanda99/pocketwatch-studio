@@ -1685,11 +1685,23 @@ const batchCard = ({ size, groups }) => `<div class="card" id="batch-card"><div 
       <progress max="${size}" value="${Math.min(size, g.items.length)}" style="flex:1;min-width:120px"></progress>
       <button class="btn" data-release="${esc(g.commercial)}">Process now</button></div>
     <div class="small soft" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 12px">${g.items.map((i) => `<span>${esc(i.business)} <button class="link" data-unbatch="${esc(i.id)}" title="Take out of the queue">remove</button></span>`).join('')}</div></div>`).join('') : `<p class="empty">Nothing waiting. Approved businesses wait here until a commercial has ${size} of them.</p>`}</div>`;
+// Logos (the user, 2026-12-08): Redo logo keeps going on the factory PC after the panel is closed, so every drawing shows here with its state.
+// Done ones wait until you use or dismiss them.
+const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? list.map((x) => `<div class="proc"><div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px">
+    <button class="link" data-open="${esc(x.id)}" style="font-weight:600">${esc(x.business)}</button>
+    <span class="small soft">${esc([x.city, x.state].filter(Boolean).join(', '))}</span>
+    <span class="small" style="margin-left:auto">${x.status === 'wanted' ? 'Waiting for the factory PC' : x.status === 'working' ? 'Claude is drawing it' : x.status === 'failed' ? esc(x.error || 'Failed') : 'Ready'}</span></div>
+    ${x.status === 'done' && x.spec ? `<div class="lsvg" data-lthumb="${esc(x.id)}" style="max-width:260px;margin-top:8px"></div>` : ''}
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${x.status === 'done' ? `<button class="btn" data-luse="${esc(x.id)}">Use as their logo</button>` : ''}${x.status === 'failed' ? `<button class="btn" data-lretry="${esc(x.id)}">Try again</button>` : ''}${x.status !== 'wanted' && x.status !== 'working' ? `<button class="btn ghost" data-ldismiss="${esc(x.id)}">Dismiss</button>` : ''}</div></div>`).join('') : '<p class="empty">No logos being drawn. Open a business, press Redo logo, and it shows up here; you can close the panel and move on.</p>'}</div>`;
 views.pages = async (el) => {
-  const [{ items: all }, batch] = await Promise.all([api('listProcessed'), api('listBatch')]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
+  const [{ items: all }, batch, { items: logos }] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws')]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
   failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
-  el.innerHTML = `<h1>Processing</h1>${batchCard(batch)}<h2 style="margin-top:20px">Running</h2>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
+  el.innerHTML = `<h1>Processing</h1>${batchCard(batch)}<h2 style="margin-top:20px">Logos</h2>${logoCard(logos)}<h2 style="margin-top:20px">Running</h2>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
   order = items.map((x) => x.id);
+  if (logos.some((x) => x.status === 'done' && x.spec)) logoKit().then((P) => logos.forEach((x) => { const t = $(`[data-lthumb="${x.id}"]`, el); if (t && x.spec) t.innerHTML = specSvg(P, x.spec); }));
+  on(el, '[data-luse]', (b) => act(b, async () => { const x = logos.find((y) => y.id === b.dataset.luse), P = await logoKit(); const { b64 } = await toPng(await svgToPng(P, specSvg(P, x.spec))); await api('pasteLogo', { id: x.id, png: b64 }); await api('dismissLogo', { id: x.id }); }, 'Saved as their logo. The next ad uses it.').then((r) => r && draw(false)));
+  on(el, '[data-lretry]', (b) => act(b, () => api('drawLogo', { id: b.dataset.lretry }), 'Drawing it again.').then((r) => r && draw(false)));
+  on(el, '[data-ldismiss]', (b) => act(b, () => api('dismissLogo', { id: b.dataset.ldismiss }), 'Dismissed.').then((r) => r && draw(false)));
   on(el, '[data-release]', (b) => act(b, async () => { const r = await api('releaseBatch', { commercial: b.dataset.release }); toast(r.message); return r; }, '').then((r) => r && draw(false)));
   on(el, '[data-unbatch]', (b) => act(b, () => api('removeBatch', { id: b.dataset.unbatch }), 'Taken out of the queue.').then((r) => r && draw(false)));
   on(el, '#batch-size', (i) => act(i, () => api('saveSettings', { patch: { batchSize: Number(i.value) } }), 'Batch size saved.').then((r) => r && draw(false)), 'change');
@@ -1697,7 +1709,7 @@ views.pages = async (el) => {
   on(el, '[data-fail]', (b) => { const x = items.find((y) => y.id === b.dataset.fail); failedList = [x, ...failedList.filter((y) => y.id !== x.id)]; openFailed(x); });
   // look again every 20 seconds while a run is still going, only while this page is open and in front
   clearTimeout(timer);
-  if (items.some((x) => !x.progress.failed)) {
+  if (items.some((x) => !x.progress.failed) || logos.some((x) => x.status === 'wanted' || x.status === 'working')) {
     const tick = () => { timer = setTimeout(() => { if (view !== 'pages') return; if (document.hidden || drawer.open) tick(); else draw(false); }, 20000); };
     tick();
   }
