@@ -925,6 +925,93 @@ function unBlack(g, w, h) {
   }
   g.putImageData(im, 0, 0);
 }
+// ---------------------------------------------------------------- Redo logo (2026-12-08)
+// Opening "Redo logo" asks the factory PC's Claude (Sonnet) for a design: it picks parts from the logo kit (logos/parts.js,
+// the style guide logos/logo-prompt.txt) and this page draws the SVG. pwAdmin drawLogo; pw-worker.mjs drawLogosNow.
+let kitP = null;
+const logoKit = () => kitP || (kitP = import('./logos/parts.js?v=1').then(async (P) => { await P.loadFonts(); return P; }));
+const LOADER_ICONS = ['drop', 'flame', 'wrench', 'house', 'snowflake', 'faucet', 'bolt', 'shield'];
+function specSvg(P, spec) {
+  const o = { ...spec, c: spec.colors, font: P.NAME_FONTS.find((f) => f.id === spec.font) || P.NAME_FONTS[1],
+    scriptFont: P.SCRIPT_FONTS.find((f) => f.id === spec.scriptFont) || P.SCRIPT_FONTS[0], est: spec.est || null };
+  return P.drawLogo(P.LAYOUTS[spec.layout] ? spec.layout : 'side', o);
+}
+// an SVG drawn into a picture can't reach web fonts, so the fonts it uses go inside it
+async function svgWithFonts(P, svg) {
+  const css = await fetch(P.FONT_CSS).then((r) => r.text());
+  const used = new Set([...svg.matchAll(/font-family="([^"]+)"/g)].map((m) => m[1].replace(/'/g, '').split(',')[0].trim()));
+  const faces = [];
+  for (const b of css.match(/@font-face\s*{[^}]*}/g) || []) {
+    const fam = (b.match(/font-family:\s*'([^']+)'/) || [])[1], url = (b.match(/url\(([^)]+)\)/) || [])[1], range = (b.match(/unicode-range:([^;]+)/) || [])[1];
+    if (!fam || !url || !used.has(fam) || (range && !/U\+0000-00FF/i.test(range))) continue;
+    const blob = await fetch(url).then((r) => r.blob());
+    const data = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+    faces.push(b.replace(url, data));
+  }
+  return svg.replace(/(<svg[^>]*>)/, `$1<style>${faces.join('')}</style>`);
+}
+async function svgToPng(P, svg) {
+  const full = await svgWithFonts(P, svg);
+  const vb = (full.match(/viewBox="([^"]+)"/) || [, '0 0 400 300'])[1].split(/\s+/).map(Number), k = 1000 / Math.max(vb[2], vb[3]);
+  const img = new Image(); img.src = URL.createObjectURL(new Blob([full], { type: 'image/svg+xml' }));
+  await img.decode(); await new Promise((r) => setTimeout(r, 150));   // fonts inside the picture settle after decode
+  const c = document.createElement('canvas'); c.width = Math.round(vb[2] * k); c.height = Math.round(vb[3] * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, 'image/png'));
+}
+function wireRedoLogo(body, id, p) {
+  const box = $('.redo-logo', body); if (!box) return;
+  const view = $('.lview', box), why = $('.lwhy', box), again = $('[data-ldraw]', box), use = $('[data-luse]', box);
+  let spec = (p.logoDraw || {}).status === 'done' ? p.logoDraw.spec : null, polling = 0;
+  const alive = () => drawer.open && body.dataset.id === id && box.isConnected;
+  const waiting = async () => {
+    const P = await logoKit(), c = { main: '#1b2f6b', accent: '#d62828', accent2: '#7cc6f2', ink: '#0d1736', light: '#ffffff' };
+    view.innerHTML = `<div class="lwait"><div class="lorb"><div class="lring"></div><div class="licons">${LOADER_ICONS.map((k, i) => `<span style="--i:${i}">${P.iconSvg(k, c, 64)}</span>`).join('')}</div></div>
+      <div class="lclock">Sonnet is designing <b>0:00</b></div></div>`;
+    again.hidden = use.hidden = true; why.textContent = '';
+    const t0 = Date.now(), b = $('.lclock b', view);
+    const tick = setInterval(() => { if (!b.isConnected) return clearInterval(tick); const s = Math.floor((Date.now() - t0) / 1000); b.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+  };
+  const show = async () => {
+    const P = await logoKit();
+    view.innerHTML = `<div class="lsvg">${specSvg(P, spec)}</div>`;
+    why.textContent = spec.why || ''; again.hidden = use.hidden = false;
+  };
+  const fail = (msg) => { view.innerHTML = `<p class="warn" style="margin:0">${esc(msg)}</p>`; again.hidden = false; use.hidden = !spec; };
+  const poll = () => {
+    const mine = ++polling; let tries = 0;
+    const look = async () => {
+      if (mine !== polling || !alive()) return;
+      if (++tries > 90) return fail('No answer from the factory PC after 6 minutes. Is it on?');
+      try {
+        const d = (await api('getProspect', { id })).prospect.logoDraw || {};
+        if (d.status === 'done' && d.spec) { spec = d.spec; return show(); }
+        if (d.status === 'failed') return fail(d.error || 'The drawing failed.');
+      } catch {}
+      setTimeout(look, 4000);
+    };
+    setTimeout(look, 4000);
+  };
+  const start = async () => {
+    await waiting();
+    try { await api('drawLogo', { id }); poll(); } catch (e) { fail(errText(e)); }
+  };
+  box.addEventListener('toggle', () => {
+    if (!box.open || view.childElementCount) return;
+    const st = (p.logoDraw || {}).status;
+    if (spec) show(); else if (st === 'wanted' || st === 'working') { waiting(); poll(); } else start();
+  });
+  if (box.open) { waiting(); poll(); }
+  again.addEventListener('click', start);
+  use.addEventListener('click', () => act(use, async () => {
+    const png = await svgToPng(await logoKit(), specSvg(await logoKit(), spec));
+    if (onPasteImage) return onPasteImage(png);   // a turned-down business: Approve uses it, like a pasted logo
+    const { b64 } = await toPng(png);
+    await api('pasteLogo', { id, png: b64 });
+    paintProspect(id);
+  }, onPasteImage ? null : 'Saved as their logo. The next ad uses it.'));
+}
+
 // Ctrl+V of a picture while a review panel is open goes to its Paste logo
 let onPasteImage = null;
 document.addEventListener('paste', (e) => {
@@ -998,6 +1085,11 @@ async function paintProspect(id) {
   body.innerHTML = `
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
+      <details class="redo-logo"${['wanted', 'working'].includes((p.logoDraw || {}).status) ? ' open' : ''}><summary>Redo logo</summary>
+        <div class="lview" aria-live="polite"></div>
+        <p class="small soft lwhy"></p>
+        <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" class="btn ghost" data-ldraw hidden>Draw another</button><button type="button" class="btn" data-luse hidden>Use this logo</button></div>
+      </details>
       <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
       <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : 'Turned down: logo'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
@@ -1149,6 +1241,7 @@ async function paintProspect(id) {
       toast('Logo pasted. Approve to use it.');
     } catch { toast('That picture could not be read. Copy the logo again.', true); }
   } : null;
+  wireRedoLogo(body, id, p);
   on(body, '[data-paste]', async () => {
     try {
       for (const it of await navigator.clipboard.read()) {
