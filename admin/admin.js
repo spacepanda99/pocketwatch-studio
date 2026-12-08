@@ -978,7 +978,7 @@ function wireRedoLogo(body, id, p) {
   const waiting = async () => {
     const P = await logoKit(), c = { main: '#1b2f6b', accent: '#d62828', accent2: '#7cc6f2', ink: '#0d1736', light: '#ffffff' };
     view.innerHTML = `<div class="lwait"><div class="lorb"><div class="lring"></div><div class="licons">${LOADER_ICONS.map((k, i) => `<span style="--i:${i}">${P.iconSvg(k, c, 64)}</span>`).join('')}</div></div>
-      <div class="lclock">Sonnet is thinking about the name <b>0:00</b></div></div>`;
+      <div class="lclock">Claude is thinking about the name <b>0:00</b></div></div>`;
     again.hidden = use.hidden = true; why.textContent = ''; $('.lctl', box).hidden = true;
     const t0 = Date.now(), b = $('.lclock b', view);
     const tick = setInterval(() => { if (!b.isConnected) return clearInterval(tick); const s = Math.floor((Date.now() - t0) / 1000); b.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
