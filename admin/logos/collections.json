@@ -25,6 +25,15 @@
       "layouts": ["roundel"],
       "fonts": ["bebas", "anton", "alfa", "oswald", "archivo", "russo"],
       "palettes": ["m2-amber", "m2-teal", "m2-royal", "m2-plum", "m2-forest"]
+    },
+    "modern-plumber-3": {
+      "name": "Plumber Modern 3",
+      "prompt": "collections/modern-plumber-3.txt",
+      "badge": false,
+      "quad": true,
+      "layouts": ["quadstack", "quadside", "quadplate"],
+      "fonts": ["poppins", "outfit", "sora", "montserrat"],
+      "palettes": ["m3-navy", "m3-teal", "m3-red", "m3-forest", "m3-slate", "m3-violet"]
     }
   }
 }

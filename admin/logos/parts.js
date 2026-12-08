@@ -7,9 +7,9 @@
 // stitching; badges got an even inset keyline; four new plumber layouts (7-10); name shapes (fit to frame, arch, bulge...).
 
 export const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Alfa+Slab+One'
-  + '&family=Montserrat:ital,wght@0,600;0,800;0,900;1,900&family=Oswald:wght@700&family=Russo+One&family=Bungee&family=Righteous'
+  + '&family=Montserrat:ital,wght@0,300;0,600;0,800;0,900;1,900&family=Oswald:wght@700&family=Russo+One&family=Bungee&family=Righteous'
   + '&family=Passion+One:wght@700&family=Pacifico&family=Yellowtail&family=Lobster&family=Kaushan+Script'
-  + '&family=Poppins:wght@700&family=Outfit:wght@700&family=Sora:wght@700&display=block';
+  + '&family=Poppins:wght@300;700&family=Outfit:wght@300;700&family=Sora:wght@300;700&display=block';
 
 // name fonts: heavy, readable across the street. italic: a true italic exists (else the slanted layout skews it)
 export const NAME_FONTS = [
@@ -51,6 +51,13 @@ export const PALETTES = [
   { id: 'm2-royal', name: 'Royal + gold + sky (modern 2)', main: '#1c2f78', accent: '#ffc233', accent2: '#9fd3f2', ink: '#0a1440', light: '#ffffff' },
   { id: 'm2-plum', name: 'Plum + red + peach (modern 2)', main: '#2a1b3d', accent: '#ff5a4f', accent2: '#f4c9a0', ink: '#150d20', light: '#fff3e6' },
   { id: 'm2-forest', name: 'Forest + amber + leaf (modern 2)', main: '#14352b', accent: '#f6b23c', accent2: '#cbe3b0', ink: '#0a1d17', light: '#fffaec' },
+  // Plumber Modern 3 (2026-12-08): two-tone house of four tiles; main = dark tiles + bold name, accent = light tiles + light-weight name
+  { id: 'm3-navy', name: 'Navy + blue (modern 3)', main: '#16285a', accent: '#3f84d6', accent2: '#9cc3f0', ink: '#0c1836', light: '#ffffff' },
+  { id: 'm3-teal', name: 'Deep teal + aqua (modern 3)', main: '#0c3d47', accent: '#1fa7a3', accent2: '#8fdcd6', ink: '#06222a', light: '#ffffff' },
+  { id: 'm3-red', name: 'Navy + red (modern 3)', main: '#1b2a4d', accent: '#dd4b3e', accent2: '#f4a39a', ink: '#0d1630', light: '#ffffff' },
+  { id: 'm3-forest', name: 'Forest + green (modern 3)', main: '#133b2d', accent: '#34a36f', accent2: '#a4dcc0', ink: '#0a2018', light: '#ffffff' },
+  { id: 'm3-slate', name: 'Slate + orange (modern 3)', main: '#27303f', accent: '#ee8a2b', accent2: '#f7c48f', ink: '#151b25', light: '#ffffff' },
+  { id: 'm3-violet', name: 'Indigo + violet (modern 3)', main: '#2a2266', accent: '#7064e6', accent2: '#bcb5f5', ink: '#150f3a', light: '#ffffff' },
 ];
 
 const X = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -674,6 +681,85 @@ LAYOUTS.roundel = { name: '11. Illustrated roundel (Modern 2)', art: true, draw:
   return { vb: '0 0 400 400', s };
 } };
 
+// ---------- Plumber Modern 3 (the user, 2026-12-08): a house split into four tiles ----------
+// Two roof tiles (with eaves) over two square tiles, each holding one white glyph, then a two-weight name (bold + light) and a
+// spaced-caps tagline. Everything hangs off one centre line and one tile size s; the name width sets s, and the tagline is
+// letter-spaced to exactly the name's width, so the mark, name and tagline share the same left and right edges.
+// Glyphs are drawn in a 100 box, centred, in colour k; b is the tile colour (used for the cut-outs).
+export const GLYPHS = {
+  // v2 (the user: in the original the glyphs fill most of the tile and run into its edges): each glyph is drawn to the edges of its
+  // 100 box, and the mark clips every tile, so handles, pipes and bases run off the tile edge instead of floating in it
+  plunger: { name: 'Plunger', svg: (k, b) => `<rect x="43" y="-10" width="14" height="74" fill="${k}"/><path d="M10 104C10 76 28 56 50 56C72 56 90 76 90 104Z" fill="${k}"/><path d="M28 96C28 80 36 70 46 65" stroke="${b}" stroke-width="4.5" fill="none" stroke-linecap="round"/><rect x="2" y="88" width="96" height="3.5" fill="${b}"/>` },
+  pipewrench: { name: 'Pipe wrench', svg: (k, b) => `<g transform="translate(50 50) rotate(40) scale(1.12) translate(-50 -50)"><path d="M26 14Q26 4 36 4H68Q73 4 73 9V20H49V34H73V42Q73 48 68 48H36Q26 48 26 38Z" fill="${k}"/><rect x="40" y="44" width="20" height="80" fill="${k}"/><rect x="32" y="54" width="36" height="10" rx="3" fill="${k}"/><circle cx="50" cy="94" r="3.6" fill="${b}"/></g>` },
+  wrench: { name: 'Wrench', svg: (k, b) => `<g transform="translate(50 50) rotate(-40) scale(1.12) translate(-50 -50)"><rect x="42" y="30" width="16" height="90" fill="${k}"/><circle cx="50" cy="22" r="20" fill="${k}"/><rect x="40" y="0" width="20" height="24" fill="${b}"/></g>` },
+  faucet: { name: 'Faucet + drop', svg: (k, b) => `<rect x="26" y="4" width="36" height="12" rx="6" fill="${k}"/><rect x="40" y="14" width="8" height="18" fill="${k}"/><rect x="-10" y="30" width="78" height="26" rx="4" fill="${k}"/><path d="M60 43H78Q90 43 90 55V66" stroke="${k}" stroke-width="20" fill="none"/><rect x="78" y="64" width="24" height="9" rx="3" fill="${k}"/><path d="M90 80C90 80 99 90 99 96A9 9 0 0 1 81 96C81 90 90 80 90 80Z" fill="${k}"/>` },
+  drop: { name: 'Big drop', svg: (k, b) => `<path d="M50 2C50 2 90 44 90 68A40 40 0 0 1 10 68C10 44 50 2 50 2Z" fill="${k}"/><path d="M30 72Q28 56 40 44" stroke="${b}" stroke-width="6" fill="none" stroke-linecap="round"/>` },
+  flame: { name: 'Flame (heating)', svg: (k, b) => `<path d="M50 0C58 26 92 40 92 72C92 96 74 108 50 108C26 108 8 96 8 72C8 54 22 44 30 28C34 38 40 40 44 40C48 28 44 12 50 0Z" fill="${k}"/><path d="M50 56C56 68 68 74 68 88A18 18 0 0 1 32 88C32 76 44 70 50 56Z" fill="${b}"/>` },
+  shower: { name: 'Shower head', svg: (k, b) => `<path d="M50 30V8H108" stroke="${k}" stroke-width="9" fill="none"/><path d="M4 58A46 36 0 0 1 96 58Z" fill="${k}"/><g stroke="${k}" stroke-width="6" stroke-linecap="round"><path d="M16 70L13 84M34 72V88M50 72V90M66 72V88M84 70L87 84M24 94V100M42 96V102M58 96V102M76 94V100"/></g>` },
+  pipe: { name: 'Pipe elbow', svg: (k, b) => `<path d="M-10 42H38Q62 42 62 66V110" stroke="${k}" stroke-width="28" fill="none"/><rect x="-2" y="22" width="14" height="40" rx="2" fill="${k}"/><rect x="42" y="84" width="40" height="14" rx="2" fill="${k}"/><path d="M20 42H36" stroke="${b}" stroke-width="3"/>` },
+};
+// the roof tiles are triangles, so only these read well in them (the others are wide or diagonal and belong in the squares)
+export const ROOF_GLYPHS = ['plunger', 'pipewrench', 'drop', 'flame', 'shower'];
+const M3_DEFAULT_CELLS = ['plunger', 'pipewrench', 'wrench', 'faucet'];
+// the mark: centre line cx, top y T, tile size s. p = { fills: [TL, TR, BL, BR], glyph: colour of the glyphs }
+const m3mark = (cx, T, s, o, p) => {
+  const g = s * 0.1, hf = g / 2, ov = s * 0.26, R = s + ov, h = s * 0.95, y2 = T + h + g, f = p.fills;
+  const cells = [0, 1, 2, 3].map((i) => (o.cells && GLYPHS[o.cells[i]] ? o.cells[i] : M3_DEFAULT_CELLS[i]));
+  const glyph = (i, x, y, gs, bg, clip) => `<g${clip ? ` clip-path="url(#${clip})"` : ''}><g transform="translate(${r1(x - gs / 2)} ${r1(y - gs / 2)}) scale(${(gs / 100).toFixed(4)})">${GLYPHS[cells[i]].svg(p.glyph, bg)}</g></g>`;
+  const k = [id('cq'), id('cq'), id('cq'), id('cq')], gr = s * 0.72;
+  const lx = cx - hf, rx = cx + hf, sl = h / R;
+  const cxo = 0.6 * R, cw = s * 0.2, ct = T + cxo * sl - h * 0.3, cb = T + (cxo + cw) * sl + 1;
+  return { w: 2 * R + g, h: h + g + s, s:
+    `<defs><clipPath id="${k[0]}"><path d="M${r1(lx)} ${r1(T)}V${r1(T + h)}H${r1(lx - R)}Z"/></clipPath><clipPath id="${k[1]}"><path d="M${r1(rx)} ${r1(T)}V${r1(T + h)}H${r1(rx + R)}Z"/></clipPath>`
+    + `<clipPath id="${k[2]}"><rect x="${r1(lx - s)}" y="${r1(y2)}" width="${r1(s)}" height="${r1(s)}"/></clipPath><clipPath id="${k[3]}"><rect x="${r1(rx)}" y="${r1(y2)}" width="${r1(s)}" height="${r1(s)}"/></clipPath></defs>`
+    +     `<path d="M${r1(lx)} ${r1(T)}V${r1(T + h)}H${r1(lx - R)}Z" fill="${f[0]}"/>`
+    + `<path d="M${r1(rx)} ${r1(T)}V${r1(T + h)}H${r1(rx + R)}Z" fill="${f[1]}"/><rect x="${r1(rx + cxo)}" y="${r1(ct)}" width="${r1(cw)}" height="${r1(cb - ct)}" fill="${f[1]}"/>`
+    + `<rect x="${r1(lx - s)}" y="${r1(y2)}" width="${r1(s)}" height="${r1(s)}" fill="${f[2]}"/><rect x="${r1(rx)}" y="${r1(y2)}" width="${r1(s)}" height="${r1(s)}" fill="${f[3]}"/>`
+    + glyph(0, lx - gr / 2 * 0.96, T + h - gr / 2, gr, f[0], k[0]) + glyph(1, rx + gr / 2 * 0.96, T + h - gr / 2, gr, f[1], k[1])
+    + glyph(2, lx - s / 2, y2 + s / 2, s, f[2], k[2]) + glyph(3, rx + s / 2, y2 + s / 2, s, f[3], k[3]) };
+};
+// the two-weight name: bold + light, one line. Returns its size, width, letter height and a drawer.
+const m3text = (o, maxW, maxSize) => {
+  const f = o.font, lf = { f: f.f, w: 300 }, cs = (t) => (o.case === 'upper' ? t.toUpperCase() : o.case === 'lower' ? t.toLowerCase() : t);
+  const a = cs(o.name || ''), b = cs(o.name2 === undefined ? ((o.services && o.services[0]) || 'Plumbing') : (o.name2 || '')), gap = b ? 0.04 : 0;
+  const size = Math.min(maxSize, maxW / ((measure(a, f, 100) + (b ? measure(b, lf, 100) : 0)) / 100 + gap));
+  const w1 = measure(a, f, size), w = w1 + (b ? measure(b, lf, size) + gap * size : 0);
+  return { size, w, cap: ascent(a, f, size), draw: (x, base, ca, cb) => text(a, x, base, { font: f, size, fill: ca, anchor: 'start' })
+    + (b ? text(b, x + w1 + gap * size, base, { font: lf, size, fill: cb, anchor: 'start' }) : '') };
+};
+// the tagline, letter-spaced to exactly width W and drawn from x (left edge) on baseline y
+const m3tag = (o, W, size, x, y, fill) => {
+  const t = (o.slogan || servicesLine(o.services || [])).toUpperCase();
+  if (!t) return { svg: '', cap: 0 };
+  let sz = size; const nat = measure(t, QUIET, sz); if (nat > W) sz = Math.max(9, (sz * W) / nat);
+  const sp = Math.min(0.55, Math.max(0, (W - measure(t, QUIET, sz)) / ((t.length - 1) * sz))), w = measure(t, QUIET, sz, sp);
+  return { cap: ascent(t, QUIET, sz), svg: text(t, x + (W - w) / 2, y, { font: QUIET, size: sz, fill, anchor: 'start', spacing: sp }) };
+};
+const m3pal = (o, plate) => {
+  const c = o.c, a = o.swap ? [c.accent, c.main] : [c.main, c.accent];
+  return plate ? { fills: [c.light, c.accent, c.accent, c.light], glyph: c.main, n1: c.light, n2: c.accent2, tag: c.accent2 }
+    : { fills: [a[0], a[1], a[1], a[0]], glyph: c.light, n1: c.main, n2: c.accent, tag: c.main };
+};
+// mark over name over tagline, all on the centre line
+const m3stack = (o, plate) => {
+  const p = m3pal(o, plate), M = plate ? 34 : 22, nt = m3text(o, 320, 66), s = Math.max(54, Math.min(112, nt.w / 2.62));
+  const mark = m3mark(0, 0, s, o, p), W = Math.max(mark.w, nt.w), tagSz = Math.max(11, nt.size * 0.22);
+  const top = M, nBase = top + mark.h + nt.size * 0.4 + nt.cap, tag = m3tag(o, nt.w, tagSz, M + (W - nt.w) / 2, nBase + nt.size * 0.36 + tagSz * 0.72, p.tag);
+  const H = nBase + nt.size * 0.36 + tagSz * 0.72 + M, TW = W + 2 * M, bg = plate ? `<rect width="${r1(TW)}" height="${r1(H)}" rx="${r1(M * 0.9)}" fill="${o.c.main}"/>` : '';
+  return { vb: `0 0 ${r1(TW)} ${r1(H)}`, s: bg + `<g transform="translate(${r1(TW / 2)} ${r1(top)})">${mark.s}</g>` + nt.draw(M + (W - nt.w) / 2, nBase, p.n1, p.n2) + tag.svg };
+};
+// mark on the left, name + tagline on the right, the text block centred on the mark's middle
+const m3side = (o) => {
+  const p = m3pal(o, false), M = 20, s = 82, mark = m3mark(0, 0, s, o, p), nt = m3text(o, 330, 46), tagSz = Math.max(10, nt.size * 0.26);
+  const tx = M + mark.w + s * 0.34, blockH = nt.cap + nt.size * 0.3 + tagSz * 0.72, H = mark.h + 2 * M, y0 = M + (mark.h - blockH) / 2, nBase = y0 + nt.cap;
+  const tag = m3tag(o, nt.w, tagSz, tx, nBase + nt.size * 0.3 + tagSz * 0.72, p.tag);
+  return { vb: `0 0 ${r1(tx + nt.w + M)} ${r1(H)}`, s: `<g transform="translate(${r1(M + mark.w / 2)} ${r1(M)})">${mark.s}</g>` + nt.draw(tx, nBase, p.n1, p.n2) + tag.svg };
+};
+
+LAYOUTS.quadstack = { name: 'Q1. House over name (modern 3)', flat: true, quad: true, draw: (o) => m3stack(o, false) };
+LAYOUTS.quadside = { name: 'Q2. House beside name (modern 3)', flat: true, quad: true, draw: (o) => m3side(o) };
+LAYOUTS.quadplate = { name: 'Q3. House on a dark plate (modern 3)', flat: true, quad: true, draw: (o) => m3stack(o, true) };
+
 export const drawLogo = (layout, o) => {
   FLAT = !!LAYOUTS[layout].flat;
   try { const r = LAYOUTS[layout].draw(o); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r.vb}">${r.s}</svg>`; } finally { FLAT = false; }
@@ -707,6 +793,7 @@ export const loadFonts = () => fontsReady || (fontsReady = (async () => {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; l.dataset.logoFonts = '1'; document.head.appendChild(l);
     await new Promise((res) => { l.onload = res; l.onerror = res; });
   }
-  await Promise.all([...NAME_FONTS, ...SCRIPT_FONTS, SERVICE, QUIET, { f: 'Montserrat', w: 900, italic: true }].map((f) =>
+  await Promise.all([...NAME_FONTS, ...SCRIPT_FONTS, SERVICE, QUIET, { f: 'Montserrat', w: 900, italic: true },
+    ...['Poppins', 'Outfit', 'Sora', 'Montserrat'].map((f) => ({ f, w: 300 }))].map((f) =>
     document.fonts.load(`${f.italic ? 'italic ' : ''}${f.w} 40px "${f.f}"`).catch(() => null)));
 })());

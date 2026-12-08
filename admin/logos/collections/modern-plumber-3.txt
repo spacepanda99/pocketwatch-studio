@@ -1,0 +1,35 @@
+LOGO PROMPT: PLUMBER MODERN 3 collection (v1, 2026-12-08)
+The user showed a flat logo of a house split into four tiles (two roof tiles with eaves and a chimney, two squares below), a white
+trade glyph in each tile, a two-weight name (bold + light) and a small spaced-caps tagline, and said: "base it around this one, create
+all the components and make sure everything aligns really good." Claude reads this for every logo in this collection. Each correction
+becomes a dated rule at the bottom.
+
+THE LOOK
+- Flat, clean, two-tone. No gradients, shadows, outlines or textures. A house made of four tiles with a thin gap between them.
+- Dark tiles take the main colour, light tiles the accent colour, laid out diagonally (dark top-left, light top-right, light bottom-left, dark bottom-right).
+- White line-art glyphs, one per tile, drawn by the kit. The name sits under the house.
+
+LAYOUTS
+- quadstack: house over name over tagline, all centred. The house is scaled to the name's width, so the eaves line up with the name's edges, and the tagline is spaced out to the same width.
+- quadside: house on the left, name and tagline on the right, the text block centred on the house.
+- quadplate: the stacked logo on a dark rounded plate, tiles in white and accent, text in white and the soft tint. Good for stickers and van doors.
+- Prefer quadstack. Use quadside for long names (two words or more than 12 letters), quadplate when a bold sticker look suits the business.
+
+GLYPHS (cells: top-left roof, top-right roof, bottom-left, bottom-right)
+- Pick four DIFFERENT glyphs that tell what the business does. Plumbing basics: plunger, pipewrench, wrench, faucet. Add flame for heating or water heaters, shower for bathrooms, pipe for gas or repipes, drop for leaks or water quality.
+- The two ROOF tiles (first two cells) are triangles: only plunger, pipewrench, drop, flame, shower read well there. Wrench, faucet and pipe are wide or diagonal and go in the squares.
+- Each glyph is drawn big and runs off the tile edge (handles, pipes and bases touch the tile's edge), like the reference. Do not ask for small centred icons.
+- The main trade goes in the bottom-right square (the biggest, darkest tile).
+- You cannot draw new glyphs.
+
+NAME AND TAGLINE
+- Split the name in two: name = the bold distinctive word (Riverside), name2 = the light trade word (Plumbing, Service, Heating). If the client's name is one word, use Plumbing (or the trade) for name2.
+- Never put the same word in both. Keep name2 short (14 letters at most).
+- Fonts: poppins (round), outfit (clean), sora (tech), montserrat (classic). They all have a bold and a light cut.
+- slogan = the tagline: 3 to 5 words, no full sentence, e.g. "Local. Reliable. Honest." If the listing gives none, leave it empty and the kit prints the services instead.
+
+COLOUR
+- Pick one of the m3 palettes exactly (all five values). m3-navy is the reference look; m3-red, m3-teal, m3-forest, m3-slate, m3-violet are the alternates.
+- Use the client's own colour only when given AND it fits the roles (main = dark, accent = a lighter tone of a similar or contrasting colour).
+
+RULES ADDED FROM CORRECTIONS
