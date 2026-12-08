@@ -97,6 +97,16 @@ export const SMALL_ICONS = ['drop', 'drop-check', 'flame', 'snowflake', 'house',
 const small = (k) => (SMALL_ICONS.includes(k) ? k : 'drop');
 // an icon as its own <svg>, or placed in a box (x, y, size) inside a bigger drawing
 export const iconSvg = (k, c, size = 100) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}">${ICONS[k].svg(c)}</svg>`;
+// the real drawn box of an icon (it often does not fill its 100 box); measured in the browser, the whole box when there is none
+const glyphBox = (k) => {
+  const whole = { x: 0, y: 0, width: 100, height: 100 };
+  if (typeof document === 'undefined') return whole;
+  try {
+    const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('viewBox', '0 0 100 100'); sv.style.cssText = 'position:absolute;left:-9999px;top:0;width:100px;height:100px';
+    sv.innerHTML = ICONS[k].svg({ main: '#000', accent: '#000', accent2: '#000', ink: '#000', light: '#fff' }); document.body.appendChild(sv);
+    const b = sv.getBBox(); sv.remove(); return b.width > 1 && b.height > 1 ? { x: b.x, y: b.y, width: b.width, height: b.height } : whole;
+  } catch { return whole; }
+};
 const place = (k, c, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s / 100})">${ICONS[k].svg(c)}</g>`;
 
 // ---------- badge shapes ----------
@@ -212,15 +222,29 @@ export const LAYOUTS = {
     return { vb: `${-26 - ex('left')} ${-mT} ${W + 52 + ex('left') + ex('right')} ${H + mT + mB}`, s };
   } },
   side: { name: '2. Icon + wordmark', draw: (o) => {
-    const c = o.c; let s = '';
-    if (o.ring) s += `<circle cx="100" cy="100" r="88" fill="${c.main}"/><circle cx="100" cy="100" r="78" fill="none" stroke="${c.light}" stroke-width="3"/>` + place(o.icon, { ...c, main: c.light, light: c.main }, 50, 50, 100);
-    else s += place(o.icon, c, 16, 16, 168);
-    const name = o.name.toUpperCase(), size = fit(name, o.font, 330, 96);
-    s += text(name, 214, 98, { font: o.font, size, fill: o.nameColor || c.main, anchor: 'start' });
-    const sl = servicesLine(o.services), ss = fit(sl, SERVICE, 330, 22, 0.1);
-    s += text(sl, 214, 136, { font: SERVICE, size: ss, fill: c.accent, anchor: 'start', spacing: 0.1 });
-    if (o.slogan) s += `<path d="M214 154H544" stroke="${c.main}" stroke-width="2"/>` + text(o.slogan.toUpperCase(), 214, 178, { font: SERVICE, size: Math.min(15, fit(o.slogan.toUpperCase(), SERVICE, 330, 15, 0.2)), fill: c.main, anchor: 'start', spacing: 0.2 });
-    return { vb: '0 0 560 200', s };
+    // Rebuilt 2026-12-08 (the user): the geometry comes from the real sizes, so nothing floats. The ring is fitted to the icon's
+    // actual drawing, which is centred in it; the text lines are measured and stacked tight as one group; the group is centred
+    // on the ring's centre line; the whole logo is cropped to an even margin.
+    const c = o.c, M = 12, D = 176, R = D / 2, CY = 100, GAP = 26;
+    const name = o.name.toUpperCase(), size = fit(name, o.font, 330, 96), wN = measure(name, o.font, size);
+    const sl = servicesLine(o.services), ss = fit(sl, SERVICE, wN, 22, 0.1), wS = measure(sl, SERVICE, ss, 0.1);
+    const sg = o.slogan ? o.slogan.toUpperCase() : '', gs = sg ? Math.min(15, fit(sg, SERVICE, wN, 15, 0.2)) : 0, wG = sg ? measure(sg, SERVICE, gs, 0.2) : 0;
+    const tw = Math.max(wN, wS, wG), tx = M + D + GAP;
+    // stack the lines by their real letter heights, then centre the stack on CY
+    const aN = ascent(name, o.font, size), aS = ascent(sl, SERVICE, ss), aG = sg ? ascent(sg, SERVICE, gs) : 0;
+    const gN = Math.max(8, size * 0.16), gR = Math.max(7, ss * 0.45);
+    const yS = aN + gN + aS, yR = yS + gR, yG = yR + gR + aG, H = sg ? yG : yS, top = CY - H / 2;
+    let s = '', cx = M + R;
+    if (o.icon && ICONS[o.icon]) {
+      const g = glyphBox(o.icon), diag = Math.hypot(g.width, g.height) / 2, k = Math.min((o.ring ? 0.9 * (R - 10) : R) / diag, (o.ring ? 1.3 * R : 2 * R) / Math.max(g.width, g.height));
+      const at = `translate(${cx} ${CY}) scale(${k}) translate(${-(g.x + g.width / 2)} ${-(g.y + g.height / 2)})`;
+      if (o.ring) s += `<circle cx="${cx}" cy="${CY}" r="${R}" fill="${c.main}"/><circle cx="${cx}" cy="${CY}" r="${R - 10}" fill="none" stroke="${c.light}" stroke-width="3"/><g transform="${at}">${ICONS[o.icon].svg({ ...c, main: c.light, light: c.main })}</g>`;
+      else s += `<g transform="${at}">${ICONS[o.icon].svg(c)}</g>`;
+    }
+    s += text(name, tx, top + aN, { font: o.font, size, fill: o.nameColor || c.main, anchor: 'start' });
+    s += text(sl, tx, top + yS, { font: SERVICE, size: ss, fill: c.accent, anchor: 'start', spacing: 0.1 });
+    if (sg) s += `<path d="M${tx} ${top + yR}H${tx + tw}" stroke="${c.main}" stroke-width="2"/>` + text(sg, tx, top + yG, { font: SERVICE, size: gs, fill: c.main, anchor: 'start', spacing: 0.2 });
+    return { vb: `0 0 ${(tx + tw + M).toFixed(1)} 200`, s };
   } },
   slant: { name: '3. Bold slanted wordmark', draw: (o) => {
     const c = o.c, name = o.name.toUpperCase(), f = o.font, size = fit(name, f, 460, 120);
