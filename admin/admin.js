@@ -533,15 +533,30 @@ views.graphics = async (el) => {
   }
   await fill();
 };
-// Fiverr (the user, 2026-12-07): the hiring dashboard. Fiverr cannot be embedded here (it refuses to load inside another site's frame, and a
-// login cookie would not stick in a frame anyway), so this opens it in its own window. Chrome keeps that window signed in between visits.
-views.fiverr = async (el) => {
-  el.innerHTML = `<h1>Fiverr</h1>
-    <div class="card" style="max-width:560px"><p style="font-weight:600;margin:0 0 6px">Hire creators</p>
-    <p class="small soft" style="margin:0 0 12px">Opens the Fiverr buyer side in its own window. Sign in once and tick Remember me; Chrome keeps you signed in.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="https://www.fiverr.com/" target="fiverr" rel="noopener">Open Fiverr</a>
-    <a class="btn ghost" href="https://www.fiverr.com/orders" target="fiverr" rel="noopener">My orders</a>
-    <a class="btn ghost" href="https://www.fiverr.com/inbox" target="fiverr" rel="noopener">Inbox</a></div></div>`;
+// Logos (the user, 2026-12-07): the logo building department. ~200 of the best plumbing logos from our lead database (picked by
+// logo-department/pick-plumbers.py: many reviews, clean file, real colour; a proxy, not a judgement). "Add to favorite logos" saves one to
+// pwLogoFavs; the user picks about 25 as the examples for building client logos. logo-department/export-favorites.mjs files them under plumbers.
+views.logos = async (el) => {
+  const [list, { favs }] = await Promise.all([fetch('logos/plumbing.json?v=1').then((r) => r.json()), api('listLogoFavs', { category: 'plumbing' })]);
+  const fav = new Set(favs.map((f) => f.domain)); let only = false;
+  el.innerHTML = `<h1>Logos</h1><p class="small soft" style="margin:0 0 12px">Plumbers. ${list.items.length} logos picked from businesses with the most reviews. Mark the ones to use as examples.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px"><span id="lg-n" style="font-weight:600"></span><button type="button" class="btn ghost" id="lg-only"></button></div>
+    <div id="lg-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px"></div>`;
+  const grid = $('#lg-grid', el), n = $('#lg-n', el), onlyBtn = $('#lg-only', el);
+  const draw2 = () => {
+    n.textContent = `${fav.size} favorite logos`; onlyBtn.textContent = only ? 'Show all' : 'Show favorites only';
+    grid.innerHTML = list.items.filter((x) => !only || fav.has(x.domain)).map((x) => `<div class="card" style="margin:0;display:flex;flex-direction:column;gap:8px">
+      <div style="background:#fff;border-radius:8px;height:150px;display:flex;align-items:center;justify-content:center;padding:10px"><img src="logos/plumbing/${esc(x.img)}" alt="${esc(x.name)}" loading="lazy" style="max-width:100%;max-height:130px;object-fit:contain"></div>
+      <p style="font-weight:600;margin:0">${esc(x.name)}</p><p class="small soft" style="margin:0">${esc(x.domain)} · ${x.reviews} reviews</p>
+      <button type="button" class="btn${fav.has(x.domain) ? '' : ' ghost'}" data-d="${esc(x.domain)}" style="margin-top:auto">${fav.has(x.domain) ? 'Favorite logo (remove)' : 'Add to favorite logos'}</button></div>`).join('') || '<p class="empty">No favorites yet.</p>';
+  };
+  grid.onclick = (e) => {
+    const b = e.target.closest('button[data-d]'); if (!b) return;
+    const x = list.items.find((i) => i.domain === b.dataset.d), on = !fav.has(x.domain);
+    act(b, () => api('setLogoFav', { category: 'plumbing', domain: x.domain, on, name: x.name, reviews: x.reviews, orig: x.orig })).then((r) => { if (r) { on ? fav.add(x.domain) : fav.delete(x.domain); draw2(); } });
+  };
+  onlyBtn.onclick = () => { only = !only; draw2(); };
+  draw2();
 };
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
