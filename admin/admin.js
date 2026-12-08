@@ -533,6 +533,16 @@ views.graphics = async (el) => {
   }
   await fill();
 };
+// Fiverr (the user, 2026-12-07): the hiring dashboard. Fiverr cannot be embedded here (it refuses to load inside another site's frame, and a
+// login cookie would not stick in a frame anyway), so this opens it in its own window. Chrome keeps that window signed in between visits.
+views.fiverr = async (el) => {
+  el.innerHTML = `<h1>Fiverr</h1>
+    <div class="card" style="max-width:560px"><p style="font-weight:600;margin:0 0 6px">Hire creators</p>
+    <p class="small soft" style="margin:0 0 12px">Opens the Fiverr buyer side in its own window. Sign in once and tick Remember me; Chrome keeps you signed in.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="https://www.fiverr.com/" target="fiverr" rel="noopener">Open Fiverr</a>
+    <a class="btn ghost" href="https://www.fiverr.com/orders" target="fiverr" rel="noopener">My orders</a>
+    <a class="btn ghost" href="https://www.fiverr.com/inbox" target="fiverr" rel="noopener">Inbox</a></div></div>`;
+};
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
