@@ -63,6 +63,7 @@ const views = {};
 function route() {
   if (!auth.currentUser) return;
   view = (location.hash.slice(1) || 'today').split('/')[0];
+  if (view === 'pages' || view === 'completed') view = 'factory'; // folded into Status (2026-12-08)
   if (!views[view]) view = 'today';
   // tab rows: main (level 0), sub rows (level 1), and Factory > Process's own row (level 2, the user, 2026-12-05).
   // Start at the deepest row holding this view, light its link, then walk up lighting each parent link and showing its row.
@@ -1301,7 +1302,7 @@ async function paintProspect(id) {
       forceName: !!$('#force', body)?.checked,
       skipManager: !!$('#skip-manager', body)?.checked
     });
-  }, 'Added to the batch queue. The count is under Processing.').then((r) => r && again()));
+  }, 'Added to the batch queue. The count is under Status.').then((r) => r && again()));
   // review (Process rejected names / logos)
   let pastedPng = null;
   onPasteImage = rv ? async (blob) => {
@@ -1343,7 +1344,7 @@ async function paintProspect(id) {
     item.status = 'approved'; rejectDone[id] = 'kept';
     await api('markRejectDone', { ids: [id], tab: 'kept' }).catch(() => {});
     return r;
-  }, 'Approved. It is in the batch queue; the count is under Processing.').then((r) => r && (nextId ? goNext() : again())));
+  }, 'Approved. It is in the batch queue; the count is under Status.').then((r) => r && (nextId ? goNext() : again())));
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
   on(body, '[data-rv-reject]', (b) => act(b, async () => {
     const was = { stage: p.stage, status: item.status, flagged: rvMode === 'names' && item.flagged };
@@ -1600,7 +1601,7 @@ views.costs = async (el) => {
     <div class="card"><h2>Last ${d.recent.length} calls</h2>${table(['When', 'Model', 'Tokens in', 'Tokens out', 'Cost'], d.recent.map((r) => [when(Date.parse(r.at)), esc(r.model), r.inTok, r.outTok + r.thoughtTok, usd(r.usd) + (r.estimated ? ' (estimated)' : '')]))}</div>
     ${timeCard(await runs)}`;
 };
-// Time (2026-12-02): average seconds per step over the latest runs on Processing and Completed (up to 60). A step counts only when it got its tick.
+// Time (2026-12-02): average seconds per step over the latest runs on Status (up to 60). A step counts only when it got its tick.
 function timeCard(items) {
   const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
   const per = RUN_STEPS.map(() => []), whole = [];
@@ -1614,7 +1615,7 @@ function timeCard(items) {
   return `<div class="card"><h2>Time</h2>
     <p>${w === null ? 'No run has reached a live client page yet.' : `Average from Queued to Client page live: <b>${secs(w)}</b> (about ${(w / 60).toFixed(1)} minutes) over ${whole.length} run${whole.length === 1 ? '' : 's'}.`}</p>
     <div class="scroll"><table><thead><tr><th>Step</th><th>Runs</th><th>Average</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="small soft">Seconds from the step before it to its green tick, over the latest ${items.length} runs on Processing and Completed.</p></div>`;
+    <p class="small soft">Seconds from the step before it to its green tick, over the latest ${items.length} runs on Status.</p></div>`;
 }
 
 views.factory = async (el) => {
@@ -1626,7 +1627,8 @@ views.factory = async (el) => {
         <span class="small soft">${w ? `Last check-in ${when(w.at)}` : 'It has never checked in.'}${w && w.pool ? ` · pool of ${w.pool.n.toLocaleString()} built ${when(w.pool.at)}` : ''}${w && w.spend ? ` · $${Number(w.spend.usd).toFixed(2)} of $${w.spend.cap} Gemini budget used` : ''}</span></div>
       <button class="btn ${paused ? 'red' : 'ghost'}" id="pause">${paused ? 'Resume the factory' : 'Pause the factory'}</button>
       <button class="btn ghost" id="reload">Refresh</button></div></div>
-    <div class="card"><h2>Jobs</h2>
+    <div id="sec-proc"></div><div id="sec-done"></div>
+    <h2 style="margin-top:24px">Jobs</h2><div class="card">
       ${d.jobs.length ? d.jobs.map((j) => `<details data-log="${esc(j.id)}"${openLogs.has(j.id) ? ' open' : ''}>
         <summary>${tag(j.status)} <b>${esc(j.label || j.type)}</b> <span class="small soft">${esc(j.type)}${j.paid ? ', paid' : ''} · ${when(j.createdAt)}</span>
         ${j.status === 'queued' ? ` <button class="link" data-cancel="${esc(j.id)}">Cancel</button>` : ''}</summary>
@@ -1634,6 +1636,8 @@ views.factory = async (el) => {
         <pre>${esc(j.log || 'No log yet.')}</pre>
         ${j.prospectId ? `<button class="link" data-open="${esc(j.prospectId)}">Open this business</button>` : ''}</details>`).join('') : '<p class="empty">No jobs yet.</p>'}
     </div>`;
+  const [pr, dn] = await Promise.all([pagesSection($('#sec-proc', el)), completedSection($('#sec-done', el))]);
+  order = [...pr.ids, ...dn.ids];
   on(el, 'details[data-log]', (x) => { if (x.open) openLogs.add(x.dataset.log); else openLogs.delete(x.dataset.log); }, 'toggle');
   on(el, '[data-cancel]', (b, e) => { e.preventDefault(); act(b, () => api('cancelJob', { id: b.dataset.cancel }), 'Cancelled.').then(() => draw(false)); });
   on(el, '[data-open]', (b) => openProspect(b.dataset.open));
@@ -1641,7 +1645,7 @@ views.factory = async (el) => {
   $('#pause', el).onclick = (e) => act(e.target, () => api('saveSettings', { patch: { paused: !paused } })).then(() => draw(false));
   // keep an eye on running work, only while this page is open and in front
   clearTimeout(timer);
-  if (d.jobs.some((j) => j.status === 'queued' || j.status === 'running')) {
+  if (pr.busy || d.jobs.some((j) => j.status === 'queued' || j.status === 'running')) {
     const tick = () => { timer = setTimeout(() => { if (view !== 'factory') return; if (document.hidden || drawer.open) tick(); else draw(false); }, 20000); };
     tick();
   }
@@ -1717,11 +1721,10 @@ const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? lis
     <span class="small" style="margin-left:auto">${x.status === 'wanted' ? 'Waiting for the factory PC' : x.status === 'working' ? esc(x.stage || 'Claude is drawing it') : x.status === 'failed' ? esc(x.error || 'Failed') : 'Ready'}</span></div>
     ${x.status === 'done' && x.spec ? `<div class="lsvg" data-lthumb="${esc(x.id)}" style="max-width:260px;margin-top:8px"></div>` : ''}
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${x.status === 'done' ? `<button class="btn" data-luse="${esc(x.id)}">Use as their logo</button>` : ''}${x.status === 'failed' ? `<button class="btn" data-lretry="${esc(x.id)}">Try again</button>` : ''}${x.status !== 'wanted' && x.status !== 'working' ? `<button class="btn ghost" data-ldismiss="${esc(x.id)}">Dismiss</button>` : ''}</div></div>`).join('') : '<p class="empty">No logos being drawn. Open a business, press Redo logo, and it shows up here; you can close the panel and move on.</p>'}</div>`;
-views.pages = async (el) => {
+async function pagesSection(el) {
   const [{ items: all }, batch, { items: logos }] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws')]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
   failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
-  el.innerHTML = `<h1>Processing</h1>${batchCard(batch)}<h2 style="margin-top:20px">Logos</h2>${logoCard(logos)}<h2 style="margin-top:20px">Running</h2>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
-  order = items.map((x) => x.id);
+  el.innerHTML = `<h2 style="margin-top:24px">Processing</h2>${batchCard(batch)}<h3 style="margin-top:16px">Logos</h3>${logoCard(logos)}<h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
   if (logos.some((x) => x.status === 'done' && x.spec)) logoKit().then((P) => logos.forEach((x) => { const t = $(`[data-lthumb="${x.id}"]`, el); if (t && x.spec) t.innerHTML = specSvg(P, x.spec); }));
   on(el, '[data-luse]', (b) => act(b, async () => { const x = logos.find((y) => y.id === b.dataset.luse), P = await logoKit(); const { b64 } = await toPng(await svgToPng(P, specSvg(P, x.spec))); await api('pasteLogo', { id: x.id, png: b64 }); await api('dismissLogo', { id: x.id }); }, 'Saved as their logo. The next ad uses it.').then((r) => r && draw(false)));
   on(el, '[data-lretry]', (b) => act(b, () => api('drawLogo', { id: b.dataset.lretry }), 'Drawing it again.').then((r) => r && draw(false)));
@@ -1729,26 +1732,19 @@ views.pages = async (el) => {
   on(el, '[data-release]', (b) => act(b, async () => { const r = await api('releaseBatch', { commercial: b.dataset.release }); toast(r.message); return r; }, '').then((r) => r && draw(false)));
   on(el, '[data-unbatch]', (b) => act(b, () => api('removeBatch', { id: b.dataset.unbatch }), 'Taken out of the queue.').then((r) => r && draw(false)));
   on(el, '#batch-size', (i) => act(i, () => api('saveSettings', { patch: { batchSize: Number(i.value) } }), 'Batch size saved.').then((r) => r && draw(false)), 'change');
-  on(el, '[data-open]', (b) => openProspect(b.dataset.open));
   on(el, '[data-fail]', (b) => { const x = items.find((y) => y.id === b.dataset.fail); failedList = [x, ...failedList.filter((y) => y.id !== x.id)]; openFailed(x); });
-  // look again every 20 seconds while a run is still going, only while this page is open and in front
-  clearTimeout(timer);
-  if (items.some((x) => !x.progress.failed) || logos.some((x) => x.status === 'wanted' || x.status === 'working')) {
-    const tick = () => { timer = setTimeout(() => { if (view !== 'pages') return; if (document.hidden || drawer.open) tick(); else draw(false); }, 20000); };
-    tick();
-  }
-};
-views.completed = async (el) => {
+  return { ids: items.map((x) => x.id), busy: items.some((x) => !x.progress.failed) || logos.some((x) => x.status === 'wanted' || x.status === 'working') };
+}
+async function completedSection(el) {
   const [{ pages }, { items: all }] = await Promise.all([api('listPages'), api('listProcessed')]), items = all.filter((x) => x.progress.live);
-  el.innerHTML = `<h1>Completed</h1>${procCard(items, 'No run has reached a live client page yet.')}
-    <h2 style="margin-top:20px">All client pages</h2><div class="card">${pages.length ? `<div class="scroll"><table><thead><tr><th>Page</th><th>Videos</th><th>Sold</th><th>Visits</th><th>Offer began</th><th></th></tr></thead><tbody>
+  el.innerHTML = `<h2 style="margin-top:24px">Completed</h2>${procCard(items, 'No run has reached a live client page yet.')}
+    <h3 style="margin-top:16px">All client pages</h3><div class="card">${pages.length ? `<div class="scroll"><table><thead><tr><th>Page</th><th>Videos</th><th>Sold</th><th>Visits</th><th>Offer began</th><th></th></tr></thead><tbody>
     ${pages.map((p) => `<tr><td><b>${esc(p.business)}</b><br><a class="small soft" href="${pageUrl(p.slug)}" target="_blank" rel="noopener">/${esc(p.slug)}</a> ${p.off ? tag('off') : ''}</td>
       <td>${p.videos}</td><td>${p.sold || ''}</td><td>${p.views || ''}${p.lastViewedAt ? `<br><span class="small soft">${when(p.lastViewedAt)}</span>` : ''}</td><td>${esc(p.offerStart || 'not yet')}</td>
       <td><button class="btn ghost" data-page="${esc(p.slug)}">Manage</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No client pages yet. The factory makes one with each commercial.</p>'}</div>`;
   on(el, '[data-page]', (b) => openPage(b.dataset.page));
-  order = items.map((x) => x.id);
-  on(el, '[data-open]', (b) => openProspect(b.dataset.open));
-};
+  return { ids: items.map((x) => x.id) };
+}
 async function openPage(slug) {
   const body = $('#drawer-body');
   body.innerHTML = '<p class="empty">Loading…</p>';
