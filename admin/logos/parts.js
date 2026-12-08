@@ -643,12 +643,13 @@ ICONS['m2-splash'] = { name: 'Art: drop in a splash', art: true, svg: (c) =>
   + m2drop(50, 4, 44, 66, c)
   + [[14, 52, 5], [86, 50, 5], [26, 34, 4], [74, 30, 4.5], [8, 66, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${WATER}" stroke="${c.ink}" stroke-width="3"/>`).join('') };
 ICONS['m2-valve'] = { name: 'Art: pipe valve wheel', art: true, svg: (c) =>
-  m2('M6 68H94V90H6Z', c.main, c) + m2('M2 62H13V96H2Z', c.accent2, c) + m2('M87 62H98V96H87Z', c.accent2, c)
-  + m2('M25 70Q25 54 50 54Q75 54 75 70V92H25Z', c.accent2, c) + `<path d="M34 64V88" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>`
-  + m2('M44 36H56V56H44Z', c.light, c)
-  + `<circle cx="50" cy="24" r="23" fill="${c.ink}"/><circle cx="50" cy="24" r="17" fill="none" stroke="${c.accent}" stroke-width="9"/>`
-  + `<path d="M50 8V40M34 24H66M38.7 12.7 61.3 35.3M61.3 12.7 38.7 35.3" stroke="${c.accent}" stroke-width="4.5" stroke-linecap="round"/><circle cx="50" cy="24" r="7" fill="${c.light}" stroke="${c.ink}" stroke-width="3"/>`
-  + `<path d="M35 12A19 19 0 0 1 50 5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>` + gloss(20, 76, 5, 1.8) + gloss(80, 76, 5, 1.8) };
+  m2('M2 70H98V90H2Z', c.main, c) + `<path d="M10 76H90" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35"/>`
+  + m2('M2 64H13V96H2Z', c.accent2, c) + m2('M87 64H98V96H87Z', c.accent2, c)
+  + m2('M24 74Q24 58 50 58Q76 58 76 74V94H24Z', c.accent2, c) + m2('M40 50H60V60H40Z', c.light, c) + m2('M45 36H55V52H45Z', c.main, c)
+  + `<path d="M32 70V88" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/>`
+  + `<circle cx="50" cy="26" r="20" fill="none" stroke="${c.ink}" stroke-width="15"/><path d="M50 6V46M30 26H70" stroke="${c.ink}" stroke-width="11" stroke-linecap="round"/>`
+  + `<circle cx="50" cy="26" r="20" fill="none" stroke="${c.light}" stroke-width="7"/><path d="M50 7V45M31 26H69" stroke="${c.light}" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="26" r="8" fill="${c.accent2}" stroke="${c.ink}" stroke-width="3.5"/>`
+  + `<path d="M34 14A21 21 0 0 1 46 8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".9"/>` + gloss(80, 80, 4, 1.6) };
 ICONS['m2-house'] = { name: 'Art: house with a drop', art: true, svg: (c) =>
   m2('M70 14H82V38H70Z', c.main, c)
   + m2('M16 44H84V92H16Z', c.light, c) + `<path d="M70 48V88H80V48Z" fill="${c.accent2}" opacity=".55"/>`
