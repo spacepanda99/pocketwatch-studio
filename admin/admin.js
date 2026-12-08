@@ -1243,8 +1243,8 @@ async function paintProspect(id) {
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
       <div class="row logo-tools" style="justify-content:center;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:6px 0 0">${rv && (rvMode === 'logo' || !p.canMake) ? '<button class="btn ghost" data-paste style="padding:3px 10px;font-size:12px">Paste logo</button>' : ''}
         <label class="small" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Collection <select data-lcol>${LOGO_COLLECTIONS.map(([k, n]) => `<option value="${k}"${k === ((p.logoDraw || {}).collection || LOGO_COLLECTIONS[0][0]) ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <div class="redo-wrap"><label class="small redo-use"><input type="checkbox" data-luselogo> Use client's logo</label>
-      <details class="redo-logo"${['wanted', 'working', 'done'].includes((p.logoDraw || {}).status) ? ' open' : ''}><summary>Redo logo</summary>
+      <div class="redo-wrap">
+      <details class="redo-logo"${['wanted', 'working', 'done'].includes((p.logoDraw || {}).status) ? ' open' : ''}><summary><label class="small redo-use"><input type="checkbox" data-luselogo> Use client's logo</label><span class="redo-name">Redo logo</span></summary>
         <div class="lview" aria-live="polite"></div>
         <div class="lctl" hidden></div>
         <p class="small soft lwhy"></p>
@@ -1262,7 +1262,6 @@ async function paintProspect(id) {
         <p class="soft">Spell it how it sounds, hyphens between the parts. Capitals don't matter. Only whole words are swapped, never part of a word. A word fixed here is said that way in every ad.</p>
       </div>
       <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><label for="say" style="white-space:nowrap;margin:0">Pronunciation note</label><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></div>
-      ${!p.email && web(p.contactForm) ? `<div style="margin:12px 0 0"><a class="btn violet pbtn" href="${esc(p.contactForm)}" target="_blank" rel="noopener noreferrer">${icons('form')}<span>Pitch: open their ${p.hasForm === 0 ? 'contact page' : 'contact form'}</span></a></div>` : ''}
       ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
         <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
       ${!busy && last && last.status === 'failed' ? `<p class="warn">Last try failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
