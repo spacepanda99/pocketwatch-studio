@@ -1718,13 +1718,42 @@ const batchCard = ({ size, groups }) => `<div class="card" id="batch-card"><div 
 const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? list.map((x) => `<div class="proc"><div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px">
     <button class="link" data-open="${esc(x.id)}" style="font-weight:600">${esc(x.business)}</button>
     <span class="small soft">${esc([x.city, x.state].filter(Boolean).join(', '))}</span>
-    <span class="small" style="margin-left:auto">${x.status === 'wanted' ? 'Waiting for the factory PC' : x.status === 'working' ? esc(x.stage || 'Claude is drawing it') : x.status === 'failed' ? esc(x.error || 'Failed') : 'Ready'}</span></div>
+    <span class="small" style="margin-left:auto">${x.status === 'failed' ? esc(x.error || 'Failed') : x.status === 'done' ? 'Ready' : ''}</span></div>
+    ${x.status === 'wanted' || x.status === 'working' ? `<div class="lview" data-lwait="${esc(x.id)}" data-since="${Number(x.startedAt || x.at || Date.now())}"></div>` : ''}
     ${x.status === 'done' && x.spec ? `<div class="lsvg" data-lthumb="${esc(x.id)}" style="max-width:260px;margin-top:8px"></div>` : ''}
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${x.status === 'done' ? `<button class="btn" data-luse="${esc(x.id)}">Use as their logo</button>` : ''}${x.status === 'failed' ? `<button class="btn" data-lretry="${esc(x.id)}">Try again</button>` : ''}${x.status !== 'wanted' && x.status !== 'working' ? `<button class="btn ghost" data-ldismiss="${esc(x.id)}">Dismiss</button>` : ''}</div></div>`).join('') : '<p class="empty">No logos being drawn. Open a business, press Redo logo, and it shows up here; you can close the panel and move on.</p>'}</div>`;
 async function pagesSection(el) {
   const [{ items: all }, batch, { items: logos }] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws')]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
   failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
   el.innerHTML = `<h2 style="margin-top:24px">Processing</h2>${batchCard(batch)}<h3 style="margin-top:16px">Logos</h3>${logoCard(logos)}<h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
+  // the same hourglass as the Redo logo panel: spinning icons, what Claude is doing, and a clock
+  const waits = $$('[data-lwait]', el);
+  if (waits.length) logoKit().then((P) => {
+    const c = { main: '#1b2f6b', accent: '#d62828', accent2: '#7cc6f2', ink: '#0d1736', light: '#ffffff' };
+    for (const w of waits) {
+      const x = logos.find((y) => y.id === w.dataset.lwait) || {};
+      w.innerHTML = `<div class="lwait"><div class="lorb"><div class="lring"></div><div class="licons">${LOADER_ICONS.map((k, i) => `<span style="--i:${i}">${P.iconSvg(k, c, 64)}</span>`).join('')}</div></div>
+        <div class="lclock"><span class="lstage"></span> <b>0:00</b></div></div>`;
+    }
+    const paint = (list) => {
+      for (const w of waits) {
+        if (!w.isConnected) continue;
+        const d = list.find((y) => y.id === w.dataset.lwait); if (!d) continue;
+        const quiet = Date.now() - Math.max(d.beat || 0, d.at || 0) > 90000, st = $('.lstage', w);
+        if (st) st.textContent = quiet ? (d.status === 'wanted' ? 'The factory PC has not picked this up yet. Is it on?' : 'The factory PC has gone quiet, it should restart the drawing') : d.status === 'wanted' ? (d.stage || 'Waiting for the factory PC') : (d.stage || 'Claude is working');
+      }
+    };
+    paint(logos);
+    const tick = setInterval(() => {
+      if (!waits[0].isConnected) return clearInterval(tick);
+      for (const w of waits) { const b = $('.lclock b', w); if (b) { const sec = Math.max(0, Math.floor((Date.now() - Number(w.dataset.since)) / 1000)); b.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); } }
+    }, 1000);
+    // quicker look than the page's 20 s refresh, only the stage text changes
+    const look = setInterval(async () => {
+      if (!waits[0].isConnected) return clearInterval(look);
+      try { paint((await api('listLogoDraws')).items); } catch {}
+    }, 4000);
+  });
   if (logos.some((x) => x.status === 'done' && x.spec)) logoKit().then((P) => logos.forEach((x) => { const t = $(`[data-lthumb="${x.id}"]`, el); if (t && x.spec) t.innerHTML = specSvg(P, x.spec); }));
   on(el, '[data-luse]', (b) => act(b, async () => { const x = logos.find((y) => y.id === b.dataset.luse), P = await logoKit(); const { b64 } = await toPng(await svgToPng(P, specSvg(P, x.spec))); await api('pasteLogo', { id: x.id, png: b64 }); await api('dismissLogo', { id: x.id }); }, 'Saved as their logo. The next ad uses it.').then((r) => r && draw(false)));
   on(el, '[data-lretry]', (b) => act(b, () => api('drawLogo', { id: b.dataset.lretry }), 'Drawing it again.').then((r) => r && draw(false)));
