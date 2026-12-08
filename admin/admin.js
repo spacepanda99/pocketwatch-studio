@@ -1241,15 +1241,15 @@ async function paintProspect(id) {
   body.innerHTML = `
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
-      <div class="row logo-tools" style="justify-content:center;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:6px 0 0"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-luselogo> Use client's logo</label>
-        <label class="small" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Collection <select data-lcol>${LOGO_COLLECTIONS.map(([k, n]) => `<option value="${k}"${k === ((p.logoDraw || {}).collection || LOGO_COLLECTIONS[0][0]) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-        ${rv && (rvMode === 'logo' || !p.canMake) ? '<button class="btn ghost" data-paste style="padding:3px 10px;font-size:12px">Paste logo</button>' : ''}</div>
+      <div class="row logo-tools" style="justify-content:center;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:6px 0 0">${rv && (rvMode === 'logo' || !p.canMake) ? '<button class="btn ghost" data-paste style="padding:3px 10px;font-size:12px">Paste logo</button>' : ''}
+        <label class="small" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Collection <select data-lcol>${LOGO_COLLECTIONS.map(([k, n]) => `<option value="${k}"${k === ((p.logoDraw || {}).collection || LOGO_COLLECTIONS[0][0]) ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <div class="redo-wrap"><label class="small redo-use"><input type="checkbox" data-luselogo> Use client's logo</label>
       <details class="redo-logo"${['wanted', 'working', 'done'].includes((p.logoDraw || {}).status) ? ' open' : ''}><summary>Redo logo</summary>
         <div class="lview" aria-live="polite"></div>
         <div class="lctl" hidden></div>
         <p class="small soft lwhy"></p>
         <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" class="btn ghost" data-ldraw hidden>Draw another</button><button type="button" class="btn" data-luse hidden>Use this logo</button></div>
-      </details>
+      </details></div>
       <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
       <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : 'Turned down: logo'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
