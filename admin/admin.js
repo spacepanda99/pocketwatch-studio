@@ -1044,7 +1044,7 @@ function wireRedoLogo(body, id, p) {
   };
   const start = async () => {
     await waiting();
-    try { await api('drawLogo', { id }); poll(); } catch (e) { fail(errText(e)); }
+    try { await api('drawLogo', { id, useLogo: !!$('[data-luselogo]', box)?.checked }); poll(); } catch (e) { fail(errText(e)); }
   };
   box.addEventListener('toggle', () => {
     if (!box.open || view.childElementCount) return;
@@ -1139,7 +1139,7 @@ async function paintProspect(id) {
         <div class="lview" aria-live="polite"></div>
         <div class="lctl" hidden></div>
         <p class="small soft lwhy"></p>
-        <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" class="btn ghost" data-ldraw hidden>Draw another</button><button type="button" class="btn" data-luse hidden>Use this logo</button></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:center"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-luselogo> Base on client logo</label><button type="button" class="btn ghost" data-ldraw hidden>Draw another</button><button type="button" class="btn" data-luse hidden>Use this logo</button></div>
       </details>
       <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
       <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : 'Turned down: logo'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
