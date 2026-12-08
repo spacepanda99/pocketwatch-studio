@@ -535,9 +535,9 @@ views.graphics = async (el) => {
 };
 // Logos (the user, 2026-12-07): the logo building department. The user picked ~25 favorite plumbing logos out of 200 (pwLogoFavs);
 // 2026-12-08 the page shows only those favorites (logos/plumbing.json, logos/plumbing/), under the Logo prompt (logos/logo-prompt.txt),
-// the prompt Claude uses to design client logos with the favorites as examples. Placeholder text for now.
+// the prompt Claude uses to design client logos with the favorites as examples. v1 written 2026-12-08 from the favorites.
 views.logos = async (el) => {
-  const [list, prompt] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=1').then((r) => r.text())]);
+  const [list, prompt] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=2').then((r) => r.text())]);
   el.innerHTML = `<h1>Logos</h1>
     <div class="card" style="margin:0 0 16px"><p style="font-weight:600;margin:0 0 8px">Logo prompt</p>
       <pre style="white-space:pre-wrap;margin:0;font:inherit;font-size:.9rem">${esc(prompt)}</pre></div>

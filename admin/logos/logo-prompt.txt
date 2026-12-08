@@ -1,8 +1,42 @@
-LOGO PROMPT (placeholder, to be written)
+LOGO PROMPT: PLUMBERS (v1, 2026-12-08)
+Written once from the 22 favorites (contact sheets: ProfilePilot/Website/logo-department/sheets). Claude reads this, not the pictures,
+for every logo. Each correction becomes a dated rule at the bottom.
 
-Business: [business name]
-Trade: [plumbing]
-Look: [style notes taken from the favorite logos below]
-Colours: [colours]
-Must have: [name readable at small sizes, works on white and dark]
-Avoid: [things to avoid]
+WHAT THE FAVORITES HAVE IN COMMON
+- The business name is the logo. One short word (or two), very big, heavy, all caps, readable from across the street.
+- A second, smaller line of services in caps with wide letter spacing, separated by dots or bars: PLUMBING • HEATING • DRAINS.
+- Two to three flat colors, high contrast. Mostly red + navy/blue, or blue + one warm accent (orange, yellow, green). No gradients except a light sheen.
+- Simple, solid shapes. Nothing thin, nothing busy; works on a van door and as a 64 px avatar.
+- Friendly and proud, a bit retro. Small trust touches: EST. 1980, a three-word slogan (Local. Reliable. Professional.).
+
+THE SIX LAYOUTS (pick one per logo)
+1. Badge / emblem: the name in a shield, hexagon, oval or rounded sign, with a red ribbon or band holding the services line.
+   (Morrison, Same Day, Continental, Elkhorn, Precision, Bucky Holland, Current Flow)
+2. Icon + wordmark side by side: a round or drop icon on the left, name stacked over the services line on the right.
+   (Capital, Beacon, Done Right Today, Blair's, Tri County)
+3. Bold slanted wordmark: italic, extra-heavy name with a hard drop shadow or speed swoosh, services line under it. (Hi-Tech, Alert)
+4. Script over block: a looping script word over a heavy block word. (Brothers, The Plumber, Bucky Holland)
+5. Geometric mark: a big triangle or letter shape built into the name. (Triangle, Alvarez)
+6. Mascot seal: a circle with a sunburst and one bold object (fist with wrench), the name on a dark plate below. (Jerry's)
+
+ICONS (one per logo)
+Water drop (most common, often with a highlight or a check mark inside), flame + snowflake for heating/cooling, house,
+wrench, faucet, a local landmark (lighthouse, skyline). Solid filled shapes with at most one highlight.
+
+TYPE
+- Name: heavy geometric or slab sans (Montserrat Black, Archivo Black, Bebas Neue for tall names, Alfa Slab One for retro badges).
+- Script accent: a bold brush script (Pacifico, Yellowtail), only for one short word.
+- Services line: bold sans in caps, letter spacing 0.1 to 0.2 em.
+
+RULES FOR DRAWING
+- Output one SVG, built only from the parts kit (icons, layouts, fonts). Text converted to outlines in the final file.
+- Use the client's name exactly as spelled; lead with the memorable word if the full name is long (Morrison, not the whole legal name).
+- Use the client's brand colors if they have them; otherwise red + navy.
+- Must read on white and on a dark background; also make a one-color version.
+- After rendering, look at the PNG once at full size and at 64 px; fix anything unreadable.
+
+CLIENT (filled in per logo)
+Business: [name]   Short name: [word]   Services line: [3 services]   Colors: [hex]   Layout: [1-6]   Icon: [one]   Slogan / est.: [optional]
+
+RULES ADDED FROM CORRECTIONS
+(none yet)
