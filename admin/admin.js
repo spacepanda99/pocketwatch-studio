@@ -365,7 +365,10 @@ const readyList = (which) => async (el) => {
   // rejected for both counts once) + email forms. The rejected rows and the forms also join the List below.
   const rejSet = (c) => { const s = new Set(); if (rej && !notready) for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, c, procContact)) s.add(x.domain); return s; };
   const formsN = (c) => (!forms || notready ? 0 : (c === catFilter ? forms.total : (forms.catCounts || {})[c] || 0));
-  const totalN = (c) => notready ? n(c) : n(c) + rejSet(c).size + formsN(c);
+  // every rejected name or logo whatever its contact, plus every business still in the factory that is not ready (the email forms are among those)
+  const rejAllN = (c) => { const s = new Set(); if (rej) for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, c, '')) s.add(x.domain); return s.size; };
+  const notReadyOf = (c) => c === catFilter ? (res.notReadyN || 0) : ((res.notReadyCats || {})[c] || 0);
+  const totalN = (c) => notready ? n(c) : n(c) + rejAllN(c) + notReadyOf(c);
   const listExtras = () => { if (notready) return []; const seen = new Set(all.map((p) => p.id)), out = [], add = (x) => { if (!seen.has(x.id)) { seen.add(x.id); out.push(x); } };
     if (rej) for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, catFilter, procContact)) add({ ...x, mode: k, id: x.domain, business: x.name, rejected: k, contact: contactOf(x.src || {}) });
     if (forms) forms.prospects.forEach(add);
@@ -403,9 +406,9 @@ const readyList = (which) => async (el) => {
     el.innerHTML = `<h1>${notready ? 'Rejected' : 'Process'}</h1>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select></div>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green pbtn" id="pipe-start">${notready ? '' : icons('logo', 'name', 'email')}<span>${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</span></button>` : ''}
-        ${rej && !notready ? `<button class="btn blue pbtn" data-process="names">${icons('name?', 'email')}<span>Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</span></button><button class="btn yellow pbtn" data-process="logo">${icons('logo?', 'email')}<span>Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</span></button>` : ''}
+        ${rej && !notready ? `<button class="btn blue pbtn" data-process="names">${icons('name?', 'email')}<span>Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</span></button><button class="btn pbtn" data-process="logo">${icons('logo?', 'email')}<span>Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</span></button>` : ''}
         ${!notready && probList().length ? `<button class="btn red pbtn" id="pipe-prob">${icons('logo?', 'name?', 'form')}<span>Process problematic (${probList().length.toLocaleString()})</span></button>` : ''}
-        ${!notready && notReadyTotal() ? `<button class="btn pbtn" id="pipe-notready">${icons('logo?', 'name?')}<span>Process not ready (${notReadyTotal().toLocaleString()})</span></button>` : ''}
+        ${!notready && notReadyTotal() ? `<button class="btn yellow pbtn" id="pipe-notready">${icons('logo?', 'name?')}<span>Process not ready (${notReadyTotal().toLocaleString()})</span></button>` : ''}
         ${!notready && forms && forms.total ? `<button class="btn violet pbtn" id="pipe-forms">${icons('logo', 'name', 'form')}<span>Process email forms (${forms.total.toLocaleString()})</span></button>` : ''}</div>
       ${notready ? '' : `<p class="pi-key">${['logo', 'name', 'email', 'form'].map((k) => `<span>${icons(k)} ${PI_LABEL[k]}</span>`).join('')}<span>${icons('name?')} you check it</span></p>`}
       <p class="soft">${notready
