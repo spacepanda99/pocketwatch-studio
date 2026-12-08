@@ -9,7 +9,7 @@ WHAT THE FAVORITES HAVE IN COMMON
 - Simple, solid shapes. Nothing thin, nothing busy; works on a van door and as a 64 px avatar.
 - Friendly and proud, a bit retro. Small trust touches: EST. 1980, a three-word slogan (Local. Reliable. Professional.).
 
-THE SIX LAYOUTS (pick one per logo)
+THE TEN LAYOUTS (pick one per logo)
 1. Badge / emblem: the name in a shield, hexagon, oval or rounded sign, with a red ribbon or band holding the services line.
    (Morrison, Same Day, Continental, Elkhorn, Precision, Bucky Holland, Current Flow)
 2. Icon + wordmark side by side: a round or drop icon on the left, name stacked over the services line on the right.
@@ -18,27 +18,34 @@ THE SIX LAYOUTS (pick one per logo)
 4. Script over block: a looping script word over a heavy block word. (Brothers, The Plumber, Bucky Holland)
 5. Geometric mark: a big triangle or letter shape built into the name. (Triangle, Alvarez)
 6. Mascot seal: a circle with a sunburst and one bold object (fist with wrench), the name on a dark plate below. (Jerry's)
+7. Round emblem: the name arched over the top of a ring, the services line along the bottom, the icon and EST. ribbon in the middle.
+8. Pipe frame: the name inside a rounded frame drawn as pipe, with couplings at the sides, a valve wheel on top and a drip below.
+9. Monogram: the first letter big inside the icon shape (a drop), the name and services line under it.
+10. Roofline: a house roof with a chimney over the name; the name's tops are stretched to fill the roof, a wave line under it.
 
 ICONS (one per logo)
 Water drop (most common, often with a highlight or a check mark inside), flame + snowflake for heating/cooling, house,
 wrench, faucet, a local landmark (lighthouse, skyline). Solid filled shapes with at most one highlight.
 
 TYPE
+- Name shape (optional): straight, fit to frame, arch, bulge (fisheye), valley, flag (wave), rise. Pick one only when it helps the name read as a mark.
 - Name: heavy geometric or slab sans (Montserrat Black, Archivo Black, Bebas Neue for tall names, Alfa Slab One for retro badges).
 - Script accent: a bold brush script (Pacifico, Yellowtail), only for one short word.
 - Services line: bold sans in caps, letter spacing 0.1 to 0.2 em.
 
 RULES FOR DRAWING
-- Output one SVG, built only from the parts kit (admin/logos/parts.js: 6 layouts, 11 badge frames (a top edge x a bottom edge), 22 icons, 10 palettes, 14 fonts). Text converted to outlines in the final file.
+- Output one SVG, built only from the parts kit (admin/logos/parts.js: 10 layouts, 11 badge frames (a top edge x a bottom edge), 22 icons, 10 palettes, 14 fonts). Text converted to outlines in the final file.
 - Use the client's name exactly as spelled; lead with the memorable word if the full name is long (Morrison, not the whole legal name).
 - Use the client's brand colors if they have them; otherwise red + navy.
 - Must read on white and on a dark background; also make a one-color version.
 - After rendering, look at the PNG once at full size and at 64 px; fix anything unreadable.
 
 CLIENT (filled in per logo)
-Business: [name]   Short name: [word]   Services line: [3 services]   Colors: [hex]   Layout: [1-6]   Icon: [one]   Slogan / est.: [optional]
+Business: [name]   Short name: [word]   Services line: [3 services]   Colors: [hex]   Layout: [1-10]   Name shape: [optional]   Icon: [one]   Slogan / est.: [optional]
 
 RULES ADDED FROM CORRECTIONS
 - 2026-12-08 (the user): the name's MEANING comes first. Think hard about what the name says (Summit = a mountain peak, Harbor = a lighthouse or cove, Delta/Pyramid = a triangle, a first letter that looks like a shape) and choose every part from that, never an arbitrary trade icon. If the library has no picture for it, draw a new icon from scratch; it is saved to the library for later logos. Plain surnames and initials use a trade icon.
 - 2026-12-08 (the user): BADGES fit their name. The name is stretched (distorted) to fill the badge completely, and the badge grows taller or shorter around the name, never the other way round. The icon is taken out of the badge's inside and rides over an edge (top centre by default; bottom, left or right also work). Be creative with the shape: the top edge can say the name (a mountain for Summit, a roof, waves, a castle wall, or a custom skyline). When the top shape already says it, leave the icon off or at the bottom so it does not hide the shape. The page lets the user change text colour, icon, icon placement and the top and bottom shapes by hand.
 - 2026-12-08 (the user, Magnolia logo): SPACING AND ALIGNMENT are the code's job, never yours, and must always be tight and centred. In the Icon + wordmark layout the ring is fitted to the icon's real drawing (the drawing is centred in it with a thin even margin); the name, services line and slogan are measured and stacked as one tight group whose lines share the name's width; that group is centred on the ring's centre line; and the whole logo is cropped to an even margin. So pick a icon that reads well filling a circle, and never ask for extra padding.
+- 2026-12-08 (the user): FIT TO FRAME. When a badge has a peaked roof, dome or mountain top (or the roofline layout), the name is warped like a fisheye so its letter tops follow that top edge and fill it. This is the default for shaped tops and an option (Name shape) everywhere. The code does it: the name is cut into thin slices and each is stretched up to the edge (a smoothed copy of it, clear of the icon), never more than 1.6x so it still reads as the font; the badge's straight lines below are not touched.
+- 2026-12-08 (the user, mountain badges): the fitted name makes ONE smooth peak in the middle (the top's own outline: dome, roof, or a soft bell for a mountain range). It never follows each jag of a mountain and never dips around an icon; when an icon rides the top, the peak simply sits lower under it.

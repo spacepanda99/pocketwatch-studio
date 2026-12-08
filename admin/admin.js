@@ -586,14 +586,19 @@ views.graphics = async (el) => {
 // 2026-12-08: the page shows the Logo prompt (logos/logo-prompt.txt, the style rules written once from the favorites), the
 // favorites (collapsed) and Components: the parts kit in logos/parts.js that every logo Claude draws is assembled from.
 views.logos = async (el) => {
-  const [list, prompt, P] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=5').then((r) => r.text()), logoKit()]);
+  const [list, prompt, P] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=8').then((r) => r.text()), logoKit()]);
   await P.loadFonts();
   const c0 = P.PALETTES[0], cell = (inner, label) => `<div class="card" style="margin:0;display:flex;flex-direction:column;gap:6px;align-items:center"><div style="background:#fff;border-radius:8px;width:100%;display:flex;align-items:center;justify-content:center;padding:10px;min-height:120px">${inner}</div><p class="small" style="margin:0;text-align:center">${esc(label)}</p></div>`;
   const grid = (min, items) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(${min}px,1fr));gap:12px;margin:0 0 18px">${items.join('')}</div>`;
   const h = (t, sub) => `<h3 style="margin:14px 0 4px">${t}</h3>${sub ? `<p class="small soft" style="margin:0 0 10px">${sub}</p>` : ''}`;
   const big = (svg) => svg.replace('<svg ', '<svg style="width:100%;max-height:200px" ');
   const sample = { name: 'Riverside', script: 'The', services: ['Plumbing', 'Heating', 'Drains'], slogan: 'Local. Reliable. Honest.', est: 1987, c: c0, font: P.NAME_FONTS[1], scriptFont: P.SCRIPT_FONTS[0], icon: 'drop', ring: true };
-  const SAMPLE_FOR = { badge: { frame: 'shield', icon: 'drop' }, side: { icon: 'drop-check' }, slant: { font: P.NAME_FONTS[4] }, script: { font: P.NAME_FONTS[0], icon: null }, geo: { icon: 'drop', font: P.NAME_FONTS[3] }, seal: { c: P.PALETTES[5], icon: 'wrenches', font: P.NAME_FONTS[0] } };
+  const SAMPLE_FOR = { badge: { frame: 'shield', icon: 'drop' }, side: { icon: 'drop-check' }, slant: { font: P.NAME_FONTS[4] }, script: { font: P.NAME_FONTS[0], icon: null }, geo: { icon: 'drop', font: P.NAME_FONTS[3] }, seal: { c: P.PALETTES[5], icon: 'wrenches', font: P.NAME_FONTS[0] },
+    emblem: { c: P.PALETTES[2], icon: 'drop', font: P.NAME_FONTS[2], name: 'Riverside Plumbing' }, pipeframe: { c: P.PALETTES[1], font: P.NAME_FONTS[0] },
+    monogram: { c: P.PALETTES[3], icon: 'drop', font: P.NAME_FONTS[3] }, roofline: { c: P.PALETTES[4], font: P.NAME_FONTS[0], icon: 'house' } };
+  // shaped tops with the name fitted under them (name shape "Fit to frame", the default on these)
+  const FITTED = [['dome', 'point', 'top', 'drop', 'Dome top, icon over it'], ['gable', 'notch', 'top', 'house-drop', 'Roof peak'], ['mountain', 'flat', 'none', null, 'Mountain range'],
+    ['dome', 'round', 'bottom', 'wrench', 'Dome top, icon under it'], ['gable', 'point', 'none', null, 'Roof peak, no icon'], ['mountain', 'point', 'top', 'snowflake', 'Mountain, icon on the summit']];
   el.innerHTML = `<h1>Logos</h1>
     <div class="card" style="margin:0 0 16px"><p style="font-weight:600;margin:0 0 8px">Logo prompt</p>
       <pre style="white-space:pre-wrap;margin:0;font:inherit;font-size:.9rem">${esc(prompt)}</pre></div>
@@ -606,11 +611,15 @@ views.logos = async (el) => {
       <p class="small soft" style="margin:8px 0 0">Every logo is put together from these parts: layout × frame × icon × colors × font. Sample name: Riverside.</p>
       ${h('Mix', 'Random combinations of the parts, to see the range.')}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><button type="button" class="btn" id="lg-mix">Shuffle</button></div><div id="lg-mixgrid"></div>
-      ${h('Layouts', 'The six layout types from the favorites.')}
+      ${h('Layouts', 'Six layout types from the favorites, and four plumber foundations (7 to 10).')}
       ${grid(260, Object.entries(P.LAYOUTS).map(([k, L]) => cell(big(P.drawLogo(k, { ...sample, ...SAMPLE_FOR[k] })), L.name)))}
+      ${h('Name shapes', 'How the name is bent. Fit to frame lays the letter tops under a roof, arch or mountain; on shapes with no frame it acts as Arch.')}
+      ${grid(260, Object.entries(P.NAME_SHAPES).map(([k, S]) => cell(big(P.drawLogo(k === 'fit' ? 'roofline' : 'side', { ...sample, icon: 'drop-check', c: P.PALETTES[1], font: P.NAME_FONTS[0], nameShape: k })), S.name)))}
+      ${h('Fitted to the frame', 'Badges with a shaped top: the name's tops follow the edge, kept clear of the icon and the snow cap.')}
+      ${grid(240, FITTED.map(([top, bottom, at, icon, label], i) => cell(big(P.drawLogo('badge', { ...sample, frame: 'arch', top, bottom, iconAt: at, icon, est: i % 2 ? null : 1987, c: P.PALETTES[(i * 3) % P.PALETTES.length], font: P.NAME_FONTS[[0, 1, 2, 3, 5, 9][i]] })), label)))}
       ${h('Badge frames', 'Shapes for layout 1.')}
       ${grid(220, Object.entries(P.FRAMES).map(([k, F], i) => cell(big(P.drawLogo('badge', { ...sample, frame: k, c: P.PALETTES[i % P.PALETTES.length], font: P.NAME_FONTS[i % P.NAME_FONTS.length] })), F.name)))}
-      ${h('Icons', 'One per logo, drawn as solid shapes.')}
+      ${h('Icons', 'One per logo: solid shapes, light from the upper left, one highlight.')}
       ${grid(120, Object.entries(P.ICONS).map(([k, I]) => cell(P.iconSvg(k, c0, 80), I.name)))}
       ${h('Ribbons and extras')}
       ${grid(220, Object.values(P.EXTRAS).map((E) => cell(big(E.svg(c0)), E.name)))}
@@ -984,7 +993,7 @@ function addIcon(P, ic) {
   P.ICONS[ic.key] = { name: ic.name || ic.key, svg: (c) => ic.svg.replace(/{(main|accent|accent2|ink|light)}/g, (m, k) => c[k] || '#000') };
   if (!P.SMALL_ICONS.includes(ic.key)) P.SMALL_ICONS.push(ic.key);
 }
-const logoKit = () => kitP || (kitP = import('./logos/parts.js?v=2').then(async (P) => {
+const logoKit = () => kitP || (kitP = import('./logos/parts.js?v=5').then(async (P) => {
   await P.loadFonts();
   try { for (const ic of (await api('listLogoIcons')).icons) addIcon(P, ic); } catch {}
   return P;
@@ -1039,6 +1048,7 @@ function wireRedoLogo(body, id, p) {
     const placeAt = { top: { name: 'Over the top' }, bottom: { name: 'Over the bottom' }, left: { name: 'Over the left side' }, right: { name: 'Over the right side' }, none: { name: 'No icon' } };
     ctl.innerHTML = `<label>Text colour<span class="lcol"><input type="color" data-lc="nameColor" value="${esc(spec.nameColor || (badge ? spec.colors.light : spec.colors.main))}">${cs.filter((c, i) => cs.indexOf(c) === i).map((c) => `<button type="button" class="swatch" data-lsw="${esc(c)}" style="background:${esc(c)}" aria-label="Text colour ${esc(c)}"></button>`).join('')}</span></label>
       <label>Icon<select data-lc="icon">${opts(P.ICONS, spec.icon)}</select></label>
+      <label>Name shape<select data-lc="nameShape">${opts({ auto: { name: 'Automatic' }, ...P.NAME_SHAPES }, spec.nameShape || 'auto')}</select></label>
       ${badge ? `<label>Icon placement<select data-lc="iconAt">${opts(placeAt, spec.iconAt || 'top')}</select></label>
       <label>Top shape<select data-lc="top">${opts({ ...P.TOPS, ...(spec.topPoints ? { custom: { name: 'Custom (Sonnet drew it)' } } : {}) }, spec.top || P.FRAMES[spec.frame]?.top)}</select></label>
       <label>Bottom shape<select data-lc="bottom">${opts(P.BOTTOMS, spec.bottom || P.FRAMES[spec.frame]?.bottom)}</select></label>` : ''}`;
