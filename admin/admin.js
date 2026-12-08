@@ -251,6 +251,7 @@ let catFilter = '';   // a base trade ("plumbing"), never "winter:..."
 // the rest of the rejected names and logos are listed on Not ready instead
 const procContact = 'email';
 let pipePage = 0;
+let listPage = 0, listOpen = false;   // Process > List (the user, 2026-12-08): collapsed by default, 25 a page, A-Z jump
 let filtersOpen = false; // industry filters start hidden behind a button beside the title
 const PIPE_PAGE = 100;
 // the order of the list a business was opened from, for the details panel's "Next client" button
@@ -367,6 +368,21 @@ const readyList = (which) => async (el) => {
     return out.sort((a, c) => String(a.name).localeCompare(String(c.name))); };
   const chip = (r) => `<button class="chip${r === notReason ? ' on' : ''}" data-why="${r}">${r ? NOT_WHY[r] : 'All'} ${reasonN(r).toLocaleString()}</button>`;
   const shown = () => (notready ? reasonN(notReason) : res.total);
+  const LIST_PAGE = 25;
+  const nameOf = (p) => String(p.business || p.name || '').trim();
+  const sortedAll = () => [...all].sort((a, c) => nameOf(a).localeCompare(nameOf(c)));
+  const letterOf = (p) => { const ch = nameOf(p).charAt(0).toUpperCase(); return ch >= 'A' && ch <= 'Z' ? ch : '#'; };
+  const listHtml = () => {
+    const rows = sortedAll(), pgs = Math.max(1, Math.ceil(rows.length / LIST_PAGE));
+    if (listPage >= pgs) listPage = pgs - 1;
+    const part = rows.slice(listPage * LIST_PAGE, (listPage + 1) * LIST_PAGE);
+    const have = new Set(rows.map(letterOf));
+    const cur = part.length ? letterOf(part[0]) : '';
+    const abc = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'].map((l) => `<button class="chip${l === cur ? ' on' : ''}" data-letter="${l}"${have.has(l) ? '' : ' disabled style="opacity:.35;cursor:default"'}>${l}</button>`).join('');
+    return `<details id="pipe-list-box" class="card"${listOpen ? ' open' : ''} style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">List</summary>
+      <div style="margin-top:12px">${part.length ? prospectTable(part, true, false) + `<div class="row" style="flex-wrap:wrap;gap:8px"><span class="grow soft">${listPage * LIST_PAGE + 1}–${listPage * LIST_PAGE + part.length} of ${rows.length}${rows.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="list-prev"${listPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="list-next"${listPage < pgs - 1 ? '' : ' disabled'}>Next</button></div>
+        <div class="chips" style="margin:10px 0 0;flex-wrap:wrap">${abc}</div>` : '<p class="empty">Nothing ready. Pick businesses under Database.</p>'}</div></details>`;
+  };
   const paint = () => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
@@ -386,14 +402,22 @@ const readyList = (which) => async (el) => {
         <div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${['form', 'none', 'logo'].map(chip).join('')}</div>
         <p class="small soft" style="margin:0 0 4px"><b>Turned down before the factory, no email</b> · ${extraN().toLocaleString()}</p>
         <div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['rnames', 'rlogo'].map(chip).join('')}</div>` : ''}
+      ${notready ? '' : listHtml()}
       ${!notready ? '' : `<div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`}`;
     // Approve shows only its buttons, not the list of businesses (the user, 2026-12-05)
-    $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); all = withExtra(); paint(); };
+    $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; listPage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
     wireRows(el);
+    if (!notready) {
+      const box = $('#pipe-list-box', el); if (box) box.ontoggle = () => { listOpen = box.open; };
+      const goList = (n) => { listPage = n; listOpen = true; paint(); $('#pipe-list-box', el)?.scrollIntoView?.({ block: 'start' }); };
+      if ($('#list-prev', el)) $('#list-prev', el).onclick = () => goList(listPage - 1);
+      if ($('#list-next', el)) $('#list-next', el).onclick = () => goList(listPage + 1);
+      on(el, '[data-letter]', (b) => { const l = b.dataset.letter; const i = sortedAll().findIndex((p) => letterOf(p) === l); if (i >= 0) goList(Math.floor(i / LIST_PAGE)); });
+    }
     // the rejected rows open in review mode (Approve / Reject, Paste logo), like the Process buttons
     const rejRows = all.filter((p) => p.rejected);
     const reviewAll = () => { if (rejRows.length) { review = { mode: 'names', items: new Map(rejRows.map((x) => [x.domain, x])) }; } };
