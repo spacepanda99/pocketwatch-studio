@@ -1002,7 +1002,7 @@ function wireRedoLogo(body, id, p) {
   const waiting = async () => {
     const P = await logoKit(), c = { main: '#1b2f6b', accent: '#d62828', accent2: '#7cc6f2', ink: '#0d1736', light: '#ffffff' };
     view.innerHTML = `<div class="lwait"><div class="lorb"><div class="lring"></div><div class="licons">${LOADER_ICONS.map((k, i) => `<span style="--i:${i}">${P.iconSvg(k, c, 64)}</span>`).join('')}</div></div>
-      <div class="lclock">Claude is thinking about the name <b>0:00</b></div></div>`;
+      <div class="lclock"><span class="lstage">Waiting for the factory PC</span> <b>0:00</b></div></div>`;
     again.hidden = use.hidden = true; why.textContent = ''; $('.lctl', box).hidden = true;
     const t0 = Date.now(), b = $('.lclock b', view);
     const tick = setInterval(() => { if (!b.isConnected) return clearInterval(tick); const s = Math.floor((Date.now() - t0) / 1000); b.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
@@ -1032,15 +1032,18 @@ function wireRedoLogo(body, id, p) {
     const mine = ++polling; let tries = 0;
     const look = async () => {
       if (mine !== polling || !alive()) return;
-      if (++tries > 150) return fail('No answer from the factory PC after 10 minutes. Is it on?');
+      if (++tries > 260) return fail('No answer from the factory PC after 13 minutes. Is it on?');
       try {
         const d = (await api('getProspect', { id })).prospect.logoDraw || {};
         if (d.status === 'done' && d.spec) { spec = d.spec; return show(); }
         if (d.status === 'failed') return fail(d.error || 'The drawing failed.');
+        // what the factory PC says it is doing; the PC pings every 15 s, so a long silence means the PC, not Claude, is the problem
+        const s = $('.lstage', view), quiet = Date.now() - Math.max(d.beat || 0, d.at || 0) > 90000;
+        if (s) s.textContent = quiet ? (d.status === 'wanted' ? 'The factory PC has not picked this up yet. Is it on?' : 'The factory PC has gone quiet, it should restart the drawing') : d.status === 'wanted' ? (d.stage || 'Waiting for the factory PC') : (d.stage || 'Claude is working');
       } catch {}
-      setTimeout(look, 4000);
+      setTimeout(look, 3000);
     };
-    setTimeout(look, 4000);
+    setTimeout(look, 1500);
   };
   const start = async () => {
     await waiting();
@@ -1690,7 +1693,7 @@ const batchCard = ({ size, groups }) => `<div class="card" id="batch-card"><div 
 const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? list.map((x) => `<div class="proc"><div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px">
     <button class="link" data-open="${esc(x.id)}" style="font-weight:600">${esc(x.business)}</button>
     <span class="small soft">${esc([x.city, x.state].filter(Boolean).join(', '))}</span>
-    <span class="small" style="margin-left:auto">${x.status === 'wanted' ? 'Waiting for the factory PC' : x.status === 'working' ? 'Claude is drawing it' : x.status === 'failed' ? esc(x.error || 'Failed') : 'Ready'}</span></div>
+    <span class="small" style="margin-left:auto">${x.status === 'wanted' ? 'Waiting for the factory PC' : x.status === 'working' ? esc(x.stage || 'Claude is drawing it') : x.status === 'failed' ? esc(x.error || 'Failed') : 'Ready'}</span></div>
     ${x.status === 'done' && x.spec ? `<div class="lsvg" data-lthumb="${esc(x.id)}" style="max-width:260px;margin-top:8px"></div>` : ''}
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${x.status === 'done' ? `<button class="btn" data-luse="${esc(x.id)}">Use as their logo</button>` : ''}${x.status === 'failed' ? `<button class="btn" data-lretry="${esc(x.id)}">Try again</button>` : ''}${x.status !== 'wanted' && x.status !== 'working' ? `<button class="btn ghost" data-ldismiss="${esc(x.id)}">Dismiss</button>` : ''}</div></div>`).join('') : '<p class="empty">No logos being drawn. Open a business, press Redo logo, and it shows up here; you can close the panel and move on.</p>'}</div>`;
 views.pages = async (el) => {
