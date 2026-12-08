@@ -40,6 +40,8 @@ async function act(btn, work, done) {
   catch (e) { toast(errText(e), true); return null; }
   finally { if (btn) btn.disabled = false; }
 }
+// keeps only finished "Word = sound" entries, so an untouched prefill "Word = " is not saved
+function cleanSay(v) { return String(v || '').split(/[,;]/).map((x) => x.trim()).filter((x) => !/=s*$/.test(x) && x).join(', '); }
 function on(el, sel, handler, type = 'click') { for (const x of $$(sel, el)) x.addEventListener(type, (e) => handler(x, e)); }
 
 // ---------------------------------------------------------------- sign in
@@ -1232,12 +1234,16 @@ async function paintProspect(id) {
   else { body.style.removeProperty('--logo'); body.classList.remove('has-logo'); }
   const logo = web(p.logoUrl) ? '' : p.logoWanted ? '<span class="small soft dlogo-wait">Getting the logo…</span>' : '';
   const rejected = p.stage === 'skip';
+  // the words the name check flagged, written as "Word = " so the user only types how it sounds (the user, 2026-12-08)
+  const riskyWords = ((rv && rvMode === 'names' && item.reason ? String(item.reason).split(' — ')[0] : '') || ((((d.jobs || []).find((j) => j.status === 'failed') || {}).error || '').match(/pronounced right[^(]*(([^)]*))/) || [])[1] || '').split(',').map((w) => w.trim()).filter((w) => w && w.length < 40);
+  const sayStart = riskyWords.map((w) => w + ' = ').join(', ');
   const specialBox = `<label class="small" for="special" style="display:block;margin:0 0 4px"><b>Special instructions</b> <span class="soft">for the factory (the script writer and the manager read this)</span></label><textarea id="special" rows="3" maxlength="1000" placeholder="e.g. Say they are family owned. Ignore the 24/7 claim, the website backs it up." style="width:100%;margin:0 0 8px">${esc(p.specialInstructions || '')}</textarea>`;
   body.innerHTML = `
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
-      <div class="row" style="justify-content:center;margin:6px 0"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-luselogo> Base on client logo</label>
-        <label class="small" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Collection <select data-lcol>${LOGO_COLLECTIONS.map(([k, n]) => `<option value="${k}"${k === ((p.logoDraw || {}).collection || LOGO_COLLECTIONS[0][0]) ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <div class="row logo-tools" style="justify-content:center;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:6px 0 0"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-luselogo> Use client's logo</label>
+        <label class="small" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Collection <select data-lcol>${LOGO_COLLECTIONS.map(([k, n]) => `<option value="${k}"${k === ((p.logoDraw || {}).collection || LOGO_COLLECTIONS[0][0]) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        ${rv && (rvMode === 'logo' || !p.canMake) ? '<button class="btn ghost" data-paste style="padding:3px 10px;font-size:12px">Paste logo</button>' : ''}</div>
       <details class="redo-logo"${['wanted', 'working', 'done'].includes((p.logoDraw || {}).status) ? ' open' : ''}><summary>Redo logo</summary>
         <div class="lview" aria-live="polite"></div>
         <div class="lctl" hidden></div>
@@ -1248,7 +1254,7 @@ async function paintProspect(id) {
       <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : 'Turned down: logo'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
-      <div class="say-wrap"><input id="say" value="${esc(p.say || '')}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
+      <div class="say-wrap"><input id="say" value="${esc(p.say || sayStart)}" placeholder="Zachow = Zack-cow" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
       <div class="say-tip" hidden>
         <p><b>Name as written = how to say it.</b> The voice reads whatever comes after the = exactly as you spell it.</p>
         <ul><li><code>Zachow = Zack-cow</code></li><li><code>Tiny's = Tie-neez</code></li><li><code>Kowalczyk Plumbing = Ko-wall-chick Plumbing</code> (a whole phrase works)</li></ul>
@@ -1256,16 +1262,7 @@ async function paintProspect(id) {
         <p class="soft">Spell it how it sounds, hyphens between the parts. Capitals don't matter. Only whole words are swapped, never part of a word. A word fixed here is said that way in every ad.</p>
       </div>
       <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><label for="say" style="white-space:nowrap;margin:0">Pronunciation note</label><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></div>
-      <div class="pitch" style="margin-top:12px"><b class="small">Pitch</b>
-        ${!p.email && web(p.contactForm) ? `<div style="margin:4px 0 8px"><a class="btn violet pbtn" href="${esc(p.contactForm)}" target="_blank" rel="noopener noreferrer">${icons('form')}<span>Pitch: open their ${p.hasForm === 0 ? 'contact page' : 'contact form'}</span></a></div>` : ''}
-        ${(d.campaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px">
-          <select id="pitch-campaign" aria-label="Ad campaign" style="flex:1;min-width:180px">${d.campaigns.map((c) => `<option value="${esc(c.id)}"${p.pitch && p.pitch.campaignId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-          ${p.pitch ? `<select id="pitch-variant" aria-label="Subject" style="flex:2;min-width:220px">${['A', 'B'].map((v) => { const c = d.campaigns.find((x) => x.id === p.pitch.campaignId); return `<option value="${v}"${p.pitch.variant === v ? ' selected' : ''}>${esc(c && c.subjects ? c.subjects[v] : '')}</option>`; }).join('')}</select>` : ''}</div>`
-        : '<p class="small soft" style="margin:4px 0 0">No campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
-      <div class="pitch" style="margin-top:12px"><b class="small">Price</b>
-        ${(d.priceCampaigns || []).length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:4px;align-items:center">
-          <select id="price-campaign" aria-label="Price campaign" style="flex:1;min-width:180px">${d.priceCampaigns.map((c) => `<option value="${esc(c.id)}"${p.price && p.price.campaignId === c.id ? ' selected' : ''}>${pkgLabel(c.prices) || esc(c.name)}</option>`).join('')}</select></div>`
-        : '<p class="small soft" style="margin:4px 0 0">No price campaigns yet. <a href="#campaigns">Add one under Ad Campaigns</a>.</p>'}</div>
+      ${!p.email && web(p.contactForm) ? `<div style="margin:12px 0 0"><a class="btn violet pbtn" href="${esc(p.contactForm)}" target="_blank" rel="noopener noreferrer">${icons('form')}<span>Pitch: open their ${p.hasForm === 0 ? 'contact page' : 'contact form'}</span></a></div>` : ''}
       ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
         <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
       ${!busy && last && last.status === 'failed' ? `<p class="warn">Last try failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
@@ -1273,7 +1270,6 @@ async function paintProspect(id) {
       ${!busy ? managerNotes(p.manager) : ''}
       ${rv ? `<div class="review-box" style="margin-top:12px">
         ${rvMode !== 'names' ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(item.reason || 'rejected')}</p>` : !p.canMake ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(WHY[(item.src || {}).why] || 'Logo not checked yet (the name stopped it first)')}</p>` : ''}
-        ${rvMode === 'logo' || !p.canMake ? '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><button class="btn" data-paste>Paste logo</button></div>' : ''}
         ${specialBox}
         <div class="row" style="flex-wrap:wrap;gap:8px">
           <button class="btn red" data-rv-reject style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Reject</button>
@@ -1368,12 +1364,9 @@ async function paintProspect(id) {
   // Special instructions (the user, 2026-12-08): typed above Reject / Approve, kept on the business, read by the factory's script writer and manager
   const special = () => { const s = $('#special', body); return s ? { specialInstructions: s.value.trim() } : {}; };
   on(body, '#special', (s) => { if (s.value.trim() !== (p.specialInstructions || '')) act(null, () => api('saveProspect', { id, patch: special() }), 'Instructions saved.').then((r) => r && (p.specialInstructions = s.value.trim())); }, 'change');
-  const saveSay = async () => { const say = $('#say', body).value.trim(); if (say !== (p.say || '')) { await api('savePronunciation', { id, say }); p.say = say; } return say; };
+  const saveSay = async () => { const say = cleanSay($('#say', body).value); if (say !== (p.say || '')) { await api('savePronunciation', { id, say }); p.say = say; } return say; };
   on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
   on(body, '[data-say-help]', (b) => { const tip = $('.say-tip', body); tip.hidden = !tip.hidden; b.setAttribute('aria-expanded', String(!tip.hidden)); });
-  on(body, '#pitch-campaign', (s) => act(s, () => api('setPitch', { id, campaignId: s.value }), s.value ? 'Added to the campaign.' : 'Taken off the campaign.').then((r) => r && again()), 'change');
-  on(body, '#price-campaign', (s) => act(s, () => api('setPrice', { id, campaignId: s.value }), 'Price changed. Their page shows it now.').then((r) => r && again()), 'change');
-  on(body, '#pitch-variant', (s) => act(s, () => api('setPitch', { id, campaignId: p.pitch.campaignId, variant: s.value }), 'Subject changed.').then((r) => r && again()), 'change');
   // Advance = the whole run on the factory PC (pw-worker.mjs runAd): script, manager check, voice, video, client page
   on(body, '[data-advance]', (b) => act(b, async () => {
     await api('saveProspect', { id, patch: { ...details(), ...special() } });
@@ -1431,7 +1424,7 @@ async function paintProspect(id) {
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
   on(body, '[data-rv-reject]', (b) => act(b, async () => {
     const was = { stage: p.stage, status: item.status, flagged: rvMode === 'names' && item.flagged };
-    if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'rejected', say: $('#say', body).value.trim() });
+    if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'rejected', say: cleanSay($('#say', body).value) });
     // names from the pool that aren't on the Flagged list (other trades) are remembered here like logos
     if (!was.flagged) { await api('markRejectDone', { ids: [id], tab: rvMode }); rejectDone[id] = rvMode; }
     item.status = 'rejected';
