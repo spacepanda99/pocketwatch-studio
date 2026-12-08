@@ -899,10 +899,31 @@ views.rejected = async (el) => {
 async function toPng(blob) {
   const bmp = await createImageBitmap(blob), k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, c.width, c.height);
+  unBlack(g, c.width, c.height);
   const png = await new Promise((ok) => c.toBlob(ok, 'image/png'));
   const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(png); });
   return { b64, url: URL.createObjectURL(png) };
+}
+// Copying a see-through logo often loses the see-through part and fills it with black. If the
+// picture has no see-through pixels and its border is nearly all black, clear the black that touches the border.
+function unBlack(g, w, h) {
+  const im = g.getImageData(0, 0, w, h), d = im.data, n = w * h;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return;
+  const dark = (i) => Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) < 40;
+  const edge = [];
+  for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
+  if (edge.filter(dark).length < edge.length * 0.9) return;
+  const seen = new Uint8Array(n), st = edge.filter(dark);
+  st.forEach((i) => { seen[i] = 1; });
+  while (st.length) {
+    const i = st.pop(), x = i % w, y = (i - x) / w;
+    const v = Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+    d[i * 4 + 3] = v < 12 ? 0 : Math.round(255 * (v - 12) / 28);
+    for (const j of [x > 0 && i - 1, x < w - 1 && i + 1, y > 0 && i - w, y < h - 1 && i + w]) if (j !== false && !seen[j] && dark(j)) { seen[j] = 1; st.push(j); }
+  }
+  g.putImageData(im, 0, 0);
 }
 // Ctrl+V of a picture while a review panel is open goes to its Paste logo
 let onPasteImage = null;

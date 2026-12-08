@@ -135,7 +135,7 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .dcolours input[type=color] { padding: 0; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
 /* the logo across the panel under the colours, Close / Next client on its right; the name goes under it (2026-12-02) */
 /* a real image sized to the logo, so its box ends where the logo does and the name sits right under it */
-.dhero { display: block; max-width: 100%; max-height: 170px; width: auto; height: auto; margin: 0 auto; }
+.dhero { display: block; max-width: 100%; max-height: 170px; width: auto; height: auto; margin: 0 auto; background: #fff; border-radius: 10px; padding: 8px; box-sizing: border-box; }
 /* name, website, town and stage under the logo */
 .dtitle { flex: none; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 0; line-height: 1.15; }
 .dtitle h1 { margin: 0; line-height: 1.15; }
