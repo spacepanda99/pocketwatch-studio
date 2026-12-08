@@ -533,18 +533,46 @@ views.graphics = async (el) => {
   }
   await fill();
 };
-// Logos (the user, 2026-12-07): the logo building department. The user picked ~25 favorite plumbing logos out of 200 (pwLogoFavs);
-// 2026-12-08 the page shows only those favorites (logos/plumbing.json, logos/plumbing/), under the Logo prompt (logos/logo-prompt.txt),
-// the prompt Claude uses to design client logos with the favorites as examples. v1 written 2026-12-08 from the favorites.
+// Logos (the user, 2026-12-07): the logo building department. The user picked 22 favorite plumbing logos out of 200 (pwLogoFavs).
+// 2026-12-08: the page shows the Logo prompt (logos/logo-prompt.txt, the style rules written once from the favorites), the
+// favorites (collapsed) and Components: the parts kit in logos/parts.js that every logo Claude draws is assembled from.
 views.logos = async (el) => {
-  const [list, prompt] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=2').then((r) => r.text())]);
+  const [list, prompt, P] = await Promise.all([fetch('logos/plumbing.json?v=2').then((r) => r.json()), fetch('logos/logo-prompt.txt?v=3').then((r) => r.text()), import('./logos/parts.js?v=1')]);
+  await P.loadFonts();
+  const c0 = P.PALETTES[0], cell = (inner, label) => `<div class="card" style="margin:0;display:flex;flex-direction:column;gap:6px;align-items:center"><div style="background:#fff;border-radius:8px;width:100%;display:flex;align-items:center;justify-content:center;padding:10px;min-height:120px">${inner}</div><p class="small" style="margin:0;text-align:center">${esc(label)}</p></div>`;
+  const grid = (min, items) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(${min}px,1fr));gap:12px;margin:0 0 18px">${items.join('')}</div>`;
+  const h = (t, sub) => `<h3 style="margin:14px 0 4px">${t}</h3>${sub ? `<p class="small soft" style="margin:0 0 10px">${sub}</p>` : ''}`;
+  const big = (svg) => svg.replace('<svg ', '<svg style="width:100%;max-height:200px" ');
+  const sample = { name: 'Riverside', script: 'The', services: ['Plumbing', 'Heating', 'Drains'], slogan: 'Local. Reliable. Honest.', est: 1987, c: c0, font: P.NAME_FONTS[1], scriptFont: P.SCRIPT_FONTS[0], icon: 'drop', ring: true };
+  const SAMPLE_FOR = { badge: { frame: 'shield', icon: 'drop' }, side: { icon: 'drop-check' }, slant: { font: P.NAME_FONTS[4] }, script: { font: P.NAME_FONTS[0], icon: null }, geo: { icon: 'drop', font: P.NAME_FONTS[3] }, seal: { c: P.PALETTES[5], icon: 'wrenches', font: P.NAME_FONTS[0] } };
   el.innerHTML = `<h1>Logos</h1>
     <div class="card" style="margin:0 0 16px"><p style="font-weight:600;margin:0 0 8px">Logo prompt</p>
       <pre style="white-space:pre-wrap;margin:0;font:inherit;font-size:.9rem">${esc(prompt)}</pre></div>
-    <p class="small soft" style="margin:0 0 12px">Plumbers. ${list.items.length} favorite logos, the examples for building client logos.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">${list.items.map((x) => `<div class="card" style="margin:0;display:flex;flex-direction:column;gap:8px">
-      <div style="background:#fff;border-radius:8px;height:150px;display:flex;align-items:center;justify-content:center;padding:10px"><img src="logos/plumbing/${esc(x.img)}" alt="${esc(x.name)}" loading="lazy" style="max-width:100%;max-height:130px;object-fit:contain"></div>
-      <p style="font-weight:600;margin:0">${esc(x.name)}</p><p class="small soft" style="margin:0">${esc(x.domain)} · ${x.reviews} reviews</p></div>`).join('')}</div>`;
+    <details class="card" style="margin:0 0 16px"><summary style="font-weight:600">Favorite logos (${list.items.length})</summary>
+      <p class="small soft" style="margin:8px 0 12px">Plumbers. The examples the logo prompt was written from.</p>
+      ${grid(220, list.items.map((x) => `<div class="card" style="margin:0;display:flex;flex-direction:column;gap:8px">
+        <div style="background:#fff;border-radius:8px;height:150px;display:flex;align-items:center;justify-content:center;padding:10px"><img src="logos/plumbing/${esc(x.img)}" alt="${esc(x.name)}" loading="lazy" style="max-width:100%;max-height:130px;object-fit:contain"></div>
+        <p style="font-weight:600;margin:0">${esc(x.name)}</p><p class="small soft" style="margin:0">${esc(x.domain)} · ${x.reviews} reviews</p></div>`))}</details>
+    <details class="card" open style="margin:0 0 16px"><summary style="font-weight:600">Components</summary>
+      <p class="small soft" style="margin:8px 0 0">Every logo is put together from these parts: layout × frame × icon × colors × font. Sample name: Riverside.</p>
+      ${h('Mix', 'Random combinations of the parts, to see the range.')}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><button type="button" class="btn" id="lg-mix">Shuffle</button></div><div id="lg-mixgrid"></div>
+      ${h('Layouts', 'The six layout types from the favorites.')}
+      ${grid(260, Object.entries(P.LAYOUTS).map(([k, L]) => cell(big(P.drawLogo(k, { ...sample, ...SAMPLE_FOR[k] })), L.name)))}
+      ${h('Badge frames', 'Shapes for layout 1.')}
+      ${grid(220, Object.entries(P.FRAMES).map(([k, F], i) => cell(big(P.drawLogo('badge', { ...sample, frame: k, c: P.PALETTES[i % P.PALETTES.length], font: P.NAME_FONTS[i % P.NAME_FONTS.length] })), F.name)))}
+      ${h('Icons', 'One per logo, drawn as solid shapes.')}
+      ${grid(120, Object.entries(P.ICONS).map(([k, I]) => cell(P.iconSvg(k, c0, 80), I.name)))}
+      ${h('Ribbons and extras')}
+      ${grid(220, Object.values(P.EXTRAS).map((E) => cell(big(E.svg(c0)), E.name)))}
+      ${h('Colors', 'Palettes taken from the favorites.')}
+      ${grid(200, P.PALETTES.map((p) => cell(`<div style="display:flex;gap:4px;flex-wrap:wrap">${[p.main, p.accent, p.accent2, p.ink, p.light].map((x) => `<span style="width:30px;height:30px;border-radius:6px;background:${x};border:1px solid #ccc"></span>`).join('')}</div>`, p.name)))}
+      ${h('Fonts', 'Free for commercial use (SIL Open Font License).')}
+      ${grid(200, [...P.NAME_FONTS.map((f) => cell(`<span style="font-family:'${f.f}';font-weight:${f.w};font-size:34px;color:#1b2f6b">RIVERSIDE</span>`, `${f.f} · ${f.note}`)),
+        ...P.SCRIPT_FONTS.map((f) => cell(`<span style="font-family:'${f.f}';font-size:38px;color:#d62828">Riverside</span>`, `${f.f} · script`))])}
+    </details>`;
+  const mix = () => { $('#lg-mixgrid', el).innerHTML = grid(260, Array.from({ length: 8 }, () => { const r = P.randomLogo(); return cell(big(r.svg), `${P.LAYOUTS[r.layout].name.slice(3)} · ${r.o.font.f} · ${r.o.c.id}${r.layout === 'badge' ? ' · ' + r.o.frame : ''}`); })); };
+  $('#lg-mix', el).onclick = mix; mix();
 };
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>

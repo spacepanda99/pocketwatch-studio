@@ -29,7 +29,7 @@ TYPE
 - Services line: bold sans in caps, letter spacing 0.1 to 0.2 em.
 
 RULES FOR DRAWING
-- Output one SVG, built only from the parts kit (icons, layouts, fonts). Text converted to outlines in the final file.
+- Output one SVG, built only from the parts kit (admin/logos/parts.js: 6 layouts, 8 badge frames, 22 icons, 10 palettes, 14 fonts). Text converted to outlines in the final file.
 - Use the client's name exactly as spelled; lead with the memorable word if the full name is long (Morrison, not the whole legal name).
 - Use the client's brand colors if they have them; otherwise red + navy.
 - Must read on white and on a dark background; also make a one-color version.
