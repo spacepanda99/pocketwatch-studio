@@ -333,7 +333,7 @@ const readyList = (which) => async (el) => {
   let cats = pool ? [...new Set(pool.items.map((i) => baseCat(i.category)).filter(Boolean))].sort() : [];
   // Process email forms (the user, 2026-12-07): can be made, has a contact form but no email. Hidden if it can't load
   // (a new database index takes a few minutes to build).
-  const loadForms = () => (notready ? Promise.resolve(null) : api('listReady', { which: 'forms', ...(catFilter ? { category: catFilter } : {}) }).catch(() => null));
+  const loadForms = () => (notready ? Promise.resolve(null) : api('listReady', { which: 'forms', categories: cats, ...(catFilter ? { category: catFilter } : {}) }).catch(() => null));
   let [res, rej, forms] = await Promise.all([load(cats), buildRejected().catch(() => null), loadForms()]);
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => baseCat(p.category)).filter(Boolean))].sort();
   // Not ready's industry menu counts both groups per trade (in the factory + turned down with no email), and lists every
@@ -360,7 +360,16 @@ const readyList = (which) => async (el) => {
   // Approve's menu also lists a trade that only has rejected names / logos to process (the user, 2026-12-05: house
   // cleaning was missing because none of its businesses are ready yet)
   const procN = (c) => rej ? rejectToDo(rej.lists, 'names', c, procContact).length + rejectToDo(rej.lists, 'logo', c, procContact).length : 0;
-  const listed = (c) => n(c) || c === catFilter || (!notready && procN(c));
+  // The industry menu's number is everything its buttons hold (the user, 2026-12-08): approved + rejected names and logos (one business
+  // rejected for both counts once) + email forms. The rejected rows and the forms also join the List below.
+  const rejSet = (c) => { const s = new Set(); if (rej && !notready) for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, c, procContact)) s.add(x.domain); return s; };
+  const formsN = (c) => (!forms || notready ? 0 : (c === catFilter ? forms.total : (forms.catCounts || {})[c] || 0));
+  const totalN = (c) => notready ? n(c) : n(c) + rejSet(c).size + formsN(c);
+  const listExtras = () => { if (notready) return []; const seen = new Set(all.map((p) => p.id)), out = [], add = (x) => { if (!seen.has(x.id)) { seen.add(x.id); out.push(x); } };
+    if (rej) for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, catFilter, procContact)) add({ ...x, mode: k, id: x.domain, business: x.name, rejected: k, contact: contactOf(x.src || {}) });
+    if (forms) forms.prospects.forEach(add);
+    return out; };
+  const listed = (c) => totalN(c) || c === catFilter;
   // Process problematic (the user, 2026-12-07): turned down on the name or the logo, no email, but a contact form or
   // page to pitch through. Each one opens with why it was turned down at the top.
   const probList = () => { if (!rej || notready) return []; const seen = new Set(), out = [];
@@ -370,7 +379,7 @@ const readyList = (which) => async (el) => {
   const shown = () => (notready ? reasonN(notReason) : res.total);
   const LIST_PAGE = 25;
   const nameOf = (p) => String(p.business || p.name || '').trim();
-  const sortedAll = () => [...all].sort((a, c) => nameOf(a).localeCompare(nameOf(c)));
+  const sortedAll = () => [...all, ...listExtras()].sort((a, c) => nameOf(a).localeCompare(nameOf(c)));
   const letterOf = (p) => { const ch = nameOf(p).charAt(0).toUpperCase(); return ch >= 'A' && ch <= 'Z' ? ch : '#'; };
   const listHtml = () => {
     const rows = sortedAll(), pgs = Math.max(1, Math.ceil(rows.length / LIST_PAGE));
@@ -388,7 +397,7 @@ const readyList = (which) => async (el) => {
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
     el.innerHTML = `<h1>${notready ? 'Rejected' : 'Process'}</h1>
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${n(c).toLocaleString()})</option>`).join('')}</select></div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select></div>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green pbtn" id="pipe-start">${notready ? '' : icons('logo', 'name', 'email')}<span>${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</span></button>` : ''}
         ${rej && !notready ? `<button class="btn blue pbtn" data-process="names">${icons('name?', 'email')}<span>Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</span></button><button class="btn yellow pbtn" data-process="logo">${icons('logo?', 'email')}<span>Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</span></button>` : ''}
         ${!notready && probList().length ? `<button class="btn red pbtn" id="pipe-prob">${icons('logo?', 'name?', 'form')}<span>Process problematic (${probList().length.toLocaleString()})</span></button>` : ''}
@@ -419,11 +428,11 @@ const readyList = (which) => async (el) => {
       on(el, '[data-letter]', (b) => { const l = b.dataset.letter; const i = sortedAll().findIndex((p) => letterOf(p) === l); if (i >= 0) goList(Math.floor(i / LIST_PAGE)); });
     }
     // the rejected rows open in review mode (Approve / Reject, Paste logo), like the Process buttons
-    const rejRows = all.filter((p) => p.rejected);
+    const rejRows = [...all, ...listExtras()].filter((p) => p.rejected);
     const reviewAll = () => { if (rejRows.length) { review = { mode: 'names', items: new Map(rejRows.map((x) => [x.domain, x])) }; } };
     reviewAll();
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
-    for (const p of all) known.set(p.id, p);
+    for (const p of [...all, ...listExtras()]) known.set(p.id, p);
     if ($('#pipe-prob', el)) $('#pipe-prob', el).onclick = () => startReview(el, 'logo', probList());
     if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openProspect(order[0]); else toast('Nothing to process in that list.', true); };
     if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0]); };
