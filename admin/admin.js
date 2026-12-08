@@ -1076,13 +1076,14 @@ function wireRedoLogo(body, id, p) {
     const st = (p.logoDraw || {}).status;
     if (spec) show(); else if (st === 'wanted' || st === 'working') { waiting(); poll(); } else start();
   });
-  if (box.open) { waiting(); poll(); }
+  if (box.open) { if (spec) show(); else { waiting(); poll(); } }
   again.addEventListener('click', start);
   use.addEventListener('click', () => act(use, async () => {
     const png = await svgToPng(await logoKit(), specSvg(await logoKit(), spec));
     if (onPasteImage) return onPasteImage(png);   // a turned-down business: Approve uses it, like a pasted logo
     const { b64 } = await toPng(png);
     await api('pasteLogo', { id, png: b64 });
+    api('dismissLogo', { id }).catch(() => {});   // it leaves the Logos list on Status once used
     paintProspect(id);
   }, onPasteImage ? null : 'Saved as their logo. The next ad uses it.'));
 }
@@ -1160,7 +1161,7 @@ async function paintProspect(id) {
   body.innerHTML = `
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
-      <details class="redo-logo"${['wanted', 'working'].includes((p.logoDraw || {}).status) ? ' open' : ''}><summary>Redo logo</summary>
+      <details class="redo-logo"${['wanted', 'working', 'done'].includes((p.logoDraw || {}).status) ? ' open' : ''}><summary>Redo logo</summary>
         <div class="lview" aria-live="polite"></div>
         <div class="lctl" hidden></div>
         <p class="small soft lwhy"></p>
@@ -1721,7 +1722,7 @@ const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? lis
     <span class="small" style="margin-left:auto">${x.status === 'failed' ? esc(x.error || 'Failed') : x.status === 'done' ? 'Ready' : ''}</span></div>
     ${x.status === 'wanted' || x.status === 'working' ? `<div class="lview" data-lwait="${esc(x.id)}" data-since="${Number(x.startedAt || x.at || Date.now())}"></div>` : ''}
     ${x.status === 'done' && x.spec ? `<div class="lsvg" data-lthumb="${esc(x.id)}" style="max-width:260px;margin-top:8px"></div>` : ''}
-    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${x.status === 'done' ? `<button class="btn" data-luse="${esc(x.id)}">Use as their logo</button>` : ''}${x.status === 'failed' ? `<button class="btn" data-lretry="${esc(x.id)}">Try again</button>` : ''}${x.status !== 'wanted' && x.status !== 'working' ? `<button class="btn ghost" data-ldismiss="${esc(x.id)}">Dismiss</button>` : ''}</div></div>`).join('') : '<p class="empty">No logos being drawn. Open a business, press Redo logo, and it shows up here; you can close the panel and move on.</p>'}</div>`;
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${x.status === 'done' ? `<button class="btn" data-open="${esc(x.id)}">Open client details</button>` : ''}${x.status === 'failed' ? `<button class="btn" data-lretry="${esc(x.id)}">Try again</button>` : ''}${x.status !== 'wanted' && x.status !== 'working' ? `<button class="btn ghost" data-ldismiss="${esc(x.id)}">Dismiss</button>` : ''}</div></div>`).join('') : '<p class="empty">No logos being drawn. Open a business, press Redo logo, and it shows up here; you can close the panel and move on.</p>'}</div>`;
 async function pagesSection(el) {
   const [{ items: all }, batch, { items: logos }] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws')]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
   failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
