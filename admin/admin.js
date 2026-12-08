@@ -615,7 +615,7 @@ views.logos = async (el) => {
       ${grid(260, Object.entries(P.LAYOUTS).map(([k, L]) => cell(big(P.drawLogo(k, { ...sample, ...SAMPLE_FOR[k] })), L.name)))}
       ${h('Name shapes', 'How the name is bent. Fit to frame lays the letter tops under a roof, arch or mountain; on shapes with no frame it acts as Arch.')}
       ${grid(260, Object.entries(P.NAME_SHAPES).map(([k, S]) => cell(big(P.drawLogo(k === 'fit' ? 'roofline' : 'side', { ...sample, icon: 'drop-check', c: P.PALETTES[1], font: P.NAME_FONTS[0], nameShape: k })), S.name)))}
-      ${h('Fitted to the frame', 'Badges with a shaped top: the name's tops follow the edge, kept clear of the icon and the snow cap.')}
+      ${h('Fitted to the frame', 'Badges with a shaped top: the letter tops rise in one smooth peak under the edge, kept clear of the icon and the snow cap.')}
       ${grid(240, FITTED.map(([top, bottom, at, icon, label], i) => cell(big(P.drawLogo('badge', { ...sample, frame: 'arch', top, bottom, iconAt: at, icon, est: i % 2 ? null : 1987, c: P.PALETTES[(i * 3) % P.PALETTES.length], font: P.NAME_FONTS[[0, 1, 2, 3, 5, 9][i]] })), label)))}
       ${h('Badge frames', 'Shapes for layout 1.')}
       ${grid(220, Object.entries(P.FRAMES).map(([k, F], i) => cell(big(P.drawLogo('badge', { ...sample, frame: k, c: P.PALETTES[i % P.PALETTES.length], font: P.NAME_FONTS[i % P.NAME_FONTS.length] })), F.name)))}
