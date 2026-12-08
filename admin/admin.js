@@ -1161,6 +1161,7 @@ async function paintProspect(id) {
   else { body.style.removeProperty('--logo'); body.classList.remove('has-logo'); }
   const logo = web(p.logoUrl) ? '' : p.logoWanted ? '<span class="small soft dlogo-wait">Getting the logo…</span>' : '';
   const rejected = p.stage === 'skip';
+  const specialBox = `<label class="small" for="special" style="display:block;margin:0 0 4px"><b>Special instructions</b> <span class="soft">for the factory (the script writer and the manager read this)</span></label><textarea id="special" rows="3" maxlength="1000" placeholder="e.g. Say they are family owned. Ignore the 24/7 claim, the website backs it up." style="width:100%;margin:0 0 8px">${esc(p.specialInstructions || '')}</textarea>`;
   body.innerHTML = `
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
       ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
@@ -1201,10 +1202,12 @@ async function paintProspect(id) {
       ${rv ? `<div class="review-box" style="margin-top:12px">
         ${rvMode !== 'names' ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(item.reason || 'rejected')}</p>` : !p.canMake ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(WHY[(item.src || {}).why] || 'Logo not checked yet (the name stopped it first)')}</p>` : ''}
         ${rvMode === 'logo' || !p.canMake ? '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><button class="btn" data-paste>Paste logo</button></div>' : ''}
+        ${specialBox}
         <div class="row" style="flex-wrap:wrap;gap:8px">
           <button class="btn red" data-rv-reject style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Reject</button>
           <button class="btn green" data-rv-approve style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Approve (2 cents)</button></div></div>`
       : rejected ? '<p class="soft">Rejected. <button class="link" data-unreject>Put it back</button></p>' : `
+        ${specialBox}
         <div class="row" style="flex-wrap:wrap;margin-top:12px">
           <button class="btn red" data-reject${busy ? ' disabled' : ''}>Reject</button>
           ${p.canMake ? `<button class="btn green" data-advance${busy ? ' disabled' : ''}>${p.composite ? 'Advance again: remake it (2 cents)' : 'Advance (2 cents)'}</button>` : ''}</div>
@@ -1290,6 +1293,9 @@ async function paintProspect(id) {
   const pick = $('#brand-color', body);
   pick.addEventListener('input', () => { pick.dataset.touched = '1'; });
   on(body, '[data-swatch]', (b) => { pick.value = b.dataset.swatch; pick.dataset.touched = '1'; toast('Colour picked. Advance or Save keeps it.'); });
+  // Special instructions (the user, 2026-12-08): typed above Reject / Approve, kept on the business, read by the factory's script writer and manager
+  const special = () => { const s = $('#special', body); return s ? { specialInstructions: s.value.trim() } : {}; };
+  on(body, '#special', (s) => { if (s.value.trim() !== (p.specialInstructions || '')) act(null, () => api('saveProspect', { id, patch: special() }), 'Instructions saved.').then((r) => r && (p.specialInstructions = s.value.trim())); }, 'change');
   const saveSay = async () => { const say = $('#say', body).value.trim(); if (say !== (p.say || '')) { await api('savePronunciation', { id, say }); p.say = say; } return say; };
   on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
   on(body, '[data-say-help]', (b) => { const tip = $('.say-tip', body); tip.hidden = !tip.hidden; b.setAttribute('aria-expanded', String(!tip.hidden)); });
@@ -1298,7 +1304,7 @@ async function paintProspect(id) {
   on(body, '#pitch-variant', (s) => act(s, () => api('setPitch', { id, campaignId: p.pitch.campaignId, variant: s.value }), 'Subject changed.').then((r) => r && again()), 'change');
   // Advance = the whole run on the factory PC (pw-worker.mjs runAd): script, manager check, voice, video, client page
   on(body, '[data-advance]', (b) => act(b, async () => {
-    await api('saveProspect', { id, patch: details() });
+    await api('saveProspect', { id, patch: { ...details(), ...special() } });
     const say = await saveSay();
     return api('queueBatch', {
       id, paid: true, confirmPaid: true,
@@ -1334,7 +1340,7 @@ async function paintProspect(id) {
   });
   on(body, '[data-rv-approve]', (b) => act(b, async () => {
     if (!p.canMake && !pastedPng) throw new Error('Paste a logo first: the factory has no usable logo for this business.');
-    const patch = details(); if (['skip', 'review', 'gone'].includes(p.stage)) patch.stage = 'picked';
+    const patch = { ...details(), ...special() }; if (['skip', 'review', 'gone'].includes(p.stage)) patch.stage = 'picked';
     await api('saveProspect', { id, patch });
     const say = await saveSay();
     const pasted = !!pastedPng;
