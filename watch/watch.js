@@ -70,10 +70,30 @@ function card(v) {
     <div class="vid-info">
       <h3>${esc(v.title || 'Commercial')}${v.lang ? ` <span>· ${esc(v.lang)}</span>` : ''}</h3>
       <p class="vid-use">${v.shape === 'tall' ? 'Vertical 9:16' : 'Widescreen 16:9 · HD 720p'}</p>
+      ${v.timeline ? `<div class="vid-lang" hidden><span>Includes English and Spanish</span><span class="lang-tg" role="group" aria-label="Language"><button type="button" data-lang="" aria-pressed="true">English</button><button type="button" data-lang="-es" aria-pressed="false">Español</button></span></div>` : ''}
       ${v.paid ? `<div class="vid-buy"><span class="vid-paid">✓ Bought. We'll email your file.</span></div>` : ''}
     </div>`;
   if (v.composite && !v.timeline) PWPlayer.mount(el.querySelector('.vid-frame'), v.composite);
+  if (v.timeline) langToggle(el, v.timeline);
   return el;
+}
+
+// ENGLISH / SPANISH (the user, 2026-12-09): a timeline ad with a Spanish version (timelines/<id>-es, made by the ad factory's spanish/es.mjs)
+// shows "Includes English and Spanish" and a toggle that plays either one in the same player. While the other one loads, an hourglass
+// covers the picture until the player's frame has loaded (then the player's own loader takes over until it can play).
+function langToggle(el, tl) {
+  const box = el.querySelector('.vid-lang'), wrap = el.querySelector('.vid-tl'), f = wrap.querySelector('iframe');
+  fetch('https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/' + encodeURIComponent(tl + '-es') + '/es.json', { cache: 'no-store' })   // a tiny marker each Spanish build publishes (the bucket allows GET from other sites, not HEAD)
+   
+    .then((r) => { if (r.ok) box.hidden = false; }).catch(() => {});
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-lang]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    for (const x of box.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+    wrap.classList.add('vid-tl-wait');
+    const done = () => { wrap.classList.remove('vid-tl-wait'); f.removeEventListener('load', done); };
+    f.addEventListener('load', done); setTimeout(done, 15000);
+    f.src = TIMELINE_PLAYER + '?embed=1&c=' + encodeURIComponent(tl + b.dataset.lang);
+  });
 }
 
 // Every page shows 4 widescreen and 4 vertical commercials (the user, 2026-12-02): slots the prospect doesn't have yet are
