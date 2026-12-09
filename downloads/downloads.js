@@ -16,10 +16,11 @@ function card(v) {
   el.className = 'vid ' + v.shape;
   el.dataset.id = v.id;
   el.innerHTML = `
+    ${v.shape === 'logo' && v.url ? `<div class="vid-logo"><img src="${esc(v.url + '&view=1')}" alt="${esc(v.title)}"></div>` : ''}
     ${v.timeline ? `<div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${encodeURIComponent(v.timeline)}" title="${esc(v.title)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>` : ''}
     <div class="vid-info">
       <h3>${esc(v.title)}</h3>
-      <p class="vid-use">${v.shape === 'tall' ? 'Vertical 9:16' : 'Widescreen 16:9'} · MP4</p>
+      <p class="vid-use">${v.shape === 'logo' ? 'PNG picture' : (v.shape === 'tall' ? 'Vertical 9:16' : 'Widescreen 16:9') + ' · MP4' + (v.lang === 'es' ? ' · Español' : '')}</p>
       <div class="vid-buy"></div>
     </div>`;
   return el;
@@ -31,7 +32,7 @@ function action(el, v) {
   if (box.dataset.state === state && box.firstChild) return;
   box.dataset.state = state;
   box.innerHTML = /^https:\/\//.test(v.url)
-    ? `<a class="btn" href="${esc(v.url)}" rel="noreferrer">Download video</a>`
+    ? `<a class="btn" href="${esc(v.url)}" rel="noreferrer">${v.shape === 'logo' ? 'Download logo' : 'Download video'}</a>`
     : '<span class="dl-wait">Being prepared. This page updates on its own.</span>';
 }
 

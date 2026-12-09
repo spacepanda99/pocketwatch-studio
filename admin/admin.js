@@ -1136,7 +1136,7 @@ function wireRedoLogo(body, id, p) {
     const png = await svgToPng(await logoKit(), specSvg(await logoKit(), spec));
     if (onPasteImage) return onPasteImage(png);   // a turned-down business: Approve uses it, like a pasted logo
     const { b64 } = await toPng(png);
-    await api('pasteLogo', { id, png: b64 });
+    await api('pasteLogo', { id, png: b64, made: true });
     api('dismissLogo', { id }).catch(() => {});   // it leaves the Logos list on Status once used
     paintProspect(id);
   }, onPasteImage ? null : 'Saved as their logo. The next ad uses it.'));
@@ -1857,7 +1857,7 @@ async function pagesSection(el) {
     }, 4000);
   });
   if (logos.some((x) => x.status === 'done' && x.spec)) logoKit().then((P) => logos.forEach((x) => { const t = $(`[data-lthumb="${x.id}"]`, el); if (t && x.spec) t.innerHTML = specSvg(P, x.spec); }));
-  on(el, '[data-luse]', (b) => act(b, async () => { const x = logos.find((y) => y.id === b.dataset.luse), P = await logoKit(); const { b64 } = await toPng(await svgToPng(P, specSvg(P, x.spec))); await api('pasteLogo', { id: x.id, png: b64 }); await api('dismissLogo', { id: x.id }); }, 'Saved as their logo. The next ad uses it.').then((r) => r && draw(false)));
+  on(el, '[data-luse]', (b) => act(b, async () => { const x = logos.find((y) => y.id === b.dataset.luse), P = await logoKit(); const { b64 } = await toPng(await svgToPng(P, specSvg(P, x.spec))); await api('pasteLogo', { id: x.id, png: b64, made: true }); await api('dismissLogo', { id: x.id }); }, 'Saved as their logo. The next ad uses it.').then((r) => r && draw(false)));
   on(el, '[data-lretry]', (b) => act(b, () => api('drawLogo', { id: b.dataset.lretry }), 'Drawing it again.').then((r) => r && draw(false)));
   on(el, '[data-ldismiss]', (b) => act(b, () => api('dismissLogo', { id: b.dataset.ldismiss }), 'Dismissed.').then((r) => r && draw(false)));
   on(el, '[data-release]', (b) => act(b, async () => { const r = await api('releaseBatch', { commercial: b.dataset.release }); toast(r.message); return r; }, '').then((r) => r && draw(false)));
