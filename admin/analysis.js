@@ -11,9 +11,17 @@
 //   Storage exports/factory/costs.json         paid calls by day and step
 
 const C = { blue: '#257de0', orange: '#f47230', aqua: '#00b894', yellow: '#f2a600', magenta: '#ee7fac', green: '#008a17', violet: '#6a4ce2' };
-const SEQ = ['#cce3fd', '#9dc8f7', '#84b9f3', '#6aabf1', '#338ced', '#257de0', '#2370cd', '#1757ac', '#0e3d7e'];
+// the ramp and the greys are CSS variables so dark mode can swap them (more = stronger against the page in both themes)
+const SEQ_LIGHT = ['#cce3fd', '#9dc8f7', '#84b9f3', '#6aabf1', '#338ced', '#257de0', '#2370cd', '#1757ac', '#0e3d7e'];
+const SEQ_DARK = ['#163256', '#1a4275', '#1e5497', '#2569bb', '#2f82dc', '#52a0ee', '#7bb8f4', '#a3cef8', '#cce3fd'];
+const SEQ = SEQ_LIGHT.map((_, i) => `var(--an-q${i})`);
 const S = { good: ['#0aac23', '✓'], warning: ['#fbb315', '⚠'], critical: ['#dc3c3d', '✕'] };
-const IDLE = '#e4e4e8', NEUTRAL = '#b9b9c2';
+const IDLE = 'var(--an-idle)', NEUTRAL = 'var(--an-neutral)';
+// --an-tN: label on ramp step N (state map); --an-iN: icon on ramp step N (heat squares)
+const vars = (ramp, t, i) => ramp.map((c, k) => `--an-q${k}:${c}; --an-t${k}:${t(k)}; --an-i${k}:${i(k)};`).join(' ');
+const THEME_CSS = `
+:root { ${vars(SEQ_LIGHT, (k) => (k >= 5 ? '#fff' : 'var(--ink)'), () => '#fff')} --an-idle:#e4e4e8; --an-neutral:#b9b9c2; --an-empty:#f3f3f5; --an-grid:#ececf0; }
+html[data-theme="dark"] { ${vars(SEQ_DARK, (k) => (k >= 4 ? '#0b0b0b' : 'var(--ink)'), (k) => (k >= 4 ? '#0b0b0b' : '#fff'))} --an-idle:#34343d; --an-neutral:#6d6d79; --an-empty:#26262c; --an-grid:#2c2c33; }`;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n = (v) => Number(v || 0).toLocaleString('en-US');
@@ -26,7 +34,8 @@ const dayShort = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { 
 const trade = (t) => { const s = String(t || 'other').replace(/^winter:/, '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 const base = (c) => String(c || '').replace(/^winter:/, '');
 const tip = (s) => esc(s).replace(/\n/g, '&#10;');
-const seq = (f) => SEQ[Math.max(0, Math.min(SEQ.length - 1, Math.round(f * (SEQ.length - 1))))];
+const step = (f) => Math.max(0, Math.min(SEQ.length - 1, Math.round(f * (SEQ.length - 1))));
+const seq = (f) => SEQ[step(f)];
 function niceMax(v) {
   if (!(v > 0)) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
@@ -137,21 +146,21 @@ let styled = false;
 function addStyle() {
   if (styled) return; styled = true;
   const st = document.createElement('style');
-  st.textContent = `
+  st.textContent = THEME_CSS + `
 .an-top { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:14px; }
 .an-top label { font-size:13px; color:var(--soft); display:flex; flex-direction:column; gap:4px; }
 .an-top select { width:auto; padding:7px 10px; }
-.an-range { display:flex; flex-wrap:wrap; gap:4px; background:#fff; border:1px solid var(--line); border-radius:999px; padding:3px; }
+.an-range { display:flex; flex-wrap:wrap; gap:4px; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:3px; }
 .an-range button { font:inherit; font-size:13px; border:0; background:none; padding:6px 12px; border-radius:999px; cursor:pointer; color:var(--soft); }
-.an-range button.on { background:var(--ink); color:#fff; }
+.an-range button.on { background:var(--ink); color:var(--card); }
 .an-sec { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--soft); margin:26px 0 10px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .an-sec::after { content:''; flex:1; height:1px; background:var(--line); }
 .an-kpis { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); margin-bottom:16px; }
-.an-kpi { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px 16px; position:relative; overflow:hidden; text-decoration:none; color:inherit; transition:transform .25s cubic-bezier(.3,1.6,.5,1), box-shadow .25s; }
+.an-kpi { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; position:relative; overflow:hidden; text-decoration:none; color:inherit; transition:transform .25s cubic-bezier(.3,1.6,.5,1), box-shadow .25s; }
 .an-kpi:hover { transform:translateY(-3px); box-shadow:0 8px 20px rgba(25,25,28,.08); }
 .an-kpi b { display:block; font-size:30px; line-height:1.15; font-variant-numeric:tabular-nums; }
 .an-kpi span { color:var(--soft); font-size:13px; display:block; }
-.an-kpi .an-badge { margin-top:6px; }
+.an-kpi .an-badge { display:inline-flex; margin-top:6px; color:var(--ink); }
 .an-kpi::before { content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--k, var(--line)); }
 .an-say { list-style:none; padding:0; margin:0; display:grid; gap:8px; }
 .an-say li { display:flex; gap:10px; align-items:flex-start; font-size:14px; }
@@ -184,16 +193,17 @@ function addStyle() {
 .an-mark { position:absolute; top:-6px; bottom:-6px; width:2px; background:var(--ink); }
 .an-mark b { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); font-size:11px; font-weight:600; white-space:nowrap; color:var(--soft); margin-bottom:2px; }
 .an-svg { width:100%; height:auto; display:block; overflow:visible; }
-.an-grid { stroke:#ececf0; stroke-width:1; } .an-ax { fill:var(--soft); font-size:11px; }
+.an-grid { stroke:var(--an-grid); stroke-width:1; } .an-ax { fill:var(--soft); font-size:11px; }
 .an-col { transform-box:fill-box; transform-origin:center bottom; animation:an-grow-y .7s cubic-bezier(.25,1.35,.5,1) both; animation-delay:calc(var(--i) * 18ms); }
 .an-line { fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; stroke-dasharray:3000; stroke-dashoffset:3000; animation:an-draw 1.4s ease-out forwards; }
+.an-svg circle { stroke:var(--card); }
 .an-cross line { stroke:var(--soft); stroke-width:1; stroke-dasharray:3 3; }
 .an-hover [data-tip]:not(.an-hot) { opacity:.35; transition:opacity .15s; }
 .an-heat { display:grid; gap:2px; font-size:12px; }
 .an-heat .an-hl { color:var(--soft); white-space:nowrap; padding-right:8px; display:flex; align-items:center; }
 .an-cell { aspect-ratio:1; min-height:14px; border-radius:3px; display:grid; place-items:center; font-size:10px; font-weight:700; color:#fff; transition:transform .15s; }
 .an-cell:hover { transform:scale(1.35); position:relative; z-index:1; box-shadow:0 2px 8px rgba(0,0,0,.2); }
-.an-cell.none { background:#fff; outline:1px dashed var(--line); outline-offset:-1px; }
+.an-cell.none { background:var(--card); outline:1px dashed var(--line); outline-offset:-1px; }
 .an-heat .an-dl { color:var(--soft); font-size:10px; text-align:center; white-space:nowrap; overflow:visible; }
 .an-map { display:grid; grid-template-columns:repeat(11,1fr); gap:3px; max-width:560px; }
 .an-st { aspect-ratio:1; border-radius:6px; display:grid; place-items:center; font-size:11px; font-weight:700; cursor:pointer; transition:transform .2s cubic-bezier(.3,1.6,.5,1); }
@@ -211,7 +221,7 @@ function addStyle() {
 .an-bn-row small { display:block; color:var(--soft); font-size:12px; }
 .an-bn-mid { display:grid; gap:4px; font-size:12px; color:var(--soft); }
 .an-bn-mid .an-meter { margin:0; height:8px; }
-#an-tip { position:fixed; z-index:1000; pointer-events:none; background:var(--ink); color:#fff; font-size:12.5px; line-height:1.45; padding:7px 10px; border-radius:8px; white-space:pre-line; max-width:280px; box-shadow:0 6px 18px rgba(0,0,0,.25); opacity:0; transform:translateY(4px); transition:opacity .12s, transform .12s; }
+#an-tip { position:fixed; z-index:1000; pointer-events:none; background:var(--ink); color:var(--card); font-size:12.5px; line-height:1.45; padding:7px 10px; border-radius:8px; white-space:pre-line; max-width:280px; box-shadow:0 6px 18px rgba(0,0,0,.25); opacity:0; transform:translateY(4px); transition:opacity .12s, transform .12s; }
 #an-tip.on { opacity:1; transform:none; }
 @keyframes an-grow-x { from { transform:scaleX(0); } }
 @keyframes an-grow-y { from { transform:scaleY(0); } }
@@ -384,13 +394,14 @@ export async function mountAnalysis(el, opts) {
             if (!c) return `<span class="an-cell none" data-tip="${tip(`${label}, ${dayShort(d)}\nno runs`)}"></span>`;
             const lines2 = [`${label}, ${dayShort(d)}`, `${c.runs} run${c.runs === 1 ? '' : 's'}`, c.done ? `${n(c.n)} done in ${c.done}` : '', c.idle ? `${c.idle} with nothing waiting` : '', c.disk ? `${c.disk} stopped for disk space` : '', c.limit ? `${c.limit} at the daily limit` : '', c.error ? `${c.error} stopped on an error` : ''].filter(Boolean).join('\n');
             const [bg, icon] = c.error && !c.done ? [S.critical[0], '✕'] : c.disk && !c.done ? [S.warning[0], '⚠'] : c.done ? [seq(0.15 + 0.85 * (c.n / max)), c.disk ? '⚠' : c.error ? '!' : ''] : c.limit ? [C.violet, '='] : [IDLE, ''];
-            return `<span class="an-cell" tabindex="0" style="background:${bg}${bg === S.warning[0] ? ';color:#0b0b0b' : ''}" data-tip="${tip(lines2)}">${icon}</span>`;
+            const ink = c.done && !(c.error && !c.done) ? `var(--an-i${step(0.15 + 0.85 * (c.n / max))})` : '';
+            return `<span class="an-cell" tabindex="0" style="background:${bg}${bg === S.warning[0] ? ';color:#0b0b0b' : ink ? ';color:' + ink : ''}" data-tip="${tip(lines2)}">${icon}</span>`;
           }).join('');
         }).join('');
         const every = Math.ceil(dayKeys.length / 7);
-        parts.push(fig('What every run did, day by day', 'Blue = work got done (darker = more). Grey = nothing was waiting. ⚠ = stopped for disk space. ✕ = stopped on an error. Hover any square.',
+        parts.push(fig('What every run did, day by day', 'Blue = work got done (stronger = more). Grey = nothing was waiting. ⚠ = stopped for disk space. ✕ = stopped on an error. Hover any square.',
           `<div class="scroll"><div class="an-heat" style="grid-template-columns:auto repeat(${dayKeys.length},minmax(14px,1fr));min-width:${120 + dayKeys.length * 18}px">${rowsHtml}<span></span>${dayKeys.map((d, i) => `<span class="an-dl">${i % every === 0 || i === dayKeys.length - 1 ? esc(dayShort(d)) : ''}</span>`).join('')}</div></div>
-          ${legend([['Work done (light = a little, dark = a lot)', SEQ[5]], ['Nothing waiting', IDLE], ['Daily limit reached', C.violet, '='], ['Waiting for disk space', S.warning[0], '⚠'], ['Stopped on an error', S.critical[0], '✕']])}`,
+          ${legend([['Work done (faint = a little, strong = a lot)', SEQ[5]], ['Nothing waiting', IDLE], ['Daily limit reached', C.violet, '='], ['Waiting for disk space', S.warning[0], '⚠'], ['Stopped on an error', S.critical[0], '✕']])}`,
           tableOf(['Step', ...dayKeys.map(dayShort)], RUN_STAGES.map(([k, label]) => [esc(label), ...dayKeys.map((d) => { const c = cell[k + '|' + d]; return c ? `${n(c.n)}${c.disk ? ' ⚠' : ''}${c.error ? ' ✕' : ''}` : ''; })]))));
 
         // throughput small multiples
@@ -441,8 +452,8 @@ export async function mountAnalysis(el, opts) {
       for (const i of pitchNow) if (!TILES[stateCode(i.state)]) other++;
       const mx = Math.max(1, ...Object.values(byState));
       const ranked = Object.entries(byState).sort((a, b) => b[1] - a[1]);
-      parts.push(fig('Ready to pitch by email, by state', `Darker = more businesses ready to pitch. Click a state to open it in the Database.${other ? ` ${n(other)} more are outside the US.` : ''}`,
-        `<div class="an-map">${Object.entries(TILES).map(([s, [r, c]]) => { const v = byState[s] || 0, f = v / mx; return `<span class="an-st" tabindex="0" data-href="state:${s}" style="grid-row:${r + 1};grid-column:${c + 1};background:${v ? seq(0.1 + 0.9 * Math.sqrt(f)) : '#f3f3f5'};color:${v && f > 0.35 ? '#fff' : 'var(--ink)'}" data-tip="${tip(`${STATE_NAMES[s] || s}: ${n(v)} ready to pitch by email\n${n(allByState[s] || 0)} with a working logo and name`)}">${s}</span>`; }).join('')}</div>
+      parts.push(fig('Ready to pitch by email, by state', `A stronger blue = more businesses ready to pitch. Click a state to open it in the Database.${other ? ` ${n(other)} more are outside the US.` : ''}`,
+        `<div class="an-map">${Object.entries(TILES).map(([s, [r, c]]) => { const v = byState[s] || 0, f = v / mx; return `<span class="an-st" tabindex="0" data-href="state:${s}" style="grid-row:${r + 1};grid-column:${c + 1};background:${v ? seq(0.1 + 0.9 * Math.sqrt(f)) : 'var(--an-empty)'};color:${v ? `var(--an-t${step(0.1 + 0.9 * Math.sqrt(f))})` : 'var(--ink)'}" data-tip="${tip(`${STATE_NAMES[s] || s}: ${n(v)} ready to pitch by email\n${n(allByState[s] || 0)} with a working logo and name`)}">${s}</span>`; }).join('')}</div>
         <div class="an-ramp">0<span>${SEQ.map((c) => `<i style="background:${c}"></i>`).join('')}</span>${n(mx)}</div>
         ${ranked.length ? `<p class="small soft" style="margin:10px 0 0">Top states: ${ranked.slice(0, 5).map(([s, v]) => `<b>${STATE_NAMES[s]}</b> ${n(v)}`).join(' · ')}</p>` : ''}`,
         tableOf(['State', 'Ready to pitch by email', 'Working logo and name'], ranked.map(([s, v]) => [STATE_NAMES[s], n(v), n(allByState[s])]))));
