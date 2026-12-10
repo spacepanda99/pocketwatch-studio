@@ -789,15 +789,18 @@ async function openAdDetails(box) {
     navigator.clipboard.writeText(sh.prompt).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy prompt'), 1500); }, () => { b.textContent = 'Copy failed'; }); });
 }
 // HORIZONTAL / VERTICAL (the user, 2026-12-10): a menu above the ads, both by default, remembered on this device. The vertical
-// ads are 4 placeholders under plumbing until real ones are made.
+// ads under plumbing are rough drafts cut from
+// the four horizontal ads and played live (ProfilePilot admin/vertical/, ?ad=1..4).
 const AD_SHAPES = [['both', 'Both'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']];
 const AD_VERTICAL_SLOTS = { plumbing: 4 };
+const VERTICAL_PLAYER = 'https://profilepilot-e9d73.web.app/admin/vertical/';
 const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') || ''; } catch { /* storage off */ } return AD_SHAPES.some(([k]) => k === v) ? v : 'both'; };
 // one column, each with its own Details laid out like the horizontal ads' (the user, 2026-12-10, phone first); the three parts
 // stay empty until a real vertical ad exists
 const VERTICAL_PARTS = [['Look and sound', 'Graphics, phone number effect, fonts, music and volumes go here.'], ['Cost', 'What this video cost to make, every try included.'], ['Shots', 'Each shot with its picture, model, reference images and prompt.']];
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
-  <div class="ad-vslot"><span class="small">Coming soon</span></div>
+  <div class="ad-vslot"><iframe src="${VERTICAL_PLAYER}?embed=1&ad=${i + 1}" title="Vertical video ${i + 1}" allow="autoplay" loading="lazy"></iframe></div>
+  <p class="small soft" style="margin:8px 0 0">Rough draft</p>
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
 const verticalHtml = (c) => `<h2 style="margin:18px 0 10px">${esc(tradeName(c))}: vertical</h2><div class="ad-vlist">${Array.from({ length: AD_VERTICAL_SLOTS[c] }, (_, i) => verticalCard(i)).join('')}</div>`;
 views.ads = async (el) => {
