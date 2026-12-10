@@ -797,12 +797,40 @@ const VERTICAL_PLAYER = 'https://profilepilot-e9d73.web.app/admin/vertical/';
 const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') || ''; } catch { /* storage off */ } return AD_SHAPES.some(([k]) => k === v) ? v : 'both'; };
 // one column, each with its own Details laid out like the horizontal ads' (the user, 2026-12-10, phone first); the three parts
 // stay empty until a real vertical ad exists
-const VERTICAL_PARTS = [['Look and sound', 'Graphics, phone number effect, fonts, music and volumes go here.'], ['Cost', 'What this video cost to make, every try included.'], ['Shots', 'Each shot with its picture, model, reference images and prompt.']];
+const VERTICAL_PARTS = [['Cost', 'What this video cost to make, every try included.'], ['Shots', 'Each shot with its picture, model, reference images and prompt.']];
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
-  <div class="ad-vslot"><iframe src="${VERTICAL_PLAYER}?embed=1&ad=${i + 1}" title="Vertical video ${i + 1}" allow="autoplay" loading="lazy"></iframe></div>
+  <div class="ad-vslot"><iframe src="${VERTICAL_PLAYER}?embed=1&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay" loading="lazy"></iframe></div>
   <p class="small soft" style="margin:8px 0 0">Rough draft</p>
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
-const verticalHtml = (c) => `<h2 style="margin:18px 0 10px">${esc(tradeName(c))}: vertical</h2><div class="ad-vlist">${Array.from({ length: AD_VERTICAL_SLOTS[c] }, (_, i) => verticalCard(i)).join('')}</div>`;
+// One look for all the vertical ads of an industry (the user, 2026-12-10): caption style, music, volume. The player
+// (admin/vertical/ on ProfilePilot) reads timelines/shared/<name>-vertical-look.json.
+const VERTICAL_LOOK = { plumbing: { id: 'vertical-plumber', name: 'plumber' } };
+const VERTICAL_STYLES = [['classic', 'Cream bubble letters'], ['pop', 'Word pop: words pop in, newest one yellow'], ['drop', 'Drop and bounce: words fall into place'], ['tape', 'Label tape: words slap on'], ['card', 'White card: slides up']];
+const VERTICAL_MUSIC = [['uke', 'Ukulele bounce', 'music.mp3'], ['funk', 'Funk groove', 'music-funk.mp3'], ['lofi', 'Lo-fi whistle', 'music-lofi.mp3'], ['swing', 'Swing jazz', 'music-swing.mp3'], ['none', 'No music', '']];
+async function openVerticalLook(holder, industry) {
+  const { id, name } = VERTICAL_LOOK[industry];
+  const look = { ...((await getPublic(TL_BUCKET + 'shared/' + name + '-vertical-look.json')) || {}) }; delete look.at;
+  const opts = (list, cur) => list.map(([v, t], i) => `<option value="${v}"${v === (cur || list[0][0]) ? ' selected' : ''}>${esc(t)}${i ? '' : ' · default'}</option>`).join('');
+  holder.innerHTML = `<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px;font-size:16px">Look and sound: all ${AD_VERTICAL_SLOTS[industry]} vertical ${esc(name)} ads</h3>
+    <div class="ad-look"><label>Graphics<select data-k="graphics">${opts(VERTICAL_STYLES, look.graphics)}</select></label>
+      <label>Music<select data-k="music">${opts(VERTICAL_MUSIC, look.music)}</select></label>
+      <audio controls preload="none" data-listen style="width:100%;margin:2px 0 8px"></audio>
+      <label>Music volume: <b data-out>${Math.round((look.musicVol ?? 1) * 100)}%</b><input type="range" min="0" max="100" step="10" value="${Math.round((look.musicVol ?? 1) * 100)}" data-k="musicVol"></label></div>
+    <p class="small soft" data-status style="margin:10px 0 0">Changes save by themselves and the vertical ads reload with them.</p></div>`;
+  const listen = $('[data-listen]', holder), status = $('[data-status]', holder); let timer = null;
+  const track = () => { const m = VERTICAL_MUSIC.find(([v]) => v === (look.music || 'uke')); listen.hidden = !m[2]; if (m[2]) listen.src = VERTICAL_PLAYER + m[2]; };
+  track();
+  holder.addEventListener('input', (e) => { if (e.target.dataset.k === 'musicVol') $('[data-out]', holder).textContent = e.target.value + '%'; });
+  holder.addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return;
+    look[k] = k === 'musicVol' ? Number(e.target.value) / 100 : e.target.value;
+    if (k === 'music') track();
+    clearTimeout(timer); status.textContent = 'Saving…';
+    timer = setTimeout(async () => {
+      try { await api('saveAdLook', { id, look }); status.textContent = 'Saved. All the vertical ' + name + ' ads have the new look.';
+        $$(`iframe[data-vframe="${industry}"]`).forEach((fr) => { fr.src = fr.src.replace(/&t=\d+$/, '') + '&t=' + Date.now(); }); }
+      catch (err) { status.textContent = 'Not saved: ' + (err.message || err); } }, 700); });
+}
+const verticalHtml = (c) => `<h2 style="margin:18px 0 10px">${esc(tradeName(c))}: vertical</h2>${VERTICAL_LOOK[c] ? `<div data-vlook="${c}" style="max-width:420px"></div>` : ''}<div class="ad-vlist">${Array.from({ length: AD_VERTICAL_SLOTS[c] }, (_, i) => verticalCard(i)).join('')}</div>`;
 views.ads = async (el) => {
   const cats = [...new Set(AD_LIST.map((ad) => ad.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (adFilter && !cats.includes(adFilter)) adFilter = '';
@@ -816,6 +844,7 @@ views.ads = async (el) => {
     const list = shape === 'vertical' ? [] : AD_LIST.filter((ad) => !adFilter || ad.industry === adFilter);
     $('#ad-vertical', el).innerHTML = shape === 'horizontal' ? '' : Object.keys(AD_VERTICAL_SLOTS).filter((c) => !adFilter || c === adFilter).map(verticalHtml).join('')
       || (shape === 'vertical' ? '<p class="soft">No vertical ads for this industry yet.</p>' : '');
+    $$('[data-vlook]', el).forEach((h) => openVerticalLook(h, h.dataset.vlook).catch((e) => { h.innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }));
     const pages = Math.max(1, Math.ceil(list.length / AD_PAGE));
     if (adPage >= pages) adPage = pages - 1;
     const from = adPage * AD_PAGE, shown = list.slice(from, from + AD_PAGE);
