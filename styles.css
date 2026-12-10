@@ -401,3 +401,4 @@ html.vid-fs-open .w-bar, html.vid-fs-open .top { visibility: hidden; }
 .vids.mix { grid-template-columns: minmax(0, 1fr); justify-items: center; }
 .vids.mix > .vid { width: 100%; max-width: 760px; }
 .vids.mix > .vid.tall { max-width: 360px; }
+.vid-lang[hidden] { display: none; }   /* no Spanish version yet: no toggle (display:flex above was beating hidden) */
