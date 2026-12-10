@@ -806,7 +806,7 @@ const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-
 // (admin/vertical/ on ProfilePilot) reads timelines/shared/<name>-vertical-look.json.
 const VERTICAL_LOOK = { plumbing: { id: 'vertical-plumber', name: 'plumber' } };
 const VERTICAL_STYLES = [['classic', 'Cream bubble letters'], ['pop', 'Word pop: words pop in, newest one yellow'], ['drop', 'Drop and bounce: words fall into place'], ['tape', 'Label tape: words slap on'], ['card', 'White card: slides up']];
-const VERTICAL_MUSIC = [['uke', 'Ukulele bounce', 'music.mp3'], ['funk', 'Funk groove', 'music-funk.mp3'], ['lofi', 'Lo-fi whistle', 'music-lofi.mp3'], ['swing', 'Swing jazz', 'music-swing.mp3'], ['none', 'No music', '']];
+const VERTICAL_MUSIC = [['uke', 'Ukulele bounce', 'music.mp3'], ['funk', 'Funk groove', 'music-funk.mp3'], ['lofi', 'Lo-fi whistle', 'music-lofi.mp3'], ['sunny', 'Sunny whistle', 'music-sunny.mp3'], ['marimba', 'Marimba lo-fi', 'music-marimba.mp3'], ['keys', 'Bright keys', 'music-keys.mp3'], ['none', 'No music', '']];
 async function openVerticalLook(holder, industry) {
   const { id, name } = VERTICAL_LOOK[industry];
   const look = { ...((await getPublic(TL_BUCKET + 'shared/' + name + '-vertical-look.json')) || {}) }; delete look.at;
