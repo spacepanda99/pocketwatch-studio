@@ -793,8 +793,13 @@ async function openAdDetails(box) {
 const AD_SHAPES = [['both', 'Both'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']];
 const AD_VERTICAL_SLOTS = { plumbing: 4 };
 const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') || ''; } catch { /* storage off */ } return AD_SHAPES.some(([k]) => k === v) ? v : 'both'; };
-const verticalHtml = (c) => `<h2 style="margin:18px 0 10px">${esc(tradeName(c))}: vertical</h2><div class="ad-vgrid">${Array.from({ length: AD_VERTICAL_SLOTS[c] }, (_, i) =>
-  `<div class="card" style="margin:0"><div class="ad-vslot"><span class="small">Vertical video ${i + 1}<br>Coming soon</span></div></div>`).join('')}</div>`;
+// one column, each with its own Details laid out like the horizontal ads' (the user, 2026-12-10, phone first); the three parts
+// stay empty until a real vertical ad exists
+const VERTICAL_PARTS = [['Look and sound', 'Graphics, phone number effect, fonts, music and volumes go here.'], ['Cost', 'What this video cost to make, every try included.'], ['Shots', 'Each shot with its picture, model, reference images and prompt.']];
+const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
+  <div class="ad-vslot"><span class="small">Coming soon</span></div>
+  <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
+const verticalHtml = (c) => `<h2 style="margin:18px 0 10px">${esc(tradeName(c))}: vertical</h2><div class="ad-vlist">${Array.from({ length: AD_VERTICAL_SLOTS[c] }, (_, i) => verticalCard(i)).join('')}</div>`;
 views.ads = async (el) => {
   const cats = [...new Set(AD_LIST.map((ad) => ad.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (adFilter && !cats.includes(adFilter)) adFilter = '';
@@ -815,7 +820,7 @@ views.ads = async (el) => {
     if (holder.dataset.for !== sh.join()) { holder.dataset.for = sh.join(); holder.innerHTML = sh.map((c) => `<div data-shared="${esc(c)}"></div>`).join('');
       for (const c of sh) openSharedLook($(`[data-shared="${CSS.escape(c)}"]`, holder), c).catch((e) => { $(`[data-shared="${CSS.escape(c)}"]`, holder).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); }
     $('#ad-list', el).innerHTML = shown.map(adCard).join('') || (shape === 'vertical' ? '' : '<p class="soft">No ads for this industry yet.</p>');
-    for (const d of el.querySelectorAll('details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
+    for (const d of el.querySelectorAll('#ad-list details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
     $('#ad-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adPage + 1} of ${pages}</span><button class="btn ghost" id="ad-prev"${adPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="ad-next"${adPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
     const go = (n) => { adPage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#ad-prev', el)) $('#ad-prev', el).onclick = () => go(adPage - 1);
