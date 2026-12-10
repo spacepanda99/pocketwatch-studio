@@ -106,7 +106,7 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 
 /* factory diagram */
 /* the live factory (factory.js): fills the screen below the tabs */
-.fl { position: fixed; left: 0; right: 0; bottom: 0; top: 100px; background: #0d0b1a; overflow: hidden; z-index: 1; }
+.fl { position: fixed; left: 0; right: 0; bottom: 0; top: 100px; background: #140f22; overflow: hidden; z-index: 1; }
 .fl canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; image-rendering: pixelated; }
 .fl-pill { position: absolute; left: 10px; bottom: 30px; display: flex; gap: 7px; align-items: center; max-width: calc(100% - 70px); padding: 5px 10px; border-radius: 99px; background: rgba(10,8,22,.82); color: #e8e4f4; font-size: 12px; pointer-events: none; }
 .fl-pill i { width: 8px; height: 8px; border-radius: 50%; background: #888; flex: none; }
@@ -115,14 +115,22 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .fl-zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; flex-wrap: wrap; gap: 6px; }
 .fl-zoom button { width: 40px; height: 40px; border: 0; border-radius: 10px; background: rgba(10,8,22,.82); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
 .fl-hint { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; text-align: center; color: rgba(232,228,244,.7); font-size: 12px; pointer-events: none; padding: 0 10px; }
-.fl-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 55%; overflow: auto; background: #17142a; color: #e8e4f4; border-radius: 16px 16px 0 0; padding: 16px 16px 24px; box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
+.fl-sheet { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8,6,18,.55); z-index: 3; }
 .fl-sheet[hidden] { display: none; }
-.fl-sheet h2 { margin: 0 40px 6px 0; font-size: 17px; }
-.fl-desc { margin: 4px 0; color: #b8b2cc; font-size: 13px; }
-.fl-status { display: inline-block; margin: 6px 0; padding: 2px 9px; border-radius: 99px; background: #2a2640; font-size: 12px; }
-.fl-status.on { background: #1e5a36; color: #9ff0c0; }
-.fl-sheet pre { margin: 8px 0 0; padding: 10px; background: #06140c; color: #5dff9e; border-radius: 8px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.fl-x { position: absolute; right: 10px; top: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #2a2640; color: #fff; cursor: pointer; }
+.fl-crt { position: relative; width: min(460px, 100%); max-height: 88%; display: flex; flex-direction: column; padding: 18px 18px 30px; border-radius: 18px; background: linear-gradient(160deg, #efe6cf, #d9cca8); box-shadow: 0 0 0 3px #a89a78, 0 18px 40px rgba(0,0,0,.6), inset 0 2px 0 #fff8e6; animation: fl-on .28s ease-out; }
+@keyframes fl-on { from { transform: scale(.85); filter: brightness(2.5); opacity: 0; } to { transform: none; filter: none; opacity: 1; } }
+.fl-glass { flex: 1; min-height: 160px; overflow: auto; padding: 12px 14px; border-radius: 10px; background-color: #06180d; background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); box-shadow: inset 0 0 24px rgba(0,0,0,.85), 0 0 0 4px #2b2618; color: #5dff9e; font: 12px/1.5 ui-monospace, Consolas, monospace; text-shadow: 0 0 4px rgba(93,255,158,.55); }
+.fl-glass.off { color: #8fb8a0; text-shadow: none; }
+.fl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 14px; letter-spacing: .04em; }
+.fl-status { padding: 1px 8px; border-radius: 99px; background: #23302a; color: #9ab; font-size: 11px; }
+.fl-status.on { background: #1e5a36; color: #b4ffd0; }
+.fl-desc { margin: 4px 0; opacity: .8; }
+.fl-now { margin: 6px 0; font-weight: 700; }
+.fl-cur { animation: fl-blink 1s steps(1) infinite; }
+@keyframes fl-blink { 50% { opacity: 0; } }
+.fl-glass pre { margin: 8px 0 0; padding: 0; background: none; color: inherit; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fl-led { position: absolute; right: 26px; bottom: 11px; width: 8px; height: 8px; border-radius: 50%; background: #30d070; box-shadow: 0 0 6px #30d070; }
+.fl-x { position: absolute; right: -10px; top: -10px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #3a3350; color: #fff; font-size: 15px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
 
 /* client details: logo and its colours at the top */
 .dlogo { width: 72px; height: 72px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px; flex: none; }
