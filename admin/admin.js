@@ -818,7 +818,7 @@ async function openVerticalLook(holder, industry) {
       <label>Music volume: <b data-out>${Math.round((look.musicVol ?? 1) * 100)}%</b><input type="range" min="0" max="100" step="10" value="${Math.round((look.musicVol ?? 1) * 100)}" data-k="musicVol"></label></div>
     <p class="small soft" data-status style="margin:10px 0 0">Changes save by themselves and the vertical ads reload with them.</p></div>`;
   const listen = $('[data-listen]', holder), status = $('[data-status]', holder); let timer = null;
-  const track = () => { const m = VERTICAL_MUSIC.find(([v]) => v === (look.music || 'uke')); listen.hidden = !m[2]; if (m[2]) listen.src = VERTICAL_PLAYER + m[2]; };
+  const track = () => { const m = VERTICAL_MUSIC.find(([v]) => v === (look.music || 'uke')); listen.hidden = !m[2]; if (m[2]) listen.src = VERTICAL_PLAYER + m[2] + '?v=2'; };
   track();
   holder.addEventListener('input', (e) => { if (e.target.dataset.k === 'musicVol') $('[data-out]', holder).textContent = e.target.value + '%'; });
   holder.addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return;
