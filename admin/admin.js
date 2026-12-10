@@ -788,22 +788,33 @@ async function openAdDetails(box) {
   body.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (!b) return; const sh = shots[Number(b.dataset.copy)];
     navigator.clipboard.writeText(sh.prompt).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy prompt'), 1500); }, () => { b.textContent = 'Copy failed'; }); });
 }
+// HORIZONTAL / VERTICAL (the user, 2026-12-10): a menu above the ads, both by default, remembered on this device. The vertical
+// ads are 4 placeholders under plumbing until real ones are made.
+const AD_SHAPES = [['both', 'Both'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']];
+const AD_VERTICAL_SLOTS = { plumbing: 4 };
+const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') || ''; } catch { /* storage off */ } return AD_SHAPES.some(([k]) => k === v) ? v : 'both'; };
+const verticalHtml = (c) => `<h2 style="margin:18px 0 10px">${esc(tradeName(c))}: vertical</h2><div class="ad-vgrid">${Array.from({ length: AD_VERTICAL_SLOTS[c] }, (_, i) =>
+  `<div class="card" style="margin:0"><div class="ad-vslot"><span class="small">Vertical video ${i + 1}<br>Coming soon</span></div></div>`).join('')}</div>`;
 views.ads = async (el) => {
   const cats = [...new Set(AD_LIST.map((ad) => ad.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (adFilter && !cats.includes(adFilter)) adFilter = '';
   const count = (c) => AD_LIST.filter((ad) => ad.industry === c).length;
   el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px"><h1 class="grow" style="margin:0">Ads</h1>
-    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span><select id="ad-cat" aria-label="Industry"><option value="">Every industry (${AD_LIST.length})</option>${cats.map((c) => `<option value="${esc(c)}"${c === adFilter ? ' selected' : ''}>${esc(tradeName(c))} (${count(c)})</option>`).join('')}</select></label></div><div id="ad-shared"></div><div id="ad-list"></div><div id="ad-pager"></div>`;
+    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span><select id="ad-cat" aria-label="Industry"><option value="">Every industry (${AD_LIST.length})</option>${cats.map((c) => `<option value="${esc(c)}"${c === adFilter ? ' selected' : ''}>${esc(tradeName(c))} (${count(c)})</option>`).join('')}</select></label>
+    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Shape</span><select id="ad-shape" aria-label="Shape">${AD_SHAPES.map(([k, t]) => `<option value="${k}"${k === adShape() ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div><div id="ad-shared"></div><div id="ad-list"></div><div id="ad-pager"></div><div id="ad-vertical"></div>`;
+  let shape = adShape();
   // 4 ads a page (the user, 2026-12-04), Previous / Next under them
   const paint = () => {
-    const list = AD_LIST.filter((ad) => !adFilter || ad.industry === adFilter);
+    const list = shape === 'vertical' ? [] : AD_LIST.filter((ad) => !adFilter || ad.industry === adFilter);
+    $('#ad-vertical', el).innerHTML = shape === 'horizontal' ? '' : Object.keys(AD_VERTICAL_SLOTS).filter((c) => !adFilter || c === adFilter).map(verticalHtml).join('')
+      || (shape === 'vertical' ? '<p class="soft">No vertical ads for this industry yet.</p>' : '');
     const pages = Math.max(1, Math.ceil(list.length / AD_PAGE));
     if (adPage >= pages) adPage = pages - 1;
     const from = adPage * AD_PAGE, shown = list.slice(from, from + AD_PAGE);
     const sh = Object.keys(SHARED_LOOK).filter((c) => list.some((ad) => ad.industry === c)), holder = $('#ad-shared', el);
     if (holder.dataset.for !== sh.join()) { holder.dataset.for = sh.join(); holder.innerHTML = sh.map((c) => `<div data-shared="${esc(c)}"></div>`).join('');
       for (const c of sh) openSharedLook($(`[data-shared="${CSS.escape(c)}"]`, holder), c).catch((e) => { $(`[data-shared="${CSS.escape(c)}"]`, holder).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); }
-    $('#ad-list', el).innerHTML = shown.map(adCard).join('') || '<p class="soft">No ads for this industry yet.</p>';
+    $('#ad-list', el).innerHTML = shown.map(adCard).join('') || (shape === 'vertical' ? '' : '<p class="soft">No ads for this industry yet.</p>');
     for (const d of el.querySelectorAll('details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
     $('#ad-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adPage + 1} of ${pages}</span><button class="btn ghost" id="ad-prev"${adPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="ad-next"${adPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
     const go = (n) => { adPage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
@@ -811,6 +822,7 @@ views.ads = async (el) => {
     if ($('#ad-next', el)) $('#ad-next', el).onclick = () => go(adPage + 1);
   };
   $('#ad-cat', el).addEventListener('change', (e) => { adFilter = e.target.value; adPage = 0; paint(); });
+  $('#ad-shape', el).addEventListener('change', (e) => { shape = e.target.value; try { localStorage.setItem('pwAdShape', shape); } catch { /* storage off */ } adPage = 0; paint(); });
   paint();
 };
 views.ready = readyList('ready');

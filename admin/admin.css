@@ -295,3 +295,7 @@ html[data-theme="dark"] .toast-undo { color: #1f5fbf; }
 .switch input:checked + .track { background: var(--red); }
 .switch input:checked + .track::after { transform: translateX(20px); }
 .switch input:focus-visible + .track { outline: 3px solid var(--red); outline-offset: 2px; }
+
+/* vertical (9:16) ad placeholders under the Ads tab (2026-12-10) */
+.ad-vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; max-width: 720px; }
+.ad-vslot { aspect-ratio: 9 / 16; display: flex; align-items: center; justify-content: center; text-align: center; background: #000; color: #aaa; border-radius: 10px; }
