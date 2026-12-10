@@ -214,7 +214,7 @@ figcaption { margin-top: 10px; font-weight: 600; }
 /* watch page, round 2 (2026-11-27): 4 widescreen + 4 vertical, composite player, sticky package bar */
 .w-secure { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--ink-soft); }
 .w-hero h1 { font-size: clamp(23px, 3.4vw, 34px); max-width: 20em; margin-inline: auto; }
-#g-wide { padding-top: 0; }
+#g-vids { padding-top: 0; }
 .w-offer .deal { margin-top: 48px; }
 .w-thanks { margin-top: 10px; background: #eef6e6; border: 1.5px solid #9cc27a; border-radius: var(--radius); padding: 20px 24px; }
 .w-thanks h2 { font-size: 22px; }
@@ -396,3 +396,8 @@ html.vid-fs-open .w-bar, html.vid-fs-open .top { visibility: hidden; }
 .w-client-logo { height: 58px; width: auto; max-width: 160px; object-fit: contain; margin-left: 16px; }
 .watch-page .top-in .w-secure { margin-left: auto; }
 @media (max-width: 600px) { .has-client-logo .top-in .w-secure { display: none; } .w-client-logo { height: 54px; max-width: 130px; } }
+
+/* client page: one column, widescreen and vertical in turn (2026-12-09) */
+.vids.mix { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.vids.mix > .vid { width: 100%; max-width: 760px; }
+.vids.mix > .vid.tall { max-width: 360px; }

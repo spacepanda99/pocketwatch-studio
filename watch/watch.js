@@ -1,5 +1,5 @@
 // A prospect's page: <site>/<slug> (readable, e.g. /bison-plumbing; 404.html loads this page there and sets
-// window.PW_ID) or the older /watch/?id=<token>. Their commercials in two groups (4 widescreen, 4 vertical), each
+// window.PW_ID) or the older /watch/?id=<token>. Their commercials in one column, widescreen and vertical in turn (4 of each), each
 // previewed in the composite player (player.js: layers, nothing rendered yet), sold only as the full set (no per-video
 // prices since 2026-12-03, the user's choice), and the
 // introductory offer (20% off for the 14 days of the email campaign: first email on day 0, follow-ups on days 3, 7
@@ -158,10 +158,10 @@ function render(d) {
     $('pkg-save').textContent = live ? `You save ${money(P.regular.pkg - P.now.pkg)} on the full set.` : '';
   }
 
-  for (const [list, box, group] of [[wide, 'vids-wide', 'g-wide'], [tall, 'vids-tall', 'g-tall']]) {
-    $(group).hidden = !list.length; $(box).innerHTML = '';
-    for (const v of list) $(box).appendChild(card(v));
-  }
+  // one column that alternates: widescreen, vertical, widescreen, vertical, with the newest ad ("cold shoulder", -p4) on top (the user, 2026-12-09)
+  const newest = (v) => (/-p4$/.test(v.timeline || '') ? 1 : 0), first = [...wide].sort((a, b) => newest(b) - newest(a));
+  $('vids').innerHTML = '';
+  for (let i = 0; i < Math.max(first.length, tall.length); i++) for (const v of [first[i], tall[i]]) if (v) $('vids').appendChild(card(v));
   if (countdown) countdown();
   for (const b of document.querySelectorAll('[data-buy]')) b.addEventListener('click', goPay);
   // clicking into Stripe's frame is the only sign the page gets that someone started filling it in
