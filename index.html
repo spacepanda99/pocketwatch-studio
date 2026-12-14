@@ -40,8 +40,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 #load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#0e0d0c;font:400 22px "Instrument Serif",serif;color:var(--dim);transition:opacity .8s}
 .note{left:34px;bottom:18px;font-size:11px;color:#6d675f}
 .hint{left:50%;top:18px;transform:translateX(-50%);font-size:12px;color:#d7d1c7;background:rgba(20,19,18,.6);border:1px solid #3a3632;border-radius:99px;padding:7px 14px;transition:opacity .6s;white-space:nowrap;backdrop-filter:blur(6px)}
-#player{position:fixed;z-index:1;display:none;overflow:hidden;background:#000;pointer-events:none;border-radius:6px}
-#player iframe{width:100%;height:100%;border:0;display:block;pointer-events:none}
+.yt{position:relative;overflow:hidden;background:#000;pointer-events:none;visibility:hidden}
+.yt.on{visibility:visible}
+.yt iframe{width:100%;height:100%;border:0;display:block;pointer-events:none}
 #sound{position:fixed;z-index:3;display:none;transform:translateX(-50%);background:rgba(20,19,18,.85);color:var(--ink);border:1px solid #47423d;border-radius:99px;padding:8px 16px;font:600 13px "Inter Tight",sans-serif;cursor:pointer}
 .brand{top:18px;left:26px;display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:8px 14px}
 .brand img{display:block}
@@ -58,7 +59,6 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 <canvas id="c"></canvas>
 <div id="load">Loading the room…</div>
 <div class="shade"></div>
-<div id="player"></div>
 <button id="sound">Turn sound on</button>
 <div class="ui brand"><img src="assets/logo-mark.png?v=2" alt="" width="38"><img src="assets/logo-words.png?v=2" alt="Pocket Watch Studio" width="120"></div>
 <div class="ui tagline">Short commercials for local businesses. Written from your website and your reviews.</div>
@@ -66,11 +66,12 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 <ul class="ui idx" id="idx"></ul>
 <div class="ui cap" id="cap"></div>
 <div class="ui hint" id="hint">Swipe to look around · tap a screen to watch</div>
-<div class="ui note">Commercials that open on screen are other companies' ads, played from YouTube. Pocket Watch Studio did not make them.</div>
+<div class="ui note">The commercials shown are other companies' ads, played from YouTube. Pocket Watch Studio did not make them.</div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import {CSS3DRenderer,CSS3DObject} from 'three/addons/renderers/CSS3DRenderer.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js';
@@ -102,7 +103,7 @@ function drawAd(ad,img){
 
 /* ---------- scene ---------- */
 const canvas=document.getElementById("c");
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0e0d0c);scene.fog=new THREE.Fog(0x0e0d0c,9,24);
@@ -143,28 +144,19 @@ for(const ad of ADS){
   ad.tex=new THREE.CanvasTexture(cv);ad.tex.colorSpace=THREE.SRGBColorSpace;ad.tex.anisotropy=4;drawAd(ad);
   const img=new Image();img.crossOrigin="anonymous";img.onload=()=>drawAd(ad,img);img.src="https://i.ytimg.com/vi/"+ad.id+"/"+(ad.img||"hqdefault")+".jpg";
 }
-/* every resting screen plays: ONE video holding a 4x4 sheet of our own shots; each screen looks at its own cell */
-const clip=Object.assign(document.createElement("video"),{src:"media/wall.mp4",muted:true,loop:true,autoplay:true,playsInline:true,preload:"auto"});
-const clipTex=new THREE.VideoTexture(clip);clipTex.colorSpace=THREE.SRGBColorSpace;clipTex.generateMipmaps=false;clipTex.minFilter=THREE.LinearFilter;
-const startClip=()=>clip.paused&&clip.play().catch(()=>{});startClip();addEventListener("pointerdown",startClip);document.addEventListener("visibilitychange",startClip);
-const cellGeos={};
-function cellGeo(kind,n){
-  if(cellGeos[kind+n])return cellGeos[kind+n];
-  const g=geos[kind].clone(),uv=g.attributes.uv,cw=.25,pad=.0015,w=kind==="phone"?cw*.3164:cw,x=(n%4)*cw+(cw-w)/2,y=1-(Math.floor(n/4)+1)*.25;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,x+pad+uv.getX(i)*(w-pad*2),y+pad+uv.getY(i)*(.25-pad*2));
-  return cellGeos[kind+n]=g;
-}
 const rimMat=new THREE.MeshBasicMaterial({color:0x141312,side:THREE.DoubleSide});
-let cell=0;
+// a playing screen is a see-through hole in the canvas with its YouTube player behind it
+const holeMat=new THREE.MeshBasicMaterial({color:0,opacity:0,transparent:true,blending:THREE.NoBlending,fog:false,side:THREE.DoubleSide,depthWrite:false});
 const next={pc:0,phone:0};
 for(const p of panels){
   const list=ADS.filter(a=>a.kind===p.kind);p.ad=p.ad||list[(next[p.kind]+=1)%list.length];
-  p.cell=cellGeo(p.kind,(cell+=7)%16);
-  const m=new THREE.Mesh(p.cell,new THREE.MeshBasicMaterial({map:clipTex,toneMapped:false,color:0xd8d4cc,side:THREE.DoubleSide,transparent:true,alphaTest:.05}));
+  const m=new THREE.Mesh(geos[p.kind],new THREE.MeshBasicMaterial({map:p.ad.tex,toneMapped:false,color:0xd8d4cc,side:THREE.DoubleSide,transparent:true,alphaTest:.05}));
   m.position.set(Math.sin(p.th)*p.rad,p.y,-Math.cos(p.th)*p.rad);m.lookAt(0,p.y*.6+.6,0);
   m.rotateZ((rnd()-.5)*.04);
   m.material.color.setScalar(.72+rnd()*.32);
   const rim=new THREE.Mesh(geos[p.kind],rimMat);rim.scale.set(1+.07/KIND[p.kind].w,1+.07/KIND[p.kind].h,1);rim.position.z=-.012;m.add(rim);
+  m.layers.enable(1);rim.layers.enable(1);
+  p.hole=new THREE.Mesh(geos[p.kind],holeMat);p.hole.position.z=.001;p.hole.layers.set(2);p.hole.visible=false;m.add(p.hole);
   scene.add(m);p.m=m;p.home={p:m.position.clone(),q:m.quaternion.clone()};p.e=0;
 }
 
@@ -178,6 +170,7 @@ let pointPeak=0,armLimb=new THREE.Vector3(0,1,0);
 const fill=new THREE.PointLight(0xffe9d6,5,7,1.6);scene.add(fill); // the camera sees her back, away from the screens
 const loader=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/"));
 loader.load("media/megan.glb",g=>{
+  g.scene.traverse(o=>o.layers.enable(1));
   char=g.scene;let skel=null;
   char.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.frustumCulled=false;skel=skel||o.skeleton;
     const m=o.material;m.metalness=0;m.roughness=.92;
@@ -212,22 +205,50 @@ function caption(i,ad){
   [...idx.children].forEach((li,j)=>li.classList.toggle("on",j===i));
 }
 
-/* ---------- the one live player: sits exactly over the screen that flew out ---------- */
-const player=document.getElementById("player"),soundBtn=document.getElementById("sound");
-let playing=null,sound=false;const dead=new Set();
-const tell=(func,args)=>player.firstChild?.contentWindow.postMessage(JSON.stringify({event:"command",func,args:args||[]}),"https://www.youtube-nocookie.com");
-function play(ad){
-  if(playing===ad)return;playing=ad;if(ad)lastPick=performance.now();player.textContent="";if(!ad)return;
-  const f=document.createElement("iframe");f.allow="autoplay; encrypted-media";f.title=ad.name+" commercial";
-  f.src="https://www.youtube-nocookie.com/embed/"+ad.id+"?autoplay=1&mute=1&loop=1&playlist="+ad.id+"&controls=0&playsinline=1&rel=0&enablejsapi=1&origin="+encodeURIComponent(location.origin);
-  f.onload=()=>{f.contentWindow.postMessage(JSON.stringify({event:"listening"}),"https://www.youtube-nocookie.com");if(sound)setTimeout(()=>{tell("unMute")},900)};
-  player.appendChild(f);
+/* ---------- a real YouTube player behind every screen in view ---------- */
+const soundBtn=document.getElementById("sound");
+let sound=false;const dead=new Set(),YT="https://www.youtube-nocookie.com",HOLES=new URLSearchParams(location.search).has("holes");
+const css=new CSS3DRenderer(),cssScene=new THREE.Scene();css.domElement.style.cssText="position:fixed;inset:0;pointer-events:none";document.body.prepend(css.domElement);
+const MAX=innerWidth<760?10:40;   // phones run out of memory long before desktops
+const depthOnly=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide});
+const tell=(p,func)=>p&&p.yt&&p.yt.frame.contentWindow?.postMessage(JSON.stringify({event:"command",func,args:[]}),YT);
+const size=(p,big)=>{const y=p.yt,w=big?768:256;if(y.w===w)return;y.w=w;const h=w*9/16;y.el.style.width=(p.kind==="pc"?w:h)+"px";y.el.style.height=(p.kind==="pc"?h:w)+"px"};
+function load(p){
+  const el=document.createElement("div");el.className="yt";const f=document.createElement("iframe");f.allow="autoplay; encrypted-media";f.title=p.ad.name+" commercial";
+  f.src=YT+"/embed/"+p.ad.id+"?autoplay=1&mute=1&loop=1&playlist="+p.ad.id+"&controls=0&playsinline=1&rel=0&disablekb=1&enablejsapi=1&origin="+encodeURIComponent(location.origin);
+  f.onload=()=>f.contentWindow.postMessage(JSON.stringify({event:"listening"}),YT);el.appendChild(f);
+  p.yt={el,frame:f,obj:new CSS3DObject(el),live:HOLES,w:0};size(p,false);cssScene.add(p.yt.obj);
 }
-soundBtn.onclick=()=>{sound=!sound;tell(sound?"unMute":"mute");soundBtn.textContent=sound?"Turn sound off":"Turn sound on";hold()};
-// a video that refuses to embed gets skipped
-addEventListener("message",e=>{if(e.origin!=="https://www.youtube-nocookie.com"||!playing)return;let d;try{d=JSON.parse(e.data)}catch(_){return}
-  if(d.event==="onError"){dead.add(playing.id);closeHero();lastPick=-1e9}});
-
+function unload(p){if(!p.yt)return;cssScene.remove(p.yt.obj);p.yt.el.remove();p.yt=null;p.hole.visible=false}
+function swapAd(p){   // a video that refuses to embed: give its screens another one
+  const bad=p.ad;dead.add(bad.id);const ok=ADS.filter(a=>a.kind===bad.kind&&!dead.has(a.id));if(!ok.length)return;
+  panels.filter(q=>q.ad===bad).forEach((q,i)=>{unload(q);q.ad=ok[i%ok.length];q.m.material.map=q.ad.tex});
+}
+addEventListener("message",e=>{if(e.origin!==YT)return;const p=panels.find(q=>q.yt&&q.yt.frame.contentWindow===e.source);if(!p)return;let d;try{d=JSON.parse(e.data)}catch(_){return}
+  if(d.event==="onError")return swapAd(p);
+  const st=d.info&&d.info.playerState;if(st===1)p.yt.live=true;if(st===2)tell(p,"playVideo")});
+soundBtn.onclick=()=>{sound=!sound;tell(hero&&hero.p,sound?"unMute":"mute");soundBtn.textContent=sound?"Turn sound off":"Turn sound on";hold()};
+// load one at a time, the nearest screen in view first, so the page never freezes
+const seen=new THREE.Vector3();
+setInterval(()=>{
+  if(document.hidden)return;
+  const rank=panels.map(p=>{seen.copy(p.m.position).project(cam);const out=seen.z>1||Math.abs(seen.x)>1.25||Math.abs(seen.y)>1.25;return {p,d:hero&&hero.p===p?-1:(out?100:0)+p.m.position.distanceTo(cam.position)}}).sort((a,b)=>a.d-b.d);
+  const want=rank.find(r=>r.d<100&&!r.p.yt);if(!want)return;
+  if(panels.filter(p=>p.yt).length>=MAX){const far=rank.filter(r=>r.p.yt&&r.d>=100).pop();if(!far)return;unload(far.p)}
+  load(want.p);
+},350);
+// put each player exactly behind its screen, then cut the holes (the girl and the frames stay in front)
+function drawPlayers(){
+  cam.updateMatrixWorld();
+  for(const p of panels){const y=p.yt;if(!y)continue;p.hole.visible=y.live;y.el.classList.toggle("on",y.live);
+    y.obj.position.copy(p.m.position);y.obj.quaternion.copy(p.m.quaternion);y.obj.scale.setScalar(p.m.scale.x*KIND[p.kind].w/parseFloat(y.el.style.width))}
+  css.render(cssScene,cam);
+  const bg=scene.background,mask=cam.layers.mask,shadows=renderer.shadowMap.autoUpdate;
+  scene.background=null;renderer.shadowMap.autoUpdate=false;renderer.autoClear=false;renderer.setRenderTarget(null);renderer.clearDepth();
+  scene.overrideMaterial=depthOnly;cam.layers.set(1);renderer.render(scene,cam);
+  scene.overrideMaterial=null;cam.layers.set(2);renderer.render(scene,cam);
+  cam.layers.mask=mask;scene.background=bg;renderer.shadowMap.autoUpdate=shadows;renderer.autoClear=true;
+}
 
 /* ---------- choreography: walk → turn → point → screen flies out ---------- */
 let current=-1,hero=null,lastPick=0,holdUntil=0,tourI=-1,hz=1;
@@ -235,7 +256,7 @@ const hold=()=>holdUntil=performance.now()+60000;
 function select(i,instant=false){
   if(i===current&&!instant)return;current=i;goPanel(FEATURED[i].panel,instant,i);
 }
-function dropHero(){panReset=true;hz=1;play(null);if(hero){hero.p.m.material.color.setScalar(.85);hero.p.m.material.map=clipTex;hero.p.m.geometry=hero.p.cell;hero.p.m.renderOrder=0;hero.out=false}}
+function dropHero(){panReset=true;hz=1;if(hero){tell(hero.p,"mute");if(hero.p.yt)size(hero.p,false);hero.p.m.material.color.setScalar(.85);hero.p.m.renderOrder=0;hero.out=false}}
 function goPanel(p,instant=false,i=-1){
   if(state.panel===p&&!instant)return;lastPick=performance.now();caption(i,p.ad);if(i<0)current=-1;
   dropHero();
@@ -254,7 +275,7 @@ function goFloor(pt){
   state.target=v;state.mode="walk";if(v.length()>.5)state.focus=clampTh(Math.atan2(v.x,-v.z));
 }
 function closeHero(){if(!hero)return;dropHero();state.panel=null;if(state.mode!=="walk")state.mode="idle";lastPick=performance.now()}
-function expand(p){hero={p,out:true};p.m.material.color.setScalar(.97);p.m.material.map=p.ad.tex;p.m.geometry=geos[p.kind];p.m.renderOrder=5}
+function expand(p){hero={p,out:true};p.m.material.color.setScalar(.97);p.m.renderOrder=5}
 
 
 /* ---------- loop ---------- */
@@ -338,20 +359,17 @@ function tick(noRender){
     }
   }
   if(hero&&!hero.out&&hero.p.e<=0)hero=null;
-  // the player sits inside the flown-out screen's bezel; it faces the camera, so a plain box lines up
-  const rp=hero&&hero.out&&hero.p.e>=1&&!dead.has(hero.p.ad.id)?hero.p:null;
+  const rp=hero&&hero.out&&hero.p.e>=1?hero.p:null;
   if(rp){
-    play(rp.ad);const K=KIND[rp.kind],b=rp.kind==="phone"?10/288:7/384,w2=K.w/2-K.w*b,h2=K.h/2-K.w*b;
-    cam.updateMatrixWorld();rp.m.updateMatrixWorld();
-    const c0=rp.m.localToWorld(new THREE.Vector3(-w2,h2,0)).project(cam),c1=rp.m.localToWorld(new THREE.Vector3(w2,-h2,0)).project(cam);
-    const x0=(c0.x+1)/2*innerWidth,y0=(1-c0.y)/2*innerHeight,w=(c1.x-c0.x)/2*innerWidth,h=(c0.y-c1.y)/2*innerHeight;
-    Object.assign(player.style,{display:"block",left:x0+"px",top:y0+"px",width:w+"px",height:h+"px"});
-    Object.assign(soundBtn.style,{display:"block",left:x0+w/2+"px",top:Math.min(innerHeight-50,y0+h+14)+"px"});
-  }else{play(null);player.style.display=soundBtn.style.display="none"}
+    if(!rp.yt)load(rp);if(rp.yt.w!==768){size(rp,true);if(sound)setTimeout(()=>hero&&hero.p===rp&&hero.out&&tell(rp,"unMute"),900);lastPick=performance.now()}
+    const K=KIND[rp.kind];rp.m.updateMatrixWorld();cam.updateMatrixWorld();
+    const c=rp.m.localToWorld(new THREE.Vector3(0,-K.h/2,0)).project(cam);
+    Object.assign(soundBtn.style,{display:"block",left:(c.x+1)/2*innerWidth+"px",top:Math.min(innerHeight-50,(1-c.y)/2*innerHeight+14)+"px"});
+  }else soundBtn.style.display="none";
   // left alone, she works her way through the featured ads
   const nowMs=performance.now();
   if(!SNAP&&char&&nowMs>holdUntil&&nowMs-lastPick>(sound?45000:16000)){tourI=(tourI+1)%FEATURED.length;current=-1;closeHero();select(tourI)}
-  if(!noRender)composer.render();
+  if(!noRender){composer.render();drawPlayers()}
 }
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 let pan=0,panReset=true,dragging=false,lastX=0,panHold=0;
@@ -378,7 +396,7 @@ canvas.addEventListener("pointerup",e=>{
 canvas.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
   const h=ray.intersectObjects(panels.map(p=>p.m),false)[0];canvas.style.cursor=h?"pointer":"default"});
 const hintEl=document.getElementById("hint");
-function resize(){renderer.setSize(innerWidth,innerHeight,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);bloom.resolution.set(innerWidth/2,innerHeight/2);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?62:42;cam.updateProjectionMatrix()}
+function resize(){css.setSize(innerWidth,innerHeight);renderer.setSize(innerWidth,innerHeight,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);bloom.resolution.set(innerWidth/2,innerHeight/2);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?62:42;cam.updateProjectionMatrix()}
 addEventListener("resize",resize);resize();
 </script>
 </body>
