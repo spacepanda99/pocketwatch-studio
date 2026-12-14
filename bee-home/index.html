@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Watch Studio: short commercials for local businesses</title>
+<meta name="description" content="Pocket Watch Studio makes short, polished commercials for local businesses.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../assets/favicon.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0d0b1a;--muted:#4a4568;--lilac:#e7e3fb;--num:#cfc6f6;--violet:#5b3bd1;--red:#b51417}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:var(--lilac);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+main{position:relative}
+
+/* nav */
+.nav{position:fixed;inset:0 0 auto 0;z-index:40;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:18px clamp(18px,4vw,56px);transition:color .4s}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand img.mark{height:40px;width:auto}
+.brand img.words{height:30px;width:auto;transition:filter .4s}
+.nav .links{display:flex;flex-wrap:wrap;align-items:center;gap:clamp(14px,2.4vw,34px);font-size:15px;font-weight:500}
+.nav .links a{text-decoration:none}
+.cta{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:15px;transition:background .3s,color .3s,transform .2s}
+.cta:hover{transform:translateY(-2px)}
+.cta svg{width:16px;height:16px}
+body.on-dark .nav{color:#fff}
+body.on-dark .nav .cta{background:#fff;color:var(--ink)}
+body.on-dark .brand img.words{filter:brightness(0) invert(1)}
+
+/* sections */
+section,footer{position:relative;min-height:100vh;padding:clamp(90px,12vh,140px) clamp(18px,5vw,80px) 60px}
+.hero{background:url(a/bg-light.jpg) center/cover}
+.s1,.s3{background:linear-gradient(180deg,#efeafd,#e7e3fb)}
+.s2{background:#120d26 url(a/bg-dark.jpg) center/cover;color:#fff}
+footer{background:var(--ink);color:#fff;min-height:auto;padding-bottom:40px}
+.copy{position:relative;z-index:22}
+
+.hero h1{font-weight:800;font-size:clamp(42px,6.25vw,112px);line-height:1;letter-spacing:-.03em;margin:6vh 0 0;max-width:12ch;margin-left:auto;margin-right:clamp(0px,6vw,90px);text-align:right}
+.hero h1 span{display:block;overflow:hidden}
+.hero h1 span i{display:block;font-style:normal;transform:translateY(105%);transition:transform 1.1s cubic-bezier(.2,.8,.2,1)}
+.hero h1 span:nth-child(2) i{transition-delay:.15s;color:var(--violet)}
+body.ready .hero h1 span i{transform:none}
+.hero .side{position:absolute;right:clamp(18px,6vw,90px);bottom:12vh;max-width:360px;z-index:22}
+.hero .side p{color:var(--muted);font-size:17px;line-height:1.65;margin:0 0 22px}
+
+.row{display:flex;flex-wrap:wrap;min-height:calc(100vh - 200px);align-items:center}
+.row .copy{width:min(520px,100%)}
+.s1 .row,.s3 .row{justify-content:flex-end}
+.s2 .row{justify-content:flex-start}
+.num{font-size:clamp(110px,15vw,250px);font-weight:600;line-height:.9;color:var(--num);letter-spacing:-.04em;display:block}
+.s2 .num{color:rgba(207,198,246,.28)}
+.title{font-size:clamp(30px,3.4vw,56px);font-weight:700;line-height:1.08;letter-spacing:-.02em;margin:10px 0 18px}
+.copy p{font-size:17px;line-height:1.7;color:var(--muted);margin:0 0 14px}
+.s2 .copy p{color:rgba(255,255,255,.78)}
+.reveal{opacity:0;transform:translateY(40px);transition:opacity .9s,transform .9s cubic-bezier(.2,.8,.2,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* flowers the bee lands in: back half sits under the bee, front half over it */
+.bloom{position:absolute;pointer-events:none;aspect-ratio:1;height:auto}
+.bloom.back{z-index:3}
+.bloom.front{z-index:25}
+.hero .bloom{left:clamp(0px,7vw,120px);bottom:0;width:min(58vh,44vw)}
+.s1 .bloom{left:21vw;top:24vh;width:min(54vh,38vw)}
+.s2 .bloom{right:6vw;top:22vh;width:min(56vh,40vw)}
+.s3 .bloom{left:22vw;top:26vh;width:min(52vh,36vw)}
+footer .bloom{right:5vw;top:-10vh;width:min(40vh,30vw)}
+
+/* depth layers */
+.layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.far{z-index:1}
+.mid{z-index:2}
+.near{z-index:26}
+.vine{position:absolute;top:0;display:flex;flex-direction:column;will-change:transform}
+.vine img{display:block;width:100%;height:auto;margin-top:-3%}
+.vine img:first-child{margin-top:-2%}
+.mid .vine{top:70px;left:-3vw;width:clamp(150px,17vw,280px)}
+
+.far .v-a{left:9vw;width:clamp(110px,12vw,200px)}
+.far .v-b{right:-2vw;width:clamp(110px,13vw,210px);transform:scaleX(-1)}
+.leaf{position:absolute;opacity:.92;will-change:transform}
+
+#bee{position:fixed;inset:0;width:100vw;height:100vh;z-index:20;pointer-events:none}
+
+footer .ctabox{position:relative;z-index:22;max-width:760px;padding-top:6vh}
+footer h2{font-size:clamp(36px,5vw,84px);line-height:1;font-weight:800;letter-spacing:-.03em;margin:0 0 26px}
+footer .cta{background:#fff;color:var(--ink)}
+footer .cols{position:relative;z-index:22;display:flex;flex-wrap:wrap;gap:40px 70px;margin-top:16vh;padding-top:30px;border-top:1px solid rgba(255,255,255,.14)}
+footer .cols h4{margin:0 0 12px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--num);font-weight:600}
+footer .cols a{display:block;text-decoration:none;color:rgba(255,255,255,.8);font-size:15px;margin:0 0 8px}
+footer .fbrand img{height:34px;filter:brightness(0) invert(1)}
+footer .fine{position:relative;z-index:22;margin-top:30px;font-size:13px;color:rgba(255,255,255,.45)}
+
+#loader{position:fixed;inset:0;z-index:100;background:var(--lilac);display:flex;align-items:center;justify-content:center;transition:opacity .6s}
+#loader img{width:64px;animation:spin 1.4s linear infinite}
+#loader.gone{opacity:0;pointer-events:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media (max-width:760px){
+  .nav .links a:not(.cta){display:none}
+  .brand img.words{height:24px}.brand img.mark{height:32px}
+  .hero h1{text-align:left;margin:8vh 0 0 30vw;max-width:none;font-size:clamp(38px,11vw,60px)}
+  .hero .side{left:30vw;right:18px;bottom:auto;top:54vh}
+  .hero .bloom{left:-8vw;bottom:-4vh;width:62vw}
+  .row{align-items:flex-start;padding-top:2vh}
+  .row .copy{margin-left:26vw;width:auto}
+  .s1 .bloom,.s3 .bloom{left:auto;right:-6vw;top:auto;bottom:4vh;width:56vw}
+  .s2 .bloom{right:-6vw;top:auto;bottom:4vh;width:58vw}
+  .s2 .row .copy{margin-left:26vw}
+  footer .bloom{right:-4vw;top:-8vh;width:44vw}
+  .mid .vine{width:30vw;left:-7vw}
+  .far .v-a{display:none}
+  .far .v-b{width:26vw}
+  .copy p{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}.hero h1 span i{transform:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="loader"><img src="a/logo-mark.png" alt=""></div>
+
+<nav class="nav">
+  <a class="brand" href="#top" aria-label="Pocket Watch Studio"><img class="mark" src="a/logo-mark.png" alt=""><img class="words" src="a/logo-words.png" alt="Pocket Watch Studio"></a>
+  <div class="links">
+    <a href="#how">How it works</a>
+    <a href="#work">Our work</a>
+    <a class="cta" href="#contact">Get your commercial</a>
+  </div>
+</nav>
+
+<canvas id="bee" aria-hidden="true"></canvas>
+
+<main id="top">
+  <div class="layer far" aria-hidden="true"><div class="vine v-a"></div><div class="vine v-b"></div></div>
+  <div class="layer mid" aria-hidden="true"><div class="vine v-main"></div></div>
+  <div class="layer near" aria-hidden="true"></div>
+
+  <section class="hero" data-stop>
+    <img class="bloom back" src="a/cosmos.webp" alt="">
+    <img class="bloom front" src="a/cosmos-front.webp" alt="">
+    <h1><span><i>Small business,</i></span><span><i>big screen.</i></span></h1>
+    <div class="side">
+      <p>Pocket Watch Studio makes short, polished commercials for local businesses. Real script, real voice, real music. Ready for your website, your socials and your ads.</p>
+      <a class="cta" href="#contact">See what yours could look like <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></a>
+    </div>
+  </section>
+
+  <section class="s1" id="how" data-stop>
+    <img class="bloom back" src="a/cosmos.webp" alt="">
+    <img class="bloom front" src="a/cosmos-front.webp" alt="">
+    <div class="row"><div class="copy reveal">
+      <span class="num" data-speed="-.12">01</span>
+      <h2 class="title">We start with your business, not a template.</h2>
+      <p>We read your website, your reviews and what your customers already say about you. The script comes from that, so the commercial sounds like you on your best day.</p>
+    </div></div>
+  </section>
+
+  <section class="s2" id="work" data-stop>
+    <img class="bloom back" src="a/cosmos.webp" alt="">
+    <img class="bloom front" src="a/cosmos-front.webp" alt="">
+    <div class="row"><div class="copy reveal">
+      <span class="num" data-speed="-.12">02</span>
+      <h2 class="title">Made in the studio, frame by frame.</h2>
+      <p>Hand-built graphics, a professional voice and music that fits. Every piece is checked against the facts before you see it, so nothing in your ad is made up.</p>
+    </div></div>
+  </section>
+
+  <section class="s3" data-stop>
+    <img class="bloom back" src="a/cosmos.webp" alt="">
+    <img class="bloom front" src="a/cosmos-front.webp" alt="">
+    <div class="row"><div class="copy reveal">
+      <span class="num" data-speed="-.12">03</span>
+      <h2 class="title">Yours to use everywhere.</h2>
+      <p>You get your commercial in the sizes you need: wide for your website and YouTube, tall for Facebook, Instagram and TikTok. Want a change? Tell us and we will fix it.</p>
+    </div></div>
+  </section>
+
+  <footer id="contact" data-stop>
+    <img class="bloom back" src="a/cosmos.webp" alt="">
+    <img class="bloom front" src="a/cosmos-front.webp" alt="">
+    <div class="ctabox reveal">
+      <h2>Let's make your business the one people remember.</h2>
+      <a class="cta" href="#contact">Get your commercial <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></a>
+    </div>
+    <div class="cols">
+      <div class="fbrand"><img src="a/logo-words.png" alt="Pocket Watch Studio"></div>
+      <div><h4>Studio</h4><a href="#how">How it works</a><a href="#work">Our work</a><a href="#contact">Contact</a></div>
+      <div><h4>Follow</h4><a href="#">YouTube</a><a href="#">Instagram</a><a href="#">Facebook</a></div>
+      <div><h4>Legal</h4><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
+    </div>
+    <div class="fine">© 2026 Pocket Watch Studio</div>
+  </footer>
+</main>
+
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const mobile = () => innerWidth <= 760;
+const qs = new URLSearchParams(location.search);
+
+/* ---------- vines: stack the three pieces down the page, last one ends in the tendril ---------- */
+const main = $("main");
+function buildVines() {
+  const H = main.scrollHeight;
+  for (const col of $$(".vine")) {
+    col.innerHTML = "";
+    const w = col.getBoundingClientRect().width || 200;
+    const pieceH = w * 1344 / 756 * 0.97;
+    const speed = col.closest(".far") ? 0.45 : 0;
+    const need = Math.ceil((H * (1 - speed) + innerHeight * 0.5) / pieceH);
+    const seq = [];
+    for (let i = 0; i < Math.max(1, need - 1); i++) seq.push(i % 2 ? "vine2" : "vine1");
+    seq.push("vine3");
+    const far = !!col.closest(".far");
+    for (const n of seq) { const im = new Image(); im.src = `a/${n}${far ? "-far" : ""}.webp`; im.alt = ""; im.decoding = "async"; col.appendChild(im); }
+  }
+}
+
+/* ---------- near layer: blurred leaves that move faster than the page ---------- */
+const leafSpots = [
+  { sec: 0, x: "r", dx: -.07, y: .02, w: .22, rot: 170 },
+  { sec: 1, x: "l", dx: -.10, y: .80, w: .26, rot: 160 },
+  { sec: 2, x: "r", dx: -.08, y: .70, w: .28, rot: 10 },
+  { sec: 3, x: "r", dx: -.12, y: .10, w: .24, rot: 200 },
+  { sec: 4, x: "l", dx: -.10, y: .30, w: .22, rot: -30 },
+];
+function buildLeaves() {
+  const near = $(".near"); near.innerHTML = "";
+  const secs = $$("[data-stop]");
+  for (const s of leafSpots) {
+    const im = new Image(); im.src = "a/leaves.webp"; im.alt = ""; im.className = "leaf";
+    const w = Math.max(160, innerWidth * s.w * (mobile() ? 1.1 : 1));
+    im.style.width = w + "px";
+    im.style[s.x === "r" ? "right" : "left"] = innerWidth * s.dx + "px";
+    im.dataset.base = secs[s.sec].offsetTop + secs[s.sec].offsetHeight * s.y;
+    im.dataset.rot = s.rot;
+    if (s.x === "r") im.dataset.flip = 1;
+    near.appendChild(im);
+  }
+}
+
+/* ---------- scroll-driven layers, parallax, dark nav ---------- */
+const NEAR = 0.35, FAR = 0.45;
+function onScroll() {
+  const y = scrollY;
+  $$(".far .vine").forEach(v => v.style.transform = `translate3d(0,${y * FAR}px,0)` + (v.classList.contains("v-b") ? " scaleX(-1)" : ""));
+  $$(".leaf").forEach(l => {
+    const base = +l.dataset.base, ty = base - (y + innerHeight * .5 - base) * NEAR;
+    l.style.transform = `translate3d(0,${ty - base}px,0) rotate(${l.dataset.rot}deg)` + (l.dataset.flip ? " scaleX(-1)" : "");
+    l.style.top = base + "px";
+  });
+  $$("[data-speed]").forEach(el => {
+    const sec = el.closest("section,footer"), p = -sec.getBoundingClientRect().top / innerHeight;
+    el.style.transform = `translate3d(0,${p * +el.dataset.speed * innerHeight}px,0) rotate(${p * (+el.dataset.rot || 0)}deg)`;
+  });
+  const s2 = $(".s2").getBoundingClientRect();
+  document.body.classList.toggle("on-dark", s2.top < 60 && s2.bottom > 60);
+}
+addEventListener("scroll", onScroll, { passive: true });
+
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add("in")), { threshold: .3 });
+$$(".reveal").forEach(el => io.observe(el));
+
+/* ---------- the bee ---------- */
+const canvas = $("#bee");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, .1, 100);
+camera.position.set(0, 0, 10);
+scene.add(new THREE.HemisphereLight(0xf2eeff, 0x7a62c9, 1.3));
+const d1 = new THREE.DirectionalLight(0xfff1d6, 2.6); d1.position.set(3, 5, 6); scene.add(d1);
+const d2 = new THREE.DirectionalLight(0xc8b8ff, 2.2); d2.position.set(-5, 2, -4); scene.add(d2);
+
+const rig = new THREE.Group(); scene.add(rig);     // position + bank
+const body = new THREE.Group(); rig.add(body);     // yaw / pitch
+const wings = [];
+
+// The TRELLIS model's head points along -Z; turn it so the head is along +X.
+const HEAD_FIX = +(qs.get("headfix") ?? Math.PI / 2);
+
+function wingTexture(img) {
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 576;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0, 1024, 576);
+  const d = g.getImageData(0, 0, 1024, 576), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const l = (.2126 * p[i] + .7152 * p[i + 1] + .0722 * p[i + 2]) / 255;
+    p[i + 3] = Math.max(0, Math.min(1, (l - .035) * 4.2)) * 255;
+    p[i] = Math.min(255, p[i] * 1.25 + 12); p[i + 1] = Math.min(255, p[i + 1] * 1.25 + 12); p[i + 2] = Math.min(255, p[i + 2] * 1.25 + 16);
+  }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+function makeWing(tex, span, sweep, phase) {
+  const pivot = new THREE.Group(); pivot.rotation.y = sweep;
+  const geo = new THREE.PlaneGeometry(span, span * 9 / 16);
+  geo.translate(span / 2, 0, 0); geo.rotateX(-Math.PI / 2); geo.rotateY(-Math.PI / 2);
+  [[.95, 0], [.28, .55], [.28, -.55]].forEach(([op, ph]) => {
+    const flap = new THREE.Group();
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false }));
+    m.renderOrder = 5; flap.add(m); pivot.add(flap);
+    wings.push({ flap, phase: phase + ph });
+  });
+  return pivot;
+}
+
+let ready = false, unit = 1;
+function finishLoad() { document.body.classList.add("ready"); $("#loader").classList.add("gone"); }
+setTimeout(finishLoad, 2500);
+
+const wingImg = new Image(); wingImg.src = "a/wing.jpg";
+const wingP = new Promise(r => { wingImg.onload = r; wingImg.onerror = r; });
+new GLTFLoader().load("a/bee.glb", async gltf => {
+  await wingP;
+  const m = gltf.scene;
+  m.traverse(o => { if (o.isMesh) { o.geometry.computeVertexNormals(); o.material.roughness = .38; o.material.metalness = .75; o.material.envMapIntensity = 1.2; } });
+  m.rotation.y = HEAD_FIX;
+  const holder = new THREE.Group(); holder.add(m);
+  let box = new THREE.Box3().setFromObject(holder);
+  const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+  const k = 1 / Math.max(size.x, size.y, size.z);
+  m.position.sub(ctr); holder.scale.setScalar(k);
+  body.add(holder);
+  box = new THREE.Box3().setFromObject(holder);
+  const sz = box.getSize(new THREE.Vector3());
+  const tex = wingTexture(wingImg);
+  const hinge = new THREE.Vector3(box.min.x + sz.x * .66, box.max.y * .86, 0);
+  for (const side of [1, -1]) {
+    const root = new THREE.Group(); root.position.copy(hinge); root.scale.z = side;
+    root.add(makeWing(tex, .72, -.42, 0));
+    root.add(makeWing(tex, .52, -.95, -.5));
+    body.add(root);
+  }
+  ready = true; layout(); finishLoad();
+}, undefined, e => { console.error("glb", String(e && e.message || e)); finishLoad(); });
+
+/* ---------- flight path: one stop per section, landing in that section's flower ---------- */
+const YAW = [150, 125, 40, 160, 105], YAW_M = [140, 120, 50, 150, 110];
+let stops = [];
+function viewHalf() { const h = Math.tan(THREE.MathUtils.degToRad(15)) * 10; return { h, w: h * camera.aspect }; }
+function layout() {
+  const secs = $$("[data-stop]"), maxS = document.documentElement.scrollHeight - innerHeight, v = viewHalf();
+  stops = secs.map((s, i) => {
+    const hold = Math.min(s.offsetTop, maxS);
+    const b = $(".bloom.back", s), r = b.getBoundingClientRect();
+    const docTop = r.top + scrollY, cx = r.left + r.width * .5, cy = docTop - hold + r.height * .47;
+    const scale = (r.width / innerHeight) * (mobile() ? 1.5 : 1.25);
+    return { scroll: hold, x: (cx / innerWidth * 2 - 1) * v.w, y: -(cy / innerHeight * 2 - 1) * v.h, s: Math.min(scale, mobile() ? .9 : 1), yaw: (mobile() ? YAW_M : YAW)[i] ?? 120 };
+  });
+}
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function target() {
+  const y = scrollY;
+  if (!stops.length) return { x: 0, y: 0, s: 1, yaw: 140, dive: 0 };
+  if (y <= stops[0].scroll) return { ...stops[0], dive: 0 };
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i], b = stops[i + 1];
+    if (y <= b.scroll) {
+      const raw = (y - a.scroll) / Math.max(1, b.scroll - a.scroll);
+      const t = ease(Math.min(1, Math.max(0, (raw - .2) / .65)));
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, s: a.s + (b.s - a.s) * t, yaw: a.yaw + (b.yaw - a.yaw) * t, dive: Math.sin(t * Math.PI) };
+    }
+  }
+  return { ...stops[stops.length - 1], dive: 0 };
+}
+
+const mouse = new THREE.Vector2();
+addEventListener("pointermove", e => mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)), { passive: true });
+
+const cur = { x: 0, y: 0, s: 1, yaw: 140 }, vel = new THREE.Vector2();
+let last = performance.now(), tt = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; tt += dt;
+  if (ready) {
+    const g = target(), k = 1 - Math.pow(.0015, dt);
+    const px = cur.x, py = cur.y;
+    cur.x += (g.x - cur.x) * k; cur.y += (g.y - cur.y) * k;
+    cur.s += (g.s - cur.s) * k; cur.yaw += (g.yaw - cur.yaw) * k;
+    const diveY = -g.dive * .55, hover = Math.sin(tt * 2.1) * .03 * (1 - g.dive);
+    vel.set((cur.x - px) / Math.max(dt, 1e-3), (cur.y - py) / Math.max(dt, 1e-3));
+    const moving = Math.min(1, vel.length() / 2.5);
+    rig.position.set(cur.x + mouse.x * .06, cur.y + diveY + hover + mouse.y * .04, 0);
+    rig.rotation.z = THREE.MathUtils.clamp(-vel.x * .07, -.5, .5);
+    rig.scale.setScalar(cur.s * (mobile() ? 2.1 : 2.7));
+    body.rotation.y = THREE.MathUtils.degToRad(cur.yaw) + mouse.x * .12;
+    body.rotation.x = .5 + THREE.MathUtils.clamp(vel.y * .05, -.35, .35) + mouse.y * .06;
+    const f = Math.PI * 2 * (17 + moving * 5);
+    for (const w of wings) w.flap.rotation.x = -.25 + Math.sin(tt * f + w.phase) * .95;
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  buildVines(); buildLeaves(); layout(); onScroll();
+}
+addEventListener("resize", () => { clearTimeout(resize.t); resize.t = setTimeout(resize, 150); });
+addEventListener("load", () => { layout(); buildLeaves(); onScroll(); });
+resize();
+</script>
+</body>
+</html>
