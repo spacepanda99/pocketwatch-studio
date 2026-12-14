@@ -798,9 +798,11 @@ const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') 
 // one column, each with its own Details laid out like the horizontal ads' (the user, 2026-12-10, phone first); the three parts
 // stay empty until a real vertical ad exists
 const VERTICAL_PARTS = [['Cost', 'What this video cost to make, every try included.'], ['Shots', 'Each shot with its picture, model, reference images and prompt.']];
+// A vertical ad with music of its own (the user, 2026-12-14): 1940s orchestral scores, cut to end where the ad ends.
+const VERTICAL_OWN_MUSIC = { 4: [['', 'Same as the other three'], ['moon-boulevard', 'Moonlight over the Boulevard (1940s orchestra)', 'music-moon-boulevard.mp3'], ['moon-marquee', 'Moonlight on the Marquee (1940s orchestra)', 'music-moon-marquee.mp3']] };
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
   <div class="ad-vslot"><iframe src="${VERTICAL_PLAYER}?embed=1&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay" loading="lazy"></iframe></div>
-  <p class="small soft" style="margin:8px 0 0">Rough draft</p>
+  <p class="small soft" style="margin:8px 0 0">Rough draft</p>${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
 // One look for all the vertical ads of an industry (the user, 2026-12-10): caption style, music, volume. The player
 // (admin/vertical/ on ProfilePilot) reads timelines/shared/<name>-vertical-look.json.
@@ -820,15 +822,28 @@ async function openVerticalLook(holder, industry) {
   const listen = $('[data-listen]', holder), status = $('[data-status]', holder); let timer = null;
   const track = () => { const m = VERTICAL_MUSIC.find(([v]) => v === (look.music || 'uke')); listen.hidden = !m[2]; if (m[2]) listen.src = VERTICAL_PLAYER + m[2] + '?v=2'; };
   track();
-  holder.addEventListener('input', (e) => { if (e.target.dataset.k === 'musicVol') $('[data-out]', holder).textContent = e.target.value + '%'; });
-  holder.addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return;
+  // drawn under that ad's card but saved with the shared look, so neither control overwrites the other
+  const owns = Object.entries(VERTICAL_OWN_MUSIC).flatMap(([n, list]) => {
+    const box = $(`[data-vown="${n}"]`, holder.parentElement); if (!box) return [];
+    const k = 'music' + n;
+    box.innerHTML = `<div class="ad-look"><label>Music for this ad only<select data-k="${k}">${list.map(([v, t]) => `<option value="${v}"${v === (look[k] || '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label><audio controls preload="none" style="width:100%;margin:2px 0 8px"></audio></div>`;
+    const audio = $('audio', box);
+    const show = () => { const m = list.find(([v]) => v === (look[k] || '')); audio.hidden = !m?.[2]; if (m?.[2]) audio.src = VERTICAL_PLAYER + m[2] + '?v=2'; };
+    show();
+    return [{ box, k, show }];
+  });
+  const changed = (e) => { const k = e.target.dataset.k; if (!k) return;
     look[k] = k === 'musicVol' ? Number(e.target.value) / 100 : e.target.value;
     if (k === 'music') track();
+    owns.find((o) => o.k === k)?.show();
     clearTimeout(timer); status.textContent = 'Saving…';
     timer = setTimeout(async () => {
       try { await api('saveAdLook', { id, look }); status.textContent = 'Saved. All the vertical ' + name + ' ads have the new look.';
         $$(`iframe[data-vframe="${industry}"]`).forEach((fr) => { fr.src = fr.src.replace(/&t=\d+$/, '') + '&t=' + Date.now(); }); }
-      catch (err) { status.textContent = 'Not saved: ' + (err.message || err); } }, 700); });
+      catch (err) { status.textContent = 'Not saved: ' + (err.message || err); } }, 700); };
+  owns.forEach((o) => o.box.addEventListener('change', changed));
+  holder.addEventListener('input', (e) => { if (e.target.dataset.k === 'musicVol') $('[data-out]', holder).textContent = e.target.value + '%'; });
+  holder.addEventListener('change', changed);
 }
 const verticalHtml = (c) => `<h2 style="margin:18px 0 10px">${esc(tradeName(c))}: vertical</h2>${VERTICAL_LOOK[c] ? `<div data-vlook="${c}" style="max-width:420px"></div>` : ''}<div class="ad-vlist">${Array.from({ length: AD_VERTICAL_SLOTS[c] }, (_, i) => verticalCard(i)).join('')}</div>`;
 views.ads = async (el) => {
