@@ -51,7 +51,7 @@ body.ready .hero h1 span i{transform:none}
 .row{display:flex;flex-wrap:wrap;min-height:calc(100vh - 200px);align-items:center}
 .row .copy{width:min(520px,100%)}
 .s1 .row,.s3 .row{justify-content:flex-end}
-.s2 .row{justify-content:flex-start}
+.s2 .row{justify-content:flex-start;padding-left:22vw}
 .num{font-size:clamp(110px,15vw,250px);font-weight:600;line-height:.9;color:var(--num);letter-spacing:-.04em;display:block}
 .s2 .num{color:rgba(207,198,246,.28)}
 .title{font-size:clamp(30px,3.4vw,56px);font-weight:700;line-height:1.08;letter-spacing:-.02em;margin:10px 0 18px}
@@ -65,9 +65,9 @@ body.ready .hero h1 span i{transform:none}
 .bloom.back{z-index:3}
 .bloom.front{z-index:25}
 .hero .bloom{left:clamp(0px,7vw,120px);bottom:0;width:min(58vh,44vw)}
-.s1 .bloom{left:21vw;top:24vh;width:min(54vh,38vw)}
+.s1 .bloom{left:27vw;top:24vh;width:min(54vh,38vw)}
 .s2 .bloom{right:6vw;top:22vh;width:min(56vh,40vw)}
-.s3 .bloom{left:22vw;top:26vh;width:min(52vh,36vw)}
+.s3 .bloom{left:28vw;top:26vh;width:min(52vh,36vw)}
 footer .bloom{right:5vw;top:-10vh;width:min(40vh,30vw)}
 
 /* depth layers */
@@ -78,10 +78,10 @@ footer .bloom{right:5vw;top:-10vh;width:min(40vh,30vw)}
 .vine{position:absolute;top:0;display:flex;flex-direction:column;will-change:transform}
 .vine img{display:block;width:100%;height:auto;margin-top:-3%}
 .vine img:first-child{margin-top:-2%}
-.mid .vine{top:70px;left:-3vw;width:clamp(150px,17vw,280px)}
+.mid .vine{top:60px;left:-4vw;width:clamp(240px,27vw,480px)}
 
-.far .v-a{left:9vw;width:clamp(110px,12vw,200px)}
-.far .v-b{right:-2vw;width:clamp(110px,13vw,210px);transform:scaleX(-1)}
+.far .v-a{left:15vw;width:clamp(180px,19vw,330px)}
+.far .v-b{right:-4vw;width:clamp(190px,21vw,360px);transform:scaleX(-1)}
 .leaf{position:absolute;opacity:.92;will-change:transform}
 
 #bee{position:fixed;inset:0;width:100vw;height:100vh;z-index:20;pointer-events:none}
@@ -93,7 +93,8 @@ footer .cols{position:relative;z-index:22;display:flex;flex-wrap:wrap;gap:40px 7
 footer .cols h4{margin:0 0 12px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--num);font-weight:600}
 footer .cols a{display:block;text-decoration:none;color:rgba(255,255,255,.8);font-size:15px;margin:0 0 8px}
 footer .fbrand img{height:34px;filter:brightness(0) invert(1)}
-footer .fine{position:relative;z-index:22;margin-top:30px;font-size:13px;color:rgba(255,255,255,.45)}
+footer .fine a{color:inherit}
+footer .fine{position:relative;z-index:22;margin-top:24vh;font-size:13px;color:rgba(255,255,255,.45)}
 
 #loader{position:fixed;inset:0;z-index:100;background:var(--lilac);display:flex;align-items:center;justify-content:center;transition:opacity .6s}
 #loader img{width:64px;animation:spin 1.4s linear infinite}
@@ -112,9 +113,9 @@ footer .fine{position:relative;z-index:22;margin-top:30px;font-size:13px;color:r
   .s2 .bloom{right:-6vw;top:auto;bottom:4vh;width:58vw}
   .s2 .row .copy{margin-left:26vw}
   footer .bloom{right:-4vw;top:-8vh;width:44vw}
-  .mid .vine{width:30vw;left:-7vw}
+  .mid .vine{width:46vw;left:-12vw}
   .far .v-a{display:none}
-  .far .v-b{width:26vw}
+  .far .v-b{width:40vw;right:-14vw}
   .copy p{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}.hero h1 span i{transform:none}}
@@ -145,8 +146,8 @@ footer .fine{position:relative;z-index:22;margin-top:30px;font-size:13px;color:r
     <img class="bloom front" src="a/cosmos-front.webp" alt="">
     <h1><span><i>Small business,</i></span><span><i>big screen.</i></span></h1>
     <div class="side">
-      <p>Pocket Watch Studio makes short, polished commercials for local businesses. Real script, real voice, real music. Ready for your website, your socials and your ads.</p>
-      <a class="cta" href="#contact">See what yours could look like <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></a>
+      <p>Short commercials for local businesses.</p>
+      <a class="cta" href="#contact">See yours <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></a>
     </div>
   </section>
 
@@ -155,8 +156,8 @@ footer .fine{position:relative;z-index:22;margin-top:30px;font-size:13px;color:r
     <img class="bloom front" src="a/cosmos-front.webp" alt="">
     <div class="row"><div class="copy reveal">
       <span class="num" data-speed="-.12">01</span>
-      <h2 class="title">We start with your business, not a template.</h2>
-      <p>We read your website, your reviews and what your customers already say about you. The script comes from that, so the commercial sounds like you on your best day.</p>
+      <h2 class="title">Your business, not a template.</h2>
+      <p>Written from your website and your reviews.</p>
     </div></div>
   </section>
 
@@ -165,8 +166,8 @@ footer .fine{position:relative;z-index:22;margin-top:30px;font-size:13px;color:r
     <img class="bloom front" src="a/cosmos-front.webp" alt="">
     <div class="row"><div class="copy reveal">
       <span class="num" data-speed="-.12">02</span>
-      <h2 class="title">Made in the studio, frame by frame.</h2>
-      <p>Hand-built graphics, a professional voice and music that fits. Every piece is checked against the facts before you see it, so nothing in your ad is made up.</p>
+      <h2 class="title">Made in the studio.</h2>
+      <p>Real voice, real music, every fact checked.</p>
     </div></div>
   </section>
 
@@ -175,8 +176,8 @@ footer .fine{position:relative;z-index:22;margin-top:30px;font-size:13px;color:r
     <img class="bloom front" src="a/cosmos-front.webp" alt="">
     <div class="row"><div class="copy reveal">
       <span class="num" data-speed="-.12">03</span>
-      <h2 class="title">Yours to use everywhere.</h2>
-      <p>You get your commercial in the sizes you need: wide for your website and YouTube, tall for Facebook, Instagram and TikTok. Want a change? Tell us and we will fix it.</p>
+      <h2 class="title">Ready everywhere.</h2>
+      <p>Sized for your website, YouTube and socials.</p>
     </div></div>
   </section>
 
@@ -184,16 +185,10 @@ footer .fine{position:relative;z-index:22;margin-top:30px;font-size:13px;color:r
     <img class="bloom back" src="a/cosmos.webp" alt="">
     <img class="bloom front" src="a/cosmos-front.webp" alt="">
     <div class="ctabox reveal">
-      <h2>Let's make your business the one people remember.</h2>
+      <h2>Let's make yours.</h2>
       <a class="cta" href="#contact">Get your commercial <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></a>
     </div>
-    <div class="cols">
-      <div class="fbrand"><img src="a/logo-words.png" alt="Pocket Watch Studio"></div>
-      <div><h4>Studio</h4><a href="#how">How it works</a><a href="#work">Our work</a><a href="#contact">Contact</a></div>
-      <div><h4>Follow</h4><a href="#">YouTube</a><a href="#">Instagram</a><a href="#">Facebook</a></div>
-      <div><h4>Legal</h4><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
-    </div>
-    <div class="fine">© 2026 Pocket Watch Studio</div>
+    <div class="fine">© 2026 Pocket Watch Studio · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></div>
   </footer>
 </main>
 
@@ -412,7 +407,9 @@ function resize() {
 }
 addEventListener("resize", () => { clearTimeout(resize.t); resize.t = setTimeout(resize, 150); });
 addEventListener("load", () => { layout(); buildLeaves(); onScroll(); });
+if (qs.has("debug")) window.__dbg = { rig, cur, stops: () => stops, ready: () => ready };
 resize();
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
