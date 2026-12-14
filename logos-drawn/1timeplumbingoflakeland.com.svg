@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="800" viewBox="0 0 1000 800">
+  <defs>
+    <path id="top" d="M 195 415 A 305 305 0 0 1 805 415"/>
+    <path id="bot" d="M 215 415 A 285 285 0 0 0 785 415"/>
+    <filter id="worn" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.4 1.55" result="m"/>
+      <feComposite in="SourceGraphic" in2="m" operator="in"/>
+    </filter>
+    <g id="coupling">
+      <rect x="-30" y="-48" width="60" height="96" fill="#000"/>
+      <rect x="-26" y="-44" width="24" height="88" rx="3" fill="#c8161d"/>
+      <rect x="2" y="-44" width="24" height="88" rx="3" fill="#c8161d"/>
+    </g>
+  </defs>
+  <rect width="1000" height="800" fill="#000"/>
+
+  <g filter="url(#worn)">
+    <circle cx="500" cy="415" r="200" fill="none" stroke="#c8161d" stroke-width="54"/>
+    <use href="#coupling" transform="translate(500 415) rotate(-52) translate(0 -200)"/>
+    <use href="#coupling" transform="translate(500 415) rotate(52) translate(0 -200)"/>
+    <use href="#coupling" transform="translate(500 415) rotate(135) translate(0 -200)"/>
+    <use href="#coupling" transform="translate(500 415) rotate(-135) translate(0 -200)"/>
+
+    <g stroke="#000" stroke-width="7" stroke-linejoin="round" fill="#c8161d">
+      <!-- adjustable wrench: flat, open head on the left -->
+      <path d="M 365 404 L 752 404 Q 772 404 772 425 Q 772 446 752 446 L 365 446 Z"/>
+      <line x1="560" y1="425" x2="740" y2="425" stroke-width="4"/>
+      <g transform="rotate(-22 360 430)"><path d="M 395 395 Q 370 362 318 358 L 262 360 Q 232 368 230 392 L 238 412 L 292 404 Q 318 402 322 424 L 326 446 Q 322 462 296 462 L 252 466 L 246 486 Q 262 506 300 500 Q 360 492 395 455 Z"/>
+      <rect x="330" y="412" width="40" height="40" rx="6"/>
+      <g stroke-width="4"><line x1="338" y1="414" x2="338" y2="450"/><line x1="350" y1="414" x2="350" y2="450"/><line x1="362" y1="414" x2="362" y2="450"/></g></g>
+
+      <g transform="translate(516 150) scale(1.18) translate(-516 -150)">
+      <rect x="499" y="230" width="34" height="370" rx="14"/>
+      <line x1="516" y1="300" x2="516" y2="580" stroke-width="4"/>
+      <path d="M 442 150 L 478 150 L 478 380 Q 478 398 460 398 Q 442 398 442 380 Z"/>
+      <path d="M 442 142 L 548 142 Q 560 142 560 156 L 560 172 L 442 172 Z"/>
+      <path d="M 488 172 l 8 9 l 8 -9 l 8 9 l 8 -9 l 8 9 l 8 -9 l 8 9 l 8 -9" fill="none" stroke-width="4"/>
+      <path d="M 490 190 L 556 190 L 556 214 L 490 214 Z"/>
+      <path d="M 428 222 L 548 222 Q 552 300 535 336 L 470 336 Q 430 300 428 222 Z"/>
+      <rect x="426" y="246" width="70" height="46" rx="8"/>
+      <g stroke-width="4"><line x1="441" y1="249" x2="441" y2="289"/><line x1="455" y1="249" x2="455" y2="289"/><line x1="469" y1="249" x2="469" y2="289"/><line x1="483" y1="249" x2="483" y2="289"/></g>
+      <path d="M 446 336 L 474 336 L 474 380 Q 474 394 460 394 Q 446 394 446 380 Z"/></g>
+    </g>
+
+    <g font-family="Impact, 'Arial Narrow', sans-serif" text-anchor="middle" fill="#f2f2f2" letter-spacing="3">
+      <text font-size="50"><textPath href="#top" startOffset="50%">1 TIME PLUMBING</textPath></text>
+      <text font-size="42" dominant-baseline="hanging"><textPath href="#bot" startOffset="50%">QUALITY WORK. EVERY TIME</textPath></text>
+    </g>
+  </g>
+</svg>
