@@ -66,7 +66,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 <ul class="ui idx" id="idx"></ul>
 <div class="ui cap" id="cap"></div>
 <div class="ui hint" id="hint">Swipe to look around · tap a screen to watch</div>
-<div class="ui note">The commercials shown are other companies' ads, played from YouTube. Pocket Watch Studio did not make them.</div>
+<div class="ui note">Commercials that open on screen are other companies' ads, played from YouTube. Pocket Watch Studio did not make them.</div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -143,13 +143,28 @@ for(const ad of ADS){
   ad.tex=new THREE.CanvasTexture(cv);ad.tex.colorSpace=THREE.SRGBColorSpace;ad.tex.anisotropy=4;drawAd(ad);
   const img=new Image();img.crossOrigin="anonymous";img.onload=()=>drawAd(ad,img);img.src="https://i.ytimg.com/vi/"+ad.id+"/"+(ad.img||"hqdefault")+".jpg";
 }
+/* every resting screen plays: ONE video holding a 4x4 sheet of our own shots; each screen looks at its own cell */
+const clip=Object.assign(document.createElement("video"),{src:"media/wall.mp4",muted:true,loop:true,autoplay:true,playsInline:true,preload:"auto"});
+const clipTex=new THREE.VideoTexture(clip);clipTex.colorSpace=THREE.SRGBColorSpace;clipTex.generateMipmaps=false;clipTex.minFilter=THREE.LinearFilter;
+const startClip=()=>clip.paused&&clip.play().catch(()=>{});startClip();addEventListener("pointerdown",startClip);document.addEventListener("visibilitychange",startClip);
+const cellGeos={};
+function cellGeo(kind,n){
+  if(cellGeos[kind+n])return cellGeos[kind+n];
+  const g=geos[kind].clone(),uv=g.attributes.uv,cw=.25,pad=.0015,w=kind==="phone"?cw*.3164:cw,x=(n%4)*cw+(cw-w)/2,y=1-(Math.floor(n/4)+1)*.25;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,x+pad+uv.getX(i)*(w-pad*2),y+pad+uv.getY(i)*(.25-pad*2));
+  return cellGeos[kind+n]=g;
+}
+const rimMat=new THREE.MeshBasicMaterial({color:0x141312,side:THREE.DoubleSide});
+let cell=0;
 const next={pc:0,phone:0};
 for(const p of panels){
   const list=ADS.filter(a=>a.kind===p.kind);p.ad=p.ad||list[(next[p.kind]+=1)%list.length];
-  const m=new THREE.Mesh(geos[p.kind],new THREE.MeshBasicMaterial({map:p.ad.tex,toneMapped:false,color:0xd8d4cc,side:THREE.DoubleSide,transparent:true,alphaTest:.05}));
+  p.cell=cellGeo(p.kind,(cell+=7)%16);
+  const m=new THREE.Mesh(p.cell,new THREE.MeshBasicMaterial({map:clipTex,toneMapped:false,color:0xd8d4cc,side:THREE.DoubleSide,transparent:true,alphaTest:.05}));
   m.position.set(Math.sin(p.th)*p.rad,p.y,-Math.cos(p.th)*p.rad);m.lookAt(0,p.y*.6+.6,0);
   m.rotateZ((rnd()-.5)*.04);
   m.material.color.setScalar(.72+rnd()*.32);
+  const rim=new THREE.Mesh(geos[p.kind],rimMat);rim.scale.set(1+.07/KIND[p.kind].w,1+.07/KIND[p.kind].h,1);rim.position.z=-.012;m.add(rim);
   scene.add(m);p.m=m;p.home={p:m.position.clone(),q:m.quaternion.clone()};p.e=0;
 }
 
@@ -220,7 +235,7 @@ const hold=()=>holdUntil=performance.now()+60000;
 function select(i,instant=false){
   if(i===current&&!instant)return;current=i;goPanel(FEATURED[i].panel,instant,i);
 }
-function dropHero(){panReset=true;hz=1;play(null);if(hero){hero.p.m.material.color.setScalar(.85);hero.p.m.renderOrder=0;hero.out=false}}
+function dropHero(){panReset=true;hz=1;play(null);if(hero){hero.p.m.material.color.setScalar(.85);hero.p.m.material.map=clipTex;hero.p.m.geometry=hero.p.cell;hero.p.m.renderOrder=0;hero.out=false}}
 function goPanel(p,instant=false,i=-1){
   if(state.panel===p&&!instant)return;lastPick=performance.now();caption(i,p.ad);if(i<0)current=-1;
   dropHero();
@@ -239,7 +254,7 @@ function goFloor(pt){
   state.target=v;state.mode="walk";if(v.length()>.5)state.focus=clampTh(Math.atan2(v.x,-v.z));
 }
 function closeHero(){if(!hero)return;dropHero();state.panel=null;if(state.mode!=="walk")state.mode="idle";lastPick=performance.now()}
-function expand(p){hero={p,out:true};p.m.material.color.setScalar(.97);p.m.renderOrder=5}
+function expand(p){hero={p,out:true};p.m.material.color.setScalar(.97);p.m.material.map=p.ad.tex;p.m.geometry=geos[p.kind];p.m.renderOrder=5}
 
 
 /* ---------- loop ---------- */
