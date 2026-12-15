@@ -8,9 +8,11 @@
 // Pinch or wheel to zoom, drag to pan, double-tap to zoom in.
 // This repo is public: the scene only. No tool names, rules or business data live in this file.
 
+import { createLiveOfficeScene, WORKERS_DATA } from './artpack/index.js';
+import { gridToScreen } from './artpack/isoMath.js';
 // Isometric: i runs down-right, j runs down-left, z is up (world pixels). One floor tile is 32x16 world pixels;
 // the world canvas is small and drawn scaled up with no smoothing, so every pixel stays a crisp block.
-const NI = 18, NJ = 15, WALLH = 160, OX = 24 + NJ * 16, OY = WALLH + 20, W = OX + NI * 16 + 24, H = OY + (NI + NJ) * 8 + 28;
+const NI = 18, NJ = 15, WALLH = 160, OX = 24 + NJ * 16, OY = WALLH + 20, W = 1160, H = 760;
 const P = (i, j, z = 0) => [OX + (i - j) * 16, OY + (i + j) * 8 - z];
 
 // ---------------------------------------------------------------- a 3x5 pixel font
@@ -143,6 +145,9 @@ for (const s of ST) {
 }
 ST.sort((a, b) => a.key - b.key);
 const BY = Object.fromEntries(ST.map((s) => [s.id, s]));
+// the new art pack seats people itself: take each person's spot from it
+const WD = Object.fromEntries(WORKERS_DATA.map((w) => [w.id, w]));
+for (const s of ST) { const w = WD[s.id]; if (w) { const p = gridToScreen(w.deskI + w.deskW / 2, w.deskJ + w.deskD / 2, 0); s.x = p.x; s.y = p.y + 16; } }
 
 
 const DESC = {
@@ -230,6 +235,10 @@ export function mountFactory(host, { api, isOn = () => true }) {
   const pill = host.querySelector('.fl-pill span'), dot = host.querySelector('.fl-pill i'), sheet = host.querySelector('.fl-sheet');
   const world = document.createElement('canvas'); world.width = W; world.height = H;
   const wctx = world.getContext('2d');
+  const sc = document.createElement('canvas'); sc.style.cssText = 'position:fixed;left:-9999px;top:0;width:1160px;height:760px;pointer-events:none';
+  document.body.appendChild(sc);
+  const scene = createLiveOfficeScene(sc, { weather: 'sunny', staffMode: 'working', pixelScale: 1 });
+  const lastSt = {}; let lastWx = '';
   const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
   const bgctx = bg.getContext('2d');
 
@@ -362,7 +371,7 @@ export function mountFactory(host, { api, isOn = () => true }) {
     pill.textContent = err ? 'Can\'t reach the factory: ' + err : slept ? 'Paused to save reads · tap to wake' : !S.ok ? 'Connecting…' : `Live · updated ${Math.max(0, ((Date.now() - okAt) / 1000) | 0)}s ago`;
   }
   const pillTimer = setInterval(() => { if (host.isConnected) seen = true; else if (seen) return stop(); pillText(); }, 1000);
-  function stop() { alive = false; clearTimeout(pollTimer); clearInterval(pillTimer); ro.disconnect(); }
+  function stop() { alive = false; clearTimeout(pollTimer); clearInterval(pillTimer); ro.disconnect(); try { scene.destroy(); } catch (e) {} sc.remove(); }
 
   // ------------------------------------------------ the detail sheet
   const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -451,8 +460,7 @@ export function mountFactory(host, { api, isOn = () => true }) {
         tapTimer = setTimeout(() => {
           lastTap = null;
           const wx = camX + t0.x / zoom, wy = camY + t0.y / zoom;
-          let hit = null, best = 28;
-          for (const s of ST) { const d = Math.hypot(wx - s.x, (wy - (s.y - 32)) * 0.7); if (d < best) { best = d; hit = s; } }
+          const h = scene.getWorkerAt(wx, wy), hit = h && BY[h.id];
           if (hit) showSheet(hit.id); else { sheet.hidden = true; openId = null; }
         }, 330);
       }
@@ -1007,32 +1015,11 @@ export function mountFactory(host, { api, isOn = () => true }) {
     if (document.hidden || ts - lastDraw < 66) return;
     lastDraw = ts;
     const t = ts / 1000;
-    if (Date.now() - bgAt > 60000) drawBg();
     c = wctx;
-    c.drawImage(bg, 0, 0);
-    for (const p of PROPS) p.draw(t);
-    // sunbeams and drifting dust
-    c.globalCompositeOperation = 'lighter';
-    for (const b of BEAMS) poly(b, LIGHT[tod].beam);
-    if (tod !== 'night') for (let k = 0; k < 20; k++) { const b = BEAMS[k % BEAMS.length], q = b[(k * 3) % b.length], r = b[(k * 5 + 2) % b.length], f = hsh(k), drift = (t * 0.03 + hsh(k + 7)) % 1; R(rnd(q[0] + (r[0] - q[0]) * f + Math.sin(t * 0.5 + k) * 6), rnd(q[1] + (r[1] - q[1]) * drift), 2, 2, 'rgba(255,240,200,0.45)'); }
-    c.globalCompositeOperation = 'source-over';
-    // evening and night: the room dims and the desk lamps and screens of whoever is working glow
-    const dim = LIGHT[tod].dim + (S.ok && !S.up ? 0.3 : 0);
-    if (dim) { c.fillStyle = `rgba(10,8,30,${dim})`; c.fillRect(0, 0, W, H); }
-    c.globalCompositeOperation = 'lighter';
-    for (const s of ST) {
-      if (!awake(s)) continue;
-      const [lx, ly] = P(s.lamp[0], s.lamp[1], 34), g1 = c.createRadialGradient(lx, ly, 1, lx, ly, 48);
-      g1.addColorStop(0, 'rgba(255,190,100,0.16)'); g1.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = g1; c.fillRect(lx - 48, ly - 48, 96, 96);
-      if (s.face === 'back') { const [mx, my] = P(s.mon[0] + s.mon[2] / 2, s.mon[1] + s.mon[3], 32), g2 = c.createRadialGradient(mx, my, 1, mx, my, 28); g2.addColorStop(0, 'rgba(80,255,150,0.14)'); g2.addColorStop(1, 'rgba(80,255,150,0)'); c.fillStyle = g2; c.fillRect(mx - 28, my - 28, 56, 56); }
-    }
-    { const [bx, by] = P(0, (SCR.j0 + SCR.j1) / 2, (SCR.z0 + SCR.z1) / 2), g3 = c.createRadialGradient(bx, by, 4, bx, by, 120); g3.addColorStop(0, 'rgba(80,255,150,0.07)'); g3.addColorStop(1, 'rgba(80,255,150,0)'); c.fillStyle = g3; c.fillRect(bx - 120, by - 120, 240, 240); }
-    c.globalCompositeOperation = 'source-over';
-    // the sleepers' Zs
-    for (const s of ST) {
-      if (awake(s)) continue;
-      for (let k = 0; k < 1; k++) { const p = (t * 0.35 + hsh(s.x)) % 1; c.globalAlpha = Math.min(1, (1 - p) * 1.6); text('Z', rnd(s.x + 10 + p * 12), rnd(s.y - 62 - p * 24), '#e8e4f4', 2); c.globalAlpha = 1; }
-    }
+    for (const p of ST) { const m = awake(p) ? 'working' : 'asleep'; if (lastSt[p.id] !== m) { lastSt[p.id] = m; scene.setWorker(p.id, m); } }
+    const wx2 = tod === 'night' ? 'night' : tod === 'evening' || tod === 'dusk' ? 'golden' : 'sunny'; if (wx2 !== lastWx) { lastWx = wx2; scene.setWeather(wx2); }
+    scene.renderOnce(t);
+    wctx.drawImage(sc, 0, 0, W, H);
     // pop-ups when a stage finishes
     pops = pops.filter((p) => ts - p.t0 < 2600);
     for (const p of pops) { const k = (ts - p.t0) / 2600, w = tw(p.txt, 2); c.globalAlpha = 1 - k * k; R(rnd(p.x - w / 2 - 3), rnd(p.y - k * 30 - 3), w + 6, 16, '#1f1a2e'); text(p.txt, rnd(p.x - w / 2), rnd(p.y - k * 30), '#ffec27', 2); c.globalAlpha = 1; }
@@ -1042,7 +1029,6 @@ export function mountFactory(host, { api, isOn = () => true }) {
     ctx.imageSmoothingEnabled = false;
     const k = zoom * dpr;
     ctx.drawImage(world, Math.round(-camX * k), Math.round(-camY * k), Math.round(W * k), Math.round(H * k));
-    board(t);
     // name tags over whoever is working, drawn sharp at screen resolution
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.font = '600 11px system-ui, -apple-system, Segoe UI, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
