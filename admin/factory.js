@@ -238,6 +238,8 @@ export function mountFactory(host, { api, isOn = () => true }) {
   const sc = document.createElement('canvas'); sc.style.cssText = 'position:fixed;left:-9999px;top:0;width:1160px;height:760px;pointer-events:none';
   document.body.appendChild(sc);
   const scene = createLiveOfficeScene(sc, { weather: 'sunny', staffMode: 'working', pixelScale: 1 });
+  // Busy staff who carry things around the building walk the halls while awake; everyone else types at a desk.
+  const ON_FOOT = { summary: 'carrying', copy: 'carrying', foreman: 'carrying', stock: 'walking', pool: 'walking' };
   const lastSt = {}; let lastWx = '';
   const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
   const bgctx = bg.getContext('2d');
@@ -1016,7 +1018,7 @@ export function mountFactory(host, { api, isOn = () => true }) {
     lastDraw = ts;
     const t = ts / 1000;
     c = wctx;
-    for (const p of ST) { const m = awake(p) ? 'working' : 'asleep'; if (lastSt[p.id] !== m) { lastSt[p.id] = m; scene.setWorker(p.id, m); } }
+    for (const p of ST) { const m = awake(p) ? (ON_FOOT[p.id] || 'working') : 'asleep'; if (lastSt[p.id] !== m) { lastSt[p.id] = m; scene.setWorker(p.id, m); } }
     const wx2 = tod === 'night' ? 'night' : tod === 'evening' || tod === 'dusk' ? 'golden' : 'sunny'; if (wx2 !== lastWx) { lastWx = wx2; scene.setWeather(wx2); }
     scene.renderOnce(t);
     wctx.drawImage(sc, 0, 0, W, H);

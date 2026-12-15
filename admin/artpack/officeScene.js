@@ -1,10 +1,11 @@
 import {
+  drawAndCompositeHandsOverlay,
+  drawAndCompositeWorker,
   drawSleepingCat,
-  drawWorkerBody,
-  drawWorkerHandsOverlay,
   getChairAnchor,
 } from './drawCharacters.js';
 import {
+  drawAtriumCornerPlinth,
   drawCeilingFan,
   drawEspressoBar,
   drawFloorPlant,
@@ -15,11 +16,76 @@ import {
   drawVinylTurntable,
   drawWorkerDesk,
 } from './drawProps.js';
-import { drawAnimatedWallDetails, drawStaticBuildingShell } from './drawRoom.js';
+import {
+  drawAnimatedWallDetails,
+  drawBackWallMarquee,
+  drawStaticBuildingShell,
+  drawVoiceRecordingBooth,
+} from './drawRoom.js';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, gridToScreen } from './isoMath.js';
 import { getWeatherColors } from './palette.js';
 import { PixelBuffer } from './pixelBuffer.js';
 import { WORKERS_DATA } from './workersData.js';
+
+const VALID_STATES = new Set(['working', 'asleep', 'idle', 'walking', 'carrying']);
+
+/**
+ * Samples a closed corridor waypoint loop at `timeSec`, returning current (i, j)
+ * and 4-way isometric facing ('frontLeft' | 'frontRight' | 'backLeft' | 'backRight').
+ */
+function sampleWalkPose(route, timeSec, phaseOffset, speed = 1.6) {
+  if (!route || route.length < 2) {
+    return { pos: { i: 14.5, j: 14.5 }, facing: 'frontLeft' };
+  }
+
+  let totalLen = 0;
+  const segLens = [];
+  for (let k = 0; k < route.length; k++) {
+    const a = route[k];
+    const b = route[(k + 1) % route.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    segLens.push(len);
+    totalLen += len;
+  }
+
+  if (totalLen <= 0.001) {
+    return { pos: { i: route[0][0], j: route[0][1] }, facing: 'frontLeft' };
+  }
+
+  let dist = (timeSec * speed + phaseOffset * 4.7) % totalLen;
+  if (dist < 0) dist += totalLen;
+
+  for (let k = 0; k < route.length; k++) {
+    const len = segLens[k];
+    if (dist <= len || k === route.length - 1) {
+      const a = route[k];
+      const b = route[(k + 1) % route.length];
+      const t = len > 0.0001 ? dist / len : 0;
+      const di = b[0] - a[0];
+      const dj = b[1] - a[1];
+
+      let facing = 'frontLeft';
+      if (Math.abs(di) >= Math.abs(dj)) {
+        facing = di >= 0 ? 'frontLeft' : 'backLeft';
+      } else {
+        facing = dj >= 0 ? 'frontRight' : 'backRight';
+      }
+
+      return {
+        pos: { i: a[0] + di * t, j: a[1] + dj * t },
+        facing,
+      };
+    }
+    dist -= len;
+  }
+
+  return { pos: { i: route[0][0], j: route[0][1] }, facing: 'frontLeft' };
+}
+
+function normalizeState(state) {
+  if (state === 'walking_papers') return 'carrying';
+  return VALID_STATES.has(state) ? state : 'working';
+}
 
 /**
  * Creates a self-contained animated 40x30 isometric pixel-art ad studio scene
@@ -32,11 +98,12 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
   let panX = options.panX ?? 0;
   let panY = options.panY ?? 0;
   let simTime = options.initialTime ?? 14.2;
+  let marqueeOverride = options.marquee ?? null;
 
-  // Per-worker state map for all 23 workers ('working' | 'asleep' | 'idle')
+  // Per-worker state map for all 23 workers ('working' | 'asleep' | 'idle' | 'walking' | 'carrying')
   const workerStates = {};
   for (const w of WORKERS_DATA) {
-    workerStates[w.id] = options.initialWorkerStates?.[w.id] ?? 'working';
+    workerStates[w.id] = normalizeState(options.initialWorkerStates?.[w.id] ?? 'working');
   }
 
   const pb = new PixelBuffer(LOGICAL_WIDTH, LOGICAL_HEIGHT);
@@ -45,9 +112,8 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
   offscreen.height = LOGICAL_HEIGHT;
   const offCtx = offscreen.getContext('2d');
 
-  // Static room pixel cache keyed by weather mode
   const staticCache = new Map();
-  let lastRenderBoxes = []; // depth-ordered worker boxes for getWorkerAt(x, y)
+  let lastRenderBoxes = [];
 
   let rafId = null;
   let lastNow = 0;
@@ -61,6 +127,80 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
       staticCache.set(wMode, snap);
     }
     return snap;
+  }
+
+  function computeEffectiveMarquee() {
+    if (marqueeOverride === null || marqueeOverride === undefined || marqueeOverride === '') {
+      return null;
+    }
+
+    let workingCount = 0;
+    let walkingCount = 0;
+    let carryingCount = 0;
+    let sleepingCount = 0;
+    let idleCount = 0;
+
+    if (staffMode === 'working') {
+      for (const w of WORKERS_DATA) {
+        const st = workerStates[w.id];
+        if (st === 'walking') walkingCount++;
+        else if (st === 'carrying') carryingCount++;
+        else if (st === 'asleep') sleepingCount++;
+        else if (st === 'idle') idleCount++;
+        else workingCount++;
+      }
+    }
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const liveMetrics = [
+      { label: 'WORK', value: pad2(workingCount), color: 'mint' },
+      { label: 'WALK', value: pad2(walkingCount), color: 'cyan' },
+      { label: 'PAPR', value: pad2(carryingCount), color: 'amber' },
+      { label: 'REST', value: pad2(sleepingCount + idleCount), color: 'coral' },
+    ];
+
+    const liveTicker =
+      staffMode === 'empty'
+        ? 'AFTER HOURS · FLOOR STANDBY · 6 DEPARTMENTS CLEAR'
+        : `LIVE FLOOR · ${workingCount} AT DESKS · ${carryingCount} PAPER RUNS · ${walkingCount} STROLLING · 6 DEPTS`;
+
+    if (marqueeOverride === 'live') {
+      return {
+        title: 'LIVE AD STUDIO',
+        subtitle: '40X30 · 23 STAFF',
+        metrics: liveMetrics,
+        ticker: liveTicker,
+        theme: 'amber',
+      };
+    }
+
+    if (typeof marqueeOverride === 'string') {
+      return {
+        title: 'LIVE AD STUDIO',
+        subtitle: 'CUSTOM FEED',
+        metrics: liveMetrics,
+        ticker: marqueeOverride,
+        theme: 'cyan',
+      };
+    }
+
+    if (Array.isArray(marqueeOverride)) {
+      return {
+        title: 'LIVE AD STUDIO',
+        subtitle: 'STUDIO BOARD',
+        lines: marqueeOverride.map((l) => String(l)),
+        theme: 'amber',
+      };
+    }
+
+    return {
+      title: marqueeOverride.title ?? 'LIVE AD STUDIO',
+      subtitle: marqueeOverride.subtitle ?? '40X30 · 23 STAFF',
+      metrics: marqueeOverride.metrics ?? liveMetrics,
+      lines: marqueeOverride.lines,
+      ticker: marqueeOverride.ticker ?? liveTicker,
+      theme: marqueeOverride.theme ?? 'amber',
+    };
   }
 
   function computeTransform() {
@@ -94,26 +234,43 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
   function renderFrame(timeSec) {
     const wc = getWeatherColors(weather);
 
-    // 1. Restore cached static 40x30 building shell in < 0.5ms
+    // 1. Restore cached static 40x30 building shell pixels & depth buffer
     const snap = getStaticSnapshot(weather);
     pb.restoreSnapshot(snap);
 
-    // 2. Animated outdoor sky/clouds/rain inside windows & ticking wall clocks
+    // 2. Animated outdoor sky/clouds/rain inside windows, ticking clocks, and back-wall marquee
     drawAnimatedWallDetails(pb, timeSec, weather);
+    drawBackWallMarquee(pb, computeEffectiveMarquee(), timeSec, weather);
 
-    // 3. Depth-sorted dynamic entities: 23 chairs, 23 workers, 23 desks, props, cat
-    const items = [];
-    const nextBoxes = [];
-
-    // Studio animated props & plants
-    items.push(
+    // 3. Gather depth-sorted 1x world items + 2x character sprite jobs
+    const worldItems = [
       {
-        depth: 16.5 + 28.4,
-        draw: () => drawRenderServer(pb, 16.4, 28.2, timeSec, weather),
+        depth: 15.5 + 9.4,
+        draw: () => drawAtriumCornerPlinth(pb, 15.05, 8.95, timeSec, weather, 'se'),
       },
       {
-        depth: 20.0 + 21.8,
-        draw: () => drawStudioCameraRig(pb, 20.0, 21.8, timeSec, weather),
+        depth: 24.5 + 9.4,
+        draw: () => drawAtriumCornerPlinth(pb, 24.05, 8.95, timeSec, weather, 'sw'),
+      },
+      {
+        depth: 15.5 + 19.7,
+        draw: () => drawAtriumCornerPlinth(pb, 15.05, 19.25, timeSec, weather, 'ne'),
+      },
+      {
+        depth: 24.2 + 19.7,
+        draw: () => drawAtriumCornerPlinth(pb, 23.75, 19.25, timeSec, weather, 'nw'),
+      },
+      {
+        depth: 17.2 + 26.4,
+        draw: () => drawVoiceRecordingBooth(pb, timeSec, weather),
+      },
+      {
+        depth: 23.4 + 23.8,
+        draw: () => drawRenderServer(pb, 23.4, 23.8, timeSec, weather),
+      },
+      {
+        depth: 18.2 + 23.5,
+        draw: () => drawStudioCameraRig(pb, 18.2, 23.5, timeSec, weather),
       },
       {
         depth: 32.2 + 16.65,
@@ -123,89 +280,102 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
         depth: 37.6 + 27.6,
         draw: () => drawVinylTurntable(pb, 37.6, 27.6, timeSec),
       },
-      // Plants across departments
       {
         depth: 1.2 + 6.4,
         draw: () => drawFloorPlant(pb, 1.2, 6.4, 'palm', timeSec),
       },
       {
-        depth: 12.0 + 11.4,
-        draw: () => drawFloorPlant(pb, 12.0, 11.4, 'monstera', timeSec),
+        depth: 11.5 + 11.0,
+        draw: () => drawFloorPlant(pb, 11.5, 11.0, 'monstera', timeSec),
       },
       {
-        depth: 26.0 + 11.4,
-        draw: () => drawFloorPlant(pb, 26.0, 11.4, 'palm', timeSec),
+        depth: 26.2 + 8.2,
+        draw: () => drawFloorPlant(pb, 26.2, 8.2, 'palm', timeSec),
       },
       {
         depth: 38.6 + 11.4,
         draw: () => drawFloorPlant(pb, 38.6, 11.4, 'monstera', timeSec),
       },
       {
-        depth: 11.8 + 27.8,
-        draw: () => drawFloorPlant(pb, 11.8, 27.8, 'monstera', timeSec),
+        depth: 12.2 + 26.2,
+        draw: () => drawFloorPlant(pb, 12.2, 26.2, 'monstera', timeSec),
       },
       {
         depth: 32.4 + 27.8,
         draw: () => drawFloorPlant(pb, 32.4, 27.8, 'palm', timeSec),
       },
-      // Mochi the sleeping cat on the Break Room rug
       {
         depth: 36.2 + 26.8,
         draw: () => drawSleepingCat(pb, timeSec),
-      }
-    );
+      },
+    ];
 
-    // All 23 workers + their chairs + their desks
+    const spriteJobs = [];
     const showWorkers = staffMode === 'working';
+
     WORKERS_DATA.forEach((w, idx) => {
       const chair = getChairAnchor(w);
       const wState = workerStates[w.id] ?? 'working';
+      const isWalking = wState === 'walking' || wState === 'carrying';
+      const seatedState = showWorkers && !isWalking ? wState : 'idle';
 
-      items.push({
-        depth: chair.i + chair.j - 0.1,
-        draw: () => drawOfficeChair(pb, chair.i, chair.j, w.orientation, w.chairRamp),
+      // Chair writes depth behind seated worker so worker renders on top of cushion
+      const chairDepth = chair.i + chair.j - 0.15;
+      worldItems.push({
+        depth: chairDepth,
+        draw: () => drawOfficeChair(pb, chair.i, chair.j, w.orientation, w.chairRamp, chairDepth),
+      });
+
+      worldItems.push({
+        depth: w.deskI + w.deskW * 0.5 + (w.deskJ + w.deskD * 0.5),
+        draw: () => drawWorkerDesk(pb, w, seatedState, timeSec, weather),
       });
 
       if (showWorkers) {
-        items.push({
-          depth: chair.i + chair.j + 0.08,
-          draw: () => {
-            const box = drawWorkerBody(pb, w, wState, timeSec, idx);
-            nextBoxes.push({ worker: w, state: wState, ...box });
-          },
-        });
-      }
+        if (isWalking) {
+          const walkPose = sampleWalkPose(w.walkRoute, timeSec, idx * 1.13);
+          const walkDepth = walkPose.pos.i + walkPose.pos.j + 0.12;
+          spriteJobs.push({
+            depth: walkDepth,
+            worker: w,
+            state: wState,
+            draw: (ctx, xform) =>
+              drawAndCompositeWorker(pb, ctx, xform, w, wState, timeSec, idx, walkPose.pos, walkPose.facing),
+          });
+        } else {
+          const seatDepth = chair.i + chair.j + 0.08;
+          spriteJobs.push({
+            depth: seatDepth,
+            worker: w,
+            state: wState,
+            draw: (ctx, xform) => drawAndCompositeWorker(pb, ctx, xform, w, wState, timeSec, idx),
+          });
 
-      items.push({
-        depth: w.deskI + w.deskW * 0.5 + (w.deskJ + w.deskD * 0.5),
-        draw: () => {
-          drawWorkerDesk(pb, w, showWorkers ? wState : 'idle', timeSec, weather);
-          if (showWorkers) {
-            drawWorkerHandsOverlay(pb, w, wState, timeSec, idx);
-          }
-        },
-      });
+          const handDepth = w.deskI + w.deskW + (w.deskJ + w.deskD) + 0.4;
+          spriteJobs.push({
+            depth: handDepth,
+            worker: null,
+            state: wState,
+            draw: (ctx, xform) => drawAndCompositeHandsOverlay(pb, ctx, xform, w, wState, timeSec, idx),
+          });
+        }
+      }
     });
 
-    items.sort((a, b) => a.depth - b.depth);
-    for (const item of items) {
+    worldItems.sort((a, b) => a.depth - b.depth);
+    for (const item of worldItems) {
       item.draw();
     }
-    lastRenderBoxes = nextBoxes;
 
-    // 4. Twinkling warm bistro string lights along department rails
+    // 4. Twinkling warm bistro string lights, sunbeam dust motes, and overhead ceiling fans
     drawStringLights(pb, timeSec, weather);
-
-    // 5. Sunlit dust motes across windows
     if (wc.sunbeamAlpha > 0.06) {
       drawSunbeamDustMotes(pb, timeSec, wc.sunGlow);
     }
-
-    // 5. Two turning overhead ceiling fans
     drawCeilingFan(pb, 8.2, 21.8, 122, timeSec, 0.0);
     drawCeilingFan(pb, 34.8, 22.8, 122, timeSec, 1.1);
 
-    // 6. Blit crisp 1160x760 buffer onto target canvas with current scale & pan
+    // 5. Blit crisp 1160x760 room+props buffer onto target canvas, then composite depth-sorted 2x characters
     if (offCtx) {
       offCtx.putImageData(pb.imageData, 0, 0);
       const xform = computeTransform();
@@ -215,6 +385,16 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
         ctx.fillStyle = '#14100e';
         ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
         ctx.drawImage(offscreen, xform.drawX, xform.drawY, xform.drawW, xform.drawH);
+
+        spriteJobs.sort((a, b) => a.depth - b.depth);
+        const nextBoxes = [];
+        for (const job of spriteJobs) {
+          const box = job.draw(ctx, xform);
+          if (job.worker && box) {
+            nextBoxes.push({ worker: job.worker, state: job.state, ...box });
+          }
+        }
+        lastRenderBoxes = nextBoxes;
       }
     }
   }
@@ -228,10 +408,6 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
     rafId = requestAnimationFrame(loop);
   }
 
-  /**
-   * Converts canvas-local CSS coordinates (x, y) into logical world coordinates (0..1160, 0..760)
-   * and vice-versa.
-   */
   function cssToLogical(cssX, cssY) {
     const xform = computeTransform();
     const ox = xform.drawX / xform.dpr;
@@ -254,7 +430,6 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
 
   function getWorkerAt(x, y) {
     const { lx, ly, xform } = cssToLogical(x, y);
-    // Search reverse render order (front-most worker first)
     for (let k = lastRenderBoxes.length - 1; k >= 0; k--) {
       const b = lastRenderBoxes[k];
       if (
@@ -317,8 +492,9 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
     },
     setWorker(id, state) {
       if (!(id in workerStates)) return false;
-      if (state !== 'working' && state !== 'asleep' && state !== 'idle') return false;
-      workerStates[id] = state;
+      const norm = normalizeState(state);
+      if (!VALID_STATES.has(norm)) return false;
+      workerStates[id] = norm;
       if (rafId === null) renderFrame(simTime);
       return true;
     },
@@ -333,6 +509,13 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
         quirk: w.quirk,
         state: workerStates[w.id],
       }));
+    },
+    setMarquee(data) {
+      marqueeOverride = data ?? null;
+      if (rafId === null) renderFrame(simTime);
+    },
+    getMarquee() {
+      return computeEffectiveMarquee();
     },
     setScale(n) {
       scaleOption = n === 'auto' ? 'auto' : Math.max(0.4, Math.min(4, Number(n) || 1));

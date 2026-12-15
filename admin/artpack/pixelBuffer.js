@@ -14,19 +14,42 @@ const BAYER_4X4 = [
 ];
 
 export class PixelBuffer {
-  constructor(width, height) {
+  constructor(width, height, transparent = false) {
     this.width = width;
     this.height = height;
     this.imageData = new ImageData(width, height);
     this.data = this.imageData.data;
+    this.depthBuf = new Float32Array(width * height);
+    this.depthBuf.fill(-1e6);
+    this.depthEnabled = false;
+    this.currentDepth = -1e6;
+    this.overrideDepth = null;
+    if (transparent) {
+      this.clearTransparent();
+    }
+  }
+
+  clearTransparent() {
+    this.data.fill(0);
+    this.depthBuf.fill(-1e6);
+  }
+
+  setDepthMode(enabled, fixedDepth = -1e6, overrideDepth = null) {
+    this.depthEnabled = enabled;
+    this.currentDepth = fixedDepth;
+    this.overrideDepth = overrideDepth;
   }
 
   createSnapshot() {
-    return new Uint8ClampedArray(this.data);
+    return {
+      pixels: new Uint8ClampedArray(this.data),
+      depth: new Float32Array(this.depthBuf),
+    };
   }
 
   restoreSnapshot(snap) {
-    this.data.set(snap);
+    this.data.set(snap.pixels);
+    this.depthBuf.set(snap.depth);
   }
 
   setPixel(x, y, c) {
@@ -34,14 +57,35 @@ export class PixelBuffer {
     const ix = x | 0;
     const iy = y | 0;
     if (ix < 0 || ix >= this.width || iy < 0 || iy >= this.height) return;
-    const idx = (iy * this.width + ix) * 4;
+    const pIdx = iy * this.width + ix;
+    const idx = pIdx * 4;
     this.data[idx] = c.r;
     this.data[idx + 1] = c.g;
     this.data[idx + 2] = c.b;
     this.data[idx + 3] = 255;
+    if (this.depthEnabled) {
+      this.depthBuf[pIdx] = this.overrideDepth !== null ? this.overrideDepth : this.currentDepth;
+    }
+  }
+
+  setPixelWithDepth(x, y, c, depth) {
+    if (!c) return;
+    const ix = x | 0;
+    const iy = y | 0;
+    if (ix < 0 || ix >= this.width || iy < 0 || iy >= this.height) return;
+    const pIdx = iy * this.width + ix;
+    const idx = pIdx * 4;
+    this.data[idx] = c.r;
+    this.data[idx + 1] = c.g;
+    this.data[idx + 2] = c.b;
+    this.data[idx + 3] = 255;
+    if (this.depthEnabled) {
+      this.depthBuf[pIdx] = this.overrideDepth !== null ? this.overrideDepth : depth;
+    }
   }
 
   blendPixel(x, y, c, alpha) {
+    if (!c) return;
     const ix = x | 0;
     const iy = y | 0;
     if (ix < 0 || ix >= this.width || iy < 0 || iy >= this.height) return;
@@ -54,6 +98,7 @@ export class PixelBuffer {
   }
 
   addGlowPixel(x, y, c, strength) {
+    if (!c) return;
     const ix = x | 0;
     const iy = y | 0;
     if (ix < 0 || ix >= this.width || iy < 0 || iy >= this.height) return;
@@ -80,17 +125,23 @@ export class PixelBuffer {
   }
 
   fillRect(x, y, w, h, c) {
+    if (!c) return;
     const x0 = Math.max(0, x | 0);
     const y0 = Math.max(0, y | 0);
     const x1 = Math.min(this.width, (x + w) | 0);
     const y1 = Math.min(this.height, (y + h) | 0);
+    const dVal = this.overrideDepth !== null ? this.overrideDepth : this.currentDepth;
     for (let py = y0; py < y1; py++) {
       for (let px = x0; px < x1; px++) {
-        const idx = (py * this.width + px) * 4;
+        const pIdx = py * this.width + px;
+        const idx = pIdx * 4;
         this.data[idx] = c.r;
         this.data[idx + 1] = c.g;
         this.data[idx + 2] = c.b;
         this.data[idx + 3] = 255;
+        if (this.depthEnabled) {
+          this.depthBuf[pIdx] = dVal;
+        }
       }
     }
   }
@@ -110,14 +161,17 @@ export class PixelBuffer {
   }
 
   fillEllipse(cx, cy, rx, ry, c) {
+    if (!c) return;
     const minX = Math.floor(cx - rx);
     const maxX = Math.ceil(cx + rx);
     const minY = Math.floor(cy - ry);
     const maxY = Math.ceil(cy + ry);
+    const rx2 = Math.max(0.5, rx);
+    const ry2 = Math.max(0.5, ry);
     for (let py = minY; py <= maxY; py++) {
       for (let px = minX; px <= maxX; px++) {
-        const nx = (px - cx) / rx;
-        const ny = (py - cy) / ry;
+        const nx = (px - cx) / rx2;
+        const ny = (py - cy) / ry2;
         if (nx * nx + ny * ny <= 1.0) {
           this.setPixel(px, py, c);
         }
@@ -145,6 +199,7 @@ export class PixelBuffer {
   }
 
   drawLine(x0, y0, x1, y1, c) {
+    if (!c) return;
     let ix0 = Math.round(x0);
     let iy0 = Math.round(y0);
     const ix1 = Math.round(x1);
@@ -194,13 +249,13 @@ export class PixelBuffer {
         const u = (dxW + dyH) * 0.5 * invW;
         const v = (dyH - dxW) * 0.5 * invD;
         if (u >= -0.001 && u <= 1.001 && v >= -0.001 && v <= 1.001) {
-          const c = pixelFn(
-            px,
-            py,
-            u < 0 ? 0 : u > 1 ? 1 : u,
-            v < 0 ? 0 : v > 1 ? 1 : v
-          );
-          if (c) this.setPixel(px, py, c);
+          const cu = u < 0 ? 0 : u > 1 ? 1 : u;
+          const cv = v < 0 ? 0 : v > 1 ? 1 : v;
+          const c = pixelFn(px, py, cu, cv);
+          if (c) {
+            const d = i0 + cu * wCols + (j0 + cv * dRows);
+            this.setPixelWithDepth(px, py, c, d);
+          }
         }
       }
     }
@@ -214,10 +269,11 @@ export class PixelBuffer {
     for (let px = pStart.x; px <= pEnd.x; px++) {
       const u = (px - pStart.x) / spanX;
       const baseBottomY = Math.round(pStart.y + u * (pEnd.y - pStart.y));
+      const d = i0 + u * wCols + jFront;
       for (let h = 0; h < hPx; h++) {
         const py = baseBottomY - h;
         const c = pixelFn(px, py, u, h / hDenom);
-        if (c) this.setPixel(px, py, c);
+        if (c) this.setPixelWithDepth(px, py, c, d);
       }
     }
   }
@@ -230,19 +286,26 @@ export class PixelBuffer {
     for (let px = pEnd.x; px <= pStart.x; px++) {
       const v = (pStart.x - px) / spanX;
       const baseBottomY = Math.round(pStart.y + v * (pEnd.y - pStart.y));
+      const d = iRight + (j0 + v * dRows);
       for (let h = 0; h < hPx; h++) {
         const py = baseBottomY - h;
         const c = pixelFn(px, py, v, h / hDenom);
-        if (c) this.setPixel(px, py, c);
+        if (c) this.setPixelWithDepth(px, py, c, d);
       }
     }
   }
 
   drawIsoBox(i0, j0, wCols, dRows, zBottom, hPx, ramp, options = {}) {
+    if (!ramp) return;
     const dither = options.ditherFaces ?? true;
     const outline = options.outline ?? true;
     const topHi = options.topHighlight ?? true;
     const zTop = zBottom + hPx;
+
+    const prevOverride = this.overrideDepth;
+    if (options.depth !== undefined) {
+      this.overrideDepth = options.depth;
+    }
 
     this.fillIsoParallelogram(i0, j0, wCols, dRows, zTop, (px, py, u, v) => {
       if (topHi && (u < 0.08 || v < 0.08)) return ramp.topHi;
@@ -270,6 +333,9 @@ export class PixelBuffer {
     const bBottom = gridToScreen(i0 + wCols, j0 + dRows, zBottom);
     const bLeft = gridToScreen(i0, j0 + dRows, zBottom);
 
+    const prevDepth = this.currentDepth;
+    this.currentDepth = options.depth !== undefined ? options.depth : i0 + wCols * 0.5 + (j0 + dRows * 0.5);
+
     if (topHi) {
       this.drawLine(tLeft.x + 1, tLeft.y, tBottom.x, tBottom.y - 1, ramp.topHi);
       this.drawLine(tTop.x, tTop.y + 1, tLeft.x + 1, tLeft.y, ramp.topHi);
@@ -289,6 +355,9 @@ export class PixelBuffer {
         this.drawLine(tBottom.x, tBottom.y, tRight.x, tRight.y, ramp.outline);
       }
     }
+
+    this.currentDepth = prevDepth;
+    this.overrideDepth = prevOverride;
   }
 
   applyAmbientGrade(tint, strength) {
