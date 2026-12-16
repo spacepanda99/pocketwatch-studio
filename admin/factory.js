@@ -240,6 +240,7 @@ export function mountFactory(host, { api, isOn = () => true }) {
   const scene = createLiveOfficeScene(sc, { weather: 'sunny', staffMode: 'working', pixelScale: 1 });
   // Busy staff who carry things around the building walk the halls while awake; everyone else types at a desk.
   const ON_FOOT = { summary: 'carrying', copy: 'carrying', foreman: 'carrying', stock: 'walking', pool: 'walking' };
+  let lastMq = '';
   const lastSt = {}; let lastWx = '';
   const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
   const bgctx = bg.getContext('2d');
@@ -1020,6 +1021,14 @@ export function mountFactory(host, { api, isOn = () => true }) {
     c = wctx;
     for (const p of ST) { const m = awake(p) ? (ON_FOOT[p.id] || 'working') : 'asleep'; if (lastSt[p.id] !== m) { lastSt[p.id] = m; scene.setWorker(p.id, m); } }
     const wx2 = tod === 'night' ? 'night' : tod === 'evening' || tod === 'dusk' ? 'golden' : 'sunny'; if (wx2 !== lastWx) { lastWx = wx2; scene.setWeather(wx2); }
+    // the wall board: what the factory is doing, in the pack's own marquee
+    { const usd = S.spend ? +S.spend.usd : null, gb = S.freeMB == null ? null : S.freeMB / 1024, working = ST.filter((p) => awake(p)).length;
+      const mq = JSON.stringify([S.headline, S.queued, S.stock, usd, gb, working, S.ticker, S.ok]);
+      if (mq !== lastMq) { lastMq = mq;
+        scene.setMarquee({ title: String(S.headline || 'POCKET WATCH').slice(0, 26), subtitle: S.ok ? (S.up ? 'ONLINE' : 'PC OFFLINE') + (S.paused ? ' · PAUSED' : '') : 'CONNECTING',
+          metrics: [{ label: 'QUEUE', value: S.queued || 0, color: 'amber' }, { label: 'STOCK', value: S.stock || 0, color: 'mint' }, { label: 'WORKING', value: working, color: 'cyan' },
+            { label: 'SPENT', value: usd == null ? '-' : '$' + usd.toFixed(0), color: 'coral' }],
+          ticker: String(S.ticker || '') + (gb == null ? '' : '  ·  ' + gb.toFixed(1) + ' GB FREE'), theme: 'amber' }); } }
     scene.renderOnce(t);
     wctx.drawImage(sc, 0, 0, W, H);
     // pop-ups when a stage finishes
@@ -1031,17 +1040,14 @@ export function mountFactory(host, { api, isOn = () => true }) {
     ctx.imageSmoothingEnabled = false;
     const k = zoom * dpr;
     ctx.drawImage(world, Math.round(-camX * k), Math.round(-camY * k), Math.round(W * k), Math.round(H * k));
-    // name tags over whoever is working, drawn sharp at screen resolution
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = '600 11px system-ui, -apple-system, Segoe UI, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    // a green dot over whoever is working (tap them for the details)
+    const pulse = 0.55 + 0.45 * Math.sin(ts / 350);
     for (const s of ST) {
       if (!awake(s)) continue;
-      const txt = TAG[s.id], w = Math.ceil(ctx.measureText(txt).width) + 12, sx = Math.round((s.x + 0.5 - camX) * zoom), sy = Math.round((s.y - 64 - camY) * zoom) - 12;
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(sx - w / 2 + 1, sy - 8, w, 18);
-      ctx.fillStyle = '#2a2340'; ctx.fillRect(sx - w / 2 - 1, sy - 10, w + 2, 20);
-      ctx.fillStyle = '#fbf8f0'; ctx.fillRect(sx - w / 2, sy - 9, w, 18);
-      ctx.beginPath(); ctx.moveTo(sx - 4, sy + 9); ctx.lineTo(sx + 4, sy + 9); ctx.lineTo(sx, sy + 13); ctx.closePath(); ctx.fillStyle = '#fbf8f0'; ctx.fill();
-      ctx.fillStyle = '#1f1a2e'; ctx.fillText(txt, sx, sy + 0.5);
+      const sx = Math.round((s.x + 0.5 - camX) * zoom), sy = Math.round((s.y - 64 - camY) * zoom) - 4;
+      ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 6.2832); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy, 6, 0, 6.2832); ctx.fillStyle = '#fbf8f0'; ctx.fill();
+      ctx.globalAlpha = pulse; ctx.beginPath(); ctx.arc(sx, sy, 4, 0, 6.2832); ctx.fillStyle = '#2ee66b'; ctx.fill(); ctx.globalAlpha = 1;
     }
   }
   drawBg();
