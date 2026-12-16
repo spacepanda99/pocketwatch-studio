@@ -55,27 +55,26 @@ const MARQUEE_SHEEN = hexToRgb('#282230');
 const FOAM_A = hexToRgb('#2b333d');
 const FOAM_B = hexToRgb('#394857');
 
-const CLAUDE_BODY = hexToRgb('#d97757');
-const CLAUDE_HI = hexToRgb('#f0a185');
-const CLAUDE_SHADE = hexToRgb('#b55638');
-const CLAUDE_EYE = hexToRgb('#1d1412');
-const LOFT_WALL_A = hexToRgb('#eed9b8');
-const LOFT_WALL_B = hexToRgb('#dfbe95');
-const LOFT_SIDE_L = hexToRgb('#b8895b');
-const LOFT_SIDE_R = hexToRgb('#d6aa78');
-const LOFT_FLOOR_A = hexToRgb('#7a4b2a');
-const LOFT_FLOOR_B = hexToRgb('#63391e');
+const CLAUDE_BODY = hexToRgb('#e67c56');
+const CLAUDE_HI = hexToRgb('#ffab8b');
+const CLAUDE_SHADE = hexToRgb('#b84f2e');
+const CLAUDE_EYE = hexToRgb('#141013');
+const LOFT_WALL_A = hexToRgb('#252a38');
+const LOFT_WALL_B = hexToRgb('#1d222e');
+const LOFT_SLAT = hexToRgb('#343c4f');
+const LOFT_SIDE_L = hexToRgb('#303647');
+const LOFT_SIDE_R = hexToRgb('#3b4256');
+const LOFT_FLOOR_A = hexToRgb('#73482b');
+const LOFT_FLOOR_B = hexToRgb('#5c3720');
 
 export const STUDIO_WINDOWS = [
   { j0: 1.8, j1: 6.0, z0: 28, z1: 78, seed: 0, isUpper: false },
   { j0: 7.8, j1: 11.8, z0: 28, z1: 78, seed: 1, isUpper: false },
   { j0: 17.6, j1: 21.8, z0: 28, z1: 78, seed: 2, isUpper: false },
   { j0: 23.6, j1: 27.8, z0: 28, z1: 78, seed: 3, isUpper: false },
-  // 2nd-story warehouse loft clerestory windows along back-left wall
-  { j0: 1.8, j1: 6.0, z0: 104, z1: 148, seed: 4, isUpper: true },
-  { j0: 7.8, j1: 11.8, z0: 104, z1: 148, seed: 5, isUpper: true },
-  { j0: 17.6, j1: 21.8, z0: 104, z1: 148, seed: 6, isUpper: true },
-  { j0: 23.6, j1: 27.8, z0: 104, z1: 148, seed: 7, isUpper: true },
+  // 2nd-story wide horizontal steel-framed warehouse loft clerestory ribbon windows
+  { j0: 1.8, j1: 11.8, z0: 114, z1: 146, seed: 4, isUpper: true, isClerestory: true },
+  { j0: 17.4, j1: 27.8, z0: 114, z1: 146, seed: 5, isUpper: true, isClerestory: true },
 ];
 
 const CLOCK_POSITIONS = [
@@ -685,7 +684,8 @@ function drawBackLeftWallStatic(pb) {
     if (inWin(j, z)) return null;
 
     if (z > WALL_HEIGHT - 5) return PALETTE.wallTrim.left;
-    if (z > WALL_HEIGHT - 12) return PALETTE.wallPlasterRight;
+    if (z > WALL_HEIGHT - 8) return PALETTE.deskWalnut.left;
+    if (z > WALL_HEIGHT - 14) return PLASTER_SHADOW_L;
 
     // Architectural 2nd-story mezzanine girder belt (z = 83..92)
     if (z >= 83 && z <= 92) {
@@ -695,12 +695,17 @@ function drawBackLeftWallStatic(pb) {
       return PALETTE.deskWalnut.left;
     }
 
-    // Multi-tone exposed brick accent pilasters with crisp mortar courses
-    const inBrick =
-      (j >= 6.4 && j <= 7.4) ||
-      (j >= 12.6 && j <= 16.4) ||
-      (j >= 22.2 && j <= 23.2);
-    if (inBrick && z >= 22) {
+    // Ground-floor transfer pilasters stop cleanly under the mezzanine girder;
+    // central chimney breast & outer loft corner piers continue to cornice
+    const inBrickGround =
+      z >= 22 &&
+      z < 83 &&
+      ((j >= 6.4 && j <= 7.4) || (j >= 12.6 && j <= 16.4) || (j >= 22.2 && j <= 23.2));
+    const inBrickUpper =
+      z >= 92 &&
+      (j < 1.35 || (j >= 12.6 && j <= 16.4) || j > 28.25);
+
+    if (inBrickGround || inBrickUpper) {
       const br = Math.floor(z / 4.5);
       const shift = (br & 1) * 0.25;
       const bc = Math.floor((j * 2.4 + shift) * 2);
@@ -709,7 +714,16 @@ function drawBackLeftWallStatic(pb) {
       return mod === 0 ? PALETTE.brickC : mod < 3 ? PALETTE.brickA : PALETTE.brickB;
     }
 
-    // Wainscoting with top highlight & shadow groove
+    // Custom 2nd-story loft gallery apron beneath clerestory sills (z = 92..114)
+    if (z >= 92 && z < 114) {
+      if (z > 111.2) return PALETTE.charcoalMetal.left;
+      const batten = (j * 1.4) % 1;
+      if (batten < 0.1 || batten > 0.9) return PALETTE.deskWalnut.outline;
+      if (z > 95 && z < 109 && batten > 0.22 && batten < 0.78) return LOFT_SIDE_L;
+      return LOFT_WALL_A;
+    }
+
+    // Ground-floor wainscoting with top highlight & shadow groove
     if (z < 4) return PALETTE.slab.left;
     if (z < 22) {
       const mod = (j * 1.8) % 1;
@@ -720,21 +734,66 @@ function drawBackLeftWallStatic(pb) {
     }
     if (z < 25) return PALETTE.wallTrim.topHi;
 
-    if (j < 0.26 || z < 28 || (z >= 92 && z < 95)) return PLASTER_SHADOW_L;
+    if (j < 0.26 || z < 28 || (z >= 146 && z < 149)) return PLASTER_SHADOW_L;
     return PALETTE.wallPlasterLeft;
   });
 
-  // 2x Sill ledges + potted herbs on ground-floor window sills
+  // Heavy angled walnut timber knee-braces supporting the 2nd-story roof cornice along brick piers
+  for (const bj of [1.45, 12.45, 16.55, 28.15]) {
+    const dir = bj === 1.45 || bj === 16.55 ? 1 : -1;
+    const pBot = gridToScreen(0.06, bj, 134);
+    const pTop = gridToScreen(0.06, bj + dir * 1.2, 150);
+    pb.drawLine(pBot.x, pBot.y, pTop.x, pTop.y, PALETTE.deskWalnut.outline);
+    pb.drawLine(pBot.x, pBot.y + 1, pTop.x, pTop.y + 1, PALETTE.deskWalnut.left);
+    pb.drawLine(pBot.x, pBot.y + 2, pTop.x, pTop.y + 2, PALETTE.deskWalnut.top);
+    pb.fillRect(pBot.x - 1, pBot.y - 1, 3, 3, PALETTE.brass.left);
+  }
+
+  // Circular Brass Loft Louver / Rose Vent mounted on the central 2nd-story brick chimney breast (j = 14.5, z = 130)
+  const ventC = gridToScreen(0.06, 14.5, 130);
+  pb.fillEllipse(ventC.x, ventC.y, 16, 18, PALETTE.charcoalMetal.outline);
+  pb.fillEllipse(ventC.x, ventC.y, 14, 16, PALETTE.brass.left);
+  pb.fillEllipse(ventC.x, ventC.y, 11, 13, PALETTE.charcoalMetal.outline);
+  for (let row = -8; row <= 8; row += 4) {
+    pb.drawLine(ventC.x - 8, ventC.y + row - 2, ventC.x + 8, ventC.y + row + 2, PALETTE.brass.top);
+  }
+
+  // Small framed loft gallery print beneath the central brick vent (j = 13.4..15.6, z = 95..111)
+  pb.fillIsoFrontRightFace(0.05, 13.4, 2.2, 95, 16, (_px, _py, v, hr) => {
+    if (v < 0.08 || v > 0.92 || hr < 0.09 || hr > 0.91) return PALETTE.brass.outline;
+    if (v < 0.16 || v > 0.84 || hr < 0.17 || hr > 0.83) return PALETTE.paperWhite;
+    if (Math.hypot(v - 0.5, hr - 0.55) < 0.18) return CLAUDE_BODY;
+    return PALETTE.screenDark;
+  });
+
+  // Trailing loft ivy planter boxes mounted beneath the 2nd-story clerestory windows
+  for (const lj of [4.2, 9.6, 20.0, 25.4]) {
+    const sp = gridToScreen(0.14, lj, 113);
+    pb.fillRect(sp.x - 5, sp.y - 4, 10, 5, PALETTE.charcoalMetal.outline);
+    pb.fillRect(sp.x - 4, sp.y - 3, 8, 3, PALETTE.potTerra.left);
+    pb.fillEllipse(sp.x - 2, sp.y - 6, 3, 2, PALETTE.leafDark);
+    pb.fillEllipse(sp.x + 1, sp.y - 7, 3, 2, PALETTE.leafLight);
+    pb.fillEllipse(sp.x + 3, sp.y - 4, 2, 2, PALETTE.leafMid);
+    pb.fillRect(sp.x + 2, sp.y + 1, 2, 4, PALETTE.leafMid);
+    pb.fillRect(sp.x + 3, sp.y + 4, 2, 4, PALETTE.leafDark);
+  }
+
+  // Window sills + potted herbs on ground-floor window sills; industrial steel sills under upper clerestories
   for (const w of STUDIO_WINDOWS) {
     const sA = gridToScreen(0, w.j0 - 0.08, w.z0);
     const sB = gridToScreen(0, w.j1 + 0.08, w.z0);
-    pb.drawLine(sA.x, sA.y - 1, sB.x, sB.y - 1, PALETTE.deskOak.topHi);
-    pb.drawLine(sA.x, sA.y, sB.x, sB.y, PALETTE.deskOak.top);
-    pb.drawLine(sA.x, sA.y + 1, sB.x, sB.y + 1, PALETTE.deskOak.left);
-    pb.drawLine(sA.x, sA.y + 2, sB.x, sB.y + 2, PALETTE.deskOak.left);
-    pb.drawLine(sA.x, sA.y + 3, sB.x, sB.y + 3, PALETTE.deskOak.outline);
+    if (w.isClerestory) {
+      pb.drawLine(sA.x, sA.y - 1, sB.x, sB.y - 1, PALETTE.charcoalMetal.top);
+      pb.drawLine(sA.x, sA.y, sB.x, sB.y, PALETTE.charcoalMetal.left);
+      pb.drawLine(sA.x, sA.y + 1, sB.x, sB.y + 1, PALETTE.charcoalMetal.outline);
+      pb.drawLine(sA.x, sA.y + 2, sB.x, sB.y + 2, PALETTE.deskWalnut.outline);
+    } else {
+      pb.drawLine(sA.x, sA.y - 1, sB.x, sB.y - 1, PALETTE.deskOak.topHi);
+      pb.drawLine(sA.x, sA.y, sB.x, sB.y, PALETTE.deskOak.top);
+      pb.drawLine(sA.x, sA.y + 1, sB.x, sB.y + 1, PALETTE.deskOak.left);
+      pb.drawLine(sA.x, sA.y + 2, sB.x, sB.y + 2, PALETTE.deskOak.left);
+      pb.drawLine(sA.x, sA.y + 3, sB.x, sB.y + 3, PALETTE.deskOak.outline);
 
-    if (!w.isUpper) {
       for (const frac of [0.28, 0.74]) {
         const sp = gridToScreen(0.14, w.j0 + (w.j1 - w.j0) * frac, w.z0 + 1);
         pb.fillRect(sp.x - 4, sp.y - 6, 9, 7, PALETTE.outline);
@@ -771,42 +830,51 @@ const RAIN_B = hexToRgb('#9cc4e6');
 function drawAnimatedWindow(pb, win, timeSec, weather) {
   const wc = getWeatherColors(weather);
   const skyBands = getSkyBands(weather, wc);
-  const { j0, j1, z0, z1, seed } = win;
+  const { j0, j1, z0, z1, seed, isClerestory } = win;
   const jSpan = j1 - j0;
   const zSpan = z1 - z0;
 
   pb.fillIsoFrontRightFace(0, j0, jSpan, z0, zSpan, (px, py, v, hr) => {
-    const isBorder = v < 0.042 || v > 0.958 || hr < 0.042 || hr > 0.958;
-    const isMullion =
-      Math.abs(v - 0.5) < 0.022 ||
-      Math.abs(hr - 0.35) < 0.018 ||
-      Math.abs(hr - 0.72) < 0.018;
-    if (isBorder || isMullion) {
-      return isBorder ? PALETTE.deskWalnut.outline : PALETTE.deskWalnut.left;
+    if (isClerestory) {
+      const isBorder = v < 0.018 || v > 0.982 || hr < 0.048 || hr > 0.952;
+      const bayFrac = (v * 6) % 1;
+      const isMullion = bayFrac < 0.045 || bayFrac > 0.955 || Math.abs(hr - 0.5) < 0.032;
+      if (isBorder || isMullion) {
+        return isBorder ? PALETTE.charcoalMetal.outline : PALETTE.charcoalMetal.left;
+      }
+    } else {
+      const isBorder = v < 0.042 || v > 0.958 || hr < 0.042 || hr > 0.958;
+      const isMullion =
+        Math.abs(v - 0.5) < 0.022 ||
+        Math.abs(hr - 0.35) < 0.018 ||
+        Math.abs(hr - 0.72) < 0.018;
+      if (isBorder || isMullion) {
+        return isBorder ? PALETTE.deskWalnut.outline : PALETTE.deskWalnut.left;
+      }
     }
 
-    const bHash = Math.floor(v * 8 + seed * 3);
-    const nearH = 0.16 + ((bHash * 13) % 5) * 0.04;
-    const farH = 0.27 + ((bHash * 7 + 2) % 4) * 0.045;
+    const bHash = Math.floor(v * (isClerestory ? 16 : 8) + seed * 3);
+    const nearH = (isClerestory ? 0.05 : 0.16) + ((bHash * 13) % 5) * (isClerestory ? 0.022 : 0.04);
+    const farH = (isClerestory ? 0.14 : 0.27) + ((bHash * 7 + 2) % 4) * (isClerestory ? 0.03 : 0.045);
 
     const cloudDrift = ((v + timeSec * 0.018 + seed * 0.31) % 1.35) - 0.18;
-    const cDx = (cloudDrift - 0.45) * 1.1;
-    const cDy = (hr - 0.66) * 2.2;
-    const inCloud = hr > 0.57 && hr < 0.75 && cDx * cDx + cDy * cDy < 0.036;
+    const cDx = (cloudDrift - 0.45) * (isClerestory ? 1.8 : 1.1);
+    const cDy = (hr - 0.64) * 2.2;
+    const inCloud = hr > 0.52 && hr < 0.76 && cDx * cDx + cDy * cDy < 0.036;
 
-    if (seed === 1) {
-      const sx = v - 0.7;
-      const sy = hr - 0.8;
-      if (sx * sx + sy * sy < 0.0072) return wc.sunGlow;
+    if (seed === 1 || (isClerestory && seed === 4)) {
+      const sx = v - (isClerestory ? 0.82 : 0.7);
+      const sy = hr - 0.78;
+      if (sx * sx * (isClerestory ? 4 : 1) + sy * sy < 0.0072) return wc.sunGlow;
     }
 
-    if (wc.isNight && hr > 0.42) {
+    if (wc.isNight && hr > 0.35) {
       const starSeed = ((px >> 1) * 73 + (py >> 1) * 139) & 127;
       if (starSeed === 7 && Math.sin(timeSec * 2.4 + px) > -0.2) return wc.sunGlow;
     }
 
     if (hr < nearH) {
-      const wx = Math.floor(v * 28);
+      const wx = Math.floor(v * (isClerestory ? 56 : 28));
       const wy = Math.floor(hr * 36);
       if (
         (wc.isNight || wc.isRain || weather === 'golden') &&
@@ -826,8 +894,9 @@ function drawAnimatedWindow(pb, win, timeSec, weather) {
   });
 
   if (wc.isRain) {
-    for (let i = 0; i < 20; i++) {
-      const rFrac = ((i * 0.23 + seed * 0.13) % 0.86) + 0.07;
+    const drops = isClerestory ? 34 : 20;
+    for (let i = 0; i < drops; i++) {
+      const rFrac = ((i * 0.23 + seed * 0.13) % 0.88) + 0.06;
       const fall = ((timeSec * 1.45 + i * 0.31) % 0.88) + 0.06;
       const pTop = gridToScreen(0, j0 + rFrac * jSpan, z0 + fall * zSpan);
       pb.drawLine(pTop.x, pTop.y, pTop.x - 2, pTop.y + 4, RAIN_B);
@@ -839,8 +908,8 @@ function drawAnimatedWindow(pb, win, timeSec, weather) {
 const LOFT_WIN_I0 = 8.2;
 const LOFT_WIN_I1 = 32.8;
 const LOFT_WIN_W = LOFT_WIN_I1 - LOFT_WIN_I0;
-const LOFT_WIN_Z0 = 96;
-const LOFT_WIN_Z1 = 152;
+const LOFT_WIN_Z0 = 95;
+const LOFT_WIN_Z1 = 155;
 const LOFT_WIN_H = LOFT_WIN_Z1 - LOFT_WIN_Z0;
 
 function drawBackRightWallStatic(pb, weather) {
@@ -963,53 +1032,53 @@ function drawSecondStoryOfficeInteriorStatic(pb, wc) {
     const z = LOFT_WIN_Z0 + hr * LOFT_WIN_H;
 
     // Outer walnut window jamb & recessed structural ceiling soffit
-    if (u < 0.012 || u > 0.988 || hr < 0.03 || hr > 0.97) return PALETTE.deskWalnut.outline;
-    if (z > LOFT_WIN_Z1 - 6) return PALETTE.deskWalnut.left;
+    if (u < 0.012 || u > 0.988 || hr < 0.025 || hr > 0.975) return PALETTE.deskWalnut.outline;
+    if (z > LOFT_WIN_Z1 - 5) return PALETTE.deskWalnut.left;
     // Recessed isometric side walls inside the upstairs office
     if (i < LOFT_WIN_I0 + 0.95) {
-      if (z < LOFT_WIN_Z0 + 6) return PALETTE.slab.left;
+      if (z < LOFT_WIN_Z0 + 9) return PALETTE.slab.left;
       return LOFT_SIDE_L;
     }
     if (i > LOFT_WIN_I1 - 0.95) {
-      if (z < LOFT_WIN_Z0 + 6) return PALETTE.slab.right;
+      if (z < LOFT_WIN_Z0 + 9) return PALETTE.slab.right;
       return LOFT_SIDE_R;
     }
 
-    // Upstairs hardwood floor strip visible at bottom of window opening
-    if (z < LOFT_WIN_Z0 + 6) {
-      if (i > 10.6 && i < 30.2 && z > LOFT_WIN_Z0 + 2 && z < LOFT_WIN_Z0 + 5) {
-        return i < 11.2 || i > 29.6 ? PALETTE.rugGold : CLAUDE_SHADE;
+    // Elevated upstairs mezzanine hardwood walkway & runner rug (visible floor z = 95..104)
+    if (z < LOFT_WIN_Z0 + 9) {
+      if (i > 10.4 && i < 30.6 && z > LOFT_WIN_Z0 + 3 && z < LOFT_WIN_Z0 + 8) {
+        return i < 11.1 || i > 29.9 ? PALETTE.rugGold : PALETTE.rugNavy;
       }
       return ((Math.floor(i * 2) + py) & 1) === 0 ? LOFT_FLOOR_A : LOFT_FLOOR_B;
     }
 
-    // Floor baseboard trim
-    if (z < LOFT_WIN_Z0 + 8) return PALETTE.deskWalnut.left;
+    // Crisp walnut & brass baseboard trim along upstairs walkway
+    if (z < LOFT_WIN_Z0 + 11) return z < LOFT_WIN_Z0 + 10 ? PALETTE.deskWalnut.left : PALETTE.brass.left;
 
-    // Cozy vertical oak wood slats behind executive desk zone (i = 17.5..25.8)
-    if (i >= 17.5 && i <= 25.8 && z < LOFT_WIN_Z1 - 6) {
-      return (i * 3) % 1 < 0.25 ? PALETTE.deskWalnut.left : LOFT_WALL_B;
+    // Rich dark slate acoustic wood-slat accent wall (high-contrast backdrop for terracotta Claude)
+    if (i >= 16.5 && i <= 26.8 && z < LOFT_WIN_Z1 - 5) {
+      return (i * 2.5) % 1 < 0.28 ? LOFT_SLAT : LOFT_WALL_B;
     }
 
-    // Subtle paneled plaster interior wall
+    // Subtle paneled dark architectural slate interior wall
     return z > LOFT_WIN_Z1 - 12 ? LOFT_WALL_B : LOFT_WALL_A;
   });
 
-  // 1. Tall Mahogany Library Bookshelf on left interior wall (i = 9.7..13.2)
-  pb.fillIsoFrontLeftFace(9.7, 0.02, 3.4, LOFT_WIN_Z0 + 7, 36, (_px, _py, u, hr) => {
+  // 1. Tall Mahogany Library Bookshelf on left interior wall (i = 9.6..13.0)
+  pb.fillIsoFrontLeftFace(9.6, 0.02, 3.4, LOFT_WIN_Z0 + 11, 34, (_px, _py, u, hr) => {
     if (u < 0.05 || u > 0.95 || hr < 0.05 || hr > 0.95) return PALETTE.deskWalnut.outline;
     if (Math.abs(hr - 0.34) < 0.06 || Math.abs(hr - 0.68) < 0.06) return PALETTE.deskWalnut.top;
     const slot = Math.floor(u * 10);
     const shelf = Math.floor(hr * 3);
     if ((u * 10) % 1 < 0.14) return PALETTE.deskWalnut.outline;
-    if (hr % 0.34 > 0.25) return PALETTE.slab.right;
-    const cols = [CLAUDE_BODY, PALETTE.sofaTeal.top, PALETTE.sofaMustard.top, PALETTE.paperWhite, PALETTE.rugNavy];
+    if (hr % 0.34 > 0.25) return PALETTE.charcoalMetal.left;
+    const cols = [PALETTE.sofaTeal.top, PALETTE.sofaMustard.top, PALETTE.paperWhite, PALETTE.rugGold, CLAUDE_SHADE];
     return cols[(slot + shelf * 2) % cols.length];
   });
 
-  // 2. Framed Terracotta Anthropic Starburst Wall Emblem (i = 14.3..16.5, z = 122..142)
-  pb.fillIsoFrontLeftFace(14.3, 0.02, 2.2, 122, 20, (_px, _py, u, hr) => {
-    if (u < 0.06 || u > 0.94 || hr < 0.07 || hr > 0.93) return PALETTE.deskWalnut.outline;
+  // 2. Framed Terracotta Anthropic Starburst Wall Emblem (i = 13.8..16.0, z = 124..144)
+  pb.fillIsoFrontLeftFace(13.8, 0.02, 2.2, 124, 20, (_px, _py, u, hr) => {
+    if (u < 0.06 || u > 0.94 || hr < 0.07 || hr > 0.93) return PALETTE.brass.outline;
     if (u < 0.14 || u > 0.86 || hr < 0.15 || hr > 0.85) return PALETTE.paperWhite;
     const dx = u - 0.5;
     const dy = hr - 0.5;
@@ -1020,34 +1089,33 @@ function drawSecondStoryOfficeInteriorStatic(pb, wc) {
     return CLAUDE_EYE;
   });
 
-  // 3. Executive Desk & Dual Glowing Monitors inside upstairs office (i = 18.8..24.6)
-  pb.fillIsoFrontLeftFace(19.0, 0.02, 5.2, LOFT_WIN_Z0 + 6, 12, (_px, _py, u, hr) => {
+  // 3. Executive Desk & Dual Glowing Monitors inside upstairs office (i = 19.0..24.4)
+  pb.fillIsoFrontLeftFace(19.0, 0.02, 5.2, LOFT_WIN_Z0 + 10, 12, (_px, _py, u, hr) => {
     if (hr > 0.78) return PALETTE.deskWalnut.topHi;
     if (u < 0.08 || u > 0.92) return PALETTE.charcoalMetal.left;
     if (u > 0.25 && u < 0.75 && hr > 0.2 && hr < 0.65) return PALETTE.deskWalnut.outline;
     return PALETTE.deskWalnut.left;
   });
-  // Dual backlit Claude monitors & warm cream chair silhouette on desk
-  pb.fillIsoFrontLeftFace(19.9, 0.03, 1.5, LOFT_WIN_Z0 + 19, 11, (_px, _py, u, hr) => {
+  pb.fillIsoFrontLeftFace(19.9, 0.03, 1.5, LOFT_WIN_Z0 + 23, 11, (_px, _py, u, hr) => {
     if (u < 0.08 || u > 0.92 || hr < 0.1 || hr > 0.9) return PALETTE.screenBezel.outline;
-    if (hr > 0.72) return CLAUDE_BODY;
+    if (hr > 0.72) return PALETTE.screenAmber;
     if ((Math.floor(hr * 6) & 1) === 0 && u > 0.18 && u < 0.8) return PALETTE.screenGlowA;
     return PALETTE.screenDark;
   });
-  pb.fillIsoFrontLeftFace(21.7, 0.03, 1.5, LOFT_WIN_Z0 + 19, 11, (_px, _py, u, hr) => {
+  pb.fillIsoFrontLeftFace(21.7, 0.03, 1.5, LOFT_WIN_Z0 + 23, 11, (_px, _py, u, hr) => {
     if (u < 0.08 || u > 0.92 || hr < 0.1 || hr > 0.9) return PALETTE.screenBezel.outline;
     if (hr > 0.72) return PALETTE.screenMint;
     if ((Math.floor(hr * 5) & 1) === 0 && u > 0.2 && u < 0.75) return PALETTE.paperWhite;
     return PALETTE.screenDark;
   });
 
-  // 4. Right-bay Lounge Plant & Floor Lamp inside upstairs office (i = 27.6..30.6)
-  const lp = gridToScreen(28.0, 0.04, LOFT_WIN_Z0 + 6);
+  // 4. Right-bay Lounge Plant & Brass Floor Lamp inside upstairs office (i = 27.6..30.6)
+  const lp = gridToScreen(28.0, 0.04, LOFT_WIN_Z0 + 10);
   pb.fillRect(lp.x - 1, lp.y - 34, 3, 34, PALETTE.brass.left);
   pb.fillRect(lp.x - 6, lp.y - 40, 13, 8, PALETTE.lampCore);
   pb.fillRect(lp.x - 6, lp.y - 41, 13, 2, PALETTE.brass.outline);
 
-  const pp = gridToScreen(29.8, 0.04, LOFT_WIN_Z0 + 6);
+  const pp = gridToScreen(29.8, 0.04, LOFT_WIN_Z0 + 10);
   pb.fillRect(pp.x - 6, pp.y - 10, 12, 10, PALETTE.potTerra.left);
   pb.fillEllipse(pp.x, pp.y - 18, 9, 6, PALETTE.leafDark);
   pb.fillEllipse(pp.x - 4, pp.y - 23, 6, 4, PALETTE.leafMid);
@@ -1117,31 +1185,31 @@ function drawSecondStoryGlassOverlay(pb, iStart, iEnd, clipX0 = -Infinity, clipX
     const z = LOFT_WIN_Z0 + hr * LOFT_WIN_H;
 
     // Outer architectural steel/walnut window border
-    if (u < 0.008 || u > 0.992 || hr < 0.025 || hr > 0.975) return mullionCol;
+    if (u < 0.008 || u > 0.992 || hr < 0.022 || hr > 0.978) return mullionCol;
 
-    // 3 vertical architectural mullions dividing panoramic window into 4 grand glass bays
+    // 3 slim vertical steel mullions dividing panoramic window into 4 grand viewing bays
     const bayPhase = (u * 4) % 1;
-    if (u > 0.02 && u < 0.98 && (bayPhase < 0.022 || bayPhase > 0.978)) {
-      return bayPhase < 0.01 ? mullionEdge : mullionCol;
+    if (u > 0.02 && u < 0.98 && (bayPhase < 0.015 || bayPhase > 0.985)) {
+      return bayPhase < 0.007 ? mullionEdge : mullionCol;
     }
 
-    // Horizontal transom bar near top (z = 141..143)
-    if (z >= 141 && z <= 143) return mullionCol;
+    // High transom bar cleanly above Claude's crown (z = 148..150)
+    if (z >= 148 && z <= 150) return mullionCol;
 
-    // Waist-high brass safety handrail & smoked glass balustrade looking down on the factory floor
-    if (z >= 103.0 && z <= 104.0) return railBrassHi;
-    if (z >= 102.0 && z < 103.0) return railBrass;
-    if (z < 97.6) return sillColor;
+    // Brass safety handrail at knee height (z = 105.5..107.2) so Claude's full torso & head stand cleanly above
+    if (z >= 106.2 && z <= 107.2) return railBrassHi;
+    if (z >= 105.2 && z < 106.2) return railBrass;
+    if (z < 96.8) return sillColor;
 
-    // Diagonal subtle glass sheen streaks + crystal-clear architectural blue tint
-    const sheen1 = Math.abs((u * 4) % 1 + hr * 0.75 - 1.05) < 0.055;
-    const sheen2 = Math.abs((u * 4) % 1 + hr * 0.75 - 0.85) < 0.022;
+    // Subtle glass reflection streaks & light crystal-clear pane tint
+    const sheen1 = Math.abs((u * 4) % 1 + hr * 0.75 - 1.05) < 0.04;
+    const sheen2 = Math.abs((u * 4) % 1 + hr * 0.75 - 0.85) < 0.016;
     if (sheen1 || sheen2) {
-      pb.blendPixel(px, py, glassSheen, sheen1 ? 0.16 : 0.11);
-    } else if (z < 102.0) {
-      pb.blendPixel(px, py, glassTint, 0.18);
+      pb.blendPixel(px, py, glassSheen, sheen1 ? 0.1 : 0.06);
+    } else if (z < 105.2) {
+      pb.blendPixel(px, py, glassTint, 0.13);
     } else {
-      pb.blendPixel(px, py, glassTint, 0.08);
+      pb.blendPixel(px, py, glassTint, 0.04);
     }
     return null;
   });
@@ -1182,21 +1250,21 @@ function sampleClaudeSupervisorPose(timeSec) {
 }
 
 /**
- * Draws the Anthropic Claude character icon walking/pacing inside the 2nd-story office,
- * pausing at the balustrade to look down at the factory floor, then overlays the translucent glass slice.
+ * Draws a large, unmistakable Anthropic Claude character icon walking/pacing across the 2nd-story office,
+ * pausing at the brass balustrade to look down at the factory floor, then overlays the translucent glass slice.
  */
 function drawSecondStoryExecutiveOfficeAnimated(pb, timeSec, weather) {
   const wc = getWeatherColors(weather);
   const pose = sampleClaudeSupervisorPose(timeSec);
 
-  // Feet stand cleanly on hardwood office floor (z = 99), face rises well above waist-high brass balustrade
-  const footBase = gridToScreen(pose.i, 0.03, LOFT_WIN_Z0 + 3);
-  const rx0 = footBase.x - 24;
-  const rx1 = footBase.x + 24;
+  // Feet stand high on elevated observation platform (z = 105) so 74px-tall Claude fills center of window
+  const footBase = gridToScreen(pose.i, 0.03, LOFT_WIN_Z0 + 10);
+  const rx0 = footBase.x - 46;
+  const rx1 = footBase.x + 46;
   const sliceI0 = Math.max(LOFT_WIN_I0, (rx0 - 3 - ORIGIN_X) / 32);
   const sliceI1 = Math.min(LOFT_WIN_I1, (rx1 + 3 - ORIGIN_X) / 32);
 
-  // 1. Restore clean ambient-graded interior strictly inside `[rx0..rx1]` for Claude's column
+  // 1. Restore clean ambient-graded dark slate interior strictly inside `[rx0..rx1]` for Claude's column
   const strip = LOFT_STRIP_CACHE.get(weather);
   if (strip) {
     const cx0 = Math.max(strip.x0, rx0);
@@ -1219,79 +1287,83 @@ function drawSecondStoryExecutiveOfficeAnimated(pb, timeSec, weather) {
 
   const walkSin = pose.walking ? Math.sin(timeSec * 8.4) : 0;
   const walkAbs = Math.abs(walkSin);
-  const bobY = pose.walking ? -Math.round(walkAbs * 2) : Math.sin(timeSec * 1.9) > 0.35 ? 1 : 0;
+  const bobY = pose.walking ? -Math.round(walkAbs * 3) : Math.sin(timeSec * 1.9) > 0.35 ? 1 : 0;
   const cx = footBase.x;
   const fy = footBase.y + bobY;
 
   // Soft floor shadow underneath Claude
-  pb.fillDitheredShadowEllipse(footBase.x, footBase.y + 1, 15, 4, 0.32);
+  pb.fillDitheredShadowEllipse(footBase.x, footBase.y + 1, 24, 5, 0.36);
 
-  // Subtle warm glow around Claude inside upstairs office
-  for (let dy = -34; dy <= 6; dy++) {
-    for (let dx = -20; dx <= 20; dx++) {
-      const d2 = (dx / 20) * (dx / 20) + ((dy + 14) / 20) * ((dy + 14) / 20);
+  // Warm executive rim halo behind Claude inside the dark slate office
+  for (let dy = -66; dy <= 6; dy++) {
+    for (let dx = -38; dx <= 38; dx++) {
+      const d2 = (dx / 38) * (dx / 38) + ((dy + 30) / 38) * ((dy + 30) / 38);
       if (d2 < 1) {
-        pb.addGlowPixel(cx + dx, fy + dy, PALETTE.lampGlow, 0.05 * wc.lampBoost * (1 - d2));
+        pb.addGlowPixel(cx + dx, fy + dy, PALETTE.lampGlow, 0.085 * wc.lampBoost * (1 - d2));
       }
     }
   }
 
-  // 2. 4 iconic pixel legs (pair A & pair B scuttle alternately while pacing)
-  const liftA = pose.walking ? Math.max(0, Math.round(walkSin * 4)) : 0;
-  const liftB = pose.walking ? Math.max(0, Math.round(-walkSin * 4)) : 0;
+  // 2. 4 iconic pixel legs (pair A & pair B scuttle cleanly while pacing)
+  const liftA = pose.walking ? Math.max(0, Math.round(walkSin * 5)) : 0;
+  const liftB = pose.walking ? Math.max(0, Math.round(-walkSin * 5)) : 0;
   const legDefs = [
-    { dx: -11, lift: liftA },
-    { dx: -5, lift: liftB },
-    { dx: 2, lift: liftA },
-    { dx: 8, lift: liftB },
+    { dx: -21, lift: liftA },
+    { dx: -10, lift: liftB },
+    { dx: 3, lift: liftA },
+    { dx: 14, lift: liftB },
   ];
   for (const lg of legDefs) {
     const lx = cx + lg.dx;
-    const ly = fy - 11 - lg.lift;
-    pb.fillRect(lx, ly, 4, 10, PALETTE.outline);
-    pb.fillRect(lx + 1, ly + 1, 2, 8, lg.dx > 0 ? CLAUDE_SHADE : CLAUDE_BODY);
+    const ly = fy - 17 - lg.lift;
+    pb.fillRect(lx, ly, 7, 17, CLAUDE_EYE);
+    pb.fillRect(lx + 1, ly + 1, 5, 14, lg.dx > 0 ? CLAUDE_SHADE : CLAUDE_BODY);
+    pb.fillRect(lx + 1, ly + 1, 2, 12, CLAUDE_HI);
   }
 
-  // 3. Canonical Anthropic Claude terracotta pixel torso/head + symmetric iconic stepped side arms
-  const bodyX = cx - 14;
-  const bodyY = fy - 35 + (pose.lookingDown ? 2 : 0);
-  const bodyW = 28;
-  const bodyH = 24;
+  // 3. Large canonical Anthropic Claude terracotta mascot torso/head + thick stepped side arms (70x74 silhouette)
+  const bodyW = 52;
+  const bodyH = 44;
+  const bodyX = cx - 26;
+  const bodyY = fy - 59 + (pose.lookingDown ? 3 : 0);
 
-  const leftArmY = bodyY + 8 + (pose.walking ? Math.round(walkSin * 2) : 0);
-  const rightArmY = bodyY + 8 - (pose.walking ? Math.round(walkSin * 2) : 0);
-  pb.fillRect(bodyX - 5, leftArmY, 6, 8, PALETTE.outline);
-  pb.fillRect(bodyX - 4, leftArmY + 1, 4, 6, CLAUDE_BODY);
-  pb.fillRect(bodyX - 4, leftArmY + 1, 4, 2, CLAUDE_HI);
-  pb.fillRect(bodyX + bodyW - 1, rightArmY, 6, 8, PALETTE.outline);
-  pb.fillRect(bodyX + bodyW, rightArmY + 1, 4, 6, CLAUDE_SHADE);
+  const leftArmY = bodyY + 14 + (pose.walking ? Math.round(walkSin * 3) : 0);
+  const rightArmY = bodyY + 14 - (pose.walking ? Math.round(walkSin * 3) : 0);
+  // Left stepped arm
+  pb.fillRect(bodyX - 10, leftArmY, 11, 15, CLAUDE_EYE);
+  pb.fillRect(bodyX - 8, leftArmY + 2, 7, 11, CLAUDE_BODY);
+  pb.fillRect(bodyX - 8, leftArmY + 2, 7, 3, CLAUDE_HI);
+  // Right stepped arm
+  pb.fillRect(bodyX + bodyW - 1, rightArmY, 11, 15, CLAUDE_EYE);
+  pb.fillRect(bodyX + bodyW + 1, rightArmY + 2, 7, 11, CLAUDE_SHADE);
+  pb.fillRect(bodyX + bodyW + 1, rightArmY + 2, 7, 3, CLAUDE_BODY);
 
-  // Core rounded-corner terracotta rectangular mascot body
-  pb.fillRect(bodyX + 2, bodyY, bodyW - 4, 2, PALETTE.outline);
-  pb.fillRect(bodyX, bodyY + 2, bodyW, bodyH - 4, PALETTE.outline);
-  pb.fillRect(bodyX + 2, bodyY + bodyH - 2, bodyW - 4, 2, PALETTE.outline);
+  // Core rounded-corner terracotta rectangular mascot body with bold 3px dark outline
+  pb.fillRect(bodyX + 3, bodyY, bodyW - 6, 3, CLAUDE_EYE);
+  pb.fillRect(bodyX, bodyY + 3, bodyW, bodyH - 6, CLAUDE_EYE);
+  pb.fillRect(bodyX + 3, bodyY + bodyH - 3, bodyW - 6, 3, CLAUDE_EYE);
 
-  pb.fillRect(bodyX + 2, bodyY + 2, bodyW - 4, bodyH - 4, CLAUDE_BODY);
-  // Warm crown highlight & right/bottom beveled shadow
-  pb.fillRect(bodyX + 3, bodyY + 2, bodyW - 7, 3, CLAUDE_HI);
-  pb.fillRect(bodyX + 2, bodyY + 3, 3, bodyH - 7, CLAUDE_HI);
-  pb.fillRect(bodyX + bodyW - 6, bodyY + 4, 4, bodyH - 6, CLAUDE_SHADE);
-  pb.fillRect(bodyX + 4, bodyY + bodyH - 5, bodyW - 8, 3, CLAUDE_SHADE);
+  pb.fillRect(bodyX + 3, bodyY + 3, bodyW - 6, bodyH - 6, CLAUDE_BODY);
+  // Crisp highlight top/left bevel & shaded right/bottom edge
+  pb.fillRect(bodyX + 4, bodyY + 3, bodyW - 10, 5, CLAUDE_HI);
+  pb.fillRect(bodyX + 3, bodyY + 4, 5, bodyH - 10, CLAUDE_HI);
+  pb.fillRect(bodyX + bodyW - 9, bodyY + 6, 6, bodyH - 9, CLAUDE_SHADE);
+  pb.fillRect(bodyX + 6, bodyY + bodyH - 8, bodyW - 12, 5, CLAUDE_SHADE);
 
-  // 4. Expressive dark Claude pixel eyes (glancing in walk direction OR angled down looking at factory below!)
+  // 4. Big expressive dark rectangular Claude pixel eyes (glancing in walk direction OR angled down looking at factory floor!)
   const blink = (timeSec % 3.4) > 3.25;
-  const eyeShiftX = pose.walking ? pose.dir * 2 : 0;
-  const eyeShiftY = pose.lookingDown ? 3 : 0;
-  const eyeY = bodyY + 8 + eyeShiftY;
-  const leftEyeX = cx - 8 + eyeShiftX;
-  const rightEyeX = cx + 4 + eyeShiftX;
+  const eyeShiftX = pose.walking ? pose.dir * 3 : 0;
+  const eyeShiftY = pose.lookingDown ? 6 : 0;
+  const eyeY = bodyY + 14 + eyeShiftY;
+  const leftEyeX = cx - 15 + eyeShiftX;
+  const rightEyeX = cx + 7 + eyeShiftX;
 
   for (const ex of [leftEyeX, rightEyeX]) {
     if (blink) {
-      pb.fillRect(ex, eyeY + 3, 4, 2, CLAUDE_EYE);
+      pb.fillRect(ex, eyeY + 6, 8, 3, CLAUDE_EYE);
     } else {
-      pb.fillRect(ex, eyeY, 4, 6, CLAUDE_EYE);
-      pb.setPixel(ex + 1, pose.lookingDown ? eyeY + 4 : eyeY + 1, PALETTE.paperWhite);
+      pb.fillRect(ex, eyeY, 8, 11, CLAUDE_EYE);
+      pb.fillRect(ex + 2, pose.lookingDown ? eyeY + 7 : eyeY + 2, 2, 2, PALETTE.paperWhite);
     }
   }
 
