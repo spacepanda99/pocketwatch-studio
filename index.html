@@ -182,6 +182,27 @@ for(let row=0;row<5;row++){
     s+=phone?.61:1.74;
   }
 }
+// the two ends of the screen wall (outer corners of the end screens), so panning can stop right at them
+const wallEnds=(()=>{let lo=null,hi=null;const v=new THREE.Vector3();
+  for(const p of panels){p.m.updateMatrixWorld(true);const pos=p.m.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(p.m.matrixWorld);const a=Math.atan2(v.x,-v.z);
+      if(!lo||a<lo.a)lo={a,p:[]};if(!hi||a>hi.a)hi={a,p:[]};
+      if(Math.abs(a-lo.a)<1e-6)lo.p.push(v.clone());if(Math.abs(a-hi.a)<1e-6)hi.p.push(v.clone())}}
+  return {left:lo.p,right:hi.p}})();
+const ndcTmp=new THREE.Vector3(),viewCam=new THREE.PerspectiveCamera();
+// where the camera settles for a given pan (same maths as the loop below, without the easing)
+function settledCam(p){
+  const th=state.focus,thc=THREE.MathUtils.clamp(th+p,-ARC,ARC);
+  const cdir=new THREE.Vector3(Math.sin(thc),0,-Math.cos(thc)),cright=new THREE.Vector3(-cdir.z,0,cdir.x);
+  const cp=state.pos.clone().addScaledVector(cdir,-6.4).addScaledVector(cright,-.35).add(new THREE.Vector3(0,2.5,0));
+  const cl=state.pos.clone().addScaledVector(cdir,3.2).addScaledVector(cright,-.8).add(new THREE.Vector3(0,1.9,0));
+  viewCam.fov=cam.fov;viewCam.aspect=cam.aspect;viewCam.near=cam.near;viewCam.far=cam.far;viewCam.updateProjectionMatrix();
+  viewCam.position.copy(cp).sub(cl).multiplyScalar(zoom).add(cl);
+  const h=Math.hypot(viewCam.position.x,viewCam.position.z),mx=R-1.6;if(h>mx){viewCam.position.x*=mx/h;viewCam.position.z*=mx/h}
+  viewCam.lookAt(cl);viewCam.updateMatrixWorld();return viewCam;
+}
+// does this end of the wall come inside the picture at that pan? (then there's nothing further that way)
+function endInView(p,side){const c=settledCam(p);return (side<0?wallEnds.left:wallEnds.right).some(q=>{ndcTmp.copy(q).project(c);return ndcTmp.z<1&&(side<0?ndcTmp.x>-1:ndcTmp.x<1)})}
 const FEATURED=[
   [52,"Sears","Pest control"],[33,"Bobson","Roofing"],[28,"Boushelle","Carpet cleaning"],
   [79,"Catseye","Pest control"],[30,"Speedy","Auto service"],[41,"Family Plumber","Plumbing"],
@@ -308,7 +329,7 @@ function tick(noRender){
   fill.position.copy(camPos).lerp(state.pos,.6).setY(2.4);
   // camera: behind her, looking at the wall, her a little right of centre
   if(!dragging&&(panReset||performance.now()>panHold))pan*=Math.exp(-dt*2.5);
-  const th=state.focus,thc=clampTh(th+pan),dir=new THREE.Vector3(Math.sin(th),0,-Math.cos(th)),right=new THREE.Vector3(-dir.z,0,dir.x);
+  const th=state.focus,thc=THREE.MathUtils.clamp(th+pan,-ARC,ARC),dir=new THREE.Vector3(Math.sin(th),0,-Math.cos(th)),right=new THREE.Vector3(-dir.z,0,dir.x);
   const cdir=new THREE.Vector3(Math.sin(thc),0,-Math.cos(thc)),cright=new THREE.Vector3(-cdir.z,0,cdir.x);
   const cp=state.pos.clone().addScaledVector(cdir,-6.4).addScaledVector(cright,-.35).add(new THREE.Vector3(0,2.5,0));
   const cl=state.pos.clone().addScaledVector(cdir,3.2).addScaledVector(cright,-.8).add(new THREE.Vector3(0,1.9,0));
@@ -340,7 +361,12 @@ canvas.addEventListener("pointermove",e=>{if(pts.has(e.pointerId))pts.set(e.poin
   if(pts.size>=2){zoom=clampZ(zoom0*pinch0/gap());hold();lastPick=performance.now();hintEl.style.opacity=0;return}
   if(!down)return;
   if(!dragging&&Math.abs(e.clientX-down[0])>12){dragging=true;panReset=false;hold();lastPick=performance.now();hintEl.style.opacity=0}
-  if(dragging){pan=Math.max(-1.1,Math.min(1.1,pan-(e.clientX-lastX)*3.2/innerWidth));lastX=e.clientX}});
+  if(dragging){const d=-(e.clientX-lastX)*3.2/innerWidth;lastX=e.clientX;
+    // pan freely until an end of the wall reaches the side of the screen, then stop
+    const side=Math.sign(d);
+    if(side&&!endInView(pan,side)){let a=pan,b=Math.max(-2*ARC,Math.min(2*ARC,pan+d));
+      if(endInView(b,side)){for(let i=0;i<12;i++){const m=(a+b)/2;if(endInView(m,side))b=m;else a=m}b=a}   // stop exactly at the edge
+      pan=b}}});
 const endPt=e=>{const was=pinched;pts.delete(e.pointerId);if(!pts.size)pinched=false;return was};
 canvas.addEventListener("pointercancel",e=>{endPt(e);down=null;dragging=false});
 canvas.addEventListener("pointerup",e=>{
