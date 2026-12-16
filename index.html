@@ -187,11 +187,11 @@ const LP2=new THREE.Vector3();
 /* ---------- character ---------- */
 let char,mixer,acts={},bones={};
 const state={pos:new THREE.Vector3(0,0,1.2),yaw:Math.PI,mode:"idle",pointW:0,pointTo:new THREE.Vector3(),focus:0,t:0};
-// Megan and her clips come from Adobe Mixamo (idle, breathing, walk in place, pointing)
+// Louise and her clips come from Adobe Mixamo (idle, breathing, walk in place, pointing)
 let pointPeak=0,armLimb=new THREE.Vector3(0,1,0);
 const fill=new THREE.PointLight(0xffe9d6,5,7,1.6);scene.add(fill); // the camera sees her back, away from the screens
 const loader=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/"));
-loader.load("media/megan.glb",g=>{
+loader.load("media/louise.glb",g=>{
   g.scene.traverse(o=>o.layers.enable(1));
   char=g.scene;let skel=null;
   char.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.frustumCulled=false;skel=skel||o.skeleton;
