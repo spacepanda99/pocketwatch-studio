@@ -12,11 +12,11 @@ export const HALF_H = 8 * WORLD_SCALE;
 
 export const GRID_COLS = 40; // i axis (down-right)
 export const GRID_ROWS = 30; // j axis (down-left)
-export const WALL_HEIGHT = 124; // in logical z units (multiplied by WORLD_SCALE in projection)
+export const WALL_HEIGHT = 162; // two-story wall height in logical z units
 export const SLAB_HEIGHT = 14;
 
 export const ORIGIN_X = 500 * WORLD_SCALE;
-export const ORIGIN_Y = 148 * WORLD_SCALE;
+export const ORIGIN_Y = 174 * WORLD_SCALE;
 
 /**
  * Projects 2:1 isometric grid coordinates (i, j, z in logical height units)

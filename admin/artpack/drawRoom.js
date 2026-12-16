@@ -3,6 +3,8 @@ import {
   BUFFER_WIDTH,
   GRID_COLS,
   GRID_ROWS,
+  ORIGIN_X,
+  ORIGIN_Y,
   SLAB_HEIGHT,
   WALL_HEIGHT,
   WORLD_SCALE,
@@ -53,23 +55,41 @@ const MARQUEE_SHEEN = hexToRgb('#282230');
 const FOAM_A = hexToRgb('#2b333d');
 const FOAM_B = hexToRgb('#394857');
 
+const CLAUDE_BODY = hexToRgb('#d97757');
+const CLAUDE_HI = hexToRgb('#f0a185');
+const CLAUDE_SHADE = hexToRgb('#b55638');
+const CLAUDE_EYE = hexToRgb('#1d1412');
+const LOFT_WALL_A = hexToRgb('#eed9b8');
+const LOFT_WALL_B = hexToRgb('#dfbe95');
+const LOFT_SIDE_L = hexToRgb('#b8895b');
+const LOFT_SIDE_R = hexToRgb('#d6aa78');
+const LOFT_FLOOR_A = hexToRgb('#7a4b2a');
+const LOFT_FLOOR_B = hexToRgb('#63391e');
+
 export const STUDIO_WINDOWS = [
-  { j0: 1.8, j1: 6.0, z0: 32, z1: 104, seed: 0 },
-  { j0: 7.8, j1: 11.8, z0: 32, z1: 104, seed: 1 },
-  { j0: 17.6, j1: 21.8, z0: 32, z1: 104, seed: 2 },
-  { j0: 23.6, j1: 27.8, z0: 32, z1: 104, seed: 3 },
+  { j0: 1.8, j1: 6.0, z0: 28, z1: 78, seed: 0, isUpper: false },
+  { j0: 7.8, j1: 11.8, z0: 28, z1: 78, seed: 1, isUpper: false },
+  { j0: 17.6, j1: 21.8, z0: 28, z1: 78, seed: 2, isUpper: false },
+  { j0: 23.6, j1: 27.8, z0: 28, z1: 78, seed: 3, isUpper: false },
+  // 2nd-story warehouse loft clerestory windows along back-left wall
+  { j0: 1.8, j1: 6.0, z0: 104, z1: 148, seed: 4, isUpper: true },
+  { j0: 7.8, j1: 11.8, z0: 104, z1: 148, seed: 5, isUpper: true },
+  { j0: 17.6, j1: 21.8, z0: 104, z1: 148, seed: 6, isUpper: true },
+  { j0: 23.6, j1: 27.8, z0: 104, z1: 148, seed: 7, isUpper: true },
 ];
 
 const CLOCK_POSITIONS = [
-  { i: 28.4, j: 0.14, z: 90 },
-  { i: 35.0, j: 0.08, z: 90 },
+  { i: 28.4, j: 0.14, z: 62 },
+  { i: 36.2, j: 0.08, z: 128 },
 ];
 
 const SCONCE_POSITIONS = [
-  { i: 7.1, j: 0.1, z: 72 },
-  { i: 23.8, j: 0.1, z: 72 },
-  { i: 27.5, j: 0.1, z: 72 },
-  { i: 38.9, j: 0.1, z: 72 },
+  { i: 7.1, j: 0.1, z: 62 },
+  { i: 23.8, j: 0.1, z: 62 },
+  { i: 27.5, j: 0.1, z: 62 },
+  { i: 38.9, j: 0.1, z: 62 },
+  { i: 7.1, j: 0.1, z: 132 },
+  { i: 38.9, j: 0.1, z: 132 },
 ];
 
 /**
@@ -77,7 +97,7 @@ const SCONCE_POSITIONS = [
  * - Warm vignette backdrop
  * - Fine-grained oak planks, inlaid travertine lobby, walnut herringbone, terrazzo rotunda, shipping dock markings & fringed rugs
  * - Smooth feathered architectural wall-to-floor AO & directional cast shadows
- * - Tall 124u back walls with multi-tone brickwork, recessed wainscoting, posters, Pantone board, library ladder & corkboard
+ * - Two-story 162u back walls with mezzanine structural beam, 2nd-floor panoramic executive office interior, brickwork & wall art
  * - Real translucent glass room dividers, brass sconces, and continuous sunbeams
  */
 export function drawStaticBuildingShell(pb, weather) {
@@ -97,7 +117,7 @@ export function drawStaticBuildingShell(pb, weather) {
   drawStudioFloorMat(pb);
   drawBreakRoomCatRug(pb);
 
-  // 4. Tall back-left & back-right walls with crisp 2x brickwork, wainscoting & wall art
+  // 4. Tall 2-story back-left & back-right walls with mezzanine girder, 2nd-story office interior & wall art
   drawBackLeftWallStatic(pb);
   drawBackRightWallStatic(pb, weather);
   drawWallCaps(pb);
@@ -118,12 +138,17 @@ export function drawStaticBuildingShell(pb, weather) {
   // 8. Warm glowing brass wall sconces & cozy department ambient light pools + static marquee housing/glow
   drawStaticWarmLighting(pb, wc);
   drawBackWallMarqueeStatic(pb, wc);
+
+  // 9. Cache ambient-graded unglassed 2nd-story interior strip & bake full panoramic glass overlay
+  cacheLoftInteriorStrip(pb, weather);
+  drawSecondStoryGlassOverlay(pb, LOFT_WIN_I0, LOFT_WIN_I1);
 }
 
 /**
  * Per-frame animated wall elements:
  * - Outdoor sky, drifting clouds, distant skyline lights, stars, and falling rain streaks
  * - Sweeping clock hands
+ * - Claude from Anthropic pacing inside the 2nd-story executive office behind the panoramic glass
  */
 export function drawAnimatedWallDetails(pb, timeSec, weather) {
   for (const win of STUDIO_WINDOWS) {
@@ -132,6 +157,7 @@ export function drawAnimatedWallDetails(pb, timeSec, weather) {
   for (const clk of CLOCK_POSITIONS) {
     drawClockHands(pb, clk.i, clk.j, clk.z, timeSec);
   }
+  drawSecondStoryExecutiveOfficeAnimated(pb, timeSec, weather);
 }
 
 function drawBuildingFloorAndSlab(pb) {
@@ -661,6 +687,14 @@ function drawBackLeftWallStatic(pb) {
     if (z > WALL_HEIGHT - 5) return PALETTE.wallTrim.left;
     if (z > WALL_HEIGHT - 12) return PALETTE.wallPlasterRight;
 
+    // Architectural 2nd-story mezzanine girder belt (z = 83..92)
+    if (z >= 83 && z <= 92) {
+      if (z >= 90) return PALETTE.deskOak.topHi;
+      if (z < 85) return PALETTE.deskWalnut.outline;
+      if (Math.abs(z - 87) < 0.8 && (j * 2) % 1 < 0.14) return PALETTE.brass.left;
+      return PALETTE.deskWalnut.left;
+    }
+
     // Multi-tone exposed brick accent pilasters with crisp mortar courses
     const inBrick =
       (j >= 6.4 && j <= 7.4) ||
@@ -686,11 +720,11 @@ function drawBackLeftWallStatic(pb) {
     }
     if (z < 25) return PALETTE.wallTrim.topHi;
 
-    if (j < 0.26 || z < 28) return PLASTER_SHADOW_L;
+    if (j < 0.26 || z < 28 || (z >= 92 && z < 95)) return PLASTER_SHADOW_L;
     return PALETTE.wallPlasterLeft;
   });
 
-  // 2x Sill ledges + detailed potted window herbs/trailing ivy per window
+  // 2x Sill ledges + potted herbs on ground-floor window sills
   for (const w of STUDIO_WINDOWS) {
     const sA = gridToScreen(0, w.j0 - 0.08, w.z0);
     const sB = gridToScreen(0, w.j1 + 0.08, w.z0);
@@ -700,17 +734,19 @@ function drawBackLeftWallStatic(pb) {
     pb.drawLine(sA.x, sA.y + 2, sB.x, sB.y + 2, PALETTE.deskOak.left);
     pb.drawLine(sA.x, sA.y + 3, sB.x, sB.y + 3, PALETTE.deskOak.outline);
 
-    for (const frac of [0.28, 0.74]) {
-      const sp = gridToScreen(0.14, w.j0 + (w.j1 - w.j0) * frac, w.z0 + 1);
-      pb.fillRect(sp.x - 4, sp.y - 6, 9, 7, PALETTE.outline);
-      pb.fillRect(sp.x - 3, sp.y - 5, 7, 5, frac < 0.5 ? PALETTE.potTerra.left : PALETTE.potCream.left);
-      pb.fillRect(sp.x - 3, sp.y - 5, 7, 1, frac < 0.5 ? PALETTE.potTerra.topHi : PALETTE.potCream.topHi);
-      pb.fillEllipse(sp.x - 2, sp.y - 8, 2, 2, PALETTE.leafDark);
-      pb.fillEllipse(sp.x, sp.y - 10, 3, 2, PALETTE.leafLight);
-      pb.fillEllipse(sp.x + 2, sp.y - 8, 2, 2, PALETTE.leafMid);
-      if (frac > 0.5) {
-        pb.fillRect(sp.x + 3, sp.y - 3, 2, 3, PALETTE.leafMid);
-        pb.fillRect(sp.x + 4, sp.y, 2, 3, PALETTE.leafDark);
+    if (!w.isUpper) {
+      for (const frac of [0.28, 0.74]) {
+        const sp = gridToScreen(0.14, w.j0 + (w.j1 - w.j0) * frac, w.z0 + 1);
+        pb.fillRect(sp.x - 4, sp.y - 6, 9, 7, PALETTE.outline);
+        pb.fillRect(sp.x - 3, sp.y - 5, 7, 5, frac < 0.5 ? PALETTE.potTerra.left : PALETTE.potCream.left);
+        pb.fillRect(sp.x - 3, sp.y - 5, 7, 1, frac < 0.5 ? PALETTE.potTerra.topHi : PALETTE.potCream.topHi);
+        pb.fillEllipse(sp.x - 2, sp.y - 8, 2, 2, PALETTE.leafDark);
+        pb.fillEllipse(sp.x, sp.y - 10, 3, 2, PALETTE.leafLight);
+        pb.fillEllipse(sp.x + 2, sp.y - 8, 2, 2, PALETTE.leafMid);
+        if (frac > 0.5) {
+          pb.fillRect(sp.x + 3, sp.y - 3, 2, 3, PALETTE.leafMid);
+          pb.fillRect(sp.x + 4, sp.y, 2, 3, PALETTE.leafDark);
+        }
       }
     }
   }
@@ -800,8 +836,16 @@ function drawAnimatedWindow(pb, win, timeSec, weather) {
   }
 }
 
+const LOFT_WIN_I0 = 8.2;
+const LOFT_WIN_I1 = 32.8;
+const LOFT_WIN_W = LOFT_WIN_I1 - LOFT_WIN_I0;
+const LOFT_WIN_Z0 = 96;
+const LOFT_WIN_Z1 = 152;
+const LOFT_WIN_H = LOFT_WIN_Z1 - LOFT_WIN_Z0;
+
 function drawBackRightWallStatic(pb, weather) {
   const isNight = weather === 'night';
+  const wc = getWeatherColors(weather);
 
   pb.fillIsoFrontLeftFace(0, 0, GRID_COLS, 0, WALL_HEIGHT, (px, py, u, hr) => {
     const i = u * GRID_COLS;
@@ -812,11 +856,25 @@ function drawBackRightWallStatic(pb, weather) {
     if (z > WALL_HEIGHT - 14) return PLASTER_SHADOW_R;
     if (z > WALL_HEIGHT - 16 && z <= WALL_HEIGHT - 14) return PALETTE.wainscotBeadRight;
 
+    // 2nd-story panoramic executive office opening handled with warm interior right after
+    if (i >= LOFT_WIN_I0 && i <= LOFT_WIN_I1 && z >= LOFT_WIN_Z0 && z <= LOFT_WIN_Z1) {
+      return null;
+    }
+
+    // Heavy structural mezzanine floor girder between Story 1 & Story 2 (z = 83..92)
+    if (z >= 83 && z <= 92) {
+      if (z >= 90) return PALETTE.deskOak.topHi;
+      if (z < 85) return PALETTE.deskWalnut.outline;
+      if (Math.abs(z - 87) < 0.8 && (i * 1.5) % 1 < 0.14) return PALETTE.brass.topHi;
+      return PALETTE.deskWalnut.left;
+    }
+
     const inBrick =
       (i >= 0.0 && i <= 0.65) ||
       (i >= 6.6 && i <= 7.6) ||
-      (i >= 23.4 && i <= 24.2) ||
-      (i >= 27.2 && i <= 29.6) ||
+      (i >= 23.4 && i <= 24.2 && z < 84) ||
+      (i >= 27.2 && i <= 29.6 && z < 84) ||
+      (i >= 33.2 && i <= 34.4 && z >= 92) ||
       (i >= 39.3 && i <= 40.0);
 
     if (inBrick && z >= 22) {
@@ -842,34 +900,40 @@ function drawBackRightWallStatic(pb, weather) {
     if (z < 25) return PALETTE.wallTrim.left;
 
     const base = isNight ? PLASTER_NIGHT : PALETTE.wallPlasterRight;
-    if (i > 7.6 && i < 23.4 && z < 48 && ((i * 2) % 1) < 0.12) {
+    if (i > 7.6 && i < 23.4 && z < 40 && ((i * 2) % 1) < 0.12) {
       return isNight ? PLASTER_NIGHT_BATTEN : PLASTER_BATTEN;
     }
-    if (i < 0.28 || z < 28) {
+    if (i < 0.28 || z < 28 || (z >= 92 && z < 95)) {
       return PLASTER_SHADOW_R;
     }
     return base;
   });
 
-  // 1. Top Corner Framed Campaign Posters above the (0,0) filing cabinet bank
-  drawPosterFrame(pb, 1.3, 44, 2.0, 36, PALETTE.sofaMustard.top, PALETTE.screenCoral);
-  drawPosterFrame(pb, 3.8, 44, 2.0, 36, PALETTE.sofaTeal.left, PALETTE.screenAmber);
+  // 1st-Floor Top Corner Framed Campaign Posters above filing cabinet bank
+  drawPosterFrame(pb, 1.3, 38, 2.0, 34, PALETTE.sofaMustard.top, PALETTE.screenCoral);
+  drawPosterFrame(pb, 3.8, 38, 2.0, 34, PALETTE.sofaTeal.left, PALETTE.screenAmber);
 
-  // 2. Records + Stock Pantone Matrix beside marquee bay
-  drawWallPantoneBoard(pb, 24.5, 44, 2.3, 38);
+  // 1st-Floor Records + Stock Pantone Matrix beside marquee bay
+  drawWallPantoneBoard(pb, 24.5, 38, 2.3, 36);
 
-  // 3. Management Suite Corkboard, Bookshelves with Trailing Ivy & 2x Brass Clocks
-  drawCorkboard(pb, 30.5, 40, 3.3, 38);
-  drawWallBookshelf(pb, 34.6, 42, 3.8, true);
-  drawWallBookshelf(pb, 34.6, 64, 3.8, false);
+  // 1st-Floor Management Corkboard & Bookshelves cleanly beneath mezzanine girder
+  drawCorkboard(pb, 30.5, 34, 3.3, 36);
+  drawWallBookshelf(pb, 34.6, 34, 3.8, true);
+  drawWallBookshelf(pb, 34.6, 54, 3.8, false);
 
+  // 2nd-Floor Left Brick Loft Framed Architectural Poster & Shelf
+  drawPosterFrame(pb, 2.2, 108, 2.6, 34, CLAUDE_BODY, PALETTE.paperWhite);
+
+  // 2nd-Story Panoramic Executive Office Interior (behind the big glass window)
+  drawSecondStoryOfficeInteriorStatic(pb, wc);
+
+  // Brass Wall Clocks (1st floor center pier + 2nd floor Management brick loft)
   for (const clk of CLOCK_POSITIONS) {
     const center = gridToScreen(clk.i, clk.j, clk.z);
     pb.fillEllipse(center.x, center.y, 19, 19, PALETTE.outline);
     pb.fillEllipse(center.x, center.y, 17, 17, PALETTE.brass.left);
     pb.fillEllipse(center.x - 1, center.y - 1, 15, 15, PALETTE.brass.topHi);
     pb.fillEllipse(center.x, center.y, 13, 13, PALETTE.paperWhite);
-    // 12 hour tick marks around clock dial
     for (let t = 0; t < 12; t++) {
       const a = (t / 12) * Math.PI * 2;
       const r0 = t % 3 === 0 ? 10 : 11;
@@ -883,6 +947,356 @@ function drawBackRightWallStatic(pb, weather) {
       );
     }
   }
+}
+
+const LOFT_STRIP_CACHE = new Map();
+
+/**
+ * Warm lit 2nd-story executive office interior behind the panoramic glass window:
+ * recessed 3D side return walls, hardwood floor & runner rug, oak bookshelves,
+ * Anthropic Claude starburst emblem wall plaque, executive desk/monitor, lounge plant,
+ * and warm hanging brass ceiling pendants.
+ */
+function drawSecondStoryOfficeInteriorStatic(pb, wc) {
+  pb.fillIsoFrontLeftFace(LOFT_WIN_I0, 0.0, LOFT_WIN_W, LOFT_WIN_Z0, LOFT_WIN_H, (px, py, u, hr) => {
+    const i = LOFT_WIN_I0 + u * LOFT_WIN_W;
+    const z = LOFT_WIN_Z0 + hr * LOFT_WIN_H;
+
+    // Outer walnut window jamb & recessed structural ceiling soffit
+    if (u < 0.012 || u > 0.988 || hr < 0.03 || hr > 0.97) return PALETTE.deskWalnut.outline;
+    if (z > LOFT_WIN_Z1 - 6) return PALETTE.deskWalnut.left;
+    // Recessed isometric side walls inside the upstairs office
+    if (i < LOFT_WIN_I0 + 0.95) {
+      if (z < LOFT_WIN_Z0 + 6) return PALETTE.slab.left;
+      return LOFT_SIDE_L;
+    }
+    if (i > LOFT_WIN_I1 - 0.95) {
+      if (z < LOFT_WIN_Z0 + 6) return PALETTE.slab.right;
+      return LOFT_SIDE_R;
+    }
+
+    // Upstairs hardwood floor strip visible at bottom of window opening
+    if (z < LOFT_WIN_Z0 + 6) {
+      if (i > 10.6 && i < 30.2 && z > LOFT_WIN_Z0 + 2 && z < LOFT_WIN_Z0 + 5) {
+        return i < 11.2 || i > 29.6 ? PALETTE.rugGold : CLAUDE_SHADE;
+      }
+      return ((Math.floor(i * 2) + py) & 1) === 0 ? LOFT_FLOOR_A : LOFT_FLOOR_B;
+    }
+
+    // Floor baseboard trim
+    if (z < LOFT_WIN_Z0 + 8) return PALETTE.deskWalnut.left;
+
+    // Cozy vertical oak wood slats behind executive desk zone (i = 17.5..25.8)
+    if (i >= 17.5 && i <= 25.8 && z < LOFT_WIN_Z1 - 6) {
+      return (i * 3) % 1 < 0.25 ? PALETTE.deskWalnut.left : LOFT_WALL_B;
+    }
+
+    // Subtle paneled plaster interior wall
+    return z > LOFT_WIN_Z1 - 12 ? LOFT_WALL_B : LOFT_WALL_A;
+  });
+
+  // 1. Tall Mahogany Library Bookshelf on left interior wall (i = 9.7..13.2)
+  pb.fillIsoFrontLeftFace(9.7, 0.02, 3.4, LOFT_WIN_Z0 + 7, 36, (_px, _py, u, hr) => {
+    if (u < 0.05 || u > 0.95 || hr < 0.05 || hr > 0.95) return PALETTE.deskWalnut.outline;
+    if (Math.abs(hr - 0.34) < 0.06 || Math.abs(hr - 0.68) < 0.06) return PALETTE.deskWalnut.top;
+    const slot = Math.floor(u * 10);
+    const shelf = Math.floor(hr * 3);
+    if ((u * 10) % 1 < 0.14) return PALETTE.deskWalnut.outline;
+    if (hr % 0.34 > 0.25) return PALETTE.slab.right;
+    const cols = [CLAUDE_BODY, PALETTE.sofaTeal.top, PALETTE.sofaMustard.top, PALETTE.paperWhite, PALETTE.rugNavy];
+    return cols[(slot + shelf * 2) % cols.length];
+  });
+
+  // 2. Framed Terracotta Anthropic Starburst Wall Emblem (i = 14.3..16.5, z = 122..142)
+  pb.fillIsoFrontLeftFace(14.3, 0.02, 2.2, 122, 20, (_px, _py, u, hr) => {
+    if (u < 0.06 || u > 0.94 || hr < 0.07 || hr > 0.93) return PALETTE.deskWalnut.outline;
+    if (u < 0.14 || u > 0.86 || hr < 0.15 || hr > 0.85) return PALETTE.paperWhite;
+    const dx = u - 0.5;
+    const dy = hr - 0.5;
+    const r = Math.hypot(dx, dy);
+    if (r < 0.09) return CLAUDE_BODY;
+    const ang = Math.atan2(dy, dx);
+    if (r < 0.3 && Math.abs(Math.cos(ang * 4)) > 0.82) return CLAUDE_HI;
+    return CLAUDE_EYE;
+  });
+
+  // 3. Executive Desk & Dual Glowing Monitors inside upstairs office (i = 18.8..24.6)
+  pb.fillIsoFrontLeftFace(19.0, 0.02, 5.2, LOFT_WIN_Z0 + 6, 12, (_px, _py, u, hr) => {
+    if (hr > 0.78) return PALETTE.deskWalnut.topHi;
+    if (u < 0.08 || u > 0.92) return PALETTE.charcoalMetal.left;
+    if (u > 0.25 && u < 0.75 && hr > 0.2 && hr < 0.65) return PALETTE.deskWalnut.outline;
+    return PALETTE.deskWalnut.left;
+  });
+  // Dual backlit Claude monitors & warm cream chair silhouette on desk
+  pb.fillIsoFrontLeftFace(19.9, 0.03, 1.5, LOFT_WIN_Z0 + 19, 11, (_px, _py, u, hr) => {
+    if (u < 0.08 || u > 0.92 || hr < 0.1 || hr > 0.9) return PALETTE.screenBezel.outline;
+    if (hr > 0.72) return CLAUDE_BODY;
+    if ((Math.floor(hr * 6) & 1) === 0 && u > 0.18 && u < 0.8) return PALETTE.screenGlowA;
+    return PALETTE.screenDark;
+  });
+  pb.fillIsoFrontLeftFace(21.7, 0.03, 1.5, LOFT_WIN_Z0 + 19, 11, (_px, _py, u, hr) => {
+    if (u < 0.08 || u > 0.92 || hr < 0.1 || hr > 0.9) return PALETTE.screenBezel.outline;
+    if (hr > 0.72) return PALETTE.screenMint;
+    if ((Math.floor(hr * 5) & 1) === 0 && u > 0.2 && u < 0.75) return PALETTE.paperWhite;
+    return PALETTE.screenDark;
+  });
+
+  // 4. Right-bay Lounge Plant & Floor Lamp inside upstairs office (i = 27.6..30.6)
+  const lp = gridToScreen(28.0, 0.04, LOFT_WIN_Z0 + 6);
+  pb.fillRect(lp.x - 1, lp.y - 34, 3, 34, PALETTE.brass.left);
+  pb.fillRect(lp.x - 6, lp.y - 40, 13, 8, PALETTE.lampCore);
+  pb.fillRect(lp.x - 6, lp.y - 41, 13, 2, PALETTE.brass.outline);
+
+  const pp = gridToScreen(29.8, 0.04, LOFT_WIN_Z0 + 6);
+  pb.fillRect(pp.x - 6, pp.y - 10, 12, 10, PALETTE.potTerra.left);
+  pb.fillEllipse(pp.x, pp.y - 18, 9, 6, PALETTE.leafDark);
+  pb.fillEllipse(pp.x - 4, pp.y - 23, 6, 4, PALETTE.leafMid);
+  pb.fillEllipse(pp.x + 4, pp.y - 22, 6, 4, PALETTE.leafLight);
+
+  // 5. Warm Hanging Brass Pendant Fixtures & Cozy Interior Glow along office ceiling
+  for (const pi of [11.6, 17.4, 23.4, 29.2]) {
+    const pendTop = gridToScreen(pi, 0.03, LOFT_WIN_Z1 - 3);
+    const pendBulb = gridToScreen(pi, 0.03, LOFT_WIN_Z1 - 11);
+    pb.drawLine(pendTop.x, pendTop.y, pendBulb.x, pendBulb.y, PALETTE.charcoalMetal.outline);
+    pb.fillRect(pendBulb.x - 5, pendBulb.y - 2, 11, 5, PALETTE.brass.outline);
+    pb.fillRect(pendBulb.x - 4, pendBulb.y - 1, 9, 3, PALETTE.brass.topHi);
+    pb.fillRect(pendBulb.x - 3, pendBulb.y + 3, 7, 3, PALETTE.lampCore);
+
+    const glowRx = 34;
+    const glowRy = 28;
+    const invRx2 = 1 / (glowRx * glowRx);
+    const invRy2 = 1 / (glowRy * glowRy);
+    for (let dy = 0; dy <= glowRy; dy++) {
+      const ny2 = dy * dy * invRy2;
+      for (let dx = -glowRx; dx <= glowRx; dx++) {
+        const d2 = dx * dx * invRx2 + ny2;
+        if (d2 < 1) {
+          pb.addGlowPixel(pendBulb.x + dx, pendBulb.y + 10 + dy, PALETTE.lampGlow, 0.12 * wc.lampBoost * (1 - Math.sqrt(d2)));
+        }
+      }
+    }
+  }
+}
+
+function cacheLoftInteriorStrip(pb, weather) {
+  const tl = gridToScreen(LOFT_WIN_I0, 0.0, LOFT_WIN_Z1);
+  const br = gridToScreen(LOFT_WIN_I1, 0.0, LOFT_WIN_Z0);
+  const x0 = Math.max(0, tl.x - 4);
+  const y0 = Math.max(0, tl.y - 4);
+  const x1 = Math.min(pb.width, br.x + 5);
+  const y1 = Math.min(pb.height, br.y + 5);
+  const sw = Math.max(1, x1 - x0);
+  const sh = Math.max(1, y1 - y0);
+  const stripBuf = new Uint8ClampedArray(sw * sh * 4);
+  const rowBytes = sw * 4;
+  for (let row = 0; row < sh; row++) {
+    const srcOff = ((y0 + row) * pb.width + x0) * 4;
+    stripBuf.set(pb.data.subarray(srcOff, srcOff + rowBytes), row * rowBytes);
+  }
+  LOFT_STRIP_CACHE.set(weather, { x0, y0, sw, sh, data: stripBuf });
+}
+
+/**
+ * Translucent panoramic 2nd-story observation glass, steel mullions, transom bar, and brass balustrade.
+ * Can be scoped to a narrow horizontal `[iStart..iEnd]` slice around Claude per frame for speed.
+ */
+function drawSecondStoryGlassOverlay(pb, iStart, iEnd, clipX0 = -Infinity, clipX1 = Infinity) {
+  const glassTint = PALETTE.glassPane;
+  const glassSheen = PALETTE.glassHighlight;
+  const sillColor = PALETTE.deskWalnut.left;
+  const railBrass = PALETTE.brass.top;
+  const railBrassHi = PALETTE.brass.topHi;
+  const mullionCol = PALETTE.charcoalMetal.outline;
+  const mullionEdge = PALETTE.charcoalMetal.top;
+  const spanW = iEnd - iStart;
+  if (spanW <= 0.01) return;
+
+  pb.fillIsoFrontLeftFace(iStart, 0.05, spanW, LOFT_WIN_Z0, LOFT_WIN_H, (px, py, uLocal, hr) => {
+    if (px < clipX0 || px > clipX1) return null;
+    const u = (iStart - LOFT_WIN_I0 + uLocal * spanW) / LOFT_WIN_W;
+    const z = LOFT_WIN_Z0 + hr * LOFT_WIN_H;
+
+    // Outer architectural steel/walnut window border
+    if (u < 0.008 || u > 0.992 || hr < 0.025 || hr > 0.975) return mullionCol;
+
+    // 3 vertical architectural mullions dividing panoramic window into 4 grand glass bays
+    const bayPhase = (u * 4) % 1;
+    if (u > 0.02 && u < 0.98 && (bayPhase < 0.022 || bayPhase > 0.978)) {
+      return bayPhase < 0.01 ? mullionEdge : mullionCol;
+    }
+
+    // Horizontal transom bar near top (z = 141..143)
+    if (z >= 141 && z <= 143) return mullionCol;
+
+    // Waist-high brass safety handrail & smoked glass balustrade looking down on the factory floor
+    if (z >= 103.0 && z <= 104.0) return railBrassHi;
+    if (z >= 102.0 && z < 103.0) return railBrass;
+    if (z < 97.6) return sillColor;
+
+    // Diagonal subtle glass sheen streaks + crystal-clear architectural blue tint
+    const sheen1 = Math.abs((u * 4) % 1 + hr * 0.75 - 1.05) < 0.055;
+    const sheen2 = Math.abs((u * 4) % 1 + hr * 0.75 - 0.85) < 0.022;
+    if (sheen1 || sheen2) {
+      pb.blendPixel(px, py, glassSheen, sheen1 ? 0.16 : 0.11);
+    } else if (z < 102.0) {
+      pb.blendPixel(px, py, glassTint, 0.18);
+    } else {
+      pb.blendPixel(px, py, glassTint, 0.08);
+    }
+    return null;
+  });
+}
+
+/**
+ * Computes Claude's smooth pacing path and pause-to-look-down behavior inside the 2nd-story office.
+ * Pauses cleanly centered inside Bay 2 (i=17.4), Bay 3 (i=23.6), and Bay 4 (i=29.6).
+ */
+function sampleClaudeSupervisorPose(timeSec) {
+  const stops = [
+    { t: 0.0, i: 11.4, dir: 1, moving: true },
+    { t: 2.6, i: 17.4, dir: 1, moving: false },
+    { t: 5.4, i: 17.4, dir: 1, moving: true },
+    { t: 7.8, i: 23.6, dir: 1, moving: false },
+    { t: 10.8, i: 23.6, dir: 1, moving: true },
+    { t: 13.0, i: 29.6, dir: 1, moving: false },
+    { t: 14.6, i: 29.6, dir: -1, moving: true },
+    { t: 18.0, i: 11.4, dir: -1, moving: false },
+  ];
+
+  const cycleT = ((timeSec % 18.0) + 18.0) % 18.0;
+  for (let k = 0; k < stops.length - 1; k++) {
+    const a = stops[k];
+    const b = stops[k + 1];
+    if (cycleT >= a.t && cycleT <= b.t) {
+      const frac = (cycleT - a.t) / Math.max(0.001, b.t - a.t);
+      const ease = frac * frac * (3 - 2 * frac);
+      return {
+        i: a.moving ? a.i + (b.i - a.i) * ease : a.i,
+        dir: a.dir,
+        walking: a.moving,
+        lookingDown: !a.moving,
+      };
+    }
+  }
+  return { i: 17.4, dir: 1, walking: false, lookingDown: true };
+}
+
+/**
+ * Draws the Anthropic Claude character icon walking/pacing inside the 2nd-story office,
+ * pausing at the balustrade to look down at the factory floor, then overlays the translucent glass slice.
+ */
+function drawSecondStoryExecutiveOfficeAnimated(pb, timeSec, weather) {
+  const wc = getWeatherColors(weather);
+  const pose = sampleClaudeSupervisorPose(timeSec);
+
+  // Feet stand cleanly on hardwood office floor (z = 99), face rises well above waist-high brass balustrade
+  const footBase = gridToScreen(pose.i, 0.03, LOFT_WIN_Z0 + 3);
+  const rx0 = footBase.x - 24;
+  const rx1 = footBase.x + 24;
+  const sliceI0 = Math.max(LOFT_WIN_I0, (rx0 - 3 - ORIGIN_X) / 32);
+  const sliceI1 = Math.min(LOFT_WIN_I1, (rx1 + 3 - ORIGIN_X) / 32);
+
+  // 1. Restore clean ambient-graded interior strictly inside `[rx0..rx1]` for Claude's column
+  const strip = LOFT_STRIP_CACHE.get(weather);
+  if (strip) {
+    const cx0 = Math.max(strip.x0, rx0);
+    const cx1 = Math.min(strip.x0 + strip.sw - 1, rx1);
+    const stripEndY = strip.y0 + strip.sh - 1;
+    for (let px = cx0; px <= cx1; px++) {
+      const yFloor = ORIGIN_Y + (px - ORIGIN_X) * 0.5;
+      const cy0 = Math.max(strip.y0, Math.floor(yFloor - LOFT_WIN_Z1 * WORLD_SCALE) - 1);
+      const cy1 = Math.min(stripEndY, Math.ceil(yFloor - LOFT_WIN_Z0 * WORLD_SCALE) + 1);
+      for (let py = cy0; py <= cy1; py++) {
+        const sOff = ((py - strip.y0) * strip.sw + (px - strip.x0)) * 4;
+        const dOff = (py * pb.width + px) * 4;
+        pb.data[dOff] = strip.data[sOff];
+        pb.data[dOff + 1] = strip.data[sOff + 1];
+        pb.data[dOff + 2] = strip.data[sOff + 2];
+        pb.data[dOff + 3] = 255;
+      }
+    }
+  }
+
+  const walkSin = pose.walking ? Math.sin(timeSec * 8.4) : 0;
+  const walkAbs = Math.abs(walkSin);
+  const bobY = pose.walking ? -Math.round(walkAbs * 2) : Math.sin(timeSec * 1.9) > 0.35 ? 1 : 0;
+  const cx = footBase.x;
+  const fy = footBase.y + bobY;
+
+  // Soft floor shadow underneath Claude
+  pb.fillDitheredShadowEllipse(footBase.x, footBase.y + 1, 15, 4, 0.32);
+
+  // Subtle warm glow around Claude inside upstairs office
+  for (let dy = -34; dy <= 6; dy++) {
+    for (let dx = -20; dx <= 20; dx++) {
+      const d2 = (dx / 20) * (dx / 20) + ((dy + 14) / 20) * ((dy + 14) / 20);
+      if (d2 < 1) {
+        pb.addGlowPixel(cx + dx, fy + dy, PALETTE.lampGlow, 0.05 * wc.lampBoost * (1 - d2));
+      }
+    }
+  }
+
+  // 2. 4 iconic pixel legs (pair A & pair B scuttle alternately while pacing)
+  const liftA = pose.walking ? Math.max(0, Math.round(walkSin * 4)) : 0;
+  const liftB = pose.walking ? Math.max(0, Math.round(-walkSin * 4)) : 0;
+  const legDefs = [
+    { dx: -11, lift: liftA },
+    { dx: -5, lift: liftB },
+    { dx: 2, lift: liftA },
+    { dx: 8, lift: liftB },
+  ];
+  for (const lg of legDefs) {
+    const lx = cx + lg.dx;
+    const ly = fy - 11 - lg.lift;
+    pb.fillRect(lx, ly, 4, 10, PALETTE.outline);
+    pb.fillRect(lx + 1, ly + 1, 2, 8, lg.dx > 0 ? CLAUDE_SHADE : CLAUDE_BODY);
+  }
+
+  // 3. Canonical Anthropic Claude terracotta pixel torso/head + symmetric iconic stepped side arms
+  const bodyX = cx - 14;
+  const bodyY = fy - 35 + (pose.lookingDown ? 2 : 0);
+  const bodyW = 28;
+  const bodyH = 24;
+
+  const leftArmY = bodyY + 8 + (pose.walking ? Math.round(walkSin * 2) : 0);
+  const rightArmY = bodyY + 8 - (pose.walking ? Math.round(walkSin * 2) : 0);
+  pb.fillRect(bodyX - 5, leftArmY, 6, 8, PALETTE.outline);
+  pb.fillRect(bodyX - 4, leftArmY + 1, 4, 6, CLAUDE_BODY);
+  pb.fillRect(bodyX - 4, leftArmY + 1, 4, 2, CLAUDE_HI);
+  pb.fillRect(bodyX + bodyW - 1, rightArmY, 6, 8, PALETTE.outline);
+  pb.fillRect(bodyX + bodyW, rightArmY + 1, 4, 6, CLAUDE_SHADE);
+
+  // Core rounded-corner terracotta rectangular mascot body
+  pb.fillRect(bodyX + 2, bodyY, bodyW - 4, 2, PALETTE.outline);
+  pb.fillRect(bodyX, bodyY + 2, bodyW, bodyH - 4, PALETTE.outline);
+  pb.fillRect(bodyX + 2, bodyY + bodyH - 2, bodyW - 4, 2, PALETTE.outline);
+
+  pb.fillRect(bodyX + 2, bodyY + 2, bodyW - 4, bodyH - 4, CLAUDE_BODY);
+  // Warm crown highlight & right/bottom beveled shadow
+  pb.fillRect(bodyX + 3, bodyY + 2, bodyW - 7, 3, CLAUDE_HI);
+  pb.fillRect(bodyX + 2, bodyY + 3, 3, bodyH - 7, CLAUDE_HI);
+  pb.fillRect(bodyX + bodyW - 6, bodyY + 4, 4, bodyH - 6, CLAUDE_SHADE);
+  pb.fillRect(bodyX + 4, bodyY + bodyH - 5, bodyW - 8, 3, CLAUDE_SHADE);
+
+  // 4. Expressive dark Claude pixel eyes (glancing in walk direction OR angled down looking at factory below!)
+  const blink = (timeSec % 3.4) > 3.25;
+  const eyeShiftX = pose.walking ? pose.dir * 2 : 0;
+  const eyeShiftY = pose.lookingDown ? 3 : 0;
+  const eyeY = bodyY + 8 + eyeShiftY;
+  const leftEyeX = cx - 8 + eyeShiftX;
+  const rightEyeX = cx + 4 + eyeShiftX;
+
+  for (const ex of [leftEyeX, rightEyeX]) {
+    if (blink) {
+      pb.fillRect(ex, eyeY + 3, 4, 2, CLAUDE_EYE);
+    } else {
+      pb.fillRect(ex, eyeY, 4, 6, CLAUDE_EYE);
+      pb.setPixel(ex + 1, pose.lookingDown ? eyeY + 4 : eyeY + 1, PALETTE.paperWhite);
+    }
+  }
+
+  // 5. Re-blend translucent panoramic glass, diagonal sheen & brass balustrade ONLY inside `[rx0..rx1]`
+  drawSecondStoryGlassOverlay(pb, sliceI0, sliceI1, rx0, rx1);
 }
 
 function drawClockHands(pb, i, j, z, timeSec) {
@@ -1322,19 +1736,19 @@ function drawBackWallMarqueeStatic(pb, wc) {
   const i0 = 8.2;
   const w = 14.8;
   const jFront = 0.46;
-  const zBottom = 54;
-  const hPx = 48;
+  const zBottom = 36;
+  const hPx = 44;
   const marqueeDepth = i0 + w * 0.5 + jFront;
 
   pb.setDepthMode(true, marqueeDepth, marqueeDepth);
   for (const bi of [9.6, 15.6, 21.6]) {
-    pb.drawIsoBox(bi - 0.25, 0.02, 0.5, 0.2, zBottom + 10, 28, PALETTE.charcoalMetal, { depth: marqueeDepth });
+    pb.drawIsoBox(bi - 0.25, 0.02, 0.5, 0.2, zBottom + 8, 28, PALETTE.charcoalMetal, { depth: marqueeDepth });
   }
   pb.drawIsoBox(i0, 0.06, w, 0.4, zBottom, hPx, PALETTE.deskWalnut, { depth: marqueeDepth });
 
-  const glowCenter = gridToScreen(i0 + w * 0.5, jFront + 0.1, zBottom + 20);
+  const glowCenter = gridToScreen(i0 + w * 0.5, jFront + 0.1, zBottom + 18);
   const gxLim = 180;
-  const gyLim = 32;
+  const gyLim = 28;
   for (let dy = -gyLim; dy <= gyLim; dy++) {
     const ny2 = (dy / gyLim) * (dy / gyLim);
     for (let dx = -gxLim; dx <= gxLim; dx++) {
@@ -1348,7 +1762,7 @@ function drawBackWallMarqueeStatic(pb, wc) {
 }
 
 /**
- * Grand studio marquee mounted high on the back wall (i = 8.2..23.0, j = 0.46, z = 54..102).
+ * Grand studio marquee mounted on the 1st-story back wall beneath the 2nd-story glass loft (i = 8.2..23.0, j = 0.46, z = 36..80).
  * Renders cleanly blank matte backlit slate when `marqueeData` is null/empty,
  * or renders custom data whenever `scene.setMarquee(data)` supplies text or metrics.
  */
@@ -1357,8 +1771,8 @@ export function drawBackWallMarquee(pb, marqueeData, timeSec, weather, includeSt
   const i0 = 8.2;
   const w = 14.8;
   const jFront = 0.46;
-  const zBottom = 54;
-  const hPx = 48;
+  const zBottom = 36;
+  const hPx = 44;
   const marqueeDepth = i0 + w * 0.5 + jFront;
 
   if (includeStatic) {
