@@ -65,8 +65,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 #quote .x{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--dim);font-size:26px;line-height:1;cursor:pointer;padding:4px 8px}
 #quote .msg{min-height:1.3em;margin-top:12px;font-size:13px;color:var(--dim)}
 #quote .msg.ok{color:#b9d8a8}#quote .msg.err{color:#e6a59a}
-/* nothing but the logo over the room; the legal lines live in the pop-up */
-.tagline,.top,.idx,.cap,.hint,.note{display:none!important}
+/* nothing over the room: the logo is a sign on the wall, the legal lines live in the pop-up */
+.tagline,.top,.idx,.cap,.hint,.note,.brand{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #quote .legal{margin-top:10px;font-size:11px;line-height:1.4;color:var(--dim)}#quote .legal a{color:var(--dim)}
 #quote .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 @media (max-width:760px){.idx,.tagline,.count,.meta,.shade,.top{display:none}
@@ -92,6 +93,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 <canvas id="c"></canvas>
 <div id="load">Loading the room…</div>
 <div class="shade"></div>
+<h1 class="sr-only">Pocket Watch Studio</h1>
 <div class="ui brand"><img src="assets/pw-logo-full.png?v=3" alt="Pocket Watch Studio" height="52" width="102"></div>
 <div class="ui tagline">Short commercials for local businesses. Written from your website and your reviews.</div>
 <div class="ui top"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div>
@@ -182,6 +184,35 @@ for(let row=0;row<5;row++){
     s+=phone?.61:1.74;
   }
 }
+// the Pocket Watch sign on the wall above the screens, lit from below by three lamps
+let LOOKY=1.9; // the camera looks a little higher on wide screens, so the sign is in view
+{
+  const A0=-.106,RW=R+.15,SY=9.55;
+  const tex=new THREE.TextureLoader().load("assets/sign-wall.webp?v=2");
+  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const g=new THREE.PlaneGeometry(9,4.5,64,1),gp=g.attributes.position; // 9 m x 4.5 m of wall; the logo is twice a TV's width, bent to the room's curve
+  for(let i=0;i<gp.count;i++){const a=A0+gp.getX(i)/RW;gp.setXYZ(i,Math.sin(a)*RW,SY+gp.getY(i),-Math.cos(a)*RW)}
+  g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,fog:false,toneMapped:false})));
+  const metal=new THREE.MeshStandardMaterial({color:0x2c2b2a,roughness:.36,metalness:.75});
+  const lensMat=new THREE.MeshBasicMaterial({color:new THREE.Color(2.6,2.25,1.8),toneMapped:false,fog:false});
+  const gc=document.createElement("canvas");gc.width=gc.height=64;{const x=gc.getContext("2d"),gr=x.createRadialGradient(32,32,0,32,32,32);
+    gr.addColorStop(0,"rgba(255,235,205,1)");gr.addColorStop(.25,"rgba(255,215,170,.45)");gr.addColorStop(1,"rgba(255,200,150,0)");x.fillStyle=gr;x.fillRect(0,0,64,64)}
+  const glowMat=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),blending:THREE.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false,opacity:.6});
+  const Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
+  const along=(m,from,to,axis)=>{m.position.copy(from).add(to).multiplyScalar(.5);m.quaternion.setFromUnitVectors(axis,to.clone().sub(from).normalize());scene.add(m);return m};
+  for(const o of [-1.6,0,1.6]){
+    const a=A0+o/RW,w=new THREE.Vector3(Math.sin(a),0,-Math.cos(a)); // unit vector out to the wall
+    const base=w.clone().multiplyScalar(RW-.01).setY(8.0), head=w.clone().multiplyScalar(R-.45).setY(8.12);
+    const aim=w.clone().multiplyScalar(RW).setY(9.6), dir=aim.clone().sub(head).normalize();
+    along(new THREE.Mesh(new THREE.BoxGeometry(.13,.09,.04),metal),base.clone().addScaledVector(w,-.015),base.clone().addScaledVector(w,.015),Z); // wall plate
+    along(new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1,8),metal),base,head,Y).scale.y=base.distanceTo(head);
+    const back=head.clone().addScaledVector(dir,-.09),front=head.clone().addScaledVector(dir,.12);
+    along(new THREE.Mesh(new THREE.CylinderGeometry(.08,.055,.21,20,1,true),metal),back,front,Y).material.side=THREE.DoubleSide;
+    const lens=new THREE.Mesh(new THREE.CircleGeometry(.075,20),lensMat);lens.position.copy(front);lens.quaternion.setFromUnitVectors(Z,dir);scene.add(lens);
+    const glow=new THREE.Sprite(glowMat);glow.position.copy(front).addScaledVector(dir,.03);glow.scale.setScalar(.6);scene.add(glow);
+  }
+}
 // the two ends of the screen wall (outer corners of the end screens), so panning can stop right at them
 const wallEnds=(()=>{let lo=null,hi=null;const v=new THREE.Vector3();
   for(const p of panels){p.m.updateMatrixWorld(true);const pos=p.m.geometry.attributes.position;
@@ -195,7 +226,7 @@ function settledCam(p){
   const th=state.focus,thc=THREE.MathUtils.clamp(th+p,-ARC,ARC);
   const cdir=new THREE.Vector3(Math.sin(thc),0,-Math.cos(thc)),cright=new THREE.Vector3(-cdir.z,0,cdir.x);
   const cp=state.pos.clone().addScaledVector(cdir,-6.4).addScaledVector(cright,-.35).add(new THREE.Vector3(0,2.5,0));
-  const cl=state.pos.clone().addScaledVector(cdir,3.2).addScaledVector(cright,-.8).add(new THREE.Vector3(0,1.9,0));
+  const cl=state.pos.clone().addScaledVector(cdir,3.2).addScaledVector(cright,-.8).add(new THREE.Vector3(0,LOOKY,0));
   viewCam.fov=cam.fov;viewCam.aspect=cam.aspect;viewCam.near=cam.near;viewCam.far=cam.far;viewCam.updateProjectionMatrix();
   viewCam.position.copy(cp).sub(cl).multiplyScalar(zoom).add(cl);
   const h=Math.hypot(viewCam.position.x,viewCam.position.z),mx=R-1.6;if(h>mx){viewCam.position.x*=mx/h;viewCam.position.z*=mx/h}
@@ -332,7 +363,7 @@ function tick(noRender){
   const th=state.focus,thc=THREE.MathUtils.clamp(th+pan,-ARC,ARC),dir=new THREE.Vector3(Math.sin(th),0,-Math.cos(th)),right=new THREE.Vector3(-dir.z,0,dir.x);
   const cdir=new THREE.Vector3(Math.sin(thc),0,-Math.cos(thc)),cright=new THREE.Vector3(-cdir.z,0,cdir.x);
   const cp=state.pos.clone().addScaledVector(cdir,-6.4).addScaledVector(cright,-.35).add(new THREE.Vector3(0,2.5,0));
-  const cl=state.pos.clone().addScaledVector(cdir,3.2).addScaledVector(cright,-.8).add(new THREE.Vector3(0,1.9,0));
+  const cl=state.pos.clone().addScaledVector(cdir,3.2).addScaledVector(cright,-.8).add(new THREE.Vector3(0,LOOKY,0));
   const k=SNAP?1:1-Math.exp(-dt*1.6);camPos.lerp(cp,k);camLook.lerp(cl,k);
   cam.position.copy(camPos).sub(camLook).multiplyScalar(zoom).add(camLook);
   {const h=Math.hypot(cam.position.x,cam.position.z),mx=R-1.6;if(h>mx){cam.position.x*=mx/h;cam.position.z*=mx/h}} // never behind the screens
@@ -429,7 +460,7 @@ qForm.addEventListener("submit",async e=>{
   }catch(err){qSay("Sorry, that didn't send. Please try again in a minute.","err")}
   finally{qBtn.disabled=false}
 });
-function resize(){renderer.setSize(innerWidth,innerHeight,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);bloom.resolution.set(innerWidth/2,innerHeight/2);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?62:42;cam.updateProjectionMatrix()}
+function resize(){renderer.setSize(innerWidth,innerHeight,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);bloom.resolution.set(innerWidth/2,innerHeight/2);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?62:50;LOOKY=innerWidth<innerHeight?1.9:2.5;cam.updateProjectionMatrix()}
 addEventListener("resize",resize);resize();
 </script>
 </body>
