@@ -1,104 +1,367 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pocket Watch Studio · Coming soon</title>
-<meta name="description" content="A panoramic history of advertising from the 1940s to today. Pocket Watch Studio makes commercials for local businesses.">
-<meta name="theme-color" content="#07080c">
-<link rel="icon" href="assets/favicon.png?v=2">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pocket Watch Studio · Commercials for local businesses</title>
+<meta name="description" content="Pocket Watch Studio makes short commercials for local businesses.">
+<link rel="icon" href="assets/pw-favicon.png?v=3" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#07080c;color:#faf8f4;font:15px Arial,sans-serif}
-main{min-height:100svh;display:flex;flex-direction:column;justify-content:center;margin:auto;max-width:2400px}
-header,.controls{margin:auto 5%;display:flex;align-items:center;gap:14px;padding:24px 0}
-header{justify-content:space-between}
-.brand{width:clamp(154px,19vw,234px);display:flex;gap:5%;align-items:center}
-.brand img:first-child{width:21%}
-.brand img:last-child{width:74%}
-.status{font-size:12px;letter-spacing:.14em;text-transform:uppercase}
-.status:before{content:"";display:inline-block;width:7px;height:7px;background:#f44240;border-radius:50%;margin-right:10px;vertical-align:2px}
-video{display:block;width:100%;aspect-ratio:3;object-fit:contain;background:center/contain no-repeat url(assets/decades.webp)}
-video:fullscreen{background:#07080c;height:100%;width:100%}
-.controls{font:13px ui-monospace,monospace;color:#d5d5d9}
-button{display:grid;place-items:center;background:none;color:inherit;cursor:pointer;border:0;width:44px;height:44px;padding:0;flex:none}
-button:hover{color:#ff5353}
-svg{width:21px;height:21px;fill:currentColor}
-button:first-child{margin-left:-11px}
-button:last-child{margin-right:-11px}
-input{width:100%;min-width:0;cursor:pointer;accent-color:#ef3838;height:32px;margin:0}
-[hidden]{display:none}
-#error{text-align:center;color:white}
-@media(max-width:650px){
-header,.controls{margin:0 5%}
-header{padding-bottom:42px}
-.status{font-size:9px;letter-spacing:.08em}
-.controls{gap:7px;font-size:11px}
-}
-@media(max-height:520px) and (orientation:landscape){
-header{display:none}
-.controls{padding:0}
-video{max-height:calc(100svh - 48px)}
+:root{--ink:#f1ede6;--dim:#a39d94}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0e0d0c;color:var(--ink);font-family:"Inter Tight",system-ui,sans-serif;overflow:hidden}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.shade{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to left,rgba(14,13,12,.85),rgba(14,13,12,0) 32%),linear-gradient(to bottom,rgba(14,13,12,.8),rgba(14,13,12,0) 16%)}
+.ui{position:fixed;z-index:2;pointer-events:none}
+.ui a,.ui li{pointer-events:auto}
+.logo{top:26px;left:34px;font:400 26px "Instrument Serif",serif;letter-spacing:.01em}
+.tag{top:62px;left:34px;font-size:13px;color:var(--dim);max-width:30ch;line-height:1.45}
+.top{top:30px;right:34px;display:flex;gap:26px;align-items:center;font-size:13px;flex-wrap:wrap}
+.top a{color:var(--dim);text-decoration:none}
+.idx{top:84px;right:34px;list-style:none;font-size:14px}
+.idx li{display:flex;align-items:center;gap:12px;justify-content:flex-end;padding:5px 0;color:var(--dim);cursor:pointer;transition:color .3s}
+.idx li::before{content:"";height:1px;width:14px;background:currentColor;opacity:.5;transition:width .4s}
+.idx li:hover,.idx li.on{color:var(--ink)}
+.idx li.on::before{width:46px;opacity:1}
+.cap{right:34px;bottom:40px;text-align:right;max-width:560px}
+.count{display:flex;align-items:center;gap:14px;justify-content:flex-end;font-size:13px;color:var(--dim);flex-wrap:wrap}
+.count::after{content:"";width:60px;height:1px;background:var(--dim)}
+.cap h2{font:400 clamp(44px,6vw,84px)/1 "Instrument Serif",serif;margin:10px 0 8px;letter-spacing:-.01em}
+.cap .meta{font-size:16px;color:#d7d1c7}
+.cap .q{font:italic 400 22px/1.3 "Instrument Serif",serif;margin-top:6px;color:#e9e3d8}
+.cta{display:flex;gap:28px;justify-content:flex-end;margin-top:22px;font-size:15px;flex-wrap:wrap}
+.cta a{color:var(--ink);text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:3px;font-weight:600}
+.cta a.soft{color:var(--dim);font-weight:400;border:0}
+.fadein{animation:fi .8s ease both}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#0e0d0c;font:400 22px "Instrument Serif",serif;color:var(--dim);transition:opacity .8s}
+.note{left:34px;bottom:18px;font-size:11px;color:#6d675f}
+.hint{left:50%;top:18px;transform:translateX(-50%);font-size:12px;color:#d7d1c7;background:rgba(20,19,18,.6);border:1px solid #3a3632;border-radius:99px;padding:7px 14px;transition:opacity .6s;white-space:nowrap;backdrop-filter:blur(6px)}
+.brand{top:18px;left:26px;display:flex;align-items:center;gap:10px;background:rgba(8,8,12,.82);border-radius:14px;padding:8px 14px}
+.brand img{display:block}
+.tagline{top:90px;left:34px;text-shadow:0 1px 3px #000,0 0 14px #000;font-size:13px;color:var(--dim);max-width:32ch;line-height:1.45}
+#soon{color:var(--dim);font-size:13px;text-align:right;margin-top:8px;min-height:1.2em}
+.cta button{background:none;border:0;border-bottom:1px solid currentColor;padding-bottom:3px;color:var(--ink);font:600 15px "Inter Tight",sans-serif;cursor:pointer;pointer-events:auto}
+#quote{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:rgba(8,7,6,.62);backdrop-filter:blur(4px);padding:18px}
+#quote.open{display:grid}
+#quote form{position:relative;width:min(420px,100%);background:#1a1917;border:1px solid #3a3632;border-radius:18px;padding:30px 28px 26px;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:fi .35s ease both}
+#quote h3{font:400 34px/1.05 "Instrument Serif",serif;margin-bottom:8px}
+#quote p{color:var(--dim);font-size:14px;line-height:1.5;margin-bottom:18px}
+#quote label{display:block;font-size:12px;color:var(--dim);margin-bottom:6px}
+#quote input[type=email]{width:100%;font:16px "Inter Tight",sans-serif;color:var(--ink);background:#0e0d0c;border:1px solid #47423d;border-radius:10px;padding:12px 14px;outline:none}
+#quote input[type=email]:focus{border-color:#a39d94}
+#quote .go{width:100%;margin-top:14px;font:600 15px "Inter Tight",sans-serif;color:#0e0d0c;background:var(--ink);border:0;border-radius:99px;padding:13px 18px;cursor:pointer}
+#quote .go:disabled{opacity:.6;cursor:default}
+#quote .x{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--dim);font-size:26px;line-height:1;cursor:pointer;padding:4px 8px}
+#quote .msg{min-height:1.3em;margin-top:12px;font-size:13px;color:var(--dim)}
+#quote .msg.ok{color:#b9d8a8}#quote .msg.err{color:#e6a59a}
+#quote .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+@media (max-width:760px){.idx,.tagline,.count,.meta,.shade,.top{display:none}
+.brand{top:12px;left:12px;transform:scale(.8);transform-origin:top left}.hint{top:auto;bottom:130px;font-size:11px}
+.cap{left:18px;right:18px;bottom:40px;text-align:left}.cap h2{font-size:30px;margin:0 0 10px}.cta{justify-content:flex-start;margin-top:0}#soon{text-align:left}
+.note{left:18px;right:18px;bottom:6px;font-size:10px}}
+/* Keep the controls legible as bright ads move behind them. */
+.idx,.tagline,.cap,.top,.note{color:#e3dfd9;text-shadow:0 1px 4px #000,0 0 10px #000}
+.idx,.tagline{background:rgba(8,8,12,.72);padding:10px 14px;border-radius:12px}
+.tagline{left:26px}
+.idx li,.top a{color:#d5d1cc}
+.idx li:hover,.idx li.on{color:#fff}
+.note{max-width:46vw;color:#cac5bc}
+@media(max-height:640px){.idx,.tagline{display:none}}
+@media(max-width:760px){
+  .note{max-width:none}
+  .hint{font-size:clamp(9px,2.7vw,11px)}
+  .cap{bottom:46px}
 }
 </style>
 </head>
 <body>
-<main>
-<header>
-<div class="brand"><img src="assets/logo-mark.png" alt=""><img src="assets/wall-words.png" alt="Pocket Watch Studio"></div>
-<span class="status">Coming soon</span>
-</header>
-<video controls muted playsinline loop preload="none" poster="assets/decades.webp" aria-label="A silent wall of commercials from the 1940s to today">
-<source src="assets/decades-small.mp4" media="(max-width: 800px)" type="video/mp4">
-<source src="assets/decades.mp4" type="video/mp4">
-</video>
-<div class="controls" hidden>
-<button id="toggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18l15-9Z"/></svg></button>
-<span id="elapsed">0:00</span>
-<input type="range" min="0" max="205.708" step=".1" value="0" aria-label="Video position">
-<span>3:26</span>
-<button id="expand" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" style="fill:none;stroke:currentColor;stroke-width:2"/></svg></button>
-</div>
-<a hidden id="error" href="assets/decades.mp4">Open the video directly</a>
-</main>
-<script>
-const video=document.querySelector('video'), seek=document.querySelector('input');
-const play=document.querySelector('#toggle'), expand=document.querySelector('#expand');
-function update(){
-  play.setAttribute('aria-label',video.paused?'Play':'Pause');
-  play.querySelector('path').setAttribute('d',video.paused?'M5 3v18l15-9Z':'M5 3h5v18H5zm9 0h5v18h-5z');
+<canvas id="c"></canvas>
+<div id="load">Loading the room…</div>
+<div class="shade"></div>
+<div class="ui brand"><img src="assets/pw-logo-full.png?v=3" alt="Pocket Watch Studio" height="52" width="102"></div>
+<div class="ui tagline">Short commercials for local businesses. Written from your website and your reviews.</div>
+<div class="ui top"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div>
+<ul class="ui idx" id="idx"></ul>
+<div class="ui cap" id="cap"></div>
+<div class="ui hint" id="hint">Swipe to look around · tap a screen to get your own commercial</div>
+<div id="quote" role="dialog" aria-modal="true" aria-labelledby="quote-h"><form novalidate>
+<button type="button" class="x" aria-label="Close">×</button>
+<h3 id="quote-h">Get your own commercial made</h3>
+<p>Short commercials for local businesses, written from your website and your reviews. Leave your email and we'll send you a quote.</p>
+<label for="quote-email">Your email</label>
+<input id="quote-email" name="email" type="email" autocomplete="email" required placeholder="you@yourbusiness.com">
+<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+<button class="go" type="submit">Request a quote</button>
+<div class="msg" aria-live="polite"></div>
+</form></div>
+<div class="ui note">Historical ads and modern service concepts. Original ads belong to their respective makers.</div>
+<script type="module">
+import {THREE,GLTFLoader,DRACOLoader,RectAreaLightUniformsLib,EffectComposer,RenderPass,UnrealBloomPass,OutputPass} from "./assets/room/three.js";
+/* ---------- scene ---------- */
+const canvas=document.getElementById("c");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<760?1.4:1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0e0d0c);scene.fog=new THREE.Fog(0x0e0d0c,9,24);
+const cam=new THREE.PerspectiveCamera(42,1,.1,60);
+const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,cam));
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.42,.5,.9);composer.addPass(bloom);composer.addPass(new OutputPass());
+RectAreaLightUniformsLib.init();
+scene.add(new THREE.HemisphereLight(0xd9e2ee,0x0b0a09,.22)); // faint room fill only
+// soft light pouring off the wall of screens near where she stands (follows her focus)
+const wallLights=[-.42,0,.42].map(o=>{const l=new THREE.RectAreaLight(0xf3efe8,o?3.2:4.5,o?3.2:4.2,3.4);l.userData.o=o;scene.add(l);return l});
+// the screen she points at casts her shadow back toward the viewer
+const key=new THREE.SpotLight(0xf4efe6,14,20,.5,1,1.4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0004;key.shadow.radius=6;scene.add(key,key.target);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(16,64),new THREE.MeshStandardMaterial({color:0x1e1c1a,roughness:.5,metalness:.1}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+
+
+const titles=["Oldsmobile Presents Motoring's Magic Carpet Hydra-Matic B-44 (1942 Oldsmobile Playlets)", "1949 commercial for Sealy mattress", "1954 commercial for Coca-Cola (ad 4)", "1954 commercial for Listerine Antizyme toothpaste (3)", "1961 commercial for 1961 Chevrolet Corvair", "1968 commercial for Crest toothpaste", "1970 commercial for Wisk", "1979 Burger King Premium Sandwich Commercial", "Bockman Windows - \"Goldilocks\" (Commercial, 1980)", "1987 Victory Auto Wreckers Inc That Old Car Is Worth Money Chicago Local TV Commercial", "1990 Dale Hoglund's Carpet Line Rockford Local TV Commercial", "POWER REPAIRS", "PUP SPA", "Morgan Pools Commercial (1997)", "TV Commercial - Gardner-White Furniture - Warren, Michigan (2005)", "BRAKE SERVICE", "2008 commercial for Carpet Call", "CLEAN KITCHEN", "Commercial Max Lawn Care", "FRESH FADES", "HIGH RISE", "Oldsmobile Presents the Custom 8 Cruiser B-44 (1942 Oldsmobile Playlets)", "1949 commercial for Westinghouse TV set", "1952 commercial for Kellogg's corn flakes", "1959 commercial: Chevrolet Trucks", "1960 commercial for ''King Size'' Coca-Cola", "1969 commercial for Easy Off oven cleaner", "Chevrolet, Camaro Super Hugger 01 - Television Commercial, 16mm", "Boushelle Rug and Carpet Cleaners - \"Rug Dyeing\" (Commercial, 1974)", "1985 commercial for Dawson's Pest & Weed Control", "Speedy Muffler King Ad WOIO 19 1987-08-06", "SMILE CARE", "Swan Cleaners Custom Cleaning Services Commercial A&E 1995-10-21", "TV commercial - Bobson Construction - Roofing (1998)", "EXPRESS WASH", "CUSTOM WOOD", "Regency Windows Sale Ad ABC WEWS 5 2000-07-24", "DEEP TISSUE", "TV commercial - Riemer Floors - Bloomfield Hills, Michigan (2006)", "TREE CARE", "LEAK FIX", "Family Plumber Commercial", "Classic Commercial for Du Mont Laboratories Television Sets", "Lucky Strike Cigarette Commercial: Marching Cigarettes", "1954 Commercial for Remington shaver - ad 2", "1957 commercial for Old Spice aftershave lotion", "1960 commercial for Comet cleanser", "1965 commercial for Old Spice aftershave lotion", "Morgan Freeman - Alka Seltzer (1971) TV Commercial", "A \"Disco\" McDonald's TV Commercial - from 1979!!", "TV Commercial: Carpeteria Rolls Back Carpet Prices ABC KOMO 4 1985-01-27", "Furniture City - Massachusetts - Fire Sale (1987) TV Commercial", "Sears Termite & Pest Control Commercial 1995", "TV Commercial - Ducana Ultra Gold Windows - Tilbury, Ontario (1997)", "RUG CARE", "ROOM REFRESH", "Dolphin Carpet & Tile 2006 Ad", "WHEEL DETAIL", "PET TRIMS", "South Alabama Carpet Wholesale Flooring Commercial (2009)", "YARD CARE", "Chetwynd Family Dental Commercial 2017", "TECH REPAIR", "Lucky Strike Cigarette Commercial: Square Dance", "1949 Commercial for Westinghouse Electric Roaster", "1958 commercial for Jell-O Instant Pudding", "1957 commercial for Comet cleanser", "1965 commercial for Bayer Aspirin", "1968 commercial for Yardley soaps", "1972 commercial for Coca-Cola - ''It's the Real Thing''", "GK Chevrolet of Downers Grove Commercial: \"The Winning Hand\"", "1986 Monroe County Chevy Dealers Chevrolet Caprice Ride In Comfort Rochester Local TV Commercial", "Cal Worthington Ford Dealership Commercial ABC KOMO 4 1984-12-27", "Sears Family Dental Center Ad CBS WOIO 19 1997-02-19", "POWER WASH", "Ed Smith Plumbing Ballina - 1998 Australian TV Commercial", "NAIL BAR", "BUILT TO FIT", "Bronstein's Fine Furniture Commercial 2002", "Catseye Pest Control Commercial with Animation (2010)", "HOME CLEAN", "AUTO SHOP", "Patriot Mechanical & Plumbing Service Commercial Aug. 2016", "CUT STYLE", "Classic commercial for Speidel Watch Bands", "1949 Commercial for Westinghouse - Various appliances", "1953 commercial for 1954 Chevrolet Trucks", "1956 commercial for Pillsbury Caramel Rolls", "1961 commercial for the 1961 Chevrolet", "1969 commercial for Glory rug cleaner", "1970 commercial for Close-Up toothpaste", "Folger's Crystals Instant Coffee Commercial ( 1979)", "Treadwell Ford Commercial: 10.7% Financing on New Cars and Trucks (1986)", "Commercial: Brien Motors Ford Town Everett Promo KSTW 11 1989-01-24", "AC TUNE-UP", "Empire Carpet - Anniversary Sale (1995) TV Commercial (HD Movie Version)", "CLASSIC CUTS", "Reverse It! (Reverse Cycle HVAC Services) - 1999 Australian TV Commercial", "Empire Today Carpet - Empire's Big Spring Sale (2000) TV Commercial (HD Movie Version)", "GLASS CARE", "SMILE CHECK", "McGee Electric Home Expo Spot", "Fastire Commercial", "LOCAL MOVES", "GARDEN DESIGN"];
+
+// A single video texture drives the entire room. Reconstruct each screen's
+// four UV corners from the camera used to render the 2400 x 800 composite.
+const panels=[], R=12, scale=1.48, ARC=29.76*scale/R;
+const clampTh=t=>THREE.MathUtils.clamp(t,-ARC/2+.32,ARC/2-.32);
+const film=document.createElement("video");
+film.muted=true; film.playsInline=true; film.loop=true;
+film.src=navigator.connection?.saveData?"assets/decades-small.mp4":"assets/decades.mp4";
+const texture=new THREE.VideoTexture(film);
+texture.colorSpace=THREE.SRGBColorSpace;
+const poster=new THREE.TextureLoader().load("assets/decades.webp");
+poster.colorSpace=THREE.SRGBColorSpace;
+const display=new THREE.MeshBasicMaterial({map:poster,fog:false,color:0xe6e6e6});
+film.addEventListener("playing",()=>{display.map=texture; display.needsUpdate=true},{once:true});
+function playWall(){
+  if(film.paused&&!document.hidden)film.play().catch(()=>{});
 }
-function togglePlayback(){
-  if(video.paused) video.play().catch(update);
-  else video.pause();
+document.addEventListener("pointerdown",playWall);
+document.addEventListener("visibilitychange",()=>document.hidden?film.pause():playWall());
+playWall();
+const rimMat=new THREE.MeshStandardMaterial({color:0x343438,roughness:.46});
+function project(s,y){
+  const a=s/12,k=1215/(12*Math.cos(a)+8.2);
+  return [(1200+12*Math.sin(a)*k)/2400,1-(390+1.16*y*k)/800];
 }
-play.onclick=togglePlayback;
-video.onplay=video.onpause=update;
-video.ontimeupdate=()=>{
-  const t=Math.floor(video.currentTime);
-  document.querySelector('#elapsed').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
-  seek.value=video.currentTime;
-};
-seek.oninput=()=>{video.currentTime=Number(seek.value)};
-video.onloadedmetadata=()=>{seek.max=video.duration};
-expand.onclick=async()=>{
+for(let row=0;row<5;row++){
+  let s=-14.88+(row%2?.19:-.19);
+  for(let col=0;col<21;col++){
+    const id=row*21+col;
+    const phone=[[11,12,15,17,19,20],[10,13,14,16,18,19],[12,13,15,16,18,20],[11,13,14,17,18,20],[10,12,15,16,19,20]][row].includes(col);
+    const w=phone?.45:1.6,h=phone?.91:.9,y=(row-2)*1.08;
+    const geometry=new THREE.PlaneGeometry(w*scale,h*scale);
+    for(let i=0;i<4;i++){
+      const u=s+(i%2?w-.012:.012),v=y+(i<2?-1:1)*(h/2-.012);
+      geometry.attributes.uv.setXY(i,...project(u,v));
+    }
+    const m=new THREE.Mesh(geometry,display);
+    const th=((s+w/2)*scale/R)-.22;
+    m.position.set(Math.sin(th)*R,4.07-y*scale,-Math.cos(th)*R);
+    m.rotation.y=-th;
+    const rim=new THREE.Mesh(new THREE.BoxGeometry(w*scale+.09,h*scale+.09,.10),rimMat);
+    rim.position.z=-.055;m.add(rim);scene.add(m);
+    panels.push({m,th,home:{p:m.position.clone()},ad:{trade:phone?"Service concept":"Archive",name:titles[id]}});
+    s+=phone?.61:1.74;
+  }
+}
+const FEATURED=[
+  [52,"Sears","Pest control"],[33,"Bobson","Roofing"],[28,"Boushelle","Carpet cleaning"],
+  [79,"Catseye","Pest control"],[30,"Speedy","Auto service"],[41,"Family Plumber","Plumbing"],
+  [38,"Riemer Floors","Flooring"],[61,"Chetwynd","Dental care"],[36,"Regency","Windows"]
+].map(([i,name,trade])=>{
+  const panel=panels[i];panel.ad={name,trade};return {panel,ad:panel.ad};
+});
+/* ---------- character ---------- */
+let char,mixer,acts={},bones={};
+const state={pos:new THREE.Vector3(0,0,1.2),yaw:Math.PI,mode:"idle",pointW:0,pointTo:new THREE.Vector3(),focus:0,t:0};
+// Megan and her clips come from Adobe Mixamo (idle, breathing, walk in place, pointing)
+let pointPeak=0,armLimb=new THREE.Vector3(0,1,0);
+const fill=new THREE.PointLight(0xffe9d6,5,7,1.6);scene.add(fill); // the camera sees her back, away from the screens
+const loader=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("assets/room/draco/"));
+loader.load("media/megan.glb",g=>{
+  g.scene.traverse(o=>o.layers.enable(1));
+  char=g.scene;let skel=null;
+  char.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.frustumCulled=false;skel=skel||o.skeleton;
+    const m=o.material;m.metalness=0;m.roughness=.92;
+    if(/hair/i.test(m.name)){m.transparent=false;m.depthWrite=true;m.alphaTest=.35;m.side=THREE.DoubleSide}});
+  scene.add(char);mixer=new THREE.AnimationMixer(char);
+  for(const cl of g.animations){acts[cl.name]=mixer.clipAction(cl);acts[cl.name].play();acts[cl.name].setEffectiveWeight(cl.name==="idle"?1:0)}
+  acts.walk.timeScale=1.35;
+  const b=n=>skel.bones.find(o=>new RegExp("mixamorig\\d*:?"+n+"$").test(o.name));
+  // find the moment in the pointing clip where an arm reaches furthest, and which arm it is
+  let best=0,side="Right";const h=new THREE.Vector3(),sh=new THREE.Vector3(),dur=acts.point.getClip().duration;
+  acts.idle.setEffectiveWeight(0);acts.point.setEffectiveWeight(1);
+  for(let t=0;t<dur;t+=.1){acts.point.time=t;mixer.update(0);char.updateMatrixWorld(true);
+    for(const sd of ["Right","Left"]){b(sd+"Hand").getWorldPosition(h);b(sd+"Arm").getWorldPosition(sh);
+      const reach=Math.hypot(h.x-sh.x,h.z-sh.z);if(reach>best+.005){best=reach;pointPeak=t;side=sd}}}
+  acts.point.setEffectiveWeight(0);acts.point.paused=true;acts.idle.setEffectiveWeight(1);
+  bones={arm:b(side+"Arm"),fore:b(side+"ForeArm"),hand:b(side+"Hand")};
+  // bind-pose rotations, to straighten the elbow and wrist toward what she points at
+  const bind=o=>new THREE.Matrix4().copy(skel.boneInverses[skel.bones.indexOf(o)]).invert();
+  for(const k of ["fore","hand"]){const o=bones[k],m=bind(o.parent).invert().multiply(bind(o));
+    o.userData.rest=new THREE.Quaternion();m.decompose(new THREE.Vector3(),o.userData.rest,new THREE.Vector3())}
+  armLimb=bones.fore.position.clone().normalize();
+  document.getElementById("load").style.opacity=0;setTimeout(()=>document.getElementById("load").remove(),900);
+  start();
+},undefined,()=>{document.getElementById("load").textContent="Unable to load the room. Please refresh."});
+/* ---------- captions ---------- */
+const idx=document.getElementById("idx"),capEl=document.getElementById("cap");
+FEATURED.forEach((k,i)=>{const li=document.createElement("li");li.textContent=k.ad.trade+" · "+k.ad.name;li.onclick=()=>{hold();select(i)};idx.appendChild(li)});
+function caption(i,ad){
+  capEl.innerHTML='<div class="fadein"><div class="count">'+(i>=0?String(i+1).padStart(2,"0")+" / "+String(FEATURED.length).padStart(2,"0"):"Your pick")+'</div><h2></h2><div class="meta"></div><div class="cta"><button>Get your commercial →</button></div><div id="soon"></div></div>';
+  capEl.querySelector("h2").textContent=ad.name;capEl.querySelector(".meta").textContent=ad.trade+" commercial";
+  capEl.querySelector("button").onclick=()=>openQuote(ad);
+  [...idx.children].forEach((li,j)=>li.classList.toggle("on",j===i));
+}
+
+let current=-1,lastPick=0,holdUntil=0,tourI=-1;
+const hold=()=>holdUntil=performance.now()+60000;
+function select(i,instant=false){
+  if(i===current&&!instant)return;current=i;goPanel(FEATURED[i].panel,instant,i);
+}
+function goPanel(p,instant=false,i=-1){
+  if(state.panel===p&&!instant)return;lastPick=performance.now();caption(i,p.ad);if(i<0)current=-1;
+  panReset=true;
+  const dir=new THREE.Vector3(Math.sin(p.th),0,-Math.cos(p.th));state.panel=p;state.pointTo.copy(p.home.p);
+  if(instant){state.target=dir.clone().multiplyScalar(R-5);state.focus=p.th;state.pos.copy(state.target);state.yaw=Math.atan2(dir.x,dir.z);state.mode="pointing";state.t=0;return}
+  // she points from where she stands; she only steps if the screen is very far away or right on top of her
+  const sp=new THREE.Vector3(p.home.p.x,0,p.home.p.z),away=state.pos.clone().setY(0).sub(sp),d=away.length();
+  let tgt=null;if(d>9.5)tgt=sp.clone().add(away.setLength(8.5));else if(d<2.6)tgt=sp.clone().add(dir.clone().multiplyScalar(-3.4));
+  if(tgt&&tgt.length()>R-2.4)tgt.setLength(R-2.4);
+  const from=tgt||state.pos,look=sp.clone().sub(from);state.focus=clampTh(Math.atan2(look.x,-look.z));
+  if(tgt){state.target=tgt;state.mode="walk"}else{state.mode="turn";state.t=0}
+}
+function goFloor(pt){
+  panReset=true;lastPick=performance.now();state.panel=null;current=-1;[...idx.children].forEach(li=>li.classList.remove("on"));
+  const v=new THREE.Vector3(pt.x,0,pt.z);if(v.length()>R-2.4)v.setLength(R-2.4);
+  state.target=v;state.mode="walk";if(v.length()>.5)state.focus=clampTh(Math.atan2(v.x,-v.z));
+}
+/* ---------- loop ---------- */
+const clock=new THREE.Clock();const V=new THREE.Vector3();let idleClock=0,breathMix=0,prevMode="";
+let lightFocus=0;const camPos=new THREE.Vector3(0,2.6,7),camLook=new THREE.Vector3(0,2,-4);
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const params=new URLSearchParams(location.search),SNAP=params.has("snap");
+function start(){
+  if(SNAP)select(+params.get("snap")||0,true);
+  if(SNAP)for(let i=0;i<90;i++)tick(true);
+  renderer.setAnimationLoop(()=>tick());
+  if(!SNAP){caption(0,FEATURED[0].ad);lastPick=performance.now()-11000}
+}
+function tick(noRender){
+  const dt=SNAP?.1:Math.min(clock.getDelta(),.1);
+  const walkW=acts.walk.getEffectiveWeight();
+  if(state.mode==="walk"){
+    V.subVectors(state.target,state.pos);V.y=0;const d=V.length();
+    const want=Math.atan2(V.x,V.z);state.yaw+=Math.atan2(Math.sin(want-state.yaw),Math.cos(want-state.yaw))*Math.min(1,dt*8);
+    acts.walk.setEffectiveWeight(Math.min(1,walkW+dt*6));
+    if(d<.08)state.mode=state.panel?"turn":"idle";else state.pos.addScaledVector(V.normalize(),Math.min(d,1.75*Math.max(.35,acts.walk.getEffectiveWeight())*dt));
+    state.pointW=Math.max(0,state.pointW-dt*3);
+  }else acts.walk.setEffectiveWeight(Math.max(0,walkW-dt*3));
+  if(state.mode==="turn"){
+    V.subVectors(state.pointTo,state.pos);const want=Math.atan2(V.x,V.z),dd=Math.atan2(Math.sin(want-state.yaw),Math.cos(want-state.yaw));
+    state.yaw+=dd*Math.min(1,dt*9);if(Math.abs(dd)<.12){state.mode="pointing";state.t=0}
+  }
+  if(state.mode==="pointing"){state.t+=dt;state.pointW=Math.min(1,state.t/.3);if(state.t>.3){state.mode="shown";state.t=0}/* she only points; the screen stays on the wall */}
+  if(state.mode==="idle"){state.pointW=Math.max(0,state.pointW-dt*2);
+    }
+  if(state.mode==="shown"){state.t+=dt;if(state.t>1.8&&!SNAP)state.pointW=Math.max(0,state.pointW-dt*1.5)}
+
+  if(char){
+    // she swaps between shifting her weight and simply breathing while she stands
+    idleClock=(idleClock+dt)%26;breathMix+=((idleClock>14?1:0)-breathMix)*Math.min(1,dt*1.2);
+    if(state.mode==="pointing"&&prevMode!=="pointing")acts.point.time=Math.max(0,pointPeak-.7);
+    prevMode=state.mode;
+    if(state.pointW>0)acts.point.time=Math.min(pointPeak,acts.point.time+dt*1.6);
+    const ww=acts.walk.getEffectiveWeight(),pw=ease(state.pointW)*(1-ww),rest=1-ww-pw;
+    acts.point.setEffectiveWeight(pw);acts.idle.setEffectiveWeight(rest*(1-breathMix));acts.breath.setEffectiveWeight(rest*breathMix);
+    mixer.update(dt);
+    char.position.copy(state.pos);char.rotation.y=state.yaw;char.updateMatrixWorld(true);
+    if(state.pointW>.001&&bones.arm){
+      const w=ease(state.pointW);
+      const ap=bones.arm.getWorldPosition(new THREE.Vector3());
+      const dir=state.pointTo.clone().sub(ap).normalize();
+      // swing the whole arm from where the clip has it toward the screen, keeping its twist
+      const wq=bones.arm.getWorldQuaternion(new THREE.Quaternion()),cur=armLimb.clone().applyQuaternion(wq);
+      const local=bones.arm.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromUnitVectors(cur,dir).multiply(wq));
+      bones.arm.quaternion.slerp(local,w*.85);bones.fore.quaternion.slerp(bones.fore.userData.rest,w*.9);bones.hand.quaternion.slerp(bones.hand.userData.rest,w*.5);
+      char.updateMatrixWorld(true);
+    }
+  }
+  fill.position.copy(camPos).lerp(state.pos,.6).setY(2.4);
+  // camera: behind her, looking at the wall, her a little right of centre
+  if(!dragging&&(panReset||performance.now()>panHold))pan*=Math.exp(-dt*2.5);
+  const th=state.focus,thc=clampTh(th+pan),dir=new THREE.Vector3(Math.sin(th),0,-Math.cos(th)),right=new THREE.Vector3(-dir.z,0,dir.x);
+  const cdir=new THREE.Vector3(Math.sin(thc),0,-Math.cos(thc)),cright=new THREE.Vector3(-cdir.z,0,cdir.x);
+  const cp=state.pos.clone().addScaledVector(cdir,-6.4).addScaledVector(cright,-.35).add(new THREE.Vector3(0,2.5,0));
+  const cl=state.pos.clone().addScaledVector(cdir,3.2).addScaledVector(cright,-.8).add(new THREE.Vector3(0,1.9,0));
+  const k=SNAP?1:1-Math.exp(-dt*1.6);camPos.lerp(cp,k);camLook.lerp(cl,k);
+  cam.position.copy(camPos).sub(camLook).multiplyScalar(zoom).add(camLook);
+  {const h=Math.hypot(cam.position.x,cam.position.z),mx=R-1.6;if(h>mx){cam.position.x*=mx/h;cam.position.z*=mx/h}} // never behind the screens
+  cam.lookAt(camLook);cam.updateMatrixWorld();
+  lightFocus+=(th-lightFocus)*Math.min(1,dt*1.5);
+  for(const l of wallLights){const a=lightFocus+l.userData.o;l.position.set(Math.sin(a)*(R-.4),2.6,-Math.cos(a)*(R-.4));l.lookAt(0,1.4,0)}
+  key.position.set(Math.sin(lightFocus)*(R-.6),2.4,-Math.cos(lightFocus)*(R-.6));key.target.position.copy(state.pos);
+  // left alone, she works her way through the featured ads
+  const nowMs=performance.now();
+  if(!SNAP&&char&&!qBox.classList.contains("open")&&nowMs>holdUntil&&nowMs-lastPick>12000){tourI=(tourI+1)%FEATURED.length;current=-1;select(tourI)}
+  if(!noRender){composer.render();}
+}
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
+let pan=0,panReset=true,dragging=false,lastX=0,panHold=0;
+let zoom=1,zoom0=1,pinch0=0,pinched=false;const pts=new Map();
+const clampZ=z=>Math.max(.35,Math.min(1.6,z)),gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
+canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=clampZ(zoom*Math.exp(e.deltaY*(e.ctrlKey?.01:.0015)));hold();lastPick=performance.now()},{passive:false});
+canvas.addEventListener("pointerdown",e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){pinched=true;pinch0=gap();zoom0=zoom;down=null;dragging=false;return}if(pts.size>2)return;down=[e.clientX,e.clientY];lastX=e.clientX;dragging=false;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointermove",e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size>=2){zoom=clampZ(zoom0*pinch0/gap());hold();lastPick=performance.now();hintEl.style.opacity=0;return}
+  if(!down)return;
+  if(!dragging&&Math.abs(e.clientX-down[0])>12){dragging=true;panReset=false;hold();lastPick=performance.now();hintEl.style.opacity=0}
+  if(dragging){pan=Math.max(-1.1,Math.min(1.1,pan-(e.clientX-lastX)*3.2/innerWidth));lastX=e.clientX}});
+const endPt=e=>{const was=pinched;pts.delete(e.pointerId);if(!pts.size)pinched=false;return was};
+canvas.addEventListener("pointercancel",e=>{endPt(e);down=null;dragging=false});
+canvas.addEventListener("pointerup",e=>{
+  if(endPt(e)){down=null;dragging=false;return}
+  const wasDrag=dragging;dragging=false;if(wasDrag)panHold=performance.now()+1500;if(!down||!char||wasDrag||Math.hypot(e.clientX-down[0],e.clientY-down[1])>12){down=null;return}down=null;
+  ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
+  const hit=ray.intersectObjects([...panels.map(p=>p.m),floor],false)[0];if(!hit)return;
+  hold();hintEl.style.opacity=0;
+  const p=panels.find(p=>p.m===hit.object);
+  if(p)openQuote(p.ad);else goFloor(hit.point);
+});
+canvas.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
+  const h=ray.intersectObjects(panels.map(p=>p.m),false)[0];canvas.style.cursor=h?"pointer":"default"});
+const hintEl=document.getElementById("hint");
+
+/* ---------- quote pop-up: sends to the site's contact endpoint (pwContact, see README "Contact form") ---------- */
+const FORM_ENDPOINT="https://us-central1-skillsprouts-f2787.cloudfunctions.net/pwContact";
+const qBox=document.getElementById("quote"),qForm=qBox.querySelector("form"),qMsg=qBox.querySelector(".msg"),qBtn=qBox.querySelector(".go"),qEmail=qForm.elements.email;
+let qAd=null;
+const qSay=(t,k)=>{qMsg.textContent=t;qMsg.className="msg"+(k?" "+k:"")};
+function openQuote(ad){qAd=ad;hold();qSay("");qBox.classList.add("open");setTimeout(()=>qEmail.focus(),50)}
+function closeQuote(){qBox.classList.remove("open")}
+qBox.querySelector(".x").onclick=closeQuote;
+qBox.addEventListener("pointerdown",e=>{if(e.target===qBox)closeQuote()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&qBox.classList.contains("open"))closeQuote()});
+qForm.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const email=qEmail.value.trim();
+  if(!/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(email)){qSay("Please enter a valid email address.","err");qEmail.focus();return}
+  if(qForm.elements.website.value){qSay("Thanks! We'll be in touch with a quote.","ok");qForm.reset();return}   // a bot filled the hidden field
+  qBtn.disabled=true;qSay("Sending…");
+  const seen=qAd?qAd.trade+" · "+qAd.name:"the screen wall";
   try{
-    video.controls=true;
-    if(video.requestFullscreen) await video.requestFullscreen();
-    else video.webkitEnterFullscreen();
-  }catch{video.controls=false; window.location.assign(video.currentSrc||'assets/decades.mp4')}
-};
-document.onfullscreenchange=()=>{video.controls=!!document.fullscreenElement};
-video.addEventListener('webkitendfullscreen',()=>{video.controls=false});
-video.querySelector('source:last-child').onerror=()=>{
-  document.querySelector('#error').hidden=false;
-  video.poster='assets/decades.webp';
-};
-video.controls=false;
-document.querySelector('.controls').hidden=false;
-if(!matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData){
-  video.play().catch(update);
-}
+    const r=await fetch(FORM_ENDPOINT,{method:"POST",headers:{"content-type":"application/json",accept:"application/json"},
+      body:JSON.stringify({name:"Homepage quote request",business:"",email,phone:"",message:"Quote request from the homepage screen wall. They clicked: "+seen+"."})});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    qForm.reset();qSay("Thanks! We'll email you a quote soon.","ok");
+  }catch(err){qSay("Sorry, that didn't send. Please try again in a minute.","err")}
+  finally{qBtn.disabled=false}
+});
+function resize(){renderer.setSize(innerWidth,innerHeight,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);bloom.resolution.set(innerWidth/2,innerHeight/2);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?62:42;cam.updateProjectionMatrix()}
+addEventListener("resize",resize);resize();
 </script>
 </body>
 </html>
