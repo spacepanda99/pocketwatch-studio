@@ -9,7 +9,7 @@
 // This repo is public: the scene only. No tool names, rules or business data live in this file.
 
 import { createLiveOfficeScene, WORKERS_DATA } from './artpack/index.js';
-import { gridToScreen } from './artpack/isoMath.js';
+import { gridToScreen, WORLD_SCALE } from './artpack/isoMath.js';
 // Isometric: i runs down-right, j runs down-left, z is up (world pixels). One floor tile is 32x16 world pixels;
 // the world canvas is small and drawn scaled up with no smoothing, so every pixel stays a crisp block.
 const NI = 18, NJ = 15, WALLH = 160, OX = 24 + NJ * 16, OY = WALLH + 20, W = 1160, H = 760;
@@ -147,7 +147,7 @@ ST.sort((a, b) => a.key - b.key);
 const BY = Object.fromEntries(ST.map((s) => [s.id, s]));
 // the new art pack seats people itself: take each person's spot from it
 const WD = Object.fromEntries(WORKERS_DATA.map((w) => [w.id, w]));
-for (const s of ST) { const w = WD[s.id]; if (w) { const p = gridToScreen(w.deskI + w.deskW / 2, w.deskJ + w.deskD / 2, 0); s.x = p.x; s.y = p.y + 16; } }
+for (const s of ST) { const w = WD[s.id]; if (w) { const p = gridToScreen(w.deskI + w.deskW / 2, w.deskJ + w.deskD / 2, 0); s.x = p.x / WORLD_SCALE; s.y = p.y / WORLD_SCALE + 16; } }
 
 
 const DESC = {

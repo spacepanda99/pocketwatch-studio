@@ -1,15 +1,57 @@
 import {
+  BUFFER_HEIGHT,
+  BUFFER_WIDTH,
   GRID_COLS,
   GRID_ROWS,
-  LOGICAL_HEIGHT,
-  LOGICAL_WIDTH,
   SLAB_HEIGHT,
   WALL_HEIGHT,
+  WORLD_SCALE,
   gridToScreen,
 } from './isoMath.js';
 import { PALETTE, getWeatherColors, hexToRgb, mixRgb } from './palette.js';
 
 const WALL_THICK = 0.26;
+
+// Precomputed surface color variants (zero per-pixel allocations inside tight loops)
+const OAK_HI_A = mixRgb(PALETTE.oakPlankA, PALETTE.oakHighlight, 0.28);
+const OAK_HI_B = mixRgb(PALETTE.oakPlankB, PALETTE.oakHighlight, 0.28);
+const OAK_HI_C = mixRgb(PALETTE.oakPlankC, PALETTE.oakHighlight, 0.26);
+const OAK_HI_D = mixRgb(PALETTE.oakPlankD, PALETTE.oakHighlight, 0.28);
+const OAK_GRAIN_A = mixRgb(PALETTE.oakPlankA, PALETTE.oakSeam, 0.16);
+const OAK_GRAIN_B = mixRgb(PALETTE.oakPlankB, PALETTE.oakSeam, 0.16);
+const OAK_GRAIN_C = mixRgb(PALETTE.oakPlankC, PALETTE.oakSeam, 0.16);
+const OAK_GRAIN_D = mixRgb(PALETTE.oakPlankD, PALETTE.oakSeam, 0.16);
+
+const REC_GRAIN_A = mixRgb(PALETTE.recordsWoodA, PALETTE.oakSeam, 0.22);
+const REC_GRAIN_B = mixRgb(PALETTE.recordsWoodB, PALETTE.oakSeam, 0.22);
+const CORR_INLAY_MIX = mixRgb(PALETTE.corridorB, PALETTE.lobbyInlay, 0.24);
+const CORR_FLECK = mixRgb(PALETTE.corridorA, PALETTE.paperWhite, 0.22);
+const CORR_SPECK = mixRgb(PALETTE.corridorB, PALETTE.corridorTrim, 0.22);
+const MGMT_GRAIN_A = mixRgb(PALETTE.mgmtHerringA, PALETTE.deskWalnut.outline, 0.14);
+const MGMT_GRAIN_B = mixRgb(PALETTE.mgmtHerringB, PALETTE.deskWalnut.outline, 0.14);
+const ROTUNDA_GOLD_WEAVE = mixRgb(PALETTE.rugGold, PALETTE.rugCream, 0.35);
+const WAINSCOT_INSET = mixRgb(PALETTE.wainscotRight, PALETTE.slab.right, 0.2);
+const PLASTER_SHADOW_R = mixRgb(PALETTE.wallPlasterRight, PALETTE.slab.left, 0.16);
+const PLASTER_SHADOW_L = mixRgb(PALETTE.wallPlasterLeft, PALETTE.slab.left, 0.16);
+const PLASTER_BATTEN = mixRgb(PALETTE.wallPlasterRight, PALETTE.wallTrim.left, 0.22);
+const PLASTER_NIGHT = mixRgb(PALETTE.wallPlasterRight, PALETTE.bgWarm, 0.18);
+const PLASTER_NIGHT_BATTEN = mixRgb(PLASTER_NIGHT, PALETTE.wallTrim.left, 0.22);
+const CORK_A = hexToRgb('#c98e5b');
+const CORK_B = hexToRgb('#b67c4b');
+const RUG_FIELD_DARK = hexToRgb('#17161d');
+const RUG_FIELD_WEAVE = hexToRgb('#1e1d26');
+const RUG_FIELD_TUFT = hexToRgb('#131218');
+const RUG_LOGO_RED = hexToRgb('#ea2d25');
+const RUG_LOGO_RED_DEEP = hexToRgb('#d4261f');
+const RUG_LOGO_WHITE = hexToRgb('#f5f1ea');
+const RUG_LOGO_WHITE_WARM = hexToRgb('#eae4da');
+const GLASS_FROST = mixRgb(PALETTE.glassHighlight, PALETTE.paperWhite, 0.45);
+const MARQUEE_DARK = hexToRgb('#151219');
+const MARQUEE_GRID = hexToRgb('#1e1925');
+const MARQUEE_DIVIDER = hexToRgb('#352d42');
+const MARQUEE_SHEEN = hexToRgb('#282230');
+const FOAM_A = hexToRgb('#2b333d');
+const FOAM_B = hexToRgb('#394857');
 
 export const STUDIO_WINDOWS = [
   { j0: 1.8, j1: 6.0, z0: 32, z1: 104, seed: 0 },
@@ -31,20 +73,20 @@ const SCONCE_POSITIONS = [
 ];
 
 /**
- * Renders the deeply shaded, high-detail static 40x30 building shell into `pb` for 1-time caching per weather:
- * - Warm radial backdrop vignette
- * - Detailed wood grain, inlaid lobby stone, herringbone walnut, shipping dock markings, and cozy rugs
- * - Architectural wall-to-floor ambient occlusion & directional cast shadows from partitions & shelving
- * - Tall 124px back walls with multi-tone brick pilasters, wainscoting bevels, detailed posters, Pantone board, library ladder
- * - Baked warm wall sconce pools, ceiling light pools, and dramatic window mullion sunbeams!
+ * Renders the 2x HD static 40x30 building shell into `pb` (2320x1520) for 1-time caching per weather:
+ * - Warm vignette backdrop
+ * - Fine-grained oak planks, inlaid travertine lobby, walnut herringbone, terrazzo rotunda, shipping dock markings & fringed rugs
+ * - Smooth feathered architectural wall-to-floor AO & directional cast shadows
+ * - Tall 124u back walls with multi-tone brickwork, recessed wainscoting, posters, Pantone board, library ladder & corkboard
+ * - Real translucent glass room dividers, brass sconces, and continuous sunbeams
  */
 export function drawStaticBuildingShell(pb, weather) {
   const wc = getWeatherColors(weather);
 
-  // 1. Rich warm backdrop with subtle radial depth
-  pb.fillRectDithered(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT, PALETTE.bgDeep, PALETTE.bgWarm);
+  // 1. Rich warm backdrop
+  pb.fillRectDithered(0, 0, BUFFER_WIDTH, BUFFER_HEIGHT, PALETTE.bgDeep, PALETTE.bgWarm);
 
-  // 2. Floor & 6 department treatments + architectural AO near walls & partitions
+  // 2. Floor & 6 department treatments + smooth architectural AO near walls & partitions
   drawBuildingFloorAndSlab(pb);
 
   // 3. Cozy rugs (Center Circular Pocket Watch Logo Rug, Lobby runner, Management rug, Writers rug, Studio mat, Break Room cat rug)
@@ -55,25 +97,27 @@ export function drawStaticBuildingShell(pb, weather) {
   drawStudioFloorMat(pb);
   drawBreakRoomCatRug(pb);
 
-  // 4. Tall back-left & back-right walls with rich plaster shading, brick pilasters, and art
+  // 4. Tall back-left & back-right walls with crisp 2x brickwork, wainscoting & wall art
   drawBackLeftWallStatic(pb);
   drawBackRightWallStatic(pb, weather);
   drawWallCaps(pb);
 
-  // 5. Low glass-and-oak department partitions + heavy static fixtures
+  // 5. Low translucent glass-and-oak department partitions + heavy static fixtures
   drawDepartmentPartitions(pb);
   drawStaticDepartmentFixtures(pb);
+  drawVoiceRecordingBoothStatic(pb, wc);
 
-  // 6. Apply atmospheric grade FIRST so warm indoor lights & sunbeams shine ON TOP of graded walls/floors!
+  // 6. Apply atmospheric grade BEFORE baking warm lights & sunbeams
   pb.applyAmbientGrade(wc.ambientTint, wc.ambientStrength);
 
-  // 7. Dramatic window light shafts with mullion shadow bars (Sunny & Golden Hour)
+  // 7. Smooth window light shafts with mullion shadow bars (Sunny & Golden Hour)
   if (wc.sunbeamAlpha > 0) {
     drawWindowLightShafts(pb, wc.sunGlow, wc.sunbeamAlpha);
   }
 
-  // 8. Warm glowing brass wall sconces & cozy department ambient light pools (stronger in Rain/Night!)
+  // 8. Warm glowing brass wall sconces & cozy department ambient light pools + static marquee housing/glow
   drawStaticWarmLighting(pb, wc);
+  drawBackWallMarqueeStatic(pb, wc);
 }
 
 /**
@@ -95,15 +139,6 @@ function drawBuildingFloorAndSlab(pb) {
     const i = u * GRID_COLS;
     const j = v * GRID_ROWS;
 
-    // Wall-to-floor ambient occlusion along back-left (i < 0.45) and back-right (j < 0.45)
-    const wallAo = i < 0.45 || j < 0.45;
-    // Slight partition floor shadow along j = 12.6..13.0 and j = 16.2..16.55
-    // Slight partition floor shadow only where low dividers exist (clear around central rotunda plaza)
-    const inCenterGap = i > 12.6 && i < 27.4;
-    const partAo =
-      (!inCenterGap && j > 12.65 && j < 13.05 && i > 5.4) ||
-      (!inCenterGap && j > 16.2 && j < 16.6);
-
     let base;
     const distHub = Math.hypot(i - 20.0, j - 14.6);
     const inCenterHub = distHub <= 6.5;
@@ -113,15 +148,17 @@ function drawBuildingFloorAndSlab(pb) {
     const inCrossRightFront = j > 16.0 && i >= 29.5 && i <= 31.5;
 
     if (inCenterHub) {
-      // Custom-built circular atrium rotunda framing the Pocket Watch Studio rug
+      // Architectural circular atrium rotunda framing the Pocket Watch Studio rug
       const ang = Math.atan2(j - 14.6, i - 20.0);
-      if (distHub > 6.32) {
-        base = ((px + py) & 1) === 0 ? PALETTE.deskWalnut.left : PALETTE.deskWalnut.outline;
+      if (distHub > 6.45) {
+        base = PALETTE.deskWalnut.outline;
+      } else if (distHub > 6.3) {
+        base = PALETTE.deskWalnut.left;
       } else if (distHub > 6.14) {
-        base = ((px + py) & 1) === 0 ? PALETTE.rugGold : PALETTE.rugTerra;
+        base = Math.abs(Math.sin(ang * 12)) < 0.25 ? ROTUNDA_GOLD_WEAVE : PALETTE.rugGold;
       } else if (distHub > 5.96) {
         base = PALETTE.rugCream;
-      } else if (Math.abs(Math.sin(ang * 4)) < 0.045 && distHub > 5.14) {
+      } else if (Math.abs(Math.sin(ang * 4)) < 0.038 && distHub > 5.14) {
         base = PALETTE.rugGold;
       } else if (distHub > 5.06 && distHub <= 5.18) {
         base = PALETTE.lobbyInlay;
@@ -129,99 +166,133 @@ function drawBuildingFloorAndSlab(pb) {
         const ringSeg = Math.floor((ang + Math.PI) / (Math.PI / 4));
         const tileRing = Math.floor(distHub * 1.4);
         const radialCheck = (ringSeg + tileRing) & 1;
-        const seam = Math.abs((distHub * 1.4) % 1) < 0.07;
+        const seam = Math.abs((distHub * 1.4) % 1) < 0.05;
         if (seam) {
           base = PALETTE.corridorTrim;
         } else {
-          base = radialCheck === 0 ? PALETTE.corridorA : mixRgb(PALETTE.corridorB, PALETTE.lobbyInlay, 0.25);
-          if (((px * 7 + py * 11) & 15) === 0) base = mixRgb(base, PALETTE.paperWhite, 0.16);
+          base = radialCheck === 0 ? PALETTE.corridorA : CORR_INLAY_MIX;
+          const speck = (px * 13 + py * 29) & 31;
+          if (speck === 0) base = CORR_FLECK;
+          else if (speck === 17) base = CORR_SPECK;
         }
       }
     } else if (inSpine || inCrossLeft || inCrossRightBack || inCrossRightFront) {
       const tileCheck = (Math.floor(i) + Math.floor(j)) & 1;
-      const seam = i % 1 < 0.055 || j % 1 < 0.055;
+      const seam = i % 1 < 0.045 || j % 1 < 0.045;
       if (seam) {
         base = PALETTE.corridorTrim;
-      } else if (inSpine && (Math.abs(j - 13.32) < 0.11 || Math.abs(j - 15.68) < 0.11)) {
+      } else if (inSpine && (Math.abs(j - 13.32) < 0.095 || Math.abs(j - 15.68) < 0.095)) {
         base = PALETTE.lobbyInlay;
       } else {
         base = tileCheck === 0 ? PALETTE.corridorA : PALETTE.corridorB;
-        if (((px * 7 + py * 11) & 15) === 0) base = mixRgb(base, PALETTE.paperWhite, 0.16);
+        const speck = (px * 11 + py * 19) & 31;
+        if (speck === 0) base = CORR_FLECK;
+        else if (speck === 9) base = CORR_SPECK;
       }
     } else if (i < 13.0 && j < 13.0) {
       // Dept 1: Intake & Lobby
       if (i < 5.7 && j >= 5.0) {
         const check = (Math.floor(i * 1.5) + Math.floor(j * 1.5)) & 1;
         if (i > 5.42 || j < 5.26) base = PALETTE.lobbyInlay;
+        else if ((i * 1.5) % 1 < 0.04 || (j * 1.5) % 1 < 0.04) base = PALETTE.corridorTrim;
         else base = check === 0 ? PALETTE.lobbyStoneA : PALETTE.lobbyStoneB;
       } else {
-        base = sampleOakPlanks(px, py, i, j, 0);
+        base = sampleOakPlanks(i, j, 0);
       }
     } else if (i >= 16.0 && i < 27.0 && j < 13.0) {
       // Dept 2: Records + Stock
-      const plankIdx = Math.floor(j * 3);
-      if ((j * 3) % 1 < 0.08) base = PALETTE.oakSeam;
-      else {
-        base = ((plankIdx + Math.floor(i)) & 1) === 0 ? PALETTE.recordsWoodA : PALETTE.recordsWoodB;
-        if (((px + py * 3) & 7) === 0) base = mixRgb(base, PALETTE.oakSeam, 0.25);
+      const plankIdx = Math.floor(j * 3.5);
+      const fracJ = j * 3.5 - plankIdx;
+      const endPos = i * 0.75 + (plankIdx % 3) * 0.4;
+      if (fracJ < 0.07 || endPos % 1 < 0.03) {
+        base = PALETTE.oakSeam;
+      } else {
+        base = ((plankIdx + Math.floor(endPos)) & 1) === 0 ? PALETTE.recordsWoodA : PALETTE.recordsWoodB;
+        const grain = Math.sin(fracJ * 14 + Math.sin(i * 2.1 + plankIdx) * 1.8);
+        if (grain > 0.78) base = ((plankIdx + Math.floor(endPos)) & 1) === 0 ? REC_GRAIN_A : REC_GRAIN_B;
       }
     } else if (i >= 30.0 && j < 13.0) {
-      // Dept 3: Management
-      const hx = Math.floor(i * 2);
-      const hy = Math.floor(j * 2);
-      if ((i * 2) % 1 < 0.06 || (j * 2) % 1 < 0.06) base = PALETTE.slab.left;
-      else base = ((hx + hy) & 1) === 0 ? PALETTE.mgmtHerringA : PALETTE.mgmtHerringB;
+      // Dept 3: Management herringbone parquet
+      const hx = Math.floor(i * 2.2);
+      const hy = Math.floor(j * 2.2);
+      if ((i * 2.2) % 1 < 0.055 || (j * 2.2) % 1 < 0.055) base = PALETTE.slab.left;
+      else {
+        const even = ((hx + hy) & 1) === 0;
+        base = even ? PALETTE.mgmtHerringA : PALETTE.mgmtHerringB;
+        const fiber = ((even ? j : i) * 14) % 1;
+        if (fiber < 0.16) base = even ? MGMT_GRAIN_A : MGMT_GRAIN_B;
+      }
     } else if (i < 13.0 && j > 16.0) {
       // Dept 4: Writers Room
-      base = sampleOakPlanks(px, py, i, j, 1);
+      base = sampleOakPlanks(i, j, 1);
     } else if (i >= 16.0 && i < 29.5 && j > 16.0) {
       // Dept 5: Studio + Shipping
       if (i >= 25.0) {
-        if (i < 25.25) base = PALETTE.shippingStripe;
-        else if (i % 2 < 0.06 || j % 2 < 0.06) base = PALETTE.charcoalMetal.left;
-        else base = ((px + py) & 3) === 0 ? PALETTE.shippingSlabB : PALETTE.shippingSlabA;
+        if (i < 25.25) {
+          base = (Math.floor(j * 2) & 1) === 0 ? PALETTE.shippingStripe : PALETTE.charcoalMetal.outline;
+        } else if (i % 2 < 0.05 || j % 2 < 0.05) {
+          base = PALETTE.charcoalMetal.left;
+        } else {
+          const speck = (px * 17 + py * 31) & 15;
+          base = speck === 0 ? PALETTE.shippingSlabB : PALETTE.shippingSlabA;
+        }
       } else {
-        base = sampleOakPlanks(px, py, i, j, 2);
+        base = sampleOakPlanks(i, j, 2);
       }
     } else {
-      // Dept 6: Break Room
+      // Dept 6: Break Room cafe tiles
       const cx = Math.floor(i * 1.5);
       const cy = Math.floor(j * 1.5);
-      if ((i * 1.5) % 1 < 0.06 || (j * 1.5) % 1 < 0.06) base = PALETTE.corridorTrim;
+      if ((i * 1.5) % 1 < 0.05 || (j * 1.5) % 1 < 0.05) base = PALETTE.corridorTrim;
       else base = ((cx + cy) & 1) === 0 ? PALETTE.cafeTileA : PALETTE.cafeTileB;
-    }
-
-    // Apply soft dithered AO near walls and dividers
-    if (wallAo && ((px + py) & 1) === 0) {
-      base = mixRgb(base, PALETTE.warmAo, 0.38);
-    } else if (partAo && ((px + py) & 1) === 0) {
-      base = mixRgb(base, PALETTE.warmAo, 0.25);
-    }
-
-    // Subtle front-corner vignette falloff so center rooms feel warmly focused
-    const edgeDist = Math.max(u - 0.88, v - 0.88);
-    if (edgeDist > 0 && ((px + py) & 1) === 0) {
-      base = mixRgb(base, PALETTE.warmAo, Math.min(0.32, edgeDist * 2.2));
     }
 
     return base;
   });
 
+  // Smooth feathered architectural AO along back walls, partitions, and front cutaway edges
+  pb.fillIsoParallelogram(0, 0, GRID_COLS, GRID_ROWS, 0, (px, py, u, v) => {
+    const i = u * GRID_COLS;
+    const j = v * GRID_ROWS;
+    const wallDist = Math.min(i, j);
+    let ao = 0;
+    if (wallDist < 0.65) {
+      ao = Math.max(ao, (1 - wallDist / 0.65) * 0.34);
+    }
+
+    const inCenterGap = i > 12.6 && i < 27.4;
+    if (!inCenterGap && i > 5.4 && j >= 12.65 && j <= 13.18) {
+      ao = Math.max(ao, (1 - Math.abs(j - 12.82) / 0.36) * 0.24);
+    }
+    if (!inCenterGap && j >= 16.2 && j <= 16.72) {
+      ao = Math.max(ao, (1 - Math.abs(j - 16.42) / 0.3) * 0.24);
+    }
+
+    const edgeDist = Math.max(u - 0.89, v - 0.89);
+    if (edgeDist > 0) {
+      ao = Math.max(ao, Math.min(0.28, edgeDist * 2.2));
+    }
+
+    if (ao > 0.02) {
+      pb.blendPixel(px, py, PALETTE.warmAo, ao);
+    }
+    return null;
+  });
+
   // Cutaway floor slab with rich wood/concrete layers
   pb.fillIsoFrontLeftFace(0, GRID_ROWS, GRID_COLS, -SLAB_HEIGHT, SLAB_HEIGHT, (px, py, u, hr) => {
-    if (hr > 0.88) return PALETTE.oakHighlight;
-    if (hr > 0.76) return PALETTE.slab.top;
-    if (hr > 0.56 && ((px + py) & 3) === 0) return PALETTE.slab.top;
-    if (hr < 0.22 && ((px + py) & 1) === 0) return PALETTE.slab.right;
-    // Vertical seam ticks every 4 tiles
-    if ((u * 10) % 1 < 0.03) return PALETTE.slab.outline;
+    if (hr > 0.9) return PALETTE.oakHighlight;
+    if (hr > 0.78) return PALETTE.slab.top;
+    if (hr > 0.54 && Math.abs(Math.sin(u * 90 + hr * 12)) > 0.85) return PALETTE.slab.top;
+    if (hr < 0.2) return PALETTE.slab.right;
+    if ((u * 10) % 1 < 0.025) return PALETTE.slab.outline;
     return PALETTE.slab.left;
   });
 
   pb.fillIsoFrontRightFace(GRID_COLS, 0, GRID_ROWS, -SLAB_HEIGHT, SLAB_HEIGHT, (px, py, v, hr) => {
-    if (hr > 0.88) return PALETTE.slab.left;
-    if ((v * 8) % 1 < 0.03) return PALETTE.slab.outline;
-    if (hr < 0.25 && ((px + py) & 1) === 0) return PALETTE.slab.outline;
+    if (hr > 0.9) return PALETTE.slab.left;
+    if ((v * 8) % 1 < 0.025) return PALETTE.slab.outline;
+    if (hr < 0.22) return PALETTE.slab.outline;
     return PALETTE.slab.right;
   });
 
@@ -239,30 +310,54 @@ function drawBuildingFloorAndSlab(pb) {
   pb.drawLine(fBot.x, fBot.y, bBot.x, bBot.y, PALETTE.slab.outline);
 }
 
-function sampleOakPlanks(px, py, i, j, seed) {
-  const plankIdx = Math.floor(j * 3.5);
-  const plankFrac = j * 3.5 - plankIdx;
-  const jointShift = ((plankIdx + seed) % 3) * 0.45;
+/**
+ * Clean 2x HD longitudinal hardwood oak planks without checkerboard dithering.
+ */
+function sampleOakPlanks(i, j, seed) {
+  const rowPos = j * 3.5;
+  const plankIdx = Math.floor(rowPos);
+  const plankFrac = rowPos - plankIdx;
+  const jointShift = ((plankIdx * 7 + seed * 3) % 5) * 0.23;
   const lenPos = i * 0.65 + jointShift;
   const plankTile = Math.floor(lenPos);
   const endFrac = lenPos - plankTile;
 
-  if (plankFrac < 0.08 || endFrac < 0.03) {
+  if (plankFrac < 0.075 || endFrac < 0.025) {
     return PALETTE.oakSeam;
   }
-  const h = (plankIdx * 31 + plankTile * 17 + seed) & 7;
-  let base = PALETTE.oakPlankB;
-  if (h < 2) base = PALETTE.oakPlankA;
-  else if (h === 3 || h === 4) base = PALETTE.oakPlankD;
-  else if (h > 5) base = PALETTE.oakPlankC;
 
-  // Nail dot at plank ends + subtle wood grain highlight
-  if (endFrac < 0.08 && Math.abs(plankFrac - 0.5) < 0.14) {
+  const h = (plankIdx * 31 + plankTile * 17 + seed * 5) & 7;
+  let base;
+  let hi;
+  let grainCol;
+  if (h < 2) {
+    base = PALETTE.oakPlankA;
+    hi = OAK_HI_A;
+    grainCol = OAK_GRAIN_A;
+  } else if (h === 3 || h === 4) {
+    base = PALETTE.oakPlankD;
+    hi = OAK_HI_D;
+    grainCol = OAK_GRAIN_D;
+  } else if (h > 5) {
+    base = PALETTE.oakPlankC;
+    hi = OAK_HI_C;
+    grainCol = OAK_GRAIN_C;
+  } else {
+    base = PALETTE.oakPlankB;
+    hi = OAK_HI_B;
+    grainCol = OAK_GRAIN_B;
+  }
+
+  // Twin brass/iron nail dots near board ends
+  if (endFrac > 0.045 && endFrac < 0.075 && (Math.abs(plankFrac - 0.3) < 0.07 || Math.abs(plankFrac - 0.72) < 0.07)) {
     return PALETTE.oakSeam;
   }
-  if (plankFrac < 0.2 && ((px + py) & 1) === 0) {
-    base = mixRgb(base, PALETTE.oakHighlight, 0.34);
-  }
+
+  // Crisp upper board bevel & organic longitudinal wood fibers
+  if (plankFrac < 0.16) return hi;
+  const grainWave = Math.sin(plankFrac * 15.0 + Math.sin(lenPos * 3.2 + plankIdx) * 1.9);
+  if (grainWave > 0.82) return grainCol;
+  if (grainWave < -0.9) return hi;
   return base;
 }
 
@@ -287,7 +382,7 @@ const STUDIO_SUB_GLYPHS = {
   O: [0b0111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111110],
 };
 
-function sampleBoldWordMask(word, lx, ly, startX, startY, gap, stepX = 2, stepY = 2) {
+function sampleBoldWordMask(word, lx, ly, startX, startY, gap, stepX = 4, stepY = 4) {
   if (ly < startY || ly >= startY + 7 * stepY) return false;
   const row = Math.floor((ly - startY) / stepY);
   let cx = startX;
@@ -304,13 +399,13 @@ function sampleBoldWordMask(word, lx, ly, startX, startY, gap, stepX = 2, stepY 
   return false;
 }
 
-function sampleMiniStudioMask(lx, ly, startX, startY, advance = 10) {
-  if (ly < startY || ly >= startY + 8) return false;
-  const row = Math.floor(ly - startY);
+function sampleMiniStudioMask(lx, ly, startX, startY, advance = 20, scale = 2) {
+  if (ly < startY || ly >= startY + 8 * scale) return false;
+  const row = Math.floor((ly - startY) / scale);
   const word = 'STUDIO';
   for (let k = 0; k < word.length; k++) {
     const ch = word[k];
-    const gx = Math.floor(lx - (startX + k * advance));
+    const gx = Math.floor((lx - (startX + k * advance)) / scale);
     if (gx >= 0 && gx < 7) {
       const glyph = STUDIO_SUB_GLYPHS[ch];
       if (glyph && ((glyph[row] >> (6 - gx)) & 1)) {
@@ -323,20 +418,13 @@ function sampleMiniStudioMask(lx, ly, startX, startY, advance = 10) {
 
 /**
  * Tailored circular Pocket Watch Studio medallion rug centered in the custom atrium rotunda
- * (ci=20.0, cj=14.6, R=5.0 -> ~226x113 px, ~1.6x original area) with true 1:1 crisp logo pixel art.
+ * (ci=20.0, cj=14.6, R=5.0) rendered at full 2x HD rug pixel resolution (296x108).
  */
 function drawCenterLogoRug(pb) {
   const ci = 20.0;
   const cj = 14.6;
   const R = 5.0;
   const pad = 0.14;
-
-  const fieldDark = hexToRgb('#17161d');
-  const fieldWeave = hexToRgb('#201f28');
-  const logoRed = hexToRgb('#ea2d25');
-  const logoRedShade = hexToRgb('#cf241d');
-  const logoWhite = hexToRgb('#f5f1ea');
-  const logoWhiteShade = hexToRgb('#e2ddd4');
 
   pb.fillIsoParallelogram(ci - R - pad, cj - R - pad, R * 2 + pad * 2, R * 2 + pad * 2, 0, (px, py, u, v) => {
     const i = ci - R - pad + u * (R * 2 + pad * 2);
@@ -346,42 +434,41 @@ function drawCenterLogoRug(pb) {
     const dist = Math.hypot(di, dj);
 
     if (dist > R) return null;
-    if (dist > R - 0.11) return PALETTE.outlineSoft;
-    if (dist > R - 0.36) return ((px + py) & 1) === 0 ? PALETTE.rugGold : mixRgb(PALETTE.rugGold, PALETTE.rugCream, 0.45);
-    if (dist > R - 0.48) return PALETTE.rugCream;
-    if (dist > R - 0.64) return ((px + py) & 1) === 0 ? PALETTE.rugTerraDark : PALETTE.rugTerra;
+    if (dist > R - 0.1) return PALETTE.outlineSoft;
+    if (dist > R - 0.35) return (py & 1) === 0 ? PALETTE.rugGold : ROTUNDA_GOLD_WEAVE;
+    if (dist > R - 0.47) return PALETTE.rugCream;
+    if (dist > R - 0.64) return (py & 1) === 0 ? PALETTE.rugTerraDark : PALETTE.rugTerra;
     if (dist > R - 0.72) return PALETTE.outlineSoft;
 
-    // Viewer-aligned isometric plane coords (left->right, top->bottom on the rug surface)
+    // Viewer-aligned isometric plane coords (left->right, top->bottom on rug surface)
     const rx = (di - dj) * 0.7071;
     const ry = (di + dj) * 0.7071;
 
-    // Map 1:1 to true screen-pixel density (148x54) so no glyph row/column is ever dropped
-    const lx = (rx + 3.55) * (148 / 7.1);
-    const ly = (ry + 2.45) * (54 / 4.9);
+    // Map to 2x HD space (296x108) for razor-sharp close-up readability
+    const lx = (rx + 3.55) * (296 / 7.1);
+    const ly = (ry + 2.45) * (108 / 4.9);
 
     let hitRed = false;
     let hitWhite = false;
 
-    if (lx >= 0 && lx <= 148 && ly >= 0 && ly <= 54) {
-      // Stopwatch icon (left half)
-      if (lx <= 58) {
-        const scx = 30.0;
-        const scy = 30.5;
+    if (lx >= 0 && lx <= 296 && ly >= 0 && ly <= 108) {
+      if (lx <= 116) {
+        const scx = 60.0;
+        const scy = 61.0;
 
         // Top stem + T-crown button
-        if (Math.abs(lx - scx) <= 2.3 && ly >= 6.5 && ly <= 14.2) hitRed = true;
-        if (Math.abs(lx - scx) <= 6.2 && ly >= 3.8 && ly <= 7.2) hitRed = true;
+        if (Math.abs(lx - scx) <= 4.6 && ly >= 13.0 && ly <= 28.4) hitRed = true;
+        if (Math.abs(lx - scx) <= 12.4 && ly >= 7.6 && ly <= 14.4) hitRed = true;
 
         // Upper-right angled side pusher centered cleanly in upper-right dial gap (-45 deg)
         const pr = (lx - scx) * 0.7071 - (ly - scy) * 0.7071;
         const pt = (lx - scx) * 0.7071 + (ly - scy) * 0.7071;
-        if (pr >= 18.8 && pr <= 22.8 && Math.abs(pt) <= 1.8) hitRed = true;
-        if (pr >= 21.4 && pr <= 24.4 && Math.abs(pt) <= 3.6) hitRed = true;
+        if (pr >= 37.6 && pr <= 45.6 && Math.abs(pt) <= 3.6) hitRed = true;
+        if (pr >= 42.8 && pr <= 48.8 && Math.abs(pt) <= 7.2) hitRed = true;
 
         // Split red / white circular stopwatch ring with crisp negative-space gaps
         const sd = Math.hypot(lx - scx, ly - scy);
-        if (sd >= 11.4 && sd <= 17.4) {
+        if (sd >= 22.8 && sd <= 34.8) {
           const deg = Math.atan2(ly - scy, lx - scx) * (180 / Math.PI);
           if (deg >= -24 && deg <= 115) {
             hitWhite = true;
@@ -391,41 +478,39 @@ function drawCenterLogoRug(pb) {
         }
 
         // Solid red right-pointing play triangle inside dial
-        if (lx >= 24.5 && lx <= 39.5) {
-          const frac = (lx - 24.5) / 15.0;
-          const halfH = 8.4 * (1 - frac);
+        if (lx >= 49.0 && lx <= 79.0) {
+          const frac = (lx - 49.0) / 30.0;
+          const halfH = 16.8 * (1 - frac);
           if (Math.abs(ly - scy) <= halfH) {
             hitRed = true;
           }
         }
       } else {
-        // Right side stacked crisp condensed typography: POCKET / WATCH / STUDIO
-        if (sampleBoldWordMask('POCKET', lx, ly, 62.0, 5.0, 3.0, 2, 2)) {
+        if (sampleBoldWordMask('POCKET', lx, ly, 124.0, 10.0, 6.0, 4, 4)) {
           hitWhite = true;
-        } else if (sampleBoldWordMask('WATCH', lx, ly, 66.5, 22.0, 3.0, 2, 2)) {
+        } else if (sampleBoldWordMask('WATCH', lx, ly, 133.0, 44.0, 6.0, 4, 4)) {
           hitWhite = true;
-        } else if (sampleMiniStudioMask(lx, ly, 71.0, 39.0, 10.0)) {
+        } else if (sampleMiniStudioMask(lx, ly, 142.0, 78.0, 20.0, 2)) {
           hitWhite = true;
         }
       }
     }
 
-    if (hitRed) return ((px + py) & 1) === 0 ? logoRed : logoRedShade;
-    if (hitWhite) return ((px + py) & 1) === 0 ? logoWhite : logoWhiteShade;
+    if (hitRed) return (py & 1) === 0 ? RUG_LOGO_RED : RUG_LOGO_RED_DEEP;
+    if (hitWhite) return (py & 1) === 0 ? RUG_LOGO_WHITE : RUG_LOGO_WHITE_WARM;
 
-    // Tactile charcoal-velvet inner pile with subtle diagonal woven grain
-    if (((px * 3 + py * 5) & 7) === 0) return hexToRgb('#131218');
-    return ((px + py) & 1) === 0 ? fieldDark : fieldWeave;
+    if (((px * 3 + py * 7) & 15) === 0) return RUG_FIELD_TUFT;
+    return (py & 1) === 0 ? RUG_FIELD_DARK : RUG_FIELD_WEAVE;
   });
 }
 
 function drawLobbyRunnerRug(pb) {
-  pb.fillIsoParallelogram(1.9, 8.2, 3.0, 4.0, 0, (px, py, u, v) => {
+  pb.fillIsoParallelogram(1.9, 8.2, 3.0, 4.0, 0, (_px, py, u, v) => {
     const edge = Math.min(u, 1 - u, v, 1 - v);
-    if (edge < 0.03) return PALETTE.outlineSoft;
-    if (edge < 0.1) return PALETTE.rugGold;
-    if (edge < 0.14) return PALETTE.rugCream;
-    return ((px + py) & 1) === 0 ? PALETTE.rugTerra : PALETTE.rugTerraDark;
+    if (edge < 0.028) return PALETTE.outlineSoft;
+    if (edge < 0.095) return PALETTE.rugGold;
+    if (edge < 0.135) return PALETTE.rugCream;
+    return (py & 1) === 0 ? PALETTE.rugTerra : PALETTE.rugTerraDark;
   });
 }
 
@@ -433,21 +518,21 @@ function drawManagementRug(pb) {
   pb.fillIsoParallelogram(31.1, 5.6, 7.8, 6.2, 0, (px, py, u, v) => {
     const edge = Math.min(u, 1 - u, v, 1 - v);
     if (edge < 0.02) return PALETTE.outlineSoft;
-    if (edge < 0.07) return PALETTE.rugGold;
-    if (edge < 0.11) return PALETTE.rugCream;
+    if (edge < 0.068) return PALETTE.rugGold;
+    if (edge < 0.105) return PALETTE.rugCream;
     const diamond = Math.abs(u - 0.5) + Math.abs(v - 0.5);
-    if (diamond > 0.28 && diamond < 0.32) return PALETTE.rugGold;
-    return ((px + py) & 3) === 0 ? PALETTE.slab.left : PALETTE.rugNavy;
+    if (diamond > 0.28 && diamond < 0.315) return PALETTE.rugGold;
+    return ((px * 5 + py * 3) & 7) === 0 ? PALETTE.slab.left : PALETTE.rugNavy;
   });
 }
 
 function drawWritersRug(pb) {
-  pb.fillIsoParallelogram(2.8, 21.6, 8.2, 2.5, 0, (px, py, u, v) => {
+  pb.fillIsoParallelogram(2.8, 21.6, 8.2, 2.5, 0, (_px, py, u, v) => {
     const edge = Math.min(u, 1 - u, v, 1 - v);
-    if (edge < 0.03) return PALETTE.outlineSoft;
-    if (edge < 0.09) return PALETTE.rugCream;
-    if (Math.abs(v - 0.5) < 0.08 && ((px + py) & 1) === 0) return PALETTE.rugGold;
-    return ((px + py) & 1) === 0 ? PALETTE.rugSage : PALETTE.rugTeal;
+    if (edge < 0.028) return PALETTE.outlineSoft;
+    if (edge < 0.088) return PALETTE.rugCream;
+    if (Math.abs(v - 0.5) < 0.07) return PALETTE.rugGold;
+    return (py & 1) === 0 ? PALETTE.rugSage : PALETTE.rugTeal;
   });
 }
 
@@ -456,7 +541,7 @@ function drawStudioFloorMat(pb) {
     const edge = Math.min(u, 1 - u, v, 1 - v);
     if (edge < 0.04) return PALETTE.outlineSoft;
     if (edge < 0.1) return PALETTE.rugGold;
-    return ((px + py) & 3) === 0 ? PALETTE.charcoalMetal.left : PALETTE.rugNavy;
+    return ((px * 3 + py * 5) & 7) === 0 ? PALETTE.charcoalMetal.left : PALETTE.rugNavy;
   });
 }
 
@@ -468,27 +553,28 @@ function drawBreakRoomCatRug(pb) {
   pb.fillIsoParallelogram(rI, rJ, rW, rD, 0, (px, py, u, v) => {
     const edge = Math.min(u, 1 - u, v, 1 - v);
     if (edge < 0.025) return PALETTE.outlineSoft;
-    if (edge < 0.085) return ((px + py) & 1) === 0 ? PALETTE.rugCream : PALETTE.rugGold;
-    if (edge < 0.13) return PALETTE.rugTerraDark;
+    if (edge < 0.082) return (py & 1) === 0 ? PALETTE.rugCream : PALETTE.rugGold;
+    if (edge < 0.125) return PALETTE.rugTerraDark;
     const diamond = Math.abs(u - 0.5) + Math.abs(v - 0.5);
-    if (diamond < 0.17) return ((px + py) & 1) === 0 ? PALETTE.rugTeal : PALETTE.rugGold;
-    if (diamond < 0.23) return PALETTE.rugCream;
-    if (diamond > 0.36 && diamond < 0.4) return PALETTE.rugGold;
-    return ((px + py) & 3) === 0 ? PALETTE.rugTerraDark : PALETTE.rugTerra;
+    if (diamond < 0.165) return (py & 1) === 0 ? PALETTE.rugTeal : PALETTE.rugGold;
+    if (diamond < 0.225) return PALETTE.rugCream;
+    if (diamond > 0.36 && diamond < 0.395) return PALETTE.rugGold;
+    return ((px * 3 + py * 7) & 7) === 0 ? PALETTE.rugTerraDark : PALETTE.rugTerra;
   });
 
-  for (let k = 0; k <= 18; k++) {
-    const p1 = gridToScreen(rI + (k / 18) * rW, rJ + rD + 0.06, 0);
-    pb.setPixel(p1.x, p1.y, PALETTE.rugCream);
-    pb.setPixel(p1.x - 1, p1.y + 1, PALETTE.paperShade);
-    const p2 = gridToScreen(rI + rW + 0.06, rJ + (k / 18) * rD, 0);
-    pb.setPixel(p2.x, p2.y, PALETTE.rugCream);
-    pb.setPixel(p2.x + 1, p2.y + 1, PALETTE.paperShade);
+  // Crisp woven tassels at 2x resolution
+  for (let k = 0; k <= 24; k++) {
+    const p1 = gridToScreen(rI + (k / 24) * rW, rJ + rD + 0.06, 0);
+    pb.drawLine(p1.x, p1.y, p1.x - 2, p1.y + 2, PALETTE.rugCream);
+    pb.setPixel(p1.x - 2, p1.y + 3, PALETTE.paperShade);
+    const p2 = gridToScreen(rI + rW + 0.06, rJ + (k / 24) * rD, 0);
+    pb.drawLine(p2.x, p2.y, p2.x + 2, p2.y + 2, PALETTE.rugCream);
+    pb.setPixel(p2.x + 2, p2.y + 3, PALETTE.paperShade);
   }
 }
 
 /**
- * Dramatic diagonal sunlight shafts from the 4 tall windows with crisp mullion shadow bars!
+ * Smooth diagonal sunlight shafts from the 4 tall windows with crisp mullion shadow bars.
  */
 function drawWindowLightShafts(pb, glowColor, alpha) {
   const shafts = [
@@ -499,13 +585,12 @@ function drawWindowLightShafts(pb, glowColor, alpha) {
   ];
   for (const s of shafts) {
     pb.fillIsoParallelogram(s.i0, s.j0, s.i1 - s.i0, s.j1 - s.j0, 0, (px, py, u, v) => {
-      // Mullion shadow stripe across center of shaft
-      if (Math.abs(v - 0.5) < 0.045) return null;
+      if (Math.abs(v - 0.5) < 0.042) return null;
       const fadeU = Math.max(0, 1 - u * 0.88);
       const edgeV = Math.min(1, Math.min(v, 1 - v) * 4.2);
       const mask = fadeU * edgeV;
-      if (mask > 0.1) {
-        pb.setCheckerBlend(px, py, glowColor, alpha * mask, mask * 0.85);
+      if (mask > 0.05) {
+        pb.blendPixel(px, py, glowColor, alpha * mask);
       }
       return null;
     });
@@ -513,8 +598,7 @@ function drawWindowLightShafts(pb, glowColor, alpha) {
 }
 
 /**
- * Warm brass wall sconces + cozy overhead pendant pools across all 6 departments.
- * Stronger in Rain/Night so the studio glows warmly against the dark weather!
+ * Warm brass wall sconces + smooth overhead pendant pools across all 6 departments.
  */
 function drawStaticWarmLighting(pb, wc) {
   const boost = wc.lampBoost;
@@ -522,29 +606,33 @@ function drawStaticWarmLighting(pb, wc) {
   // 1. Brass wall sconces on back-right wall (j = 0)
   for (const sc of SCONCE_POSITIONS) {
     const p = gridToScreen(sc.i, sc.j, sc.z);
-    // Warm dithered halo on the plaster wall around the sconce
-    for (let dy = -14; dy <= 18; dy++) {
-      for (let dx = -16; dx <= 16; dx++) {
-        const d = Math.hypot(dx / 16, dy / 16);
-        if (d < 1 && ((p.x + dx + p.y + dy) & 1) === 0) {
-          pb.addGlowPixel(p.x + dx, p.y + dy, PALETTE.sconceGlow, 0.16 * boost * (1 - d));
+    const rx = 16 * WORLD_SCALE;
+    const ry = 18 * WORLD_SCALE;
+    for (let dy = -ry + 4; dy <= ry; dy++) {
+      for (let dx = -rx; dx <= rx; dx++) {
+        const d = Math.hypot(dx / rx, dy / ry);
+        if (d < 1) {
+          const falloff = (1 - d) * (1 - d);
+          pb.addGlowPixel(p.x + dx, p.y + dy, PALETTE.sconceGlow, 0.14 * boost * falloff);
         }
       }
     }
-    // Brass sconce fixture
-    pb.fillRect(p.x - 2, p.y - 3, 5, 6, PALETTE.brass.outline);
-    pb.fillRect(p.x - 1, p.y - 2, 3, 4, PALETTE.brass.topHi);
-    pb.fillRect(p.x - 1, p.y - 2, 3, 2, PALETTE.lampCore);
+    // High-detail 2x brass sconce fixture with glass globe
+    pb.fillRect(p.x - 4, p.y - 7, 9, 13, PALETTE.brass.outline);
+    pb.fillRect(p.x - 3, p.y - 6, 7, 11, PALETTE.brass.left);
+    pb.fillRect(p.x - 2, p.y - 6, 5, 5, PALETTE.brass.topHi);
+    pb.fillRect(p.x - 2, p.y - 5, 5, 4, PALETTE.lampCore);
+    pb.fillRect(p.x - 1, p.y + 1, 3, 3, PALETTE.brass.top);
   }
 
-  // 2. Cozy department floor light pools (Lobby, Atrium Rotunda Logo Rug, Management conference table, Writers rug, Studio, Break Room cat rug)
+  // 2. Smooth cozy department floor light pools
   const pools = [
-    { i: 3.5, j: 9.2, rx: 38, ry: 20, str: 0.14 },
-    { i: 20.0, j: 14.6, rx: 98, ry: 52, str: 0.17 },
-    { i: 34.0, j: 8.6, rx: 46, ry: 24, str: 0.15 },
-    { i: 7.0, j: 22.8, rx: 48, ry: 25, str: 0.14 },
-    { i: 21.5, j: 24.4, rx: 44, ry: 23, str: 0.13 },
-    { i: 35.8, j: 25.8, rx: 50, ry: 26, str: 0.18 },
+    { i: 3.5, j: 9.2, rx: 38 * WORLD_SCALE, ry: 20 * WORLD_SCALE, str: 0.11 },
+    { i: 20.0, j: 14.6, rx: 98 * WORLD_SCALE, ry: 52 * WORLD_SCALE, str: 0.14 },
+    { i: 34.0, j: 8.6, rx: 46 * WORLD_SCALE, ry: 24 * WORLD_SCALE, str: 0.12 },
+    { i: 7.0, j: 22.8, rx: 48 * WORLD_SCALE, ry: 25 * WORLD_SCALE, str: 0.11 },
+    { i: 21.5, j: 24.4, rx: 44 * WORLD_SCALE, ry: 23 * WORLD_SCALE, str: 0.1 },
+    { i: 35.8, j: 25.8, rx: 50 * WORLD_SCALE, ry: 26 * WORLD_SCALE, str: 0.15 },
   ];
 
   for (const pl of pools) {
@@ -552,7 +640,7 @@ function drawStaticWarmLighting(pb, wc) {
     for (let dy = -pl.ry; dy <= pl.ry; dy++) {
       for (let dx = -pl.rx; dx <= pl.rx; dx++) {
         const d = Math.hypot(dx / pl.rx, dy / pl.ry);
-        if (d < 1 && ((c.x + dx + c.y + dy) & 1) === 0) {
+        if (d < 1) {
           pb.addGlowPixel(c.x + dx, c.y + dy, PALETTE.lampGlow, pl.str * boost * (1 - d));
         }
       }
@@ -573,16 +661,16 @@ function drawBackLeftWallStatic(pb) {
     if (z > WALL_HEIGHT - 5) return PALETTE.wallTrim.left;
     if (z > WALL_HEIGHT - 12) return PALETTE.wallPlasterRight;
 
-    // Multi-tone exposed brick accent pilasters
+    // Multi-tone exposed brick accent pilasters with crisp mortar courses
     const inBrick =
       (j >= 6.4 && j <= 7.4) ||
       (j >= 12.6 && j <= 16.4) ||
       (j >= 22.2 && j <= 23.2);
     if (inBrick && z >= 22) {
-      const br = Math.floor(z / 5);
+      const br = Math.floor(z / 4.5);
       const shift = (br & 1) * 0.25;
       const bc = Math.floor((j * 2.4 + shift) * 2);
-      if (z % 5 < 1 || ((j * 4.8 + shift * 2) % 1) < 0.12) return PALETTE.brickMortar;
+      if (z % 4.5 < 0.7 || ((j * 4.8 + shift * 2) % 1) < 0.1) return PALETTE.brickMortar;
       const mod = (br * 5 + bc * 3) % 5;
       return mod === 0 ? PALETTE.brickC : mod < 3 ? PALETTE.brickA : PALETTE.brickB;
     }
@@ -593,50 +681,70 @@ function drawBackLeftWallStatic(pb) {
       const mod = (j * 1.8) % 1;
       if (z > 19.5) return PALETTE.wainscotBeadLeft;
       if (z < 7) return PALETTE.slab.left;
-      if (mod < 0.12 || mod > 0.88) return PALETTE.wainscotBeadLeft;
+      if (mod < 0.1 || mod > 0.9) return PALETTE.wainscotBeadLeft;
       return PALETTE.wainscotLeft;
     }
     if (z < 25) return PALETTE.wallTrim.topHi;
 
-    if ((j < 0.3 || z < 29) && ((px + py) & 1) === 0) return PALETTE.wallPlasterRight;
+    if (j < 0.26 || z < 28) return PLASTER_SHADOW_L;
     return PALETTE.wallPlasterLeft;
   });
 
-  // Sill ledges + double potted window herbs/trailing ivy per window
+  // 2x Sill ledges + detailed potted window herbs/trailing ivy per window
   for (const w of STUDIO_WINDOWS) {
     const sA = gridToScreen(0, w.j0 - 0.08, w.z0);
     const sB = gridToScreen(0, w.j1 + 0.08, w.z0);
-    pb.drawLine(sA.x, sA.y, sB.x, sB.y, PALETTE.deskOak.topHi);
+    pb.drawLine(sA.x, sA.y - 1, sB.x, sB.y - 1, PALETTE.deskOak.topHi);
+    pb.drawLine(sA.x, sA.y, sB.x, sB.y, PALETTE.deskOak.top);
     pb.drawLine(sA.x, sA.y + 1, sB.x, sB.y + 1, PALETTE.deskOak.left);
-    pb.drawLine(sA.x, sA.y + 2, sB.x, sB.y + 2, PALETTE.deskOak.outline);
+    pb.drawLine(sA.x, sA.y + 2, sB.x, sB.y + 2, PALETTE.deskOak.left);
+    pb.drawLine(sA.x, sA.y + 3, sB.x, sB.y + 3, PALETTE.deskOak.outline);
 
     for (const frac of [0.28, 0.74]) {
       const sp = gridToScreen(0.14, w.j0 + (w.j1 - w.j0) * frac, w.z0 + 1);
-      pb.fillRect(sp.x - 2, sp.y - 3, 5, 4, PALETTE.outline);
-      pb.fillRect(sp.x - 1, sp.y - 2, 3, 2, frac < 0.5 ? PALETTE.potTerra.left : PALETTE.potCream.left);
-      pb.setPixel(sp.x - 1, sp.y - 4, PALETTE.leafDark);
-      pb.setPixel(sp.x, sp.y - 5, PALETTE.leafLight);
-      pb.setPixel(sp.x + 1, sp.y - 4, PALETTE.leafMid);
+      pb.fillRect(sp.x - 4, sp.y - 6, 9, 7, PALETTE.outline);
+      pb.fillRect(sp.x - 3, sp.y - 5, 7, 5, frac < 0.5 ? PALETTE.potTerra.left : PALETTE.potCream.left);
+      pb.fillRect(sp.x - 3, sp.y - 5, 7, 1, frac < 0.5 ? PALETTE.potTerra.topHi : PALETTE.potCream.topHi);
+      pb.fillEllipse(sp.x - 2, sp.y - 8, 2, 2, PALETTE.leafDark);
+      pb.fillEllipse(sp.x, sp.y - 10, 3, 2, PALETTE.leafLight);
+      pb.fillEllipse(sp.x + 2, sp.y - 8, 2, 2, PALETTE.leafMid);
       if (frac > 0.5) {
-        pb.setPixel(sp.x + 2, sp.y - 1, PALETTE.leafMid);
-        pb.setPixel(sp.x + 2, sp.y + 1, PALETTE.leafDark);
+        pb.fillRect(sp.x + 3, sp.y - 3, 2, 3, PALETTE.leafMid);
+        pb.fillRect(sp.x + 4, sp.y, 2, 3, PALETTE.leafDark);
       }
     }
   }
 }
 
+const SKY_BAND_CACHE = new Map();
+function getSkyBands(weather, wc) {
+  let bands = SKY_BAND_CACHE.get(weather);
+  if (!bands) {
+    bands = [];
+    for (let b = 0; b <= 12; b++) {
+      bands.push(mixRgb(wc.skyTop, wc.skyBottom, b / 12));
+    }
+    SKY_BAND_CACHE.set(weather, bands);
+  }
+  return bands;
+}
+
+const RAIN_A = hexToRgb('#d7ecff');
+const RAIN_B = hexToRgb('#9cc4e6');
+
 function drawAnimatedWindow(pb, win, timeSec, weather) {
   const wc = getWeatherColors(weather);
+  const skyBands = getSkyBands(weather, wc);
   const { j0, j1, z0, z1, seed } = win;
   const jSpan = j1 - j0;
   const zSpan = z1 - z0;
 
   pb.fillIsoFrontRightFace(0, j0, jSpan, z0, zSpan, (px, py, v, hr) => {
-    const isBorder = v < 0.045 || v > 0.955 || hr < 0.045 || hr > 0.955;
+    const isBorder = v < 0.042 || v > 0.958 || hr < 0.042 || hr > 0.958;
     const isMullion =
-      Math.abs(v - 0.5) < 0.025 ||
-      Math.abs(hr - 0.35) < 0.022 ||
-      Math.abs(hr - 0.72) < 0.022;
+      Math.abs(v - 0.5) < 0.022 ||
+      Math.abs(hr - 0.35) < 0.018 ||
+      Math.abs(hr - 0.72) < 0.018;
     if (isBorder || isMullion) {
       return isBorder ? PALETTE.deskWalnut.outline : PALETTE.deskWalnut.left;
     }
@@ -646,24 +754,24 @@ function drawAnimatedWindow(pb, win, timeSec, weather) {
     const farH = 0.27 + ((bHash * 7 + 2) % 4) * 0.045;
 
     const cloudDrift = ((v + timeSec * 0.018 + seed * 0.31) % 1.35) - 0.18;
-    const inCloud =
-      hr > 0.58 &&
-      hr < 0.74 &&
-      Math.abs(cloudDrift - 0.45) < 0.18 &&
-      ((px + py) & 1) === 0;
+    const cDx = (cloudDrift - 0.45) * 1.1;
+    const cDy = (hr - 0.66) * 2.2;
+    const inCloud = hr > 0.57 && hr < 0.75 && cDx * cDx + cDy * cDy < 0.036;
 
-    if (seed === 1 && Math.hypot(v - 0.7, hr - 0.8) < 0.085) {
-      return wc.sunGlow;
+    if (seed === 1) {
+      const sx = v - 0.7;
+      const sy = hr - 0.8;
+      if (sx * sx + sy * sy < 0.0072) return wc.sunGlow;
     }
 
     if (wc.isNight && hr > 0.42) {
-      const starSeed = (px * 73 + py * 139) & 127;
+      const starSeed = ((px >> 1) * 73 + (py >> 1) * 139) & 127;
       if (starSeed === 7 && Math.sin(timeSec * 2.4 + px) > -0.2) return wc.sunGlow;
     }
 
     if (hr < nearH) {
-      const wx = Math.floor(v * 26);
-      const wy = Math.floor(hr * 34);
+      const wx = Math.floor(v * 28);
+      const wy = Math.floor(hr * 36);
       if (
         (wc.isNight || wc.isRain || weather === 'golden') &&
         (wx * 11 + wy * 17) % 7 === 0 &&
@@ -677,22 +785,17 @@ function drawAnimatedWindow(pb, win, timeSec, weather) {
     if (hr < farH) return wc.buildingFar;
     if (inCloud && !wc.isNight) return wc.cloud;
 
-    const skyT = 1 - hr;
-    const baseSky = mixRgb(wc.skyTop, wc.skyBottom, skyT);
-    if (((px + py) & 1) === 0 && skyT > 0.25 && skyT < 0.75) {
-      return mixRgb(wc.skyTop, wc.skyBottom, Math.min(1, skyT + 0.1));
-    }
-    return baseSky;
+    const bandIdx = Math.min(12, Math.max(0, Math.floor((1 - hr) * 12)));
+    return skyBands[bandIdx];
   });
 
   if (wc.isRain) {
-    for (let i = 0; i < 16; i++) {
-      const rFrac = ((i * 0.27 + seed * 0.13) % 0.86) + 0.07;
+    for (let i = 0; i < 20; i++) {
+      const rFrac = ((i * 0.23 + seed * 0.13) % 0.86) + 0.07;
       const fall = ((timeSec * 1.45 + i * 0.31) % 0.88) + 0.06;
       const pTop = gridToScreen(0, j0 + rFrac * jSpan, z0 + fall * zSpan);
-      pb.setPixel(pTop.x, pTop.y, hexToRgb('#d7ecff'));
-      pb.setPixel(pTop.x - 1, pTop.y + 1, hexToRgb('#9cc4e6'));
-      pb.setPixel(pTop.x - 1, pTop.y + 2, hexToRgb('#9cc4e6'));
+      pb.drawLine(pTop.x, pTop.y, pTop.x - 2, pTop.y + 4, RAIN_B);
+      pb.setPixel(pTop.x, pTop.y, RAIN_A);
     }
   }
 }
@@ -704,13 +807,11 @@ function drawBackRightWallStatic(pb, weather) {
     const i = u * GRID_COLS;
     const z = hr * WALL_HEIGHT;
 
-    // Crown cornice + upper frieze rail
     if (z > WALL_HEIGHT - 5) return PALETTE.wallTrim.right;
     if (z > WALL_HEIGHT - 8) return PALETTE.wallTrim.top;
-    if (z > WALL_HEIGHT - 14) return mixRgb(PALETTE.wallPlasterRight, PALETTE.slab.left, 0.16);
+    if (z > WALL_HEIGHT - 14) return PLASTER_SHADOW_R;
     if (z > WALL_HEIGHT - 16 && z <= WALL_HEIGHT - 14) return PALETTE.wainscotBeadRight;
 
-    // Architectural brick pilasters framing top corner, back marquee bay, and Management corridor
     const inBrick =
       (i >= 0.0 && i <= 0.65) ||
       (i >= 6.6 && i <= 7.6) ||
@@ -719,63 +820,68 @@ function drawBackRightWallStatic(pb, weather) {
       (i >= 39.3 && i <= 40.0);
 
     if (inBrick && z >= 22) {
-      const br = Math.floor(z / 5);
+      const br = Math.floor(z / 4.5);
       const shift = (br & 1) * 0.25;
       const bc = Math.floor((i * 2.4 + shift) * 2);
-      if (z % 5 < 1 || ((i * 4.8 + shift * 2) % 1) < 0.12) return PALETTE.brickMortar;
+      if (z % 4.5 < 0.7 || ((i * 4.8 + shift * 2) % 1) < 0.1) return PALETTE.brickMortar;
       const mod = (br * 5 + bc * 3) % 5;
       return mod === 0 ? PALETTE.brickC : mod < 3 ? PALETTE.brickA : PALETTE.brickB;
     }
 
-    // Wainscoting base + recessed coffered panels + oak dado rail
     if (z < 4) return PALETTE.slab.right;
     if (z < 22) {
       const mod = (i * 1.5) % 1;
       if (z > 19.5) return PALETTE.wainscotBeadRight;
       if (z < 7) return PALETTE.slab.right;
-      if (mod < 0.11 || mod > 0.89) return PALETTE.wainscotBeadRight;
+      if (mod < 0.1 || mod > 0.9) return PALETTE.wainscotBeadRight;
       if (mod > 0.2 && mod < 0.8 && z > 9.5 && z < 17.5) {
-        return mixRgb(PALETTE.wainscotRight, PALETTE.slab.right, 0.18);
+        return WAINSCOT_INSET;
       }
       return PALETTE.wainscotRight;
     }
     if (z < 25) return PALETTE.wallTrim.left;
 
-    // Subtle vertical studio acoustic wall battens behind marquee bay (i = 7.6..23.4, z = 25..48)
-    const base = isNight
-      ? mixRgb(PALETTE.wallPlasterRight, PALETTE.bgWarm, 0.18)
-      : PALETTE.wallPlasterRight;
-    if (i > 7.6 && i < 23.4 && z < 48 && ((i * 2) % 1) < 0.14) {
-      return mixRgb(base, PALETTE.wallTrim.left, 0.22);
+    const base = isNight ? PLASTER_NIGHT : PALETTE.wallPlasterRight;
+    if (i > 7.6 && i < 23.4 && z < 48 && ((i * 2) % 1) < 0.12) {
+      return isNight ? PLASTER_NIGHT_BATTEN : PLASTER_BATTEN;
     }
-    if ((i < 0.3 || z < 29) && ((px + py) & 1) === 0) {
-      return mixRgb(base, PALETTE.slab.left, 0.22);
+    if (i < 0.28 || z < 28) {
+      return PLASTER_SHADOW_R;
     }
     return base;
   });
 
-  // 1. Top Corner Framed Campaign Posters above the new (0,0) filing cabinet bank
+  // 1. Top Corner Framed Campaign Posters above the (0,0) filing cabinet bank
   drawPosterFrame(pb, 1.3, 44, 2.0, 36, PALETTE.sofaMustard.top, PALETTE.screenCoral);
   drawPosterFrame(pb, 3.8, 44, 2.0, 36, PALETTE.sofaTeal.left, PALETTE.screenAmber);
 
-  // 2. Records + Stock Pantone Matrix beside marquee bay (above filing banks z > 42)
+  // 2. Records + Stock Pantone Matrix beside marquee bay
   drawWallPantoneBoard(pb, 24.5, 44, 2.3, 38);
 
-  // 3. Management Suite Corkboard, Bookshelves with Trailing Ivy & Brass Clocks
+  // 3. Management Suite Corkboard, Bookshelves with Trailing Ivy & 2x Brass Clocks
   drawCorkboard(pb, 30.5, 40, 3.3, 38);
   drawWallBookshelf(pb, 34.6, 42, 3.8, true);
   drawWallBookshelf(pb, 34.6, 64, 3.8, false);
 
   for (const clk of CLOCK_POSITIONS) {
     const center = gridToScreen(clk.i, clk.j, clk.z);
-    pb.fillEllipse(center.x, center.y, 10, 10, PALETTE.outline);
-    pb.fillEllipse(center.x, center.y, 9, 9, PALETTE.brass.left);
-    pb.fillEllipse(center.x - 1, center.y - 1, 8, 8, PALETTE.brass.topHi);
-    pb.fillEllipse(center.x, center.y, 7, 7, PALETTE.paperWhite);
-    pb.setPixel(center.x, center.y - 6, PALETTE.outline);
-    pb.setPixel(center.x, center.y + 6, PALETTE.outline);
-    pb.setPixel(center.x - 6, center.y, PALETTE.outline);
-    pb.setPixel(center.x + 6, center.y, PALETTE.outline);
+    pb.fillEllipse(center.x, center.y, 19, 19, PALETTE.outline);
+    pb.fillEllipse(center.x, center.y, 17, 17, PALETTE.brass.left);
+    pb.fillEllipse(center.x - 1, center.y - 1, 15, 15, PALETTE.brass.topHi);
+    pb.fillEllipse(center.x, center.y, 13, 13, PALETTE.paperWhite);
+    // 12 hour tick marks around clock dial
+    for (let t = 0; t < 12; t++) {
+      const a = (t / 12) * Math.PI * 2;
+      const r0 = t % 3 === 0 ? 10 : 11;
+      const r1 = 12;
+      pb.drawLine(
+        center.x + Math.cos(a) * r0,
+        center.y + Math.sin(a) * r0,
+        center.x + Math.cos(a) * r1,
+        center.y + Math.sin(a) * r1,
+        PALETTE.outline
+      );
+    }
   }
 }
 
@@ -783,23 +889,24 @@ function drawClockHands(pb, i, j, z, timeSec) {
   const center = gridToScreen(i, j, z);
   const cx = center.x;
   const cy = center.y;
-  pb.fillEllipse(cx, cy, 5, 5, PALETTE.paperWhite);
+  pb.fillEllipse(cx, cy, 9, 9, PALETTE.paperWhite);
 
   const secAngle = (Math.floor(timeSec % 60) / 60) * Math.PI * 2 - Math.PI / 2;
   const minAngle = ((timeSec / 60) % 60) / 60 * Math.PI * 2 - Math.PI / 2 + 1.1;
   const hrAngle = ((timeSec / 3600) % 12) / 12 * Math.PI * 2 - Math.PI / 2 + 2.3;
 
-  pb.drawLine(cx, cy, cx + Math.cos(hrAngle) * 3, cy + Math.sin(hrAngle) * 3, PALETTE.outline);
-  pb.drawLine(cx, cy, cx + Math.cos(minAngle) * 4.5, cy + Math.sin(minAngle) * 4.5, PALETTE.charcoalMetal.left);
-  pb.drawLine(cx, cy, cx + Math.cos(secAngle) * 5.2, cy + Math.sin(secAngle) * 5.2, PALETTE.screenCoral);
-  pb.setPixel(cx, cy, PALETTE.brass.outline);
+  pb.drawLine(cx, cy, cx + Math.cos(hrAngle) * 6, cy + Math.sin(hrAngle) * 6, PALETTE.outline);
+  pb.drawLine(cx, cy, cx + Math.cos(minAngle) * 8.5, cy + Math.sin(minAngle) * 8.5, PALETTE.charcoalMetal.left);
+  pb.drawLine(cx, cy, cx + Math.cos(secAngle) * 9.5, cy + Math.sin(secAngle) * 9.5, PALETTE.screenCoral);
+  pb.fillEllipse(cx, cy, 1.5, 1.5, PALETTE.brass.outline);
 }
 
 function drawPosterFrame(pb, i0, z0, w, h, topCol, accentCol) {
   pb.fillIsoFrontLeftFace(i0, 0.05, w, z0, h, (_px, _py, u, hr) => {
-    if (u < 0.08 || u > 0.92 || hr < 0.06 || hr > 0.94) return PALETTE.deskWalnut.outline;
-    if (u < 0.15 || u > 0.85 || hr < 0.12 || hr > 0.88) return PALETTE.paperWhite;
-    if (Math.hypot(u - 0.5, hr - 0.6) < 0.18) return accentCol;
+    if (u < 0.07 || u > 0.93 || hr < 0.05 || hr > 0.95) return PALETTE.deskWalnut.outline;
+    if (u < 0.14 || u > 0.86 || hr < 0.11 || hr > 0.89) return PALETTE.paperWhite;
+    if (Math.hypot(u - 0.5, hr - 0.62) < 0.18) return accentCol;
+    if (hr > 0.24 && hr < 0.3 && u > 0.26 && u < 0.74) return PALETTE.paperWhite;
     return hr > 0.42 ? topCol : PALETTE.screenDark;
   });
 }
@@ -817,7 +924,7 @@ function drawWallPantoneBoard(pb, i0, z0, w, h) {
       PALETTE.screenViolet,
       PALETTE.mugCoral,
     ];
-    if ((u * 6) % 1 < 0.18 || (hr * 4) % 1 < 0.2) return PALETTE.paperWhite;
+    if ((u * 6) % 1 < 0.16 || (hr * 4) % 1 < 0.18) return PALETTE.paperWhite;
     return swatchColors[(gx + gy * 2) % swatchColors.length];
   });
 }
@@ -825,9 +932,7 @@ function drawWallPantoneBoard(pb, i0, z0, w, h) {
 function drawCorkboard(pb, i0, z0, w, h) {
   pb.fillIsoFrontLeftFace(i0, 0.05, w, z0, h, (px, py, u, hr) => {
     if (u < 0.04 || u > 0.96 || hr < 0.05 || hr > 0.95) return PALETTE.deskOak.left;
-    const corkA = hexToRgb('#c98e5b');
-    const corkB = hexToRgb('#b67c4b');
-    return ((px * 3 + py * 5) & 3) === 0 ? corkB : corkA;
+    return ((px * 3 + py * 5) & 7) === 0 ? CORK_B : CORK_A;
   });
 
   const cards = [
@@ -839,7 +944,7 @@ function drawCorkboard(pb, i0, z0, w, h) {
   ];
   for (const c of cards) {
     pb.fillIsoFrontLeftFace(i0 + c.di, 0.09, c.w, c.z, c.h, (_px, _py, u, hr) => {
-      if (hr > 0.8 && u > 0.4 && u < 0.6) return PALETTE.screenCoral;
+      if (hr > 0.8 && u > 0.42 && u < 0.58) return PALETTE.screenCoral;
       if (hr > 0.25 && hr < 0.68 && u > 0.15 && u < 0.85) return c.ac;
       return c.bg;
     });
@@ -860,18 +965,19 @@ function drawWallBookshelf(pb, i0, z0, w, withIvy) {
   for (let k = 0; k < count; k++) {
     const col = i0 + 0.15 + k * 0.28;
     const bh = 9 + (k % 3) * 2;
-    pb.fillIsoFrontLeftFace(col, 0.26, 0.2, z0 + 3, bh, (_px, _py, _u, hr) => {
-      if (hr > 0.86 || hr < 0.08) return PALETTE.outline;
+    pb.fillIsoFrontLeftFace(col, 0.26, 0.2, z0 + 3, bh, (_px, _py, u, hr) => {
+      if (hr > 0.88 || hr < 0.07 || u < 0.1 || u > 0.9) return PALETTE.outline;
+      if (hr > 0.68 && hr < 0.76) return PALETTE.brass.topHi;
       return colors[k % colors.length];
     });
   }
   if (withIvy) {
     const p = gridToScreen(i0 + w - 0.35, 0.28, z0 + 6);
-    pb.fillEllipse(p.x, p.y - 2, 4, 3, PALETTE.leafDark);
-    pb.setPixel(p.x - 1, p.y - 3, PALETTE.leafLight);
-    pb.setPixel(p.x + 2, p.y + 2, PALETTE.leafMid);
-    pb.setPixel(p.x + 3, p.y + 5, PALETTE.leafDark);
-    pb.setPixel(p.x + 2, p.y + 8, PALETTE.leafLight);
+    pb.fillEllipse(p.x, p.y - 4, 8, 5, PALETTE.leafDark);
+    pb.fillEllipse(p.x - 2, p.y - 6, 4, 3, PALETTE.leafLight);
+    pb.fillEllipse(p.x + 4, p.y + 4, 3, 2, PALETTE.leafMid);
+    pb.fillEllipse(p.x + 6, p.y + 10, 3, 2, PALETTE.leafDark);
+    pb.fillEllipse(p.x + 4, p.y + 15, 2, 2, PALETTE.leafLight);
   }
 }
 
@@ -889,6 +995,7 @@ function drawWallCaps(pb) {
   const cTop = gridToScreen(0, 0, WALL_HEIGHT);
   const cBot = gridToScreen(0, 0, 0);
   pb.drawLine(cTop.x, cTop.y, cBot.x, cBot.y, PALETTE.outlineSoft);
+  pb.drawLine(cTop.x + 1, cTop.y, cBot.x + 1, cBot.y, PALETTE.outlineSoft);
 }
 
 function drawDepartmentPartitions(pb) {
@@ -920,17 +1027,41 @@ function drawPartitionEndPost(pb, i0, j0) {
   pb.drawIsoBox(i0 + 0.04, j0 + 0.04, 0.26, 0.26, 27, 2, PALETTE.brass);
 }
 
+/**
+ * Translucent tempered studio glass partition with warm oak lower kickboard,
+ * brushed aluminum mullions, frosted modesty strip, and subtle diagonal specular reflection.
+ */
 function drawGlassDivider(pb, i0, j0, w, d) {
   pb.drawIsoBox(i0, j0, w, d, 0, 11, PALETTE.deskOak);
   if (w > d) {
-    pb.fillIsoFrontLeftFace(i0 + 0.08, j0 + d, w - 0.16, 11, 13, (px, py, u, _hr) => {
-      if ((u * 4) % 1 < 0.08) return PALETTE.charcoalMetal.left;
-      return ((px + py) & 1) === 0 ? PALETTE.glassHighlight : PALETTE.glassPane;
+    const segs = Math.max(2, Math.round(w / 1.8));
+    pb.fillIsoFrontLeftFace(i0 + 0.08, j0 + d, w - 0.16, 11, 13, (px, py, u, hr) => {
+      if ((u * segs) % 1 < 0.045) return PALETTE.charcoalMetal.left;
+      const inFrost = hr > 0.38 && hr < 0.56;
+      const inSheen = Math.abs(((u * segs) % 1) + hr * 0.7 - 0.95) < 0.09;
+      const col = inFrost ? GLASS_FROST : inSheen ? PALETTE.glassHighlight : PALETTE.glassPane;
+      const alpha = inFrost ? 0.36 : inSheen ? 0.42 : 0.22;
+      pb.blendPixel(px, py, col, alpha);
+      const idx = py * pb.width + px;
+      if (idx >= 0 && idx < pb.depthBuf.length) {
+        pb.depthBuf[idx] = Math.max(pb.depthBuf[idx], i0 + 0.08 + u * (w - 0.16) + j0 + d);
+      }
+      return null;
     });
   } else {
-    pb.fillIsoFrontRightFace(i0 + w, j0 + 0.08, d - 0.16, 11, 13, (px, py, v, _hr) => {
-      if ((v * 4) % 1 < 0.08) return PALETTE.charcoalMetal.right;
-      return ((px + py) & 1) === 0 ? PALETTE.glassHighlight : PALETTE.glassPane;
+    const segs = Math.max(2, Math.round(d / 1.8));
+    pb.fillIsoFrontRightFace(i0 + w, j0 + 0.08, d - 0.16, 11, 13, (px, py, v, hr) => {
+      if ((v * segs) % 1 < 0.045) return PALETTE.charcoalMetal.right;
+      const inFrost = hr > 0.38 && hr < 0.56;
+      const inSheen = Math.abs(((v * segs) % 1) + hr * 0.7 - 0.95) < 0.09;
+      const col = inFrost ? GLASS_FROST : inSheen ? PALETTE.glassHighlight : PALETTE.glassPane;
+      const alpha = inFrost ? 0.34 : inSheen ? 0.38 : 0.2;
+      pb.blendPixel(px, py, col, alpha);
+      const idx = py * pb.width + px;
+      if (idx >= 0 && idx < pb.depthBuf.length) {
+        pb.depthBuf[idx] = Math.max(pb.depthBuf[idx], i0 + w + j0 + 0.08 + v * (d - 0.16));
+      }
+      return null;
     });
   }
   pb.drawIsoBox(i0, j0, w, d, 24, 2, PALETTE.deskOak);
@@ -939,7 +1070,7 @@ function drawGlassDivider(pb, i0, j0, w, d) {
 function drawStaticDepartmentFixtures(pb) {
   pb.setDepthMode(true);
 
-  // 0. Row of 3 tall steel/slate filing cabinets in the top (0, 0) corner against the back wall!
+  // 0. Row of 3 tall steel/slate filing cabinets in the top (0, 0) corner against the back wall
   for (let k = 0; k < 3; k++) {
     const fi = 0.7 + k * 1.7;
     const fj = 0.5;
@@ -951,19 +1082,18 @@ function drawStaticDepartmentFixtures(pb) {
     pb.drawIsoBox(fi, fj, fw, fd, 0, fh, PALETTE.deskSlate);
     pb.currentDepth = fi + fj + fd + 0.05;
 
-    // 4 vertical filing drawer fronts, seams, brass label holders & pulls
     for (let row = 0; row < 4; row++) {
       const zBot = 2 + row * 7;
       pb.fillIsoFrontLeftFace(fi + 0.12, fj + fd + 0.01, fw - 0.24, zBot, 6, (_px, _py, u, hr) => {
-        if (hr < 0.14 || hr > 0.88 || u < 0.06 || u > 0.94) return PALETTE.deskSlate.outline;
-        if (u > 0.32 && u < 0.68 && hr > 0.45 && hr < 0.75) return PALETTE.paperWhite;
+        if (hr < 0.12 || hr > 0.88 || u < 0.05 || u > 0.95) return PALETTE.deskSlate.outline;
+        if (u > 0.32 && u < 0.68 && hr > 0.5 && hr < 0.78) return PALETTE.paperWhite;
         return PALETTE.deskSlate.left;
       });
       const pull = gridToScreen(fi + fw * 0.5, fj + fd + 0.02, zBot + 3);
-      pb.fillRect(pull.x - 2, pull.y, 4, 1, PALETTE.brass.topHi);
+      pb.fillRect(pull.x - 4, pull.y - 1, 8, 2, PALETTE.brass.outline);
+      pb.fillRect(pull.x - 3, pull.y, 6, 1, PALETTE.brass.topHi);
     }
 
-    // Middle cabinet has drawer #2 slid slightly open with tabbed Manila/Coral folders peeking out
     if (isMiddleOpen) {
       pb.drawIsoBox(fi + 0.12, fj + fd, fw - 0.24, 0.36, 16, 6, PALETTE.deskSlate);
       pb.drawIsoBox(fi + 0.22, fj + fd + 0.05, fw - 0.44, 0.26, 20, 3, PALETTE.paperWhite);
@@ -971,7 +1101,6 @@ function drawStaticDepartmentFixtures(pb) {
       pb.drawIsoBox(fi + 0.78, fj + fd + 0.1, 0.35, 0.12, 22, 2, PALETTE.cushionCoral);
     }
 
-    // Top clutter on the (0,0) filing cabinet bank: archive box, document tray & potted cactus
     if (k === 0) {
       pb.drawIsoBox(fi + 0.2, fj + 0.12, 0.55, 0.55, fh, 5, PALETTE.cardboard);
       pb.drawIsoBox(fi + 0.85, fj + 0.15, 0.45, 0.45, fh, 3, PALETTE.creamMetal);
@@ -981,8 +1110,8 @@ function drawStaticDepartmentFixtures(pb) {
     } else {
       pb.drawIsoBox(fi + 0.25, fj + 0.18, 0.34, 0.34, fh, 3, PALETTE.potTerra);
       const plantTop = gridToScreen(fi + 0.42, fj + 0.35, fh + 5);
-      pb.fillEllipse(plantTop.x, plantTop.y, 3, 2, PALETTE.leafDark);
-      pb.setPixel(plantTop.x - 1, plantTop.y - 1, PALETTE.leafLight);
+      pb.fillEllipse(plantTop.x, plantTop.y, 6, 4, PALETTE.leafDark);
+      pb.fillEllipse(plantTop.x - 2, plantTop.y - 2, 2, 2, PALETTE.leafLight);
       pb.drawIsoBox(fi + 0.75, fj + 0.12, 0.55, 0.55, fh, 6, PALETTE.cushionCoral);
     }
   }
@@ -993,14 +1122,15 @@ function drawStaticDepartmentFixtures(pb) {
   pb.drawIsoBox(2.4, 9.8, 0.35, 0.45, 7, 1, PALETTE.cushionCoral);
   pb.drawIsoBox(2.6, 10.3, 0.35, 0.4, 7, 1, PALETTE.creamMetal);
 
-  // 2. Records + Stock tall archive filing banks + rolling wooden library ladder!
+  // 2. Records + Stock tall archive filing banks + rolling wooden library ladder
   for (let k = 0; k < 4; k++) {
     const ci = 16.6 + k * 2.4;
     pb.drawIsoBox(ci, 0.65, 1.9, 0.9, 0, 34, PALETTE.deskSlate);
     pb.currentDepth = ci + 1.56;
     for (let row = 0; row < 3; row++) {
       const pull = gridToScreen(ci + 0.95, 1.56, 8 + row * 10);
-      pb.fillRect(pull.x - 2, pull.y, 4, 1, PALETTE.brass.topHi);
+      pb.fillRect(pull.x - 4, pull.y - 1, 8, 2, PALETTE.brass.outline);
+      pb.fillRect(pull.x - 3, pull.y, 6, 1, PALETTE.brass.topHi);
     }
     pb.drawIsoBox(ci + 0.2, 0.78, 0.5, 0.65, 34, 6, PALETTE.cardboard);
     pb.drawIsoBox(ci + 0.9, 0.78, 0.5, 0.65, 34, 5, PALETTE.cushionCoral);
@@ -1008,13 +1138,16 @@ function drawStaticDepartmentFixtures(pb) {
   pb.currentDepth = 20.1 + 2.2;
   const ladTop = gridToScreen(20.1, 1.5, 34);
   const ladBot = gridToScreen(20.1, 2.2, 0);
-  pb.drawLine(ladTop.x - 2, ladTop.y, ladBot.x - 2, ladBot.y, PALETTE.deskOak.outline);
-  pb.drawLine(ladTop.x + 3, ladTop.y, ladBot.x + 3, ladBot.y, PALETTE.deskOak.outline);
-  for (let r = 1; r <= 5; r++) {
-    const t = r / 6;
+  pb.fillRect(ladTop.x - 5, ladTop.y, 2, 1, PALETTE.deskOak.outline);
+  pb.drawLine(ladTop.x - 4, ladTop.y, ladBot.x - 4, ladBot.y, PALETTE.deskOak.outline);
+  pb.drawLine(ladTop.x - 3, ladTop.y, ladBot.x - 3, ladBot.y, PALETTE.deskOak.top);
+  pb.drawLine(ladTop.x + 5, ladTop.y, ladBot.x + 5, ladBot.y, PALETTE.deskOak.outline);
+  pb.drawLine(ladTop.x + 6, ladTop.y, ladBot.x + 6, ladBot.y, PALETTE.deskOak.top);
+  for (let r = 1; r <= 6; r++) {
+    const t = r / 7;
     const rx = Math.round(ladTop.x + (ladBot.x - ladTop.x) * t);
     const ry = Math.round(ladTop.y + (ladBot.y - ladTop.y) * t);
-    pb.drawLine(rx - 2, ry, rx + 3, ry, PALETTE.deskOak.topHi);
+    pb.fillRect(rx - 4, ry, 10, 2, PALETTE.deskOak.topHi);
   }
 
   // Stock cardboard crates neatly stacked in Records corner
@@ -1032,15 +1165,16 @@ function drawStaticDepartmentFixtures(pb) {
   pb.drawIsoBox(1.0, 17.2, 0.25, 3.0, 8, 20, PALETTE.creamMetal);
   pb.currentDepth = 1.26 + 17.8;
   const wb1 = gridToScreen(1.26, 17.8, 20);
-  pb.fillRect(wb1.x, wb1.y, 4, 3, PALETTE.stickyYellow);
-  pb.fillRect(wb1.x - 5, wb1.y + 4, 4, 3, PALETTE.stickyPink);
-  pb.drawLine(wb1.x - 4, wb1.y + 9, wb1.x + 3, wb1.y + 5, PALETTE.screenCoral);
+  pb.fillRect(wb1.x, wb1.y, 8, 6, PALETTE.stickyYellow);
+  pb.fillRect(wb1.x - 10, wb1.y + 8, 8, 6, PALETTE.stickyPink);
+  pb.drawLine(wb1.x - 8, wb1.y + 18, wb1.x + 6, wb1.y + 10, PALETTE.screenCoral);
 
   pb.drawIsoBox(0.65, 22.4, 0.9, 3.0, 0, 32, PALETTE.deskWalnut);
   pb.currentDepth = 1.56 + 24.0;
   for (let b = 0; b < 5; b++) {
     const bp = gridToScreen(1.56, 22.8 + b * 0.48, 18);
-    pb.fillRect(bp.x - 2, bp.y - 4, 3, 6, b % 2 === 0 ? PALETTE.screenCoral : PALETTE.sofaTeal.top);
+    pb.fillRect(bp.x - 4, bp.y - 8, 6, 12, PALETTE.outline);
+    pb.fillRect(bp.x - 3, bp.y - 7, 4, 10, b % 2 === 0 ? PALETTE.screenCoral : PALETTE.sofaTeal.top);
   }
 
   // 5. Shipping Dock wooden pallets & taped parcel stacks
@@ -1056,17 +1190,19 @@ function drawStaticDepartmentFixtures(pb) {
   pb.drawIsoBox(35.6, 24.4, 1.2, 1.4, 0, 7, PALETTE.deskBirch);
   pb.drawIsoBox(35.9, 24.7, 0.5, 0.55, 7, 1, PALETTE.creamMetal);
 
-  // Break Room Glass Beverage Fridge stocked with colorful soda cans inside!
+  // Break Room Glass Beverage Fridge stocked with colorful soda cans inside
   pb.drawIsoBox(38.0, 16.8, 1.1, 1.3, 0, 34, PALETTE.creamMetal);
   pb.fillIsoFrontLeftFace(38.15, 18.12, 0.8, 6, 24, (_px, _py, u, hr) => {
     if (hr > 0.74 && hr < 0.79) return PALETTE.paperWhite;
     if (hr > 0.4 && hr < 0.45) return PALETTE.paperWhite;
     if (hr > 0.14 && hr < 0.36 && u > 0.15 && u < 0.85) {
       const can = Math.floor(u * 6);
+      if ((u * 6) % 1 > 0.82) return PALETTE.glassPane;
       return can % 3 === 0 ? PALETTE.screenCoral : can % 3 === 1 ? PALETTE.screenAmber : PALETTE.screenMint;
     }
     if (hr > 0.48 && hr < 0.7 && u > 0.15 && u < 0.85) {
       const can = Math.floor(u * 5);
+      if ((u * 5) % 1 > 0.82) return PALETTE.glassPane;
       return can % 2 === 0 ? PALETTE.screenGlowA : PALETTE.stickyPink;
     }
     return PALETTE.glassPane;
@@ -1088,7 +1224,7 @@ function drawSofaStatic(pb, i0, j0, w, d, ramp, facing) {
 }
 
 // ============================================================================
-// BIG FRONT-OF-ROOM DATA MARQUEE + ISOMETRIC 4x6 BITMAP FONT
+// BACK-WALL DATA MARQUEE + 2x ISOMETRIC 4x6 BITMAP FONT
 // ============================================================================
 
 const FONT_4X6 = {
@@ -1137,7 +1273,7 @@ const FONT_4X6 = {
   '%': [0b1001, 0b0010, 0b0100, 0b1001, 0b0000, 0b0000],
   '!': [0b0100, 0b0100, 0b0100, 0b0000, 0b0100, 0b0000],
   '?': [0b1110, 0b0001, 0b0110, 0b0000, 0b0100, 0b0000],
-  '$': [0b0111, 0b1100, 0b0110, 0b0011, 0b1110, 0b0000],
+  $: [0b0111, 0b1100, 0b0110, 0b0011, 0b1110, 0b0000],
   '#': [0b1010, 0b1111, 0b1010, 0b1111, 0b1010, 0b0000],
   '>': [0b1000, 0b0100, 0b0010, 0b0100, 0b1000, 0b0000],
   '·': [0b0000, 0b0000, 0b0100, 0b0000, 0b0000, 0b0000],
@@ -1147,7 +1283,18 @@ const FONT_4X6 = {
   ' ': [0b0000, 0b0000, 0b0000, 0b0000, 0b0000, 0b0000],
 };
 
-function drawIsoMarqueeText(pb, originX, originY, text, color, startPx, maxWidthPx, scrollOffsetPx = 0, depth = 12) {
+function drawIsoMarqueeText(
+  pb,
+  originX,
+  originY,
+  text,
+  color,
+  startPx,
+  maxWidthPx,
+  scrollOffsetPx = 0,
+  depth = 12,
+  pxScale = WORLD_SCALE
+) {
   const str = String(text ?? '').toUpperCase();
   const minX = originX + startPx;
   const maxX = originX + startPx + maxWidthPx;
@@ -1157,27 +1304,21 @@ function drawIsoMarqueeText(pb, originX, originY, text, color, startPx, maxWidth
     const ch = str[idx];
     const glyph = FONT_4X6[ch] ?? FONT_4X6[' '];
     for (let col = 0; col < 4; col++) {
-      const gx = cursorX + col;
-      if (gx < minX || gx >= maxX) continue;
+      const gx = cursorX + col * pxScale;
+      if (gx < minX || gx + pxScale > maxX) continue;
       const slopeY = Math.round((gx - originX) * 0.5);
       const mask = 1 << (3 - col);
       for (let row = 0; row < 5; row++) {
         if (glyph[row] & mask) {
-          pb.setPixelWithDepth(gx, originY + slopeY + row, color, depth);
+          pb.fillRect(gx, originY + slopeY + row * pxScale, pxScale, pxScale, color);
         }
       }
     }
-    cursorX += 5;
+    cursorX += 5 * pxScale;
   }
 }
 
-/**
- * Grand studio marquee mounted high on the redesigned back wall (i = 8.2..23.0, j = 0.45, z = 54..102).
- * Renders cleanly blank dark backlit slate with chasing perimeter bulbs when `marqueeData` is null/empty,
- * or renders custom data whenever `scene.setMarquee(data)` supplies text or metrics.
- */
-export function drawBackWallMarquee(pb, marqueeData, timeSec, weather) {
-  const wc = getWeatherColors(weather);
+function drawBackWallMarqueeStatic(pb, wc) {
   const i0 = 8.2;
   const w = 14.8;
   const jFront = 0.46;
@@ -1186,17 +1327,46 @@ export function drawBackWallMarquee(pb, marqueeData, timeSec, weather) {
   const marqueeDepth = i0 + w * 0.5 + jFront;
 
   pb.setDepthMode(true, marqueeDepth, marqueeDepth);
-
-  // Steel wall standoff mounts
   for (const bi of [9.6, 15.6, 21.6]) {
     pb.drawIsoBox(bi - 0.25, 0.02, 0.5, 0.2, zBottom + 10, 28, PALETTE.charcoalMetal, { depth: marqueeDepth });
   }
-
-  // Main walnut & brass theater marquee housing mounted to back wall
   pb.drawIsoBox(i0, 0.06, w, 0.4, zBottom, hPx, PALETTE.deskWalnut, { depth: marqueeDepth });
 
-  const boardDark = hexToRgb('#151219');
-  const boardGrid = hexToRgb('#1f1a26');
+  const glowCenter = gridToScreen(i0 + w * 0.5, jFront + 0.1, zBottom + 20);
+  const gxLim = 180;
+  const gyLim = 32;
+  for (let dy = -gyLim; dy <= gyLim; dy++) {
+    const ny2 = (dy / gyLim) * (dy / gyLim);
+    for (let dx = -gxLim; dx <= gxLim; dx++) {
+      const d2 = (dx / gxLim) * (dx / gxLim) + ny2;
+      if (d2 < 1) {
+        pb.addGlowPixel(glowCenter.x + dx, glowCenter.y + dy, PALETTE.lampGlow, 0.036 * wc.lampBoost * (1 - Math.sqrt(d2)));
+      }
+    }
+  }
+  pb.setDepthMode(false);
+}
+
+/**
+ * Grand studio marquee mounted high on the back wall (i = 8.2..23.0, j = 0.46, z = 54..102).
+ * Renders cleanly blank matte backlit slate when `marqueeData` is null/empty,
+ * or renders custom data whenever `scene.setMarquee(data)` supplies text or metrics.
+ */
+export function drawBackWallMarquee(pb, marqueeData, timeSec, weather, includeStatic = true) {
+  const wc = getWeatherColors(weather);
+  const i0 = 8.2;
+  const w = 14.8;
+  const jFront = 0.46;
+  const zBottom = 54;
+  const hPx = 48;
+  const marqueeDepth = i0 + w * 0.5 + jFront;
+
+  if (includeStatic) {
+    drawBackWallMarqueeStatic(pb, wc);
+  }
+
+  pb.setDepthMode(true, marqueeDepth, marqueeDepth);
+
   const trimBrass = PALETTE.brass.topHi;
   const trimBrassDark = PALETTE.brass.left;
 
@@ -1219,25 +1389,23 @@ export function drawBackWallMarquee(pb, marqueeData, timeSec, weather) {
           ? PALETTE.screenGlowA
           : PALETTE.screenAmber;
 
-  // Inner dark recessed slate / LED board with beveled brass frame and subtle scanlines
-  pb.fillIsoFrontLeftFace(i0 + 0.18, jFront + 0.02, w - 0.36, zBottom + 3, hPx - 6, (px, py, u, hr) => {
-    if (u < 0.015 || u > 0.985 || hr < 0.05 || hr > 0.95) return trimBrassDark;
-    if (u < 0.026 || u > 0.974 || hr < 0.09 || hr > 0.91) return trimBrass;
-    if (hasContent && (Math.abs(hr - 0.67) < 0.026 || Math.abs(hr - 0.34) < 0.026)) {
-      return hexToRgb('#352d42');
+  pb.fillIsoFrontLeftFace(i0 + 0.18, jFront + 0.02, w - 0.36, zBottom + 3, hPx - 6, (_px, py, u, hr) => {
+    if (u < 0.014 || u > 0.986 || hr < 0.045 || hr > 0.955) return trimBrassDark;
+    if (u < 0.025 || u > 0.975 || hr < 0.085 || hr > 0.915) return trimBrass;
+    if (hasContent && (Math.abs(hr - 0.67) < 0.024 || Math.abs(hr - 0.34) < 0.024)) {
+      return MARQUEE_DIVIDER;
     }
-    // Subtle diagonal glass highlight across blank matte slate
-    if (!hasContent && Math.abs(u * 1.4 + hr - 1.2) < 0.045) {
-      return hexToRgb('#282230');
+    if (!hasContent && Math.abs(u * 1.4 + hr - 1.2) < 0.042) {
+      return MARQUEE_SHEEN;
     }
-    return (py & 1) === 0 ? boardDark : boardGrid;
+    return (py & 1) === 0 ? MARQUEE_DARK : MARQUEE_GRID;
   });
 
-  // Animated chasing theater bulbs along top & bottom marquee borders
+  // 52 chasing theater bulbs along top & bottom marquee borders
   const topLeft = gridToScreen(i0 + 0.25, jFront + 0.04, zBottom + hPx - 2);
   const topRight = gridToScreen(i0 + w - 0.25, jFront + 0.04, zBottom + hPx - 2);
   const botLeft = gridToScreen(i0 + 0.25, jFront + 0.04, zBottom + 2);
-  const bulbCount = 26;
+  const bulbCount = 52;
   for (let b = 0; b <= bulbCount; b++) {
     const t = b / bulbCount;
     const bx = Math.round(topLeft.x + (topRight.x - topLeft.x) * t);
@@ -1245,19 +1413,18 @@ export function drawBackWallMarquee(pb, marqueeData, timeSec, weather) {
     const byBot = Math.round(botLeft.y + (topRight.y - topLeft.y) * t);
     const lit = (Math.floor(timeSec * 4.5) + b) % 3 === 0;
     const bulbCol = lit ? PALETTE.lampCore : PALETTE.brass.left;
-    pb.setPixelWithDepth(bx, byTop, bulbCol, marqueeDepth);
-    pb.setPixelWithDepth(bx, byBot, bulbCol, marqueeDepth);
+    pb.fillRect(bx - 1, byTop - 1, 2, 2, bulbCol);
+    pb.fillRect(bx - 1, byBot - 1, 2, 2, bulbCol);
     if (lit) {
-      pb.addGlowPixel(bx, byTop - 1, PALETTE.lampGlow, 0.14 * wc.lampBoost);
-      pb.addGlowPixel(bx, byBot + 1, PALETTE.lampGlow, 0.14 * wc.lampBoost);
+      pb.addGlowPixel(bx, byTop - 2, PALETTE.lampGlow, 0.14 * wc.lampBoost);
+      pb.addGlowPixel(bx, byBot + 2, PALETTE.lampGlow, 0.14 * wc.lampBoost);
     }
   }
 
-  // Only render text/metrics when data is explicitly provided (blank by default!)
   if (hasContent) {
     const screenTopLeft = gridToScreen(i0 + 0.5, jFront + 0.04, zBottom + hPx - 7);
     const screenTopRight = gridToScreen(i0 + w - 0.5, jFront + 0.04, zBottom + hPx - 7);
-    const screenWidth = Math.max(70, screenTopRight.x - screenTopLeft.x);
+    const screenWidth = Math.max(140, screenTopRight.x - screenTopLeft.x);
 
     const title = marqueeData.title ?? '';
     const subtitle = marqueeData.subtitle ?? '';
@@ -1278,7 +1445,7 @@ export function drawBackWallMarquee(pb, marqueeData, timeSec, weather) {
       );
     }
     if (subtitle) {
-      const subWidth = subtitle.length * 5;
+      const subWidth = subtitle.length * 5 * WORLD_SCALE;
       drawIsoMarqueeText(
         pb,
         screenTopLeft.x,
@@ -1293,9 +1460,9 @@ export function drawBackWallMarquee(pb, marqueeData, timeSec, weather) {
     }
 
     if (Array.isArray(customLines) && customLines.length > 0) {
-      drawIsoMarqueeText(pb, screenTopLeft.x, screenTopLeft.y + 12, customLines[0], PALETTE.screenGlowB, 0, screenWidth, 0, marqueeDepth);
+      drawIsoMarqueeText(pb, screenTopLeft.x, screenTopLeft.y + 24, customLines[0], PALETTE.screenGlowB, 0, screenWidth, 0, marqueeDepth);
       if (customLines[1]) {
-        drawIsoMarqueeText(pb, screenTopLeft.x, screenTopLeft.y + 24, customLines[1], PALETTE.paperWhite, 0, screenWidth, 0, marqueeDepth);
+        drawIsoMarqueeText(pb, screenTopLeft.x, screenTopLeft.y + 48, customLines[1], PALETTE.paperWhite, 0, screenWidth, 0, marqueeDepth);
       }
     } else {
       const slots = metrics.slice(0, 4);
@@ -1310,26 +1477,15 @@ export function drawBackWallMarquee(pb, marqueeData, timeSec, weather) {
                 ? PALETTE.screenGlowA
                 : accentPrimary;
         const cellText = `${m.label}:${m.value}`;
-        drawIsoMarqueeText(pb, screenTopLeft.x, screenTopLeft.y + 12, cellText, colColor, idx * colSpan, colSpan - 4, 0, marqueeDepth);
+        drawIsoMarqueeText(pb, screenTopLeft.x, screenTopLeft.y + 24, cellText, colColor, idx * colSpan, colSpan - 8, 0, marqueeDepth);
       });
 
       if (marqueeData.ticker) {
         const ticker = String(marqueeData.ticker);
         const padded = `${ticker}   ·   ${ticker}   ·   `;
-        const loopPx = Math.max(1, (ticker.length + 7) * 5);
-        const scrollPx = (timeSec * 26) % loopPx;
-        drawIsoMarqueeText(pb, screenTopLeft.x, screenTopLeft.y + 24, padded, PALETTE.paperWhite, 0, screenWidth, scrollPx, marqueeDepth);
-      }
-    }
-  }
-
-  // Warm ambient spill along the wall below the marquee
-  const glowCenter = gridToScreen(i0 + w * 0.5, jFront + 0.1, zBottom + 20);
-  for (let dy = -12; dy <= 16; dy++) {
-    for (let dx = -90; dx <= 90; dx += 2) {
-      const dist = Math.hypot(dx / 90, dy / 16);
-      if (dist < 1 && ((glowCenter.x + dx + glowCenter.y + dy) & 1) === 0) {
-        pb.addGlowPixel(glowCenter.x + dx, glowCenter.y + dy, PALETTE.lampGlow, 0.045 * wc.lampBoost * (1 - dist));
+        const loopPx = Math.max(1, (ticker.length + 7) * 5 * WORLD_SCALE);
+        const scrollPx = (timeSec * 26 * WORLD_SCALE) % loopPx;
+        drawIsoMarqueeText(pb, screenTopLeft.x, screenTopLeft.y + 48, padded, PALETTE.paperWhite, 0, screenWidth, scrollPx, marqueeDepth);
       }
     }
   }
@@ -1337,13 +1493,7 @@ export function drawBackWallMarquee(pb, marqueeData, timeSec, weather) {
   pb.setDepthMode(false);
 }
 
-/**
- * Soundproof acoustic glass-front Voice Recording Booth in Studio (i = 15.6..18.8, j = 25.0..27.8, z = 0..44).
- * Includes acoustic wedge foam back walls, swivel barstool, studio condenser mic + mesh pop filter,
- * illuminated script stand, hanging headphones, translucent glass panes, audio VU meter, and pulsing ON AIR sign.
- */
-export function drawVoiceRecordingBooth(pb, timeSec, weather) {
-  const wc = getWeatherColors(weather);
+function drawVoiceRecordingBoothStatic(pb, wc) {
   const bi = 15.6;
   const bj = 25.0;
   const bw = 3.2;
@@ -1352,108 +1502,91 @@ export function drawVoiceRecordingBooth(pb, timeSec, weather) {
 
   pb.setDepthMode(true);
 
-  // 1. Heavy steel isolation step plinth + inner acoustic burgundy carpet
   pb.drawIsoBox(bi, bj, bw, bd, 0, 2, PALETTE.charcoalMetal);
-  pb.fillIsoParallelogram(bi + 0.24, bj + 0.24, bw - 0.48, bd - 0.48, 2, (px, py, u, v) => {
+  pb.fillIsoParallelogram(bi + 0.24, bj + 0.24, bw - 0.48, bd - 0.48, 2, (_px, py, u, v) => {
     const edge = Math.min(u, 1 - u, v, 1 - v);
     if (edge < 0.05) return PALETTE.outlineSoft;
     if (edge < 0.12) return PALETTE.rugGold;
-    return ((px + py) & 1) === 0 ? PALETTE.rugTerraDark : PALETTE.rugTerra;
+    return (py & 1) === 0 ? PALETTE.rugTerraDark : PALETTE.rugTerra;
   });
 
-  // 2. Solid acoustic back-left & back-right outer walls + walnut framing + interior pyramid foam panels
   pb.drawIsoBox(bi, bj, 0.22, bd, 2, 36, PALETTE.deskWalnut);
   pb.drawIsoBox(bi + 0.22, bj, bw - 0.22, 0.22, 2, 36, PALETTE.deskWalnut);
 
-  const foamA = hexToRgb('#2b333d');
-  const foamB = hexToRgb('#394857');
   const foamTeal = PALETTE.sofaTeal.left;
-  // Back-right interior acoustic wedge foam (visible inside booth at j = 25.23)
-  pb.fillIsoFrontLeftFace(bi + 0.24, bj + 0.23, bw - 0.48, 4, 32, (px, py, u, hr) => {
+  pb.fillIsoFrontLeftFace(bi + 0.24, bj + 0.23, bw - 0.48, 4, 32, (_px, py, u, hr) => {
     const wx = Math.floor(u * 16);
     const wy = Math.floor(hr * 8);
-    if ((u * 16) % 1 < 0.14 || (hr * 8) % 1 < 0.14) return PALETTE.charcoalMetal.outline;
+    if ((u * 16) % 1 < 0.12 || (hr * 8) % 1 < 0.12) return PALETTE.charcoalMetal.outline;
     if ((wx + wy) % 5 === 0) return foamTeal;
-    return ((px + py) & 1) === 0 ? foamA : foamB;
+    return (py & 1) === 0 ? FOAM_A : FOAM_B;
   });
-  // Back-left interior acoustic wedge foam (visible inside booth at i = 15.83)
-  pb.fillIsoFrontRightFace(bi + 0.23, bj + 0.24, bd - 0.48, 4, 32, (px, py, v, hr) => {
+  pb.fillIsoFrontRightFace(bi + 0.23, bj + 0.24, bd - 0.48, 4, 32, (_px, py, v, hr) => {
     const wx = Math.floor(v * 14);
     const wy = Math.floor(hr * 8);
-    if ((v * 14) % 1 < 0.14 || (hr * 8) % 1 < 0.14) return PALETTE.charcoalMetal.outline;
+    if ((v * 14) % 1 < 0.12 || (hr * 8) % 1 < 0.12) return PALETTE.charcoalMetal.outline;
     if ((wx + wy) % 4 === 0) return foamTeal;
-    return ((px + py) & 1) === 0 ? foamB : foamA;
+    return (py & 1) === 0 ? FOAM_B : FOAM_A;
   });
 
-  // Corner acoustic bass-trap wedge
   pb.drawIsoBox(bi + 0.24, bj + 0.24, 0.36, 0.36, 2, 34, PALETTE.charcoalMetal);
 
-  // 3. Interior vocal booth furnishings (stool, condenser mic, pop filter, script stand, headphones)
   const floorDepth = boothCenterDepth - 0.25;
   pb.currentDepth = floorDepth;
 
-  // Swivel acoustic barstool
   pb.drawIsoBox(16.5, 25.85, 0.45, 0.45, 2, 1, PALETTE.charcoalMetal, { depth: floorDepth });
   pb.drawIsoBox(16.67, 26.02, 0.12, 0.12, 3, 10, PALETTE.creamMetal, { depth: floorDepth });
   pb.drawIsoBox(16.47, 25.82, 0.52, 0.52, 13, 3, PALETTE.cushionCoral, { depth: floorDepth });
 
-  // Vocalist script stand with glowing parchment cue sheet
   pb.drawIsoBox(16.85, 26.68, 0.38, 0.38, 2, 1, PALETTE.charcoalMetal, { depth: floorDepth });
   pb.drawIsoBox(16.99, 26.82, 0.1, 0.1, 3, 14, PALETTE.charcoalMetal, { depth: floorDepth });
   pb.drawIsoBox(16.81, 26.66, 0.48, 0.55, 17, 2, PALETTE.deskSlate, { depth: floorDepth });
   pb.drawIsoBox(16.87, 26.72, 0.36, 0.42, 19, 1, PALETTE.paperWhite, { depth: floorDepth });
 
-  // Vintage studio condenser microphone stand + boom + brass capsule + circular pop filter + coiled headphones
   pb.drawIsoBox(17.45, 26.15, 0.42, 0.42, 2, 1, PALETTE.charcoalMetal, { depth: floorDepth });
   const micBase = gridToScreen(17.66, 26.36, 3);
   const micArm = gridToScreen(17.66, 26.36, 25);
   const micTip = gridToScreen(17.25, 26.22, 22);
   pb.currentDepth = floorDepth;
   pb.drawLine(micBase.x, micBase.y, micArm.x, micArm.y, PALETTE.charcoalMetal.outline);
-  pb.drawLine(micBase.x + 1, micBase.y, micArm.x + 1, micArm.y, PALETTE.paperWhite);
+  pb.drawLine(micBase.x + 2, micBase.y, micArm.x + 2, micArm.y, PALETTE.paperWhite);
   pb.drawLine(micArm.x, micArm.y, micTip.x, micTip.y, PALETTE.brass.topHi);
-  // Condenser mic capsule + red record ring
-  pb.fillRect(micTip.x - 2, micTip.y - 3, 4, 5, PALETTE.outline);
-  pb.fillRect(micTip.x - 1, micTip.y - 2, 2, 3, PALETTE.creamMetal.topHi);
-  pb.setPixel(micTip.x - 1, micTip.y - 2, PALETTE.brass.topHi);
-  pb.setPixel(micTip.x, micTip.y + 1, PALETTE.screenCoral);
-  // Circular mesh pop filter just in front of mic
-  pb.fillEllipse(micTip.x - 3, micTip.y, 2, 2, PALETTE.charcoalMetal.outline);
-  pb.setPixel(micTip.x - 3, micTip.y, PALETTE.charcoalMetal.topHi);
-  // Coiled black studio headphones hanging from stand mid-arm
+  pb.drawLine(micArm.x, micArm.y + 1, micTip.x, micTip.y + 1, PALETTE.brass.left);
+  pb.fillRect(micTip.x - 4, micTip.y - 6, 8, 10, PALETTE.outline);
+  pb.fillRect(micTip.x - 3, micTip.y - 5, 6, 8, PALETTE.creamMetal.topHi);
+  pb.fillRect(micTip.x - 3, micTip.y - 4, 6, 3, PALETTE.brass.topHi);
+  pb.fillRect(micTip.x - 1, micTip.y + 2, 2, 2, PALETTE.screenCoral);
+  pb.fillEllipse(micTip.x - 6, micTip.y, 4, 4, PALETTE.charcoalMetal.outline);
+  pb.fillEllipse(micTip.x - 6, micTip.y, 2, 2, PALETTE.charcoalMetal.topHi);
   const hp = gridToScreen(17.66, 26.36, 15);
-  pb.fillRect(hp.x + 1, hp.y - 1, 3, 3, PALETTE.outline);
-  pb.setPixel(hp.x + 2, hp.y, PALETTE.screenCoral);
+  pb.fillRect(hp.x + 2, hp.y - 2, 6, 6, PALETTE.outline);
+  pb.fillRect(hp.x + 3, hp.y - 1, 4, 4, PALETTE.screenCoral);
 
-  // Subtle warm interior ceiling spotlight spill onto stool & mic
   const intGlow = gridToScreen(17.2, 26.3, 14);
-  for (let dy = -12; dy <= 14; dy++) {
-    for (let dx = -16; dx <= 16; dx += 2) {
-      const dist = Math.hypot(dx / 16, dy / 14);
-      if (dist < 1 && ((intGlow.x + dx + intGlow.y + dy) & 1) === 0) {
-        pb.addGlowPixel(intGlow.x + dx, intGlow.y + dy, PALETTE.lampGlow, 0.14 * wc.lampBoost * (1 - dist));
+  for (let dy = -24; dy <= 28; dy++) {
+    const ny2 = (dy / 28) * (dy / 28);
+    for (let dx = -32; dx <= 32; dx++) {
+      const d2 = (dx / 32) * (dx / 32) + ny2;
+      if (d2 < 1) {
+        pb.addGlowPixel(intGlow.x + dx, intGlow.y + dy, PALETTE.lampGlow, 0.12 * wc.lampBoost * (1 - Math.sqrt(d2)));
       }
     }
   }
 
-  // 4. Front solid acoustic lower skirt (z = 2..11) + walnut window/door framing posts (z = 11..38)
   pb.drawIsoBox(bi, bj + bd - 0.22, bw, 0.22, 2, 9, PALETTE.deskWalnut);
   pb.drawIsoBox(bi + bw - 0.22, bj, 0.22, bd - 0.22, 2, 9, PALETTE.deskWalnut);
 
-  // Corner & door mullion posts
   pb.drawIsoBox(bi, bj + bd - 0.22, 0.22, 0.22, 11, 27, PALETTE.deskWalnut);
   pb.drawIsoBox(bi + 1.4, bj + bd - 0.22, 0.18, 0.22, 11, 27, PALETTE.deskWalnut);
   pb.drawIsoBox(bi + bw - 0.22, bj + bd - 0.22, 0.22, 0.22, 11, 27, PALETTE.deskWalnut);
   pb.drawIsoBox(bi + bw - 0.22, bj + bd * 0.5, 0.22, 0.18, 11, 27, PALETTE.deskWalnut);
   pb.drawIsoBox(bi + bw - 0.22, bj, 0.22, 0.22, 11, 27, PALETTE.deskWalnut);
 
-  // Brass door handle on booth entry door
   const handleP = gridToScreen(bi + 1.28, bj + bd + 0.02, 18);
   pb.currentDepth = bi + 1.3 + (bj + bd);
-  pb.fillRect(handleP.x - 1, handleP.y - 2, 2, 4, PALETTE.brass.outline);
-  pb.fillRect(handleP.x, handleP.y - 1, 1, 2, PALETTE.brass.topHi);
+  pb.fillRect(handleP.x - 2, handleP.y - 4, 4, 8, PALETTE.brass.outline);
+  pb.fillRect(handleP.x - 1, handleP.y - 3, 2, 6, PALETTE.brass.topHi);
 
-  // 5. Translucent double-glazed studio glass windows (preserving visibility of mic/stool/foam inside!)
   const glassCol = PALETTE.glassHighlight;
   const glassTint = PALETTE.glassPane;
   pb.fillIsoFrontLeftFace(bi + 0.22, bj + bd - 0.02, 1.18, 11, 27, (px, py, u, hr) => {
@@ -1475,7 +1608,7 @@ export function drawVoiceRecordingBooth(pb, timeSec, weather) {
     return null;
   });
   pb.fillIsoFrontRightFace(bi + bw - 0.02, bj + 0.22, bd - 0.44, 11, 27, (px, py, v, hr) => {
-    if (Math.abs(v - 0.5) < 0.06) return PALETTE.charcoalMetal.right;
+    if (Math.abs(v - 0.5) < 0.05) return PALETTE.charcoalMetal.right;
     const diag = Math.abs(v + hr * 0.7 - 0.9) < 0.07;
     pb.blendPixel(px, py, diag ? glassCol : glassTint, diag ? 0.32 : 0.18);
     const ix = py * pb.width + px;
@@ -1485,48 +1618,66 @@ export function drawVoiceRecordingBooth(pb, timeSec, weather) {
     return null;
   });
 
-  // 6. Baffled acoustic roof cap (z = 38..43)
   pb.drawIsoBox(bi - 0.06, bj - 0.06, bw + 0.12, bd + 0.12, 38, 5, PALETTE.deskWalnut);
-  pb.fillIsoParallelogram(bi + 0.2, bj + 0.2, bw - 0.4, bd - 0.4, 43, (px, py, u, v) => {
-    const seam = (u * 4) % 1 < 0.08 || (v * 4) % 1 < 0.08;
+  pb.fillIsoParallelogram(bi + 0.2, bj + 0.2, bw - 0.4, bd - 0.4, 43, (_px, _py, u, v) => {
+    const seam = (u * 4) % 1 < 0.06 || (v * 4) % 1 < 0.06;
     if (seam) return PALETTE.charcoalMetal.outline;
-    return ((px + py) & 1) === 0 ? PALETTE.charcoalMetal.top : PALETTE.charcoalMetal.topHi;
+    return PALETTE.charcoalMetal.top;
   });
 
-  // 7. Pulsing red "ON AIR" studio sign above door + animated exterior audio VU meter
+  const onAirDepth = bi + bw + bj + bd;
+  pb.drawIsoBox(bi + 0.35, bj + bd - 0.04, 1.35, 0.18, 39, 6, PALETTE.charcoalMetal, { depth: onAirDepth });
+  pb.setDepthMode(false);
+}
+
+const ON_AIR_LIT = hexToRgb('#d93b34');
+const ON_AIR_DIM = hexToRgb('#592020');
+
+/**
+ * Soundproof acoustic glass-front Voice Recording Booth in Studio (i = 15.6..18.8, j = 25.0..27.8, z = 0..44).
+ */
+export function drawVoiceRecordingBooth(pb, timeSec, weather, includeStatic = true) {
+  const wc = getWeatherColors(weather);
+  const bi = 15.6;
+  const bj = 25.0;
+  const bw = 3.2;
+  const bd = 2.8;
+
+  if (includeStatic) {
+    drawVoiceRecordingBoothStatic(pb, wc);
+  }
+
   const onAirDepth = bi + bw + bj + bd;
   pb.setDepthMode(true, onAirDepth, onAirDepth);
-  pb.drawIsoBox(bi + 0.35, bj + bd - 0.04, 1.35, 0.18, 39, 6, PALETTE.charcoalMetal, { depth: onAirDepth });
   const onAirLit = Math.sin(timeSec * 2.4) > -0.35;
-  const onAirBg = onAirLit ? hexToRgb('#d93b34') : hexToRgb('#592020');
+  const onAirBg = onAirLit ? ON_AIR_LIT : ON_AIR_DIM;
   pb.fillIsoFrontLeftFace(bi + 0.43, bj + bd + 0.15, 1.19, 40, 4, (_px, _py, u, hr) => {
-    if (hr < 0.15 || hr > 0.85 || u < 0.06 || u > 0.94) return PALETTE.charcoalMetal.outline;
-    // Tiny illuminated "ON AIR" letter pixels in warm cream
-    if (hr > 0.3 && hr < 0.72 && Math.floor(u * 14) % 2 === 1 && u > 0.16 && u < 0.86) {
-      return onAirLit ? PALETTE.paperWhite : PALETTE.paperShade;
-    }
+    if (hr < 0.14 || hr > 0.86 || u < 0.05 || u > 0.95) return PALETTE.charcoalMetal.outline;
     return onAirBg;
   });
+  const signOrigin = gridToScreen(bi + 0.49, bj + bd + 0.16, 43.4);
+  drawIsoMarqueeText(pb, signOrigin.x, signOrigin.y, 'ON AIR', onAirLit ? PALETTE.paperWhite : PALETTE.paperShade, 0, 72, 0, onAirDepth, 1);
+
   if (onAirLit) {
     const signCenter = gridToScreen(bi + 1.0, bj + bd + 0.16, 42);
-    for (let dy = -6; dy <= 6; dy++) {
-      for (let dx = -12; dx <= 12; dx += 2) {
-        const dist = Math.hypot(dx / 12, dy / 6);
-        if (dist < 1 && ((signCenter.x + dx + signCenter.y + dy) & 1) === 0) {
-          pb.addGlowPixel(signCenter.x + dx, signCenter.y + dy, PALETTE.screenCoral, 0.24 * wc.lampBoost * (1 - dist));
+    for (let dy = -12; dy <= 12; dy++) {
+      const ny2 = (dy / 12) * (dy / 12);
+      for (let dx = -24; dx <= 24; dx++) {
+        const d2 = (dx / 24) * (dx / 24) + ny2;
+        if (d2 < 1) {
+          pb.addGlowPixel(signCenter.x + dx, signCenter.y + dy, PALETTE.screenCoral, 0.2 * wc.lampBoost * (1 - Math.sqrt(d2)));
         }
       }
     }
   }
 
-  // Exterior animated VU level meter beside glass window
   const vuP = gridToScreen(bi + bw - 0.02, bj + bd - 0.35, 22);
-  pb.fillRect(vuP.x - 2, vuP.y - 6, 4, 8, PALETTE.outline);
-  pb.fillRect(vuP.x - 1, vuP.y - 5, 2, 6, PALETTE.screenDark);
-  const vuLevel = Math.floor(2 + Math.abs(Math.sin(timeSec * 8.4)) * 4.5);
+  pb.fillRect(vuP.x - 4, vuP.y - 12, 8, 16, PALETTE.outline);
+  pb.fillRect(vuP.x - 3, vuP.y - 11, 6, 14, PALETTE.screenDark);
+  const vuLevel = Math.floor(3 + Math.abs(Math.sin(timeSec * 8.4)) * 7.5);
   for (let l = 0; l < vuLevel; l++) {
-    const col = l >= 4 ? PALETTE.screenCoral : l >= 2 ? PALETTE.screenAmber : PALETTE.screenMint;
-    pb.fillRect(vuP.x - 1, vuP.y - l, 2, 1, col);
+    const col = l >= 7 ? PALETTE.screenCoral : l >= 4 ? PALETTE.screenAmber : PALETTE.screenMint;
+    pb.fillRect(vuP.x - 2, vuP.y - l * 1.3, 4, 1, col);
   }
 
   pb.setDepthMode(false);

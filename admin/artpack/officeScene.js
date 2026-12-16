@@ -22,7 +22,14 @@ import {
   drawStaticBuildingShell,
   drawVoiceRecordingBooth,
 } from './drawRoom.js';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, gridToScreen } from './isoMath.js';
+import {
+  BUFFER_HEIGHT,
+  BUFFER_WIDTH,
+  LOGICAL_HEIGHT,
+  LOGICAL_WIDTH,
+  WORLD_SCALE,
+  gridToScreen,
+} from './isoMath.js';
 import { getWeatherColors } from './palette.js';
 import { PixelBuffer } from './pixelBuffer.js';
 import { WORKERS_DATA } from './workersData.js';
@@ -106,10 +113,10 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
     workerStates[w.id] = normalizeState(options.initialWorkerStates?.[w.id] ?? 'working');
   }
 
-  const pb = new PixelBuffer(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  const pb = new PixelBuffer(BUFFER_WIDTH, BUFFER_HEIGHT);
   const offscreen = document.createElement('canvas');
-  offscreen.width = LOGICAL_WIDTH;
-  offscreen.height = LOGICAL_HEIGHT;
+  offscreen.width = BUFFER_WIDTH;
+  offscreen.height = BUFFER_HEIGHT;
   const offCtx = offscreen.getContext('2d');
 
   const staticCache = new Map();
@@ -238,11 +245,11 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
     const snap = getStaticSnapshot(weather);
     pb.restoreSnapshot(snap);
 
-    // 2. Animated outdoor sky/clouds/rain inside windows, ticking clocks, and back-wall marquee
+    // 2. Animated outdoor sky/clouds/rain inside windows, ticking clocks, and back-wall marquee face
     drawAnimatedWallDetails(pb, timeSec, weather);
-    drawBackWallMarquee(pb, computeEffectiveMarquee(), timeSec, weather);
+    drawBackWallMarquee(pb, computeEffectiveMarquee(), timeSec, weather, false);
 
-    // 3. Gather depth-sorted 1x world items + 2x character sprite jobs
+    // 3. Gather depth-sorted 2x world items + 4x character sprite jobs
     const worldItems = [
       {
         depth: 15.5 + 9.4,
@@ -262,7 +269,7 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
       },
       {
         depth: 17.2 + 26.4,
-        draw: () => drawVoiceRecordingBooth(pb, timeSec, weather),
+        draw: () => drawVoiceRecordingBooth(pb, timeSec, weather, false),
       },
       {
         depth: 23.4 + 23.8,
@@ -375,7 +382,7 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
     drawCeilingFan(pb, 8.2, 21.8, 122, timeSec, 0.0);
     drawCeilingFan(pb, 34.8, 22.8, 122, timeSec, 1.1);
 
-    // 5. Blit crisp 1160x760 room+props buffer onto target canvas, then composite depth-sorted 2x characters
+    // 5. Blit crisp 2x (2320x1520) room+props buffer onto target canvas, then composite depth-sorted 4x characters
     if (offCtx) {
       offCtx.putImageData(pb.imageData, 0, 0);
       const xform = computeTransform();
@@ -518,7 +525,7 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
       return computeEffectiveMarquee();
     },
     setScale(n) {
-      scaleOption = n === 'auto' ? 'auto' : Math.max(0.4, Math.min(4, Number(n) || 1));
+      scaleOption = n === 'auto' ? 'auto' : Math.max(0.4, Math.min(6, Number(n) || 1));
       if (rafId === null) renderFrame(simTime);
     },
     getScale() {
@@ -565,13 +572,16 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
 }
 
 function drawSunbeamDustMotes(pb, timeSec, glowColor) {
-  for (let k = 0; k < 28; k++) {
+  for (let k = 0; k < 34; k++) {
     const i = 1.2 + ((k * 2.13) % 14.0);
     const j = 2.0 + ((k * 3.17) % 25.0);
     const z = 10 + ((k * 9 + timeSec * 3.5) % 60);
-    const drift = Math.sin(timeSec * 0.9 + k * 1.7) * 2.5;
+    const drift = Math.sin(timeSec * 0.9 + k * 1.7) * 2.5 * WORLD_SCALE;
     const p = gridToScreen(i, j, z);
     const alpha = 0.24 + 0.32 * Math.abs(Math.sin(timeSec * 1.3 + k));
-    pb.blendPixel(p.x + Math.round(drift), p.y, glowColor, alpha);
+    const px = p.x + Math.round(drift);
+    pb.blendPixel(px, p.y, glowColor, alpha);
+    pb.blendPixel(px + 1, p.y, glowColor, alpha * 0.65);
+    pb.blendPixel(px, p.y + 1, glowColor, alpha * 0.65);
   }
 }

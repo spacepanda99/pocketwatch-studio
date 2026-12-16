@@ -1,4 +1,4 @@
-import { HALF_H, HALF_W, gridToScreen } from './isoMath.js';
+import { HALF_H, HALF_W, WORLD_SCALE, gridToScreen } from './isoMath.js';
 import { PALETTE } from './palette.js';
 
 const BAYER_2X2 = [
@@ -189,10 +189,11 @@ export class PixelBuffer {
         const nx = (px - cx) / rx;
         const ny = (py - cy) / ry;
         const dist = nx * nx + ny * ny;
-        if (dist <= 0.62) {
+        if (dist <= 0.65) {
           this.blendPixel(px, py, PALETTE.shadow, alpha);
         } else if (dist <= 1.0) {
-          this.setCheckerBlend(px, py, PALETTE.shadow, alpha * 0.85, 0.5);
+          const edgeAlpha = alpha * (1 - (dist - 0.65) / 0.35) * 0.8;
+          if (edgeAlpha > 0.03) this.blendPixel(px, py, PALETTE.shadow, edgeAlpha);
         }
       }
     }
@@ -265,12 +266,13 @@ export class PixelBuffer {
     const pStart = gridToScreen(i0, jFront, zBottom);
     const pEnd = gridToScreen(i0 + wCols, jFront, zBottom);
     const spanX = Math.max(1, pEnd.x - pStart.x);
-    const hDenom = Math.max(1, hPx - 1);
+    const scaledH = hPx <= 0 ? 0 : Math.max(1, Math.round(hPx * WORLD_SCALE));
+    const hDenom = Math.max(1, scaledH - 1);
     for (let px = pStart.x; px <= pEnd.x; px++) {
       const u = (px - pStart.x) / spanX;
       const baseBottomY = Math.round(pStart.y + u * (pEnd.y - pStart.y));
       const d = i0 + u * wCols + jFront;
-      for (let h = 0; h < hPx; h++) {
+      for (let h = 0; h < scaledH; h++) {
         const py = baseBottomY - h;
         const c = pixelFn(px, py, u, h / hDenom);
         if (c) this.setPixelWithDepth(px, py, c, d);
@@ -282,12 +284,13 @@ export class PixelBuffer {
     const pStart = gridToScreen(iRight, j0, zBottom);
     const pEnd = gridToScreen(iRight, j0 + dRows, zBottom);
     const spanX = Math.max(1, pStart.x - pEnd.x);
-    const hDenom = Math.max(1, hPx - 1);
+    const scaledH = hPx <= 0 ? 0 : Math.max(1, Math.round(hPx * WORLD_SCALE));
+    const hDenom = Math.max(1, scaledH - 1);
     for (let px = pEnd.x; px <= pStart.x; px++) {
       const v = (pStart.x - px) / spanX;
       const baseBottomY = Math.round(pStart.y + v * (pEnd.y - pStart.y));
       const d = iRight + (j0 + v * dRows);
-      for (let h = 0; h < hPx; h++) {
+      for (let h = 0; h < scaledH; h++) {
         const py = baseBottomY - h;
         const c = pixelFn(px, py, v, h / hDenom);
         if (c) this.setPixelWithDepth(px, py, c, d);
@@ -308,18 +311,19 @@ export class PixelBuffer {
     }
 
     this.fillIsoParallelogram(i0, j0, wCols, dRows, zTop, (px, py, u, v) => {
-      if (topHi && (u < 0.08 || v < 0.08)) return ramp.topHi;
-      if (dither && (u > 0.72 || v > 0.72) && ((px + py) & 1) === 0) return ramp.left;
+      if (topHi && (u < 0.05 || v < 0.05)) return ramp.topHi;
+      if (dither && (u > 0.84 || v > 0.84) && BAYER_4X4[py & 3][px & 3] < 4) return ramp.left;
       return ramp.top;
     });
 
     if (hPx > 0) {
-      this.fillIsoFrontLeftFace(i0, j0 + dRows, wCols, zBottom, hPx, (px, py, _u, hr) => {
-        if (dither && hr < 0.22 && ((px + py) & 1) === 0) return ramp.right;
+      this.fillIsoFrontLeftFace(i0, j0 + dRows, wCols, zBottom, hPx, (px, py, u, hr) => {
+        if (dither && hr > 0.88 && u > 0.06 && u < 0.94) return ramp.top;
+        if (dither && hr < 0.16 && BAYER_4X4[py & 3][px & 3] < 5) return ramp.right;
         return ramp.left;
       });
       this.fillIsoFrontRightFace(i0 + wCols, j0, dRows, zBottom, hPx, (px, py, _v, hr) => {
-        if (dither && hr < 0.25 && ((px + py) & 1) === 0) return ramp.outline;
+        if (dither && hr < 0.18 && BAYER_4X4[py & 3][px & 3] < 5) return ramp.outline;
         return ramp.right;
       });
     }
@@ -338,7 +342,7 @@ export class PixelBuffer {
 
     if (topHi) {
       this.drawLine(tLeft.x + 1, tLeft.y, tBottom.x, tBottom.y - 1, ramp.topHi);
-      this.drawLine(tTop.x, tTop.y + 1, tLeft.x + 1, tLeft.y, ramp.topHi);
+      this.drawLine(tBottom.x, tBottom.y - 1, tRight.x - 1, tRight.y, ramp.topHi);
     }
 
     if (outline) {
