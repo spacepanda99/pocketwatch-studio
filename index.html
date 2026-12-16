@@ -187,7 +187,7 @@ for(let row=0;row<5;row++){
 // the Pocket Watch sign on the wall above the screens, lit from below by three lamps
 let LOOKY=1.9; // the camera looks a little higher on wide screens, so the sign is in view
 {
-  const A0=-.106,RW=R+.15,SY=9.55;
+  const A0=-.106,RW=R+.15,SY=10.55;
   const tex=new THREE.TextureLoader().load("assets/sign-wall.webp?v=2");
   tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   const g=new THREE.PlaneGeometry(9,4.5,64,1),gp=g.attributes.position; // 9 m x 4.5 m of wall; the logo is twice a TV's width, bent to the room's curve
@@ -203,8 +203,8 @@ let LOOKY=1.9; // the camera looks a little higher on wide screens, so the sign 
   const along=(m,from,to,axis)=>{m.position.copy(from).add(to).multiplyScalar(.5);m.quaternion.setFromUnitVectors(axis,to.clone().sub(from).normalize());scene.add(m);return m};
   for(const o of [-1.6,0,1.6]){
     const a=A0+o/RW,w=new THREE.Vector3(Math.sin(a),0,-Math.cos(a)); // unit vector out to the wall
-    const base=w.clone().multiplyScalar(RW-.01).setY(8.0), head=w.clone().multiplyScalar(R-.45).setY(8.12);
-    const aim=w.clone().multiplyScalar(RW).setY(9.6), dir=aim.clone().sub(head).normalize();
+    const base=w.clone().multiplyScalar(RW-.01).setY(9.0), head=w.clone().multiplyScalar(R-.45).setY(9.12);
+    const aim=w.clone().multiplyScalar(RW).setY(10.6), dir=aim.clone().sub(head).normalize();
     along(new THREE.Mesh(new THREE.BoxGeometry(.13,.09,.04),metal),base.clone().addScaledVector(w,-.015),base.clone().addScaledVector(w,.015),Z); // wall plate
     along(new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1,8),metal),base,head,Y).scale.y=base.distanceTo(head);
     const back=head.clone().addScaledVector(dir,-.09),front=head.clone().addScaledVector(dir,.12);
@@ -284,14 +284,14 @@ function caption(i,ad){
   [...idx.children].forEach((li,j)=>li.classList.toggle("on",j===i));
 }
 
-let current=-1,lastPick=0,holdUntil=0,tourI=-1;
+let current=-1,lastPick=0,holdUntil=0,tourI=-1,touring=false;
 const hold=()=>holdUntil=performance.now()+60000;
 function select(i,instant=false){
   if(i===current&&!instant)return;current=i;goPanel(FEATURED[i].panel,instant,i);
 }
 function goPanel(p,instant=false,i=-1){
   if(state.panel===p&&!instant)return;lastPick=performance.now();caption(i,p.ad);if(i<0)current=-1;
-  panReset=true;
+  if(!touring)panReset=true;
   const dir=new THREE.Vector3(Math.sin(p.th),0,-Math.cos(p.th));state.panel=p;state.pointTo.copy(p.home.p);
   if(instant){state.target=dir.clone().multiplyScalar(R-5);state.focus=p.th;state.pos.copy(state.target);state.yaw=Math.atan2(dir.x,dir.z);state.mode="pointing";state.t=0;return}
   // she points from where she stands; she only steps if the screen is very far away or right on top of her
@@ -359,7 +359,7 @@ function tick(noRender){
   }
   fill.position.copy(camPos).lerp(state.pos,.6).setY(2.4);
   // camera: behind her, looking at the wall, her a little right of centre
-  if(!dragging&&(panReset||performance.now()>panHold))pan*=Math.exp(-dt*2.5);
+  if(!dragging&&panReset)pan*=Math.exp(-dt*2.5);
   const th=state.focus,thc=THREE.MathUtils.clamp(th+pan,-ARC,ARC),dir=new THREE.Vector3(Math.sin(th),0,-Math.cos(th)),right=new THREE.Vector3(-dir.z,0,dir.x);
   const cdir=new THREE.Vector3(Math.sin(thc),0,-Math.cos(thc)),cright=new THREE.Vector3(-cdir.z,0,cdir.x);
   const cp=state.pos.clone().addScaledVector(cdir,-6.4).addScaledVector(cright,-.35).add(new THREE.Vector3(0,2.5,0));
@@ -373,7 +373,7 @@ function tick(noRender){
   key.position.set(Math.sin(lightFocus)*(R-.6),2.4,-Math.cos(lightFocus)*(R-.6));key.target.position.copy(state.pos);
   // left alone, she works her way through the featured ads
   const nowMs=performance.now();
-  if(!SNAP&&char&&!qBox.classList.contains("open")&&nowMs>holdUntil&&nowMs-lastPick>12000){tourI=(tourI+1)%FEATURED.length;current=-1;select(tourI)}
+  if(!SNAP&&char&&!qBox.classList.contains("open")&&nowMs>holdUntil&&nowMs-lastPick>12000){tourI=(tourI+1)%FEATURED.length;current=-1;touring=true;select(tourI);touring=false}
   if(!noRender){composer.render();}
 }
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null, pressed=null;
@@ -460,7 +460,7 @@ qForm.addEventListener("submit",async e=>{
   }catch(err){qSay("Sorry, that didn't send. Please try again in a minute.","err")}
   finally{qBtn.disabled=false}
 });
-function resize(){renderer.setSize(innerWidth,innerHeight,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);bloom.resolution.set(innerWidth/2,innerHeight/2);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?62:50;LOOKY=innerWidth<innerHeight?1.9:2.5;cam.updateProjectionMatrix()}
+function resize(){renderer.setSize(innerWidth,innerHeight,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);bloom.resolution.set(innerWidth/2,innerHeight/2);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?62:52;LOOKY=innerWidth<innerHeight?2.2:2.9;cam.updateProjectionMatrix()}
 addEventListener("resize",resize);resize();
 </script>
 </body>
