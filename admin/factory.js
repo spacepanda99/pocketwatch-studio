@@ -1041,6 +1041,7 @@ export function mountFactory(host, { api, isOn = () => true }) {
     const k = zoom * dpr;
     ctx.drawImage(world, Math.round(-camX * k), Math.round(-camY * k), Math.round(W * k), Math.round(H * k));
     // a green dot over whoever is working (tap them for the details)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const pulse = 0.55 + 0.45 * Math.sin(ts / 350);
     for (const s of ST) {
       if (!awake(s)) continue;
