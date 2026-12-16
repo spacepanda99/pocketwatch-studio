@@ -233,9 +233,12 @@ export function mountFactory(host, { api, isOn = () => true }) {
     <div class="fl-sheet" hidden><div class="fl-crt"><button type="button" class="fl-x" aria-label="Close">✕</button><div class="fl-glass"><div class="fl-in"></div></div><i class="fl-led"></i></div></div>`;
   const canvas = host.querySelector('canvas'), ctx = canvas.getContext('2d');
   const pill = host.querySelector('.fl-pill span'), dot = host.querySelector('.fl-pill i'), sheet = host.querySelector('.fl-sheet');
-  const world = document.createElement('canvas'); world.width = W; world.height = H;
+  // The art pack draws at WORLD_SCALE x, so the world canvas and the hidden scene canvas are kept at that size too;
+  // anything smaller would shrink the art back down and throw the extra detail away.
+  const world = document.createElement('canvas'); world.width = W * WORLD_SCALE; world.height = H * WORLD_SCALE;
   const wctx = world.getContext('2d');
-  const sc = document.createElement('canvas'); sc.style.cssText = 'position:fixed;left:-9999px;top:0;width:1160px;height:760px;pointer-events:none';
+  const scDpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  const sc = document.createElement('canvas'); sc.style.cssText = 'position:fixed;left:-9999px;top:0;width:' + (W * WORLD_SCALE / scDpr) + 'px;height:' + (H * WORLD_SCALE / scDpr) + 'px;pointer-events:none';
   document.body.appendChild(sc);
   const scene = createLiveOfficeScene(sc, { weather: 'sunny', staffMode: 'working', pixelScale: 1 });
   // Busy staff who carry things around the building walk the halls while awake; everyone else types at a desk.
@@ -1018,7 +1021,7 @@ export function mountFactory(host, { api, isOn = () => true }) {
     if (document.hidden || ts - lastDraw < 66) return;
     lastDraw = ts;
     const t = ts / 1000;
-    c = wctx;
+    c = wctx; wctx.setTransform(WORLD_SCALE, 0, 0, WORLD_SCALE, 0, 0);
     for (const p of ST) { const m = awake(p) ? (ON_FOOT[p.id] || 'working') : 'asleep'; if (lastSt[p.id] !== m) { lastSt[p.id] = m; scene.setWorker(p.id, m); } }
     const wx2 = tod === 'night' ? 'night' : tod === 'evening' || tod === 'dusk' ? 'golden' : 'sunny'; if (wx2 !== lastWx) { lastWx = wx2; scene.setWeather(wx2); }
     // the wall board: what the factory is doing, in the pack's own marquee
@@ -1037,8 +1040,8 @@ export function mountFactory(host, { api, isOn = () => true }) {
     // to the screen
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#140f22'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingEnabled = false;
     const k = zoom * dpr;
+    ctx.imageSmoothingEnabled = k < WORLD_SCALE; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(world, Math.round(-camX * k), Math.round(-camY * k), Math.round(W * k), Math.round(H * k));
     // a green dot over whoever is working (tap them for the details)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
