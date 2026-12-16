@@ -1,22 +1,104 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pocket Watch Studio · Coming soon</title>
-  <meta name="description" content="Pocket Watch Studio is coming soon.">
-  <meta name="theme-color" content="#ffffff">
-  <link rel="icon" href="assets/favicon.png?v=2" type="image/png">
-  <style>
-    html,body{height:100%;margin:0}
-    body{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:28px;background:#fff;color:#1f1b16;font-family:Georgia,"Times New Roman",serif;text-align:center;padding:24px;box-sizing:border-box}
-    .logo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
-    .logo img{height:auto}
-    h1{font-size:clamp(2rem,6vw,3.5rem);font-weight:normal;letter-spacing:.02em;margin:0}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Watch Studio · Coming soon</title>
+<meta name="description" content="A panoramic history of advertising from the 1940s to today. Pocket Watch Studio makes commercials for local businesses.">
+<meta name="theme-color" content="#07080c">
+<link rel="icon" href="assets/favicon.png?v=2">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07080c;color:#faf8f4;font:15px Arial,sans-serif}
+main{min-height:100svh;display:flex;flex-direction:column;justify-content:center;margin:auto;max-width:2400px}
+header,.controls{margin:auto 5%;display:flex;align-items:center;gap:14px;padding:24px 0}
+header{justify-content:space-between}
+.brand{width:clamp(154px,19vw,234px);display:flex;gap:5%;align-items:center}
+.brand img:first-child{width:21%}
+.brand img:last-child{width:74%}
+.status{font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.status:before{content:"";display:inline-block;width:7px;height:7px;background:#f44240;border-radius:50%;margin-right:10px;vertical-align:2px}
+video{display:block;width:100%;aspect-ratio:3;object-fit:contain;background:center/contain no-repeat url(assets/decades.webp)}
+video:fullscreen{background:#07080c;height:100%;width:100%}
+.controls{font:13px ui-monospace,monospace;color:#d5d5d9}
+button{display:grid;place-items:center;background:none;color:inherit;cursor:pointer;border:0;width:44px;height:44px;padding:0;flex:none}
+button:hover{color:#ff5353}
+svg{width:21px;height:21px;fill:currentColor}
+button:first-child{margin-left:-11px}
+button:last-child{margin-right:-11px}
+input{width:100%;min-width:0;cursor:pointer;accent-color:#ef3838;height:32px;margin:0}
+[hidden]{display:none}
+#error{text-align:center;color:white}
+@media(max-width:650px){
+header,.controls{margin:0 5%}
+header{padding-bottom:42px}
+.status{font-size:9px;letter-spacing:.08em}
+.controls{gap:7px;font-size:11px}
+}
+@media(max-height:520px) and (orientation:landscape){
+header{display:none}
+.controls{padding:0}
+video{max-height:calc(100svh - 48px)}
+}
+</style>
 </head>
 <body>
-  <div class="logo"><img src="assets/logo-mark.png?v=2" alt="" width="80"><img src="assets/logo-words.png?v=2" alt="Pocket Watch Studio" width="220"></div>
-  <h1>Coming soon</h1>
+<main>
+<header>
+<div class="brand"><img src="assets/logo-mark.png" alt=""><img src="assets/wall-words.png" alt="Pocket Watch Studio"></div>
+<span class="status">Coming soon</span>
+</header>
+<video controls muted playsinline loop preload="none" poster="assets/decades.webp" aria-label="A silent wall of commercials from the 1940s to today">
+<source src="assets/decades-small.mp4" media="(max-width: 800px)" type="video/mp4">
+<source src="assets/decades.mp4" type="video/mp4">
+</video>
+<div class="controls" hidden>
+<button id="toggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18l15-9Z"/></svg></button>
+<span id="elapsed">0:00</span>
+<input type="range" min="0" max="205.708" step=".1" value="0" aria-label="Video position">
+<span>3:26</span>
+<button id="expand" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" style="fill:none;stroke:currentColor;stroke-width:2"/></svg></button>
+</div>
+<a hidden id="error" href="assets/decades.mp4">Open the video directly</a>
+</main>
+<script>
+const video=document.querySelector('video'), seek=document.querySelector('input');
+const play=document.querySelector('#toggle'), expand=document.querySelector('#expand');
+function update(){
+  play.setAttribute('aria-label',video.paused?'Play':'Pause');
+  play.querySelector('path').setAttribute('d',video.paused?'M5 3v18l15-9Z':'M5 3h5v18H5zm9 0h5v18h-5z');
+}
+function togglePlayback(){
+  if(video.paused) video.play().catch(update);
+  else video.pause();
+}
+play.onclick=togglePlayback;
+video.onplay=video.onpause=update;
+video.ontimeupdate=()=>{
+  const t=Math.floor(video.currentTime);
+  document.querySelector('#elapsed').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+  seek.value=video.currentTime;
+};
+seek.oninput=()=>{video.currentTime=Number(seek.value)};
+video.onloadedmetadata=()=>{seek.max=video.duration};
+expand.onclick=async()=>{
+  try{
+    video.controls=true;
+    if(video.requestFullscreen) await video.requestFullscreen();
+    else video.webkitEnterFullscreen();
+  }catch{video.controls=false; window.location.assign(video.currentSrc||'assets/decades.mp4')}
+};
+document.onfullscreenchange=()=>{video.controls=!!document.fullscreenElement};
+video.addEventListener('webkitendfullscreen',()=>{video.controls=false});
+video.querySelector('source:last-child').onerror=()=>{
+  document.querySelector('#error').hidden=false;
+  video.poster='assets/decades.webp';
+};
+video.controls=false;
+document.querySelector('.controls').hidden=false;
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData){
+  video.play().catch(update);
+}
+</script>
 </body>
 </html>
