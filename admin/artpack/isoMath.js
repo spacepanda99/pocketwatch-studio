@@ -1,7 +1,8 @@
 export const LOGICAL_WIDTH = 1160;
 export const LOGICAL_HEIGHT = 760;
 
-export const WORLD_SCALE = 2;
+export const WORLD_SCALE = 3;
+export const SCALE_REF = WORLD_SCALE / 2;
 export const BUFFER_WIDTH = LOGICAL_WIDTH * WORLD_SCALE;
 export const BUFFER_HEIGHT = LOGICAL_HEIGHT * WORLD_SCALE;
 
@@ -20,7 +21,7 @@ export const ORIGIN_Y = 174 * WORLD_SCALE;
 
 /**
  * Projects 2:1 isometric grid coordinates (i, j, z in logical height units)
- * into integer 2x HD buffer pixels (2320x1520).
+ * into integer 3x UHD buffer pixels (3480x2280).
  * +i goes down-right, +j goes down-left, +z goes up.
  */
 export function gridToScreen(i, j, z = 0) {

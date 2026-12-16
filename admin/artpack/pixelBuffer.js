@@ -130,18 +130,85 @@ export class PixelBuffer {
     const y0 = Math.max(0, y | 0);
     const x1 = Math.min(this.width, (x + w) | 0);
     const y1 = Math.min(this.height, (y + h) | 0);
+    if (x0 >= x1 || y0 >= y1) return;
+    const width = this.width;
+    const data = this.data;
+    const r = c.r;
+    const g = c.g;
+    const b = c.b;
+    const depthOn = this.depthEnabled;
+    const depthBuf = this.depthBuf;
     const dVal = this.overrideDepth !== null ? this.overrideDepth : this.currentDepth;
     for (let py = y0; py < y1; py++) {
+      let pIdx = py * width + x0;
+      let idx = pIdx * 4;
       for (let px = x0; px < x1; px++) {
-        const pIdx = py * this.width + px;
-        const idx = pIdx * 4;
-        this.data[idx] = c.r;
-        this.data[idx + 1] = c.g;
-        this.data[idx + 2] = c.b;
-        this.data[idx + 3] = 255;
-        if (this.depthEnabled) {
-          this.depthBuf[pIdx] = dVal;
+        data[idx] = r;
+        data[idx + 1] = g;
+        data[idx + 2] = b;
+        data[idx + 3] = 255;
+        if (depthOn) {
+          depthBuf[pIdx] = dVal;
         }
+        pIdx++;
+        idx += 4;
+      }
+    }
+  }
+
+  fillRoundedRect(x, y, w, h, r, c) {
+    if (!c) return;
+    const iw = w | 0;
+    const ih = h | 0;
+    const rad = Math.max(0, Math.min(r | 0, iw >> 1, ih >> 1));
+    if (rad <= 0) {
+      this.fillRect(x, y, w, h, c);
+      return;
+    }
+    const ix = x | 0;
+    const iy = y | 0;
+    const x0 = Math.max(0, ix);
+    const y0 = Math.max(0, iy);
+    const x1 = Math.min(this.width, ix + iw);
+    const y1 = Math.min(this.height, iy + ih);
+    if (x0 >= x1 || y0 >= y1) return;
+
+    const rSq = (rad + 0.35) * (rad + 0.35);
+    const leftC = ix + rad;
+    const rightC = ix + iw - 1 - rad;
+    const topC = iy + rad;
+    const botC = iy + ih - 1 - rad;
+
+    const width = this.width;
+    const data = this.data;
+    const cr = c.r;
+    const cg = c.g;
+    const cb = c.b;
+    const depthOn = this.depthEnabled;
+    const depthBuf = this.depthBuf;
+    const dVal = this.overrideDepth !== null ? this.overrideDepth : this.currentDepth;
+
+    for (let py = y0; py < y1; py++) {
+      const cy = py < topC ? topC : py > botC ? botC : py;
+      const dy = py - cy;
+      let rx0 = x0;
+      let rx1 = x1;
+      if (dy !== 0) {
+        const dxMax = Math.floor(Math.sqrt(Math.max(0, rSq - dy * dy)));
+        rx0 = Math.max(x0, leftC - dxMax);
+        rx1 = Math.min(x1, rightC + dxMax + 1);
+      }
+      if (rx0 >= rx1) continue;
+      let pIdx = py * width + rx0;
+      let idx = pIdx * 4;
+      for (let px = rx0; px < rx1; px++) {
+        data[idx] = cr;
+        data[idx + 1] = cg;
+        data[idx + 2] = cb;
+        data[idx + 3] = 255;
+        if (depthOn) depthBuf[pIdx] = dVal;
+        pIdx++;
+        idx += 4;
       }
     }
   }
@@ -162,33 +229,52 @@ export class PixelBuffer {
 
   fillEllipse(cx, cy, rx, ry, c) {
     if (!c) return;
-    const minX = Math.floor(cx - rx);
-    const maxX = Math.ceil(cx + rx);
-    const minY = Math.floor(cy - ry);
-    const maxY = Math.ceil(cy + ry);
     const rx2 = Math.max(0.5, rx);
     const ry2 = Math.max(0.5, ry);
+    const minY = Math.max(0, Math.floor(cy - ry2));
+    const maxY = Math.min(this.height - 1, Math.ceil(cy + ry2));
+    const invRy2 = 1 / (ry2 * ry2);
+    const width = this.width;
+    const data = this.data;
+    const cr = c.r;
+    const cg = c.g;
+    const cb = c.b;
+    const depthOn = this.depthEnabled;
+    const depthBuf = this.depthBuf;
+    const dVal = this.overrideDepth !== null ? this.overrideDepth : this.currentDepth;
+
     for (let py = minY; py <= maxY; py++) {
-      for (let px = minX; px <= maxX; px++) {
-        const nx = (px - cx) / rx2;
-        const ny = (py - cy) / ry2;
-        if (nx * nx + ny * ny <= 1.0) {
-          this.setPixel(px, py, c);
-        }
+      const ny2 = (py - cy) * (py - cy) * invRy2;
+      if (ny2 > 1.0) continue;
+      const halfSpan = rx2 * Math.sqrt(1.0 - ny2);
+      const x0 = Math.max(0, Math.ceil(cx - halfSpan));
+      const x1 = Math.min(width - 1, Math.floor(cx + halfSpan));
+      if (x0 > x1) continue;
+      let pIdx = py * width + x0;
+      let idx = pIdx * 4;
+      for (let px = x0; px <= x1; px++) {
+        data[idx] = cr;
+        data[idx + 1] = cg;
+        data[idx + 2] = cb;
+        data[idx + 3] = 255;
+        if (depthOn) depthBuf[pIdx] = dVal;
+        pIdx++;
+        idx += 4;
       }
     }
   }
 
   fillDitheredShadowEllipse(cx, cy, rx, ry, alpha = 0.28) {
-    const minX = Math.floor(cx - rx);
-    const maxX = Math.ceil(cx + rx);
-    const minY = Math.floor(cy - ry);
-    const maxY = Math.ceil(cy + ry);
+    const minX = Math.max(0, Math.floor(cx - rx));
+    const maxX = Math.min(this.width - 1, Math.ceil(cx + rx));
+    const minY = Math.max(0, Math.floor(cy - ry));
+    const maxY = Math.min(this.height - 1, Math.ceil(cy + ry));
+    const invRx2 = 1 / Math.max(0.25, rx * rx);
+    const invRy2 = 1 / Math.max(0.25, ry * ry);
     for (let py = minY; py <= maxY; py++) {
+      const ny2 = (py - cy) * (py - cy) * invRy2;
       for (let px = minX; px <= maxX; px++) {
-        const nx = (px - cx) / rx;
-        const ny = (py - cy) / ry;
-        const dist = nx * nx + ny * ny;
+        const dist = (px - cx) * (px - cx) * invRx2 + ny2;
         if (dist <= 0.65) {
           this.blendPixel(px, py, PALETTE.shadow, alpha);
         } else if (dist <= 1.0) {
@@ -223,6 +309,15 @@ export class PixelBuffer {
         err += dx;
         iy0 += sy;
       }
+    }
+  }
+
+  drawCapsuleLine(x0, y0, x1, y1, radius, c) {
+    if (!c) return;
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      this.fillEllipse(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, radius, radius, c);
     }
   }
 

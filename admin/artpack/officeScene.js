@@ -27,6 +27,7 @@ import {
   BUFFER_WIDTH,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
+  SCALE_REF,
   WORLD_SCALE,
   gridToScreen,
 } from './isoMath.js';
@@ -130,6 +131,43 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
     let snap = staticCache.get(wMode);
     if (!snap) {
       drawStaticBuildingShell(pb, wMode);
+
+      // Bake all static 3x UHD furniture, plinths, plants, chairs, and workstation frames per weather
+      const staticItems = [
+        { depth: 15.5 + 9.4, draw: () => drawAtriumCornerPlinth(pb, 15.05, 8.95, 0, wMode, 'se', 'static') },
+        { depth: 24.5 + 9.4, draw: () => drawAtriumCornerPlinth(pb, 24.05, 8.95, 0, wMode, 'sw', 'static') },
+        { depth: 15.5 + 19.7, draw: () => drawAtriumCornerPlinth(pb, 15.05, 19.25, 0, wMode, 'ne', 'static') },
+        { depth: 24.2 + 19.7, draw: () => drawAtriumCornerPlinth(pb, 23.75, 19.25, 0, wMode, 'nw', 'static') },
+        { depth: 23.4 + 23.8, draw: () => drawRenderServer(pb, 23.4, 23.8, 0, wMode, 'static') },
+        { depth: 18.2 + 23.5, draw: () => drawStudioCameraRig(pb, 18.2, 23.5, 0, wMode, 'static') },
+        { depth: 32.2 + 16.65, draw: () => drawEspressoBar(pb, 0, wMode, 'static') },
+        { depth: 37.6 + 27.6, draw: () => drawVinylTurntable(pb, 37.6, 27.6, 0, 'static') },
+        { depth: 1.2 + 6.4, draw: () => drawFloorPlant(pb, 1.2, 6.4, 'palm', 0, 'static') },
+        { depth: 11.5 + 11.0, draw: () => drawFloorPlant(pb, 11.5, 11.0, 'monstera', 0, 'static') },
+        { depth: 26.2 + 8.2, draw: () => drawFloorPlant(pb, 26.2, 8.2, 'palm', 0, 'static') },
+        { depth: 38.6 + 11.4, draw: () => drawFloorPlant(pb, 38.6, 11.4, 'monstera', 0, 'static') },
+        { depth: 12.2 + 26.2, draw: () => drawFloorPlant(pb, 12.2, 26.2, 'monstera', 0, 'static') },
+        { depth: 32.4 + 27.8, draw: () => drawFloorPlant(pb, 32.4, 27.8, 'palm', 0, 'static') },
+      ];
+
+      WORKERS_DATA.forEach((w) => {
+        const chair = getChairAnchor(w);
+        const chairDepth = chair.i + chair.j - 0.15;
+        staticItems.push({
+          depth: chairDepth,
+          draw: () => drawOfficeChair(pb, chair.i, chair.j, w.orientation, w.chairRamp, chairDepth),
+        });
+        staticItems.push({
+          depth: w.deskI + w.deskW * 0.5 + (w.deskJ + w.deskD * 0.5),
+          draw: () => drawWorkerDesk(pb, w, 'working', 0, wMode, 'static'),
+        });
+      });
+
+      staticItems.sort((a, b) => a.depth - b.depth);
+      for (const item of staticItems) {
+        item.draw();
+      }
+
       snap = pb.createSnapshot();
       staticCache.set(wMode, snap);
     }
@@ -249,23 +287,23 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
     drawAnimatedWallDetails(pb, timeSec, weather);
     drawBackWallMarquee(pb, computeEffectiveMarquee(), timeSec, weather, false);
 
-    // 3. Gather depth-sorted 2x world items + 4x character sprite jobs
+    // 3. Gather depth-sorted dynamic world overlays + 9x character sprite jobs
     const worldItems = [
       {
         depth: 15.5 + 9.4,
-        draw: () => drawAtriumCornerPlinth(pb, 15.05, 8.95, timeSec, weather, 'se'),
+        draw: () => drawAtriumCornerPlinth(pb, 15.05, 8.95, timeSec, weather, 'se', 'dynamic'),
       },
       {
         depth: 24.5 + 9.4,
-        draw: () => drawAtriumCornerPlinth(pb, 24.05, 8.95, timeSec, weather, 'sw'),
+        draw: () => drawAtriumCornerPlinth(pb, 24.05, 8.95, timeSec, weather, 'sw', 'dynamic'),
       },
       {
         depth: 15.5 + 19.7,
-        draw: () => drawAtriumCornerPlinth(pb, 15.05, 19.25, timeSec, weather, 'ne'),
+        draw: () => drawAtriumCornerPlinth(pb, 15.05, 19.25, timeSec, weather, 'ne', 'dynamic'),
       },
       {
         depth: 24.2 + 19.7,
-        draw: () => drawAtriumCornerPlinth(pb, 23.75, 19.25, timeSec, weather, 'nw'),
+        draw: () => drawAtriumCornerPlinth(pb, 23.75, 19.25, timeSec, weather, 'nw', 'dynamic'),
       },
       {
         depth: 17.2 + 26.4,
@@ -273,43 +311,43 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
       },
       {
         depth: 23.4 + 23.8,
-        draw: () => drawRenderServer(pb, 23.4, 23.8, timeSec, weather),
+        draw: () => drawRenderServer(pb, 23.4, 23.8, timeSec, weather, 'dynamic'),
       },
       {
         depth: 18.2 + 23.5,
-        draw: () => drawStudioCameraRig(pb, 18.2, 23.5, timeSec, weather),
+        draw: () => drawStudioCameraRig(pb, 18.2, 23.5, timeSec, weather, 'dynamic'),
       },
       {
         depth: 32.2 + 16.65,
-        draw: () => drawEspressoBar(pb, timeSec, weather),
+        draw: () => drawEspressoBar(pb, timeSec, weather, 'dynamic'),
       },
       {
         depth: 37.6 + 27.6,
-        draw: () => drawVinylTurntable(pb, 37.6, 27.6, timeSec),
+        draw: () => drawVinylTurntable(pb, 37.6, 27.6, timeSec, 'dynamic'),
       },
       {
         depth: 1.2 + 6.4,
-        draw: () => drawFloorPlant(pb, 1.2, 6.4, 'palm', timeSec),
+        draw: () => drawFloorPlant(pb, 1.2, 6.4, 'palm', timeSec, 'dynamic'),
       },
       {
         depth: 11.5 + 11.0,
-        draw: () => drawFloorPlant(pb, 11.5, 11.0, 'monstera', timeSec),
+        draw: () => drawFloorPlant(pb, 11.5, 11.0, 'monstera', timeSec, 'dynamic'),
       },
       {
         depth: 26.2 + 8.2,
-        draw: () => drawFloorPlant(pb, 26.2, 8.2, 'palm', timeSec),
+        draw: () => drawFloorPlant(pb, 26.2, 8.2, 'palm', timeSec, 'dynamic'),
       },
       {
         depth: 38.6 + 11.4,
-        draw: () => drawFloorPlant(pb, 38.6, 11.4, 'monstera', timeSec),
+        draw: () => drawFloorPlant(pb, 38.6, 11.4, 'monstera', timeSec, 'dynamic'),
       },
       {
         depth: 12.2 + 26.2,
-        draw: () => drawFloorPlant(pb, 12.2, 26.2, 'monstera', timeSec),
+        draw: () => drawFloorPlant(pb, 12.2, 26.2, 'monstera', timeSec, 'dynamic'),
       },
       {
         depth: 32.4 + 27.8,
-        draw: () => drawFloorPlant(pb, 32.4, 27.8, 'palm', timeSec),
+        draw: () => drawFloorPlant(pb, 32.4, 27.8, 'palm', timeSec, 'dynamic'),
       },
       {
         depth: 36.2 + 26.8,
@@ -326,16 +364,9 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
       const isWalking = wState === 'walking' || wState === 'carrying';
       const seatedState = showWorkers && !isWalking ? wState : 'idle';
 
-      // Chair writes depth behind seated worker so worker renders on top of cushion
-      const chairDepth = chair.i + chair.j - 0.15;
-      worldItems.push({
-        depth: chairDepth,
-        draw: () => drawOfficeChair(pb, chair.i, chair.j, w.orientation, w.chairRamp, chairDepth),
-      });
-
       worldItems.push({
         depth: w.deskI + w.deskW * 0.5 + (w.deskJ + w.deskD * 0.5),
-        draw: () => drawWorkerDesk(pb, w, seatedState, timeSec, weather),
+        draw: () => drawWorkerDesk(pb, w, seatedState, timeSec, weather, 'dynamic'),
       });
 
       if (showWorkers) {
@@ -382,7 +413,7 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
     drawCeilingFan(pb, 8.2, 21.8, 122, timeSec, 0.0);
     drawCeilingFan(pb, 34.8, 22.8, 122, timeSec, 1.1);
 
-    // 5. Blit crisp 2x (2320x1520) room+props buffer onto target canvas, then composite depth-sorted 4x characters
+    // 5. Blit crisp 3x UHD (3480x2280) room+props buffer onto target canvas, then composite depth-sorted 9x characters
     if (offCtx) {
       offCtx.putImageData(pb.imageData, 0, 0);
       const xform = computeTransform();
@@ -572,6 +603,7 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
 }
 
 function drawSunbeamDustMotes(pb, timeSec, glowColor) {
+  const s = SCALE_REF;
   for (let k = 0; k < 34; k++) {
     const i = 1.2 + ((k * 2.13) % 14.0);
     const j = 2.0 + ((k * 3.17) % 25.0);
@@ -581,7 +613,8 @@ function drawSunbeamDustMotes(pb, timeSec, glowColor) {
     const alpha = 0.24 + 0.32 * Math.abs(Math.sin(timeSec * 1.3 + k));
     const px = p.x + Math.round(drift);
     pb.blendPixel(px, p.y, glowColor, alpha);
-    pb.blendPixel(px + 1, p.y, glowColor, alpha * 0.65);
-    pb.blendPixel(px, p.y + 1, glowColor, alpha * 0.65);
+    pb.blendPixel(px + 1, p.y, glowColor, alpha);
+    pb.blendPixel(px, p.y + 1, glowColor, alpha);
+    pb.blendPixel(px + Math.round(s), p.y + Math.round(s), glowColor, alpha * 0.65);
   }
 }
