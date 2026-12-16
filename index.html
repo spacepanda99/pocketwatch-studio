@@ -49,9 +49,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 #quote.open{display:grid}
 #quote form{position:relative;width:min(420px,100%);background:#1a1917;border:1px solid #3a3632;border-radius:18px;padding:30px 28px 26px;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:fi .35s ease both}
 #quote h3{font:400 30px/1.05 "Instrument Serif",serif;margin:18px 0 12px}
-#quote .clip{display:flex;justify-content:center;background:#0e0d0c;border-radius:10px;overflow:hidden;margin-top:14px}
-#quote .clip canvas{display:block;width:100%;height:auto;max-height:42vh;object-fit:contain}
-#quote .clip.tall canvas{width:auto;height:42vh;max-height:300px}
+#quote .clip{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;margin:14px auto 0}
+#quote .clip.tall{width:auto;height:min(46vh,400px);aspect-ratio:9/16}
+#quote .clip video,#quote .clip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+#quote .clip .snd{position:absolute;right:8px;bottom:8px;font:600 12px "Inter Tight",sans-serif;color:#fff;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);border-radius:99px;padding:5px 10px;cursor:pointer}
 #quote .adname{font:600 16px "Inter Tight",sans-serif;margin-top:12px}
 #quote .adyear{color:var(--dim);font-size:13px;margin-top:2px;min-height:1em}
 #quote .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -96,7 +97,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 <div class="ui hint" id="hint">Swipe to look around · tap a screen to get your own commercial</div>
 <div id="quote" role="dialog" aria-modal="true" aria-labelledby="quote-h"><form novalidate>
 <button type="button" class="x" aria-label="Close">×</button>
-<div class="clip"><canvas aria-hidden="true"></canvas></div>
+<div class="clip"><video muted playsinline loop preload="none"></video><canvas aria-hidden="true"></canvas><button type="button" class="snd" hidden>Sound on</button></div>
 <div class="adname"></div><div class="adyear"></div>
 <h3 id="quote-h">Get your own ad</h3>
 <label for="quote-email" class="sr">Your email</label>
@@ -132,7 +133,7 @@ const titles=["Oldsmobile Presents Motoring's Magic Carpet Hydra-Matic B-44 (194
 // A single video texture drives the entire room. Reconstruct each screen's
 // four UV corners from the camera used to render the 2400 x 800 composite.
 const panels=[], R=12, scale=1.48, ARC=29.76*scale/R;
-const AD_META=[["Oldsmobile Hydra-Matic", "1942"], ["Sealy Mattress", "1949"], ["Coca-Cola", "1954"], ["Listerine Antizyme Toothpaste", "1954"], ["Chevrolet Corvair", "1961"], ["Crest Toothpaste", "1968"], ["Wisk", "1970"], ["Burger King Premium Sandwich", "1979"], ["Bockman Windows \"Goldilocks\"", "1980"], ["Victory Auto Wreckers", "1987"], ["Dale Hoglund's Carpet Line", "1990"], ["Power Repairs", "concept"], ["Pup Spa", "concept"], ["Morgan Pools", "1997"], ["Gardner-White Furniture", "2005"], ["Brake Service", "concept"], ["Carpet Call", "2008"], ["Clean Kitchen", "concept"], ["Max Lawn Care", ""], ["Fresh Fades", "concept"], ["High Rise", "concept"], ["Oldsmobile Custom 8 Cruiser", "1942"], ["Westinghouse TV Set", "1949"], ["Kellogg's Corn Flakes", "1952"], ["Chevrolet Trucks", "1959"], ["King Size Coca-Cola", "1960"], ["Easy-Off Oven Cleaner", "1969"], ["Chevrolet Camaro", ""], ["Boushelle Rug and Carpet Cleaners", "1974"], ["Dawson's Pest & Weed Control", "1985"], ["Speedy Muffler King", "1987"], ["Smile Care", "concept"], ["Swan Cleaners Custom Cleaning Services", "1995"], ["Bobson Construction Roofing", "1998"], ["Express Wash", "concept"], ["Custom Wood", "concept"], ["Regency Windows", "2000"], ["Deep Tissue", "concept"], ["Riemer Floors", "2006"], ["Tree Care", "concept"], ["Leak Fix", "concept"], ["Family Plumber", ""], ["Du Mont Television Sets", ""], ["Lucky Strike: Marching Cigarettes", ""], ["Remington Shaver", "1954"], ["Old Spice Aftershave", "1957"], ["Comet Cleanser", "1960"], ["Old Spice Aftershave", "1965"], ["Alka-Seltzer, with Morgan Freeman", "1971"], ["McDonald's Disco", "1979"], ["Carpeteria Rolls Back Carpet Prices", "1985"], ["Furniture City Fire Sale", "1987"], ["Sears Termite & Pest Control", "1995"], ["Ducana Ultra Gold Windows", "1997"], ["Rug Care", "concept"], ["Room Refresh", "concept"], ["Dolphin Carpet & Tile", "2006"], ["Wheel Detail", "concept"], ["Pet Trims", "concept"], ["South Alabama Carpet Wholesale", "2009"], ["Yard Care", "concept"], ["Chetwynd Family Dental", "2017"], ["Tech Repair", "concept"], ["Lucky Strike: Square Dance", ""], ["Westinghouse Electric Roaster", "1949"], ["Jell-O Instant Pudding", "1958"], ["Comet Cleanser", "1957"], ["Bayer Aspirin", "1965"], ["Yardley Soaps", "1968"], ["Coca-Cola \"It's the Real Thing\"", "1972"], ["GK Chevrolet \"The Winning Hand\"", ""], ["Monroe County Chevy Dealers", "1986"], ["Cal Worthington Ford", "1984"], ["Sears Family Dental Center", "1997"], ["Power Wash", "concept"], ["Ed Smith Plumbing", "1998"], ["Nail Bar", "concept"], ["Built To Fit", "concept"], ["Bronstein's Fine Furniture", "2002"], ["Catseye Pest Control", "2010"], ["Home Clean", "concept"], ["Auto Shop", "concept"], ["Patriot Mechanical & Plumbing", "2016"], ["Cut Style", "concept"], ["Speidel Watch Bands", ""], ["Westinghouse Appliances", "1949"], ["Chevrolet Trucks", "1953"], ["Pillsbury Caramel Rolls", "1956"], ["Chevrolet", "1961"], ["Glory Rug Cleaner", "1969"], ["Close-Up Toothpaste", "1970"], ["Folgers Crystals", "1979"], ["Treadwell Ford", "1986"], ["Brien Motors Ford Town", "1989"], ["AC Tune-Up", "concept"], ["Empire Carpet Anniversary Sale", "1995"], ["Classic Cuts", "concept"], ["Reverse It! HVAC Services", "1999"], ["Empire Today Big Spring Sale", "2000"], ["Glass Care", "concept"], ["Smile Check", "concept"], ["McGee Electric", ""], ["Fastire", ""], ["Local Moves", "concept"], ["Garden Design", "concept"]];
+const AD_META=[["Oldsmobile Hydra-Matic", "1942"], ["Sealy Mattress", "1949"], ["Coca-Cola", "1954"], ["Listerine Antizyme Toothpaste", "1954"], ["Chevrolet Corvair", "1961"], ["Crest Toothpaste", "1968"], ["Wisk", "1970"], ["Burger King Premium Sandwich", "1979"], ["Bockman Windows \"Goldilocks\"", "1980"], ["Victory Auto Wreckers", "1987"], ["Dale Hoglund's Carpet Line", "1990"], ["Power Repairs", "concept"], ["Pup Spa", "concept"], ["Morgan Pools", "1997"], ["Gardner-White Furniture", "2005"], ["Brake Service", "concept"], ["Carpet Call", "2008"], ["Clean Kitchen", "concept"], ["Max Lawn Care", "2019"], ["Fresh Fades", "concept"], ["High Rise", "concept"], ["Oldsmobile Custom 8 Cruiser", "1942"], ["Westinghouse TV Set", "1949"], ["Kellogg's Corn Flakes", "1952"], ["Chevrolet Trucks", "1959"], ["King Size Coca-Cola", "1960"], ["Easy-Off Oven Cleaner", "1969"], ["Chevrolet Camaro", ""], ["Boushelle Rug and Carpet Cleaners", "1974"], ["Dawson's Pest & Weed Control", "1985"], ["Speedy Muffler King", "1987"], ["Smile Care", "concept"], ["Swan Cleaners Custom Cleaning Services", "1995"], ["Bobson Construction Roofing", "1998"], ["Express Wash", "concept"], ["Custom Wood", "concept"], ["Regency Windows", "2000"], ["Deep Tissue", "concept"], ["Riemer Floors", "2006"], ["Tree Care", "concept"], ["Leak Fix", "concept"], ["Family Plumber", "2017"], ["Du Mont Television Sets", "1949"], ["Lucky Strike: Marching Cigarettes", ""], ["Remington Shaver", "1954"], ["Old Spice Aftershave", "1957"], ["Comet Cleanser", "1960"], ["Old Spice Aftershave", "1965"], ["Alka-Seltzer, with Morgan Freeman", "1971"], ["McDonald's Disco", "1979"], ["Carpeteria Rolls Back Carpet Prices", "1985"], ["Furniture City Fire Sale", "1987"], ["Sears Termite & Pest Control", "1995"], ["Ducana Ultra Gold Windows", "1997"], ["Rug Care", "concept"], ["Room Refresh", "concept"], ["Dolphin Carpet & Tile", "2006"], ["Wheel Detail", "concept"], ["Pet Trims", "concept"], ["South Alabama Carpet Wholesale", "2009"], ["Yard Care", "concept"], ["Chetwynd Family Dental", "2017"], ["Tech Repair", "concept"], ["Lucky Strike: Square Dance", ""], ["Westinghouse Electric Roaster", "1949"], ["Jell-O Instant Pudding", "1958"], ["Comet Cleanser", "1957"], ["Bayer Aspirin", "1965"], ["Yardley Soaps", "1968"], ["Coca-Cola \"It's the Real Thing\"", "1972"], ["GK Chevrolet \"The Winning Hand\"", ""], ["Monroe County Chevy Dealers", "1986"], ["Cal Worthington Ford", "1984"], ["Sears Family Dental Center", "1997"], ["Power Wash", "concept"], ["Ed Smith Plumbing", "1998"], ["Nail Bar", "concept"], ["Built To Fit", "concept"], ["Bronstein's Fine Furniture", "2002"], ["Catseye Pest Control", "2010"], ["Home Clean", "concept"], ["Auto Shop", "concept"], ["Patriot Mechanical & Plumbing", "2016"], ["Cut Style", "concept"], ["Speidel Watch Bands", "1949"], ["Westinghouse Appliances", "1949"], ["Chevrolet Trucks", "1953"], ["Pillsbury Caramel Rolls", "1956"], ["Chevrolet", "1961"], ["Glory Rug Cleaner", "1969"], ["Close-Up Toothpaste", "1970"], ["Folgers Crystals", "1979"], ["Treadwell Ford", "1986"], ["Brien Motors Ford Town", "1989"], ["AC Tune-Up", "concept"], ["Empire Carpet Anniversary Sale", "1995"], ["Classic Cuts", "concept"], ["Reverse It! HVAC Services", "1999"], ["Empire Today Big Spring Sale", "2000"], ["Glass Care", "concept"], ["Smile Check", "concept"], ["McGee Electric", "2015"], ["Fastire", "2019"], ["Local Moves", "concept"], ["Garden Design", "concept"]];
 const clampTh=t=>THREE.MathUtils.clamp(t,-ARC/2+.32,ARC/2-.32);
 const film=document.createElement("video");
 film.muted=true; film.playsInline=true; film.loop=true;
@@ -356,7 +357,10 @@ const FORM_ENDPOINT="https://us-central1-skillsprouts-f2787.cloudfunctions.net/p
 const qBox=document.getElementById("quote"),qForm=qBox.querySelector("form"),qMsg=qBox.querySelector(".msg"),qBtn=qBox.querySelector(".go"),qEmail=qForm.elements.email;
 let qAd=null;
 const qSay=(t,k)=>{qMsg.textContent=t;qMsg.className="msg"+(k?" "+k:"")};
-const qClip=qBox.querySelector(".clip"),qCv=qClip.querySelector("canvas"),qCx=qCv.getContext("2d");let qRaf=0,qCrop=null;
+// panel numbers that have their own web copy at media/ads/<number>.mp4 (filled in as the source videos arrive)
+const AD_FILES=new Set([]);
+const qClip=qBox.querySelector(".clip"),qCv=qClip.querySelector("canvas"),qCx=qCv.getContext("2d"),qVid=qClip.querySelector("video"),qSnd=qClip.querySelector(".snd");let qRaf=0,qCrop=null;
+qSnd.onclick=()=>{qVid.muted=!qVid.muted;qSnd.textContent=qVid.muted?"Sound on":"Sound off"};
 function drawClip(){
   const live=film.readyState>=2,src=live?film:poster.image;
   if(src&&qCrop){const W=live?film.videoWidth:(src.naturalWidth||src.width),H=live?film.videoHeight:(src.naturalHeight||src.height);
@@ -369,12 +373,14 @@ function openQuote(ad){qAd=ad;hold();qSay("");
   qCrop=p?p.crop:null;
   if(p){const [u0,u1,v0,v1]=p.crop,ar=((u1-u0)*2400)/((v1-v0)*800);qCv.height=480;qCv.width=Math.round(480*ar)}
   qClip.classList.toggle("tall",!!(p&&p.phone));
+  const own=AD_FILES.has(ad.id);qVid.hidden=!own;qCv.hidden=own;qSnd.hidden=!own;qVid.muted=true;qSnd.textContent="Sound on";
+  if(own){qCrop=null;qVid.src="media/ads/"+ad.id+".mp4";qVid.currentTime=0;qVid.play().catch(()=>{})}else{qVid.removeAttribute("src");qVid.load()}
   qBox.querySelector(".adname").textContent=meta[0];
   qBox.querySelector(".adyear").textContent=meta[1]==="concept"?"Pocket Watch concept":meta[1];
   qBox.classList.add("open");playWall();cancelAnimationFrame(qRaf);drawClip();
   // the email box is not focused here, so a phone keyboard doesn't pop up over the video
 }
-function closeQuote(){qBox.classList.remove("open");cancelAnimationFrame(qRaf)}
+function closeQuote(){qBox.classList.remove("open");cancelAnimationFrame(qRaf);qVid.pause()}
 qBox.querySelector(".x").onclick=closeQuote;
 qBox.addEventListener("pointerdown",e=>{if(e.target===qBox)closeQuote()});
 addEventListener("keydown",e=>{if(e.key==="Escape"&&qBox.classList.contains("open"))closeQuote()});
