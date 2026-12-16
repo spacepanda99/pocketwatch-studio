@@ -309,12 +309,18 @@ function tick(noRender){
   if(!SNAP&&char&&!qBox.classList.contains("open")&&nowMs>holdUntil&&nowMs-lastPick>12000){tourI=(tourI+1)%FEATURED.length;current=-1;select(tourI)}
   if(!noRender){composer.render();}
 }
-const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null, pressed=null;
+const surfaces=[...panels.map(p=>p.m),floor];
+function pick(e){
+  ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  ray.setFromCamera(ndc,cam);
+  return ray.intersectObjects(surfaces,false)[0];
+}
 let pan=0,panReset=true,dragging=false,lastX=0,panHold=0;
 let zoom=1,zoom0=1,pinch0=0,pinched=false;const pts=new Map();
 const clampZ=z=>Math.max(.35,Math.min(1.6,z)),gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
 canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=clampZ(zoom*Math.exp(e.deltaY*(e.ctrlKey?.01:.0015)));hold();lastPick=performance.now()},{passive:false});
-canvas.addEventListener("pointerdown",e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){pinched=true;pinch0=gap();zoom0=zoom;down=null;dragging=false;return}if(pts.size>2)return;down=[e.clientX,e.clientY];lastX=e.clientX;dragging=false;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointerdown",e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){pinched=true;pinch0=gap();zoom0=zoom;down=null;dragging=false;return}if(pts.size>2)return;pressed=pick(e);down=[e.clientX,e.clientY];lastX=e.clientX;dragging=false;canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener("pointermove",e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);
   if(pts.size>=2){zoom=clampZ(zoom0*pinch0/gap());hold();lastPick=performance.now();hintEl.style.opacity=0;return}
   if(!down)return;
@@ -325,8 +331,8 @@ canvas.addEventListener("pointercancel",e=>{endPt(e);down=null;dragging=false});
 canvas.addEventListener("pointerup",e=>{
   if(endPt(e)){down=null;dragging=false;return}
   const wasDrag=dragging;dragging=false;if(wasDrag)panHold=performance.now()+1500;if(!down||!char||wasDrag||Math.hypot(e.clientX-down[0],e.clientY-down[1])>12){down=null;return}down=null;
-  ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
-  const hit=ray.intersectObjects([...panels.map(p=>p.m),floor],false)[0];if(!hit)return;
+  // A moving camera can put a different object under the pointer before release.
+  const hit=pressed;pressed=null;if(!hit)return;
   hold();hintEl.style.opacity=0;
   const p=panels.find(p=>p.m===hit.object);
   if(p)openQuote(p.ad);else goFloor(hit.point);
