@@ -406,6 +406,34 @@ function loadMoves(){
     }
   });
 }
+// grab her: drag up to lift her so she dangles, let go and she drops and lands on bent knees; a quick sideways swipe knocks her off balance
+let grab=null,lifting=false,liftTo=0;
+function grabMove(e){                                // true while the grab owns the pointer, so the camera stays still
+  if(!grab)return false;const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
+  if(!grab.mode){
+    if(Math.hypot(dx,dy)>10)clearTimeout(pressTimer);
+    if(dy<-22&&-dy>Math.abs(dx)){grab.mode="lift";pickUp()}
+    else if(Math.abs(dx)>22&&Math.abs(dx)>Math.abs(dy)){grab.mode="swipe";knock(dx)}
+    return true;
+  }
+  if(grab.mode==="lift")liftTo=Math.max(.6,Math.min(3.2,.6+(grab.y-e.clientY-22)/innerHeight*5));
+  return true;
+}
+function grabEnd(){const m=grab&&grab.mode;grab=null;if(m==="lift"&&lifting)drop();return !!m}
+function pickUp(){touch();hold();lifting=true;airborne=true;liftTo=.6;if(state.mode==="walk")state.mode="idle";
+  playMove("Dangling by Hands",{loops:1e4,force:true,face:true})}
+// let go: the dangling clip has her hips 1.24 m up, the falling clip 1.03 m; the landing clips start in mid-air
+// (hard landing: hips 2.46 m, feet 2.15 m; landing from a fall: hips 1.46 m, feet 1.15 m) and bend her knees as she lands
+function drop(){lifting=false;
+  if(fallY<.35){airborne=false;stopMove();return}       // barely off the ground: she just settles back down
+  fallY+=.21;fallV=0;falling=true;landOn=fallY>1.6?"Hard Landing":"Land from Fall";
+  playMove("Falling Idle",{loops:4,instant:true,force:true,face:true})}
+function knock(dx){touch();hold();if(airborne)return;
+  if(state.mode==="walk"&&moves["Bumped While Walking"]){const tgt=state.target.clone();state.mode="idle";
+    playMove("Bumped While Walking",{onEnd:()=>{state.target=tgt;state.mode="walk"}});return}
+  const push=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0).setY(0).multiplyScalar(Math.sign(dx));
+  playMove(push.dot(new THREE.Vector3(Math.cos(state.yaw),0,-Math.sin(state.yaw)))>0?"Nudged from Right":"Nudged from Left");
+}
 function rmAt(rm,t){const T=rm.t;let i=0;while(i<T.length-2&&T[i+1]<t)i++;const f=Math.min(1,Math.max(0,(t-T[i])/((T[i+1]-T[i])||1)));
   return [rm.x[i]+(rm.x[i+1]-rm.x[i])*f,rm.z[i]+(rm.z[i+1]-rm.z[i])*f]}
 function commitOff(){state.pos.add(G.off);G.off.set(0,0,0);if(state.pos.length()>R-2.4)state.pos.setLength(R-2.4)}
@@ -420,7 +448,9 @@ function playMove(name,o={}){
 function stopMove(){if(airborne)return;if(G.m){G.fading=true;G.next=null;G.onEnd=null}turnBack=null}
 // runs every frame before the clips are mixed; returns how much the move shows (0 to 1)
 function moveTick(dt){
-  if(falling){fallV+=8*dt;fallY-=fallV*dt;const touchAt=landOn==="Hard Landing"?1.43:.43;
+  if(lifting)fallY+=(liftTo-fallY)*Math.min(1,dt*8);else if(!falling&&fallY>0&&!airborne)fallY=Math.max(0,fallY-dt*2);
+  if(airborne&&state.mode==="walk")state.mode="idle";
+  if(falling){fallV+=9.8*dt;fallY-=fallV*dt;const touchAt=landOn==="Hard Landing"?1.43:.43;
     if(fallY<=touchAt){fallY=0;falling=false;playMove(landOn,{instant:true,force:true,face:true,onEnd:()=>{airborne=false;lastPick=performance.now()-6000}})}}
   if(turnBack!==null&&!G.m){if(state.mode==="idle"||state.mode==="shown"){const d=Math.atan2(Math.sin(turnBack-state.yaw),Math.cos(turnBack-state.yaw));state.yaw+=d*Math.min(1,dt*5);if(Math.abs(d)<.03)turnBack=null}else turnBack=null}
   if(!G.m)return 0;
@@ -496,11 +526,12 @@ let pan=0,panReset=true,dragging=false,lastX=0,panHold=0;
 let zoom=1,zoom0=1,pinch0=0,pinched=false;const pts=new Map();
 const clampZ=z=>Math.max(.35,Math.min(1.6,z)),gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
 canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=clampZ(zoom*Math.exp(e.deltaY*(e.ctrlKey?.01:.0015)));hold();lastPick=performance.now()},{passive:false});
-canvas.addEventListener("pointerdown",e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){pinched=true;pinch0=gap();zoom0=zoom;down=null;dragging=false;return}if(pts.size>2)return;pressed=pick(e);down=[e.clientX,e.clientY];touch();clearTimeout(pressTimer);longFired=false;
-  if(pressed&&pressed.object===body&&e.pointerType!=="mouse")pressTimer=setTimeout(()=>{if(down&&!dragging){longFired=true;hold();dance()}},550);lastX=e.clientX;dragging=false;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointerdown",e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){grabEnd();pinched=true;pinch0=gap();zoom0=zoom;down=null;dragging=false;return}if(pts.size>2)return;pressed=pick(e);down=[e.clientX,e.clientY];grab=pressed&&pressed.object===body&&!airborne?{x:e.clientX,y:e.clientY,mode:""}:null;touch();clearTimeout(pressTimer);longFired=false;
+  if(pressed&&pressed.object===body&&e.pointerType!=="mouse")pressTimer=setTimeout(()=>{if(down&&!dragging&&!(grab&&grab.mode)){grab=null;longFired=true;hold();dance()}},550);lastX=e.clientX;dragging=false;canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener("pointermove",e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);
   if(pts.size>=2){zoom=clampZ(zoom0*pinch0/gap());hold();lastPick=performance.now();hintEl.style.opacity=0;return}
   if(!down)return;
+  if(grabMove(e))return;
   if(!dragging&&Math.abs(e.clientX-down[0])>12){dragging=true;panReset=false;hold();lastPick=performance.now();hintEl.style.opacity=0}
   if(dragging){shakeCheck(e.clientX);const d=-(e.clientX-lastX)*3.2/innerWidth;lastX=e.clientX;
     // pan freely until an end of the wall reaches the side of the screen, then stop
@@ -509,9 +540,10 @@ canvas.addEventListener("pointermove",e=>{if(pts.has(e.pointerId))pts.set(e.poin
       if(endInView(b,side)){for(let i=0;i<12;i++){const m=(a+b)/2;if(endInView(m,side))b=m;else a=m}b=a}   // stop exactly at the edge
       pan=b}}});
 const endPt=e=>{const was=pinched;pts.delete(e.pointerId);if(!pts.size)pinched=false;return was};
-canvas.addEventListener("pointercancel",e=>{endPt(e);down=null;dragging=false;clearTimeout(pressTimer)});
+canvas.addEventListener("pointercancel",e=>{grabEnd();endPt(e);down=null;dragging=false;clearTimeout(pressTimer)});
 canvas.addEventListener("pointerup",e=>{
-  clearTimeout(pressTimer);if(longFired){longFired=false;endPt(e);down=null;dragging=false;return}
+  clearTimeout(pressTimer);if(grabEnd()){endPt(e);down=null;dragging=false;pressed=null;return}
+  if(longFired){longFired=false;endPt(e);down=null;dragging=false;return}
   if(endPt(e)){down=null;dragging=false;return}
   const wasDrag=dragging;dragging=false;if(wasDrag)panHold=performance.now()+1500;if(!down||!char||wasDrag||Math.hypot(e.clientX-down[0],e.clientY-down[1])>12){down=null;return}down=null;
   // A moving camera can put a different object under the pointer before release.
