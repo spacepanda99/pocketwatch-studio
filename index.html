@@ -115,6 +115,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 <div class="ui note">Historical ads and modern service concepts. Original ads belong to their respective makers.</div>
 <script type="module">
 import {THREE,GLTFLoader,DRACOLoader,RectAreaLightUniformsLib,EffectComposer,RenderPass,UnrealBloomPass,OutputPass} from "./assets/room/three.js";
+import {MeshoptDecoder} from "./assets/room/meshopt_decoder.mjs";
 /* ---------- scene ---------- */
 const canvas=document.getElementById("c");
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
@@ -185,7 +186,7 @@ for(let row=0;row<5;row++){
   }
 }
 // the Pocket Watch sign on the wall above the screens, lit from below by three lamps
-let LOOKY=1.9; // the camera looks a little higher on wide screens, so the sign is in view
+const SIGN={};let LOOKY=1.9; // the camera looks a little higher on wide screens, so the sign is in view
 {
   const A0=-.106,RW=R+.15,SY=10.55;
   const tex=new THREE.TextureLoader().load("assets/sign-wall.webp?v=2");
@@ -193,12 +194,13 @@ let LOOKY=1.9; // the camera looks a little higher on wide screens, so the sign 
   const g=new THREE.PlaneGeometry(9,4.5,64,1),gp=g.attributes.position; // 9 m x 4.5 m of wall; the logo is twice a TV's width, bent to the room's curve
   for(let i=0;i<gp.count;i++){const a=A0+gp.getX(i)/RW;gp.setXYZ(i,Math.sin(a)*RW,SY+gp.getY(i),-Math.cos(a)*RW)}
   g.computeVertexNormals();
-  scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,fog:false,toneMapped:false})));
+  SIGN.mat=new THREE.MeshBasicMaterial({map:tex,fog:false,toneMapped:false});SIGN.mesh=new THREE.Mesh(g,SIGN.mat);scene.add(SIGN.mesh);
   const metal=new THREE.MeshStandardMaterial({color:0x2c2b2a,roughness:.36,metalness:.75});
   const lensMat=new THREE.MeshBasicMaterial({color:new THREE.Color(2.6,2.25,1.8),toneMapped:false,fog:false});
   const gc=document.createElement("canvas");gc.width=gc.height=64;{const x=gc.getContext("2d"),gr=x.createRadialGradient(32,32,0,32,32,32);
     gr.addColorStop(0,"rgba(255,235,205,1)");gr.addColorStop(.25,"rgba(255,215,170,.45)");gr.addColorStop(1,"rgba(255,200,150,0)");x.fillStyle=gr;x.fillRect(0,0,64,64)}
   const glowMat=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),blending:THREE.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false,opacity:.6});
+  Object.assign(SIGN,{lens:lensMat,glow:glowMat,lensOn:lensMat.color.clone(),lensOff:new THREE.Color(.12,.1,.08)});
   const Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
   const along=(m,from,to,axis)=>{m.position.copy(from).add(to).multiplyScalar(.5);m.quaternion.setFromUnitVectors(axis,to.clone().sub(from).normalize());scene.add(m);return m};
   for(const o of [-1.6,0,1.6]){
@@ -254,7 +256,7 @@ loader.load("media/louise.glb?v=2",g=>{
   char.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.frustumCulled=false;skel=skel||o.skeleton;
     const m=o.material;m.metalness=0;m.roughness=.92;
     if(/hair/i.test(m.name)){m.transparent=false;m.depthWrite=true;m.alphaTest=.35;m.side=THREE.DoubleSide}});
-  scene.add(char);mixer=new THREE.AnimationMixer(char);
+  scene.add(char);mixer=new THREE.AnimationMixer(char);if(INTRO)char.visible=false;
   for(const cl of g.animations){acts[cl.name]=mixer.clipAction(cl);acts[cl.name].play();acts[cl.name].setEffectiveWeight(cl.name==="idle"?1:0)}
   acts.walk.timeScale=1.35;
   const b=n=>skel.bones.find(o=>new RegExp("mixamorig\\d*:?"+n+"$").test(o.name));
@@ -292,6 +294,7 @@ function select(i,instant=false){
 function goPanel(p,instant=false,i=-1){
   if(state.panel===p&&!instant)return;lastPick=performance.now();caption(i,p.ad);if(i<0)current=-1;
   if(!touring)panReset=true;
+  stopMove();
   const dir=new THREE.Vector3(Math.sin(p.th),0,-Math.cos(p.th));state.panel=p;state.pointTo.copy(p.home.p);
   if(instant){state.target=dir.clone().multiplyScalar(R-5);state.focus=p.th;state.pos.copy(state.target);state.yaw=Math.atan2(dir.x,dir.z);state.mode="pointing";state.t=0;return}
   // she points from where she stands; she only steps if the screen is very far away or right on top of her
@@ -302,16 +305,18 @@ function goPanel(p,instant=false,i=-1){
   if(tgt){state.target=tgt;state.mode="walk"}else{state.mode="turn";state.t=0}
 }
 function goFloor(pt){
-  panReset=true;lastPick=performance.now();state.panel=null;current=-1;[...idx.children].forEach(li=>li.classList.remove("on"));
+  panReset=true;stopMove();lastPick=performance.now();state.panel=null;current=-1;[...idx.children].forEach(li=>li.classList.remove("on"));
   const v=new THREE.Vector3(pt.x,0,pt.z);if(v.length()>R-2.4)v.setLength(R-2.4);
   state.target=v;state.mode="walk";if(v.length()>.5)state.focus=clampTh(Math.atan2(v.x,-v.z));
 }
 /* ---------- loop ---------- */
+let walkWt=0;
 const clock=new THREE.Clock();const V=new THREE.Vector3();let idleClock=0,breathMix=0,prevMode="";
 let lightFocus=0;const camPos=new THREE.Vector3(0,2.6,7),camLook=new THREE.Vector3(0,2,-4);
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const params=new URLSearchParams(location.search),SNAP=params.has("snap");
 function start(){
+  loadMoves();
   if(SNAP)select(+params.get("snap")||0,true);
   if(SNAP)for(let i=0;i<90;i++)tick(true);
   renderer.setAnimationLoop(()=>tick());
@@ -319,14 +324,13 @@ function start(){
 }
 function tick(noRender){
   const dt=SNAP?.1:Math.min(clock.getDelta(),.1);
-  const walkW=acts.walk.getEffectiveWeight();
   if(state.mode==="walk"){
     V.subVectors(state.target,state.pos);V.y=0;const d=V.length();
     const want=Math.atan2(V.x,V.z);state.yaw+=Math.atan2(Math.sin(want-state.yaw),Math.cos(want-state.yaw))*Math.min(1,dt*8);
-    acts.walk.setEffectiveWeight(Math.min(1,walkW+dt*6));
-    if(d<.08)state.mode=state.panel?"turn":"idle";else state.pos.addScaledVector(V.normalize(),Math.min(d,1.75*Math.max(.35,acts.walk.getEffectiveWeight())*dt));
+    walkWt=Math.min(1,walkWt+dt*6);
+    if(d<.08)state.mode=state.panel?"turn":"idle";else state.pos.addScaledVector(V.normalize(),Math.min(d,1.75*Math.max(.35,walkWt)*dt));
     state.pointW=Math.max(0,state.pointW-dt*3);
-  }else acts.walk.setEffectiveWeight(Math.max(0,walkW-dt*3));
+  }else walkWt=Math.max(0,walkWt-dt*3);
   if(state.mode==="turn"){
     V.subVectors(state.pointTo,state.pos);const want=Math.atan2(V.x,V.z),dd=Math.atan2(Math.sin(want-state.yaw),Math.cos(want-state.yaw));
     state.yaw+=dd*Math.min(1,dt*9);if(Math.abs(dd)<.12){state.mode="pointing";state.t=0}
@@ -342,10 +346,12 @@ function tick(noRender){
     if(state.mode==="pointing"&&prevMode!=="pointing")acts.point.time=Math.max(0,pointPeak-.7);
     prevMode=state.mode;
     if(state.pointW>0)acts.point.time=Math.min(pointPeak,acts.point.time+dt*1.6);
-    const ww=acts.walk.getEffectiveWeight(),pw=ease(state.pointW)*(1-ww),rest=1-ww-pw;
-    acts.point.setEffectiveWeight(pw);acts.idle.setEffectiveWeight(rest*(1-breathMix));acts.breath.setEffectiveWeight(rest*breathMix);
+    const gw=moveTick(dt);
+    const ww=walkWt*(1-gw),pw=ease(state.pointW)*(1-walkWt)*(1-gw),rest=Math.max(0,1-ww-pw-gw);
+    acts.walk.setEffectiveWeight(ww);acts.point.setEffectiveWeight(pw);acts.idle.setEffectiveWeight(rest*(1-breathMix));acts.breath.setEffectiveWeight(rest*breathMix);
     mixer.update(dt);
-    char.position.copy(state.pos);char.rotation.y=state.yaw;char.updateMatrixWorld(true);
+    char.position.copy(state.pos).add(G.off);char.position.y+=fallY;char.rotation.y=state.yaw;
+    if(char.visible)body.position.copy(char.position).setY(char.position.y+.9);char.updateMatrixWorld(true);
     if(state.pointW>.001&&bones.arm){
       const w=ease(state.pointW);
       const ap=bones.arm.getWorldPosition(new THREE.Vector3());
@@ -373,11 +379,125 @@ function tick(noRender){
   key.position.set(Math.sin(lightFocus)*(R-.6),2.4,-Math.cos(lightFocus)*(R-.6));key.target.position.copy(state.pos);
   // left alone, she works her way through the featured ads
   const nowMs=performance.now();
-  if(!SNAP&&char&&!qBox.classList.contains("open")&&nowMs>holdUntil&&nowMs-lastPick>12000){tourI=(tourI+1)%FEATURED.length;current=-1;touring=true;select(tourI);touring=false}
+  idleMoves(nowMs);signFlicker(dt);
+  if(!SNAP&&char&&!G.m&&!falling&&!qBox.classList.contains("open")&&nowMs>holdUntil&&nowMs-lastPick>12000){tourI=(tourI+1)%FEATURED.length;current=-1;touring=true;select(tourI);touring=false}
   if(!noRender){composer.render();}
 }
+/* ---------- Louise's moves: 31 extra Mixamo clips (media/louise-moves.glb), loaded once she is on screen ---------- */
+const MOBILE=matchMedia("(hover: none)").matches;
+const INTRO=!SNAP;                                   // she drops in each visit: a big fall the first time, a small hop after
+const FIRST=!sessionStorage.getItem("pw-dropped");
+const moves={},G={m:null,t:0,len:0,cut:0,w:0,face:false,fading:false,next:null,onEnd:null,speed:1,prev:0,yaw0:0,off:new THREE.Vector3()};
+let turnBack=null,taps=0,lastTap=0,friendlyI=0,danceI=0,lastUser=performance.now(),idleRolled=false,lastDance=0,hoverWave=0,shrugAt=0,qSent=false;
+let fallY=0,fallV=0,falling=false,landOn="",pressTimer=0,longFired=false,flick=-1,shakeDir=0,shakeX=0,shakeN=0,shakeT=0,dizzyAt=0,hiddenAt=0;
+const FRIENDLY=[["Waving",{loops:4}],["Blow a Kiss"],["Super Excited",{cut:4.2}],["Laughing"],["Bashful"],["Waving Both Hands"]];
+const DANCES=["Macarena","Hip Hop Dance","Chicken Dance"];
+const touch=()=>lastUser=performance.now();
+// an invisible stand-in that follows her, so she is easy to tap
+const body=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,1.8,10),new THREE.MeshBasicMaterial({visible:false}));body.position.y=-50;scene.add(body);
+function loadMoves(){
+  const show=()=>{if(char&&!char.visible)char.visible=true};
+  if(INTRO)setTimeout(()=>{if(!falling&&!G.m)show()},8000);   // never leave the room empty
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load("media/louise-moves.glb?v=1",g=>{
+    for(const cl of g.animations){
+      // her travel across the floor comes out of the clip and moves the whole character, so the site keeps track of where she is
+      const tr=cl.tracks.find(t=>/Hips\.position$/.test(t.name));let rm=null;
+      if(tr){const v=tr.values,n=tr.times.length,x0=v[0],y0=v[1],xs=new Float32Array(n),zs=new Float32Array(n);let big=0;
+        for(let i=0;i<n;i++){xs[i]=(v[i*3]-x0)*.01;zs[i]=(v[i*3+1]-y0)*.01;big=Math.max(big,Math.abs(xs[i]),Math.abs(zs[i]));v[i*3]=x0;v[i*3+1]=y0}
+        if(big>.05&&cl.name!=="Hip Hop Dance")rm={t:tr.times,x:xs,z:zs}}   // the dance stays on the spot
+      const a=mixer.clipAction(cl);a.play();a.paused=true;a.setEffectiveWeight(0);
+      moves[cl.name]={a,dur:cl.duration,rm};
+    }
+    if(INTRO&&char&&!char.visible)dropIn();
+  },undefined,show);
+}
+function dropIn(){
+  sessionStorage.setItem("pw-dropped","1");char.visible=true;
+  // the landing clips start in mid-air: 2.46 m (hard landing) or 1.46 m (small hop) at the hips, the falling clip at 1.03 m
+  landOn=FIRST?"Hard Landing":"Land from Fall";fallY=FIRST?8:2.2;fallV=0;falling=true;
+  playMove("Falling Idle",{loops:4,instant:true});lastPick=performance.now()+3000;
+}
+function rmAt(rm,t){const T=rm.t;let i=0;while(i<T.length-2&&T[i+1]<t)i++;const f=Math.min(1,Math.max(0,(t-T[i])/((T[i+1]-T[i])||1)));
+  return [rm.x[i]+(rm.x[i+1]-rm.x[i])*f,rm.z[i]+(rm.z[i+1]-rm.z[i])*f]}
+function commitOff(){state.pos.add(G.off);G.off.set(0,0,0);if(state.pos.length()>R-2.4)state.pos.setLength(R-2.4)}
+function playMove(name,o={}){
+  const mv=moves[name];if(!mv||!char||SNAP)return false;
+  const was=!!G.m;if(G.m){commitOff();if(G.m!==mv)G.m.a.setEffectiveWeight(0)}
+  const cut=Math.min(o.cut||mv.dur,mv.dur);
+  Object.assign(G,{m:mv,t:0,prev:0,cut,len:cut*(o.loops||1),face:!!o.face,fading:false,next:o.next||null,onEnd:o.onEnd||null,speed:o.speed||1,w:o.instant?1:(was?G.w:0)});
+  if(!was)G.yaw0=state.yaw;
+  if(state.mode!=="walk")state.mode="idle";mv.a.time=0;turnBack=null;return true;
+}
+function stopMove(){if(G.m){G.fading=true;G.next=null;G.onEnd=null}turnBack=null}
+// runs every frame before the clips are mixed; returns how much the move shows (0 to 1)
+function moveTick(dt){
+  if(falling){fallV+=8*dt;fallY-=fallV*dt;const touchAt=landOn==="Hard Landing"?1.43:.43;
+    if(fallY<=touchAt){fallY=0;falling=false;playMove(landOn,{instant:true,onEnd:()=>{lastPick=performance.now()-6000}})}}
+  if(turnBack!==null&&!G.m){if(state.mode==="idle"||state.mode==="shown"){const d=Math.atan2(Math.sin(turnBack-state.yaw),Math.cos(turnBack-state.yaw));state.yaw+=d*Math.min(1,dt*5);if(Math.abs(d)<.03)turnBack=null}else turnBack=null}
+  if(!G.m)return 0;
+  const mv=G.m;G.t+=dt*G.speed;const ct=G.t%G.cut;
+  if(ct<G.prev&&mv.rm)commitOff();                    // a loop starts over: keep the ground she covered
+  G.prev=ct;mv.a.time=ct;
+  if(mv.rm){const o=rmAt(mv.rm,ct),c=Math.cos(state.yaw),s=Math.sin(state.yaw);G.off.set(o[0]*c+o[1]*s,0,-o[0]*s+o[1]*c)}
+  const left=G.len-G.t;
+  if(G.fading)G.w=Math.max(0,G.w-dt*4);else if(!G.next&&left<.35)G.w=Math.max(0,Math.min(G.w,left/.35));else G.w=Math.min(1,G.w+dt*4);
+  if(G.face&&!G.fading){const want=Math.atan2(camPos.x-state.pos.x,camPos.z-state.pos.z);state.yaw+=Math.atan2(Math.sin(want-state.yaw),Math.cos(want-state.yaw))*Math.min(1,dt*7)}
+  state.pointW=Math.max(0,state.pointW-dt*4);
+  if(G.t>=G.len||(G.fading&&G.w<=0)){
+    commitOff();mv.a.setEffectiveWeight(0);
+    const nx=G.fading?null:G.next,cb=G.fading?null:G.onEnd,face=G.face,y0=G.yaw0;
+    G.m=null;G.w=0;
+    if(nx){playMove(nx[0],Object.assign({instant:true},nx[1]||{}));G.yaw0=y0}else if(face)turnBack=y0;
+    if(cb)cb();
+  }
+  return G.m?ease(G.w):0;
+}
+function dance(){touch();lastDance=performance.now();playMove(DANCES[danceI++%DANCES.length],{face:true})}
+// a tap on her: a friendly hello first; keep poking and she gets less friendly, then falls over
+function tapLouise(hit,mouse){
+  const now=performance.now(),quiet=now-lastUser;touch();hold();
+  if(mouse&&now-lastTap<300){lastTap=now;taps=0;dance();return}        // double-click on a computer: she dances
+  taps=now-lastTap<1800?taps+1:1;lastTap=now;
+  if(state.mode==="walk"&&taps===1&&moves["Bumped While Walking"]){const tgt=state.target.clone();state.mode="idle";
+    playMove("Bumped While Walking",{onEnd:()=>{state.target=tgt;state.mode="walk"}});return}
+  const lx=hit.point.clone().sub(char.position).dot(new THREE.Vector3(Math.cos(state.yaw),0,-Math.sin(state.yaw)));
+  if(taps===1){if(quiet>40000)playMove("Surprised",{face:true});else{const [n,o]=FRIENDLY[friendlyI++%FRIENDLY.length];playMove(n,Object.assign({face:true},o||{}))}}
+  else if(taps===3||taps===4)playMove(lx>0?"Nudged from Left":"Nudged from Right");
+  else if(taps===5)playMove("Annoyed No",{face:true});
+  else if(taps===7)playMove("Dodge Back",{face:true});
+  else if(taps===9)playMove("Angry Gesture",{face:true});
+  else if(taps===11)playMove("Shoved",{face:true});
+  else if(taps>=13){taps=0;playMove("Slip and Fall Back",{face:true,next:["Get Up from Back",{next:["Dizzy"]}]})}
+}
+// left alone at a screen, she sometimes fidgets; on a computer left alone for a minute, she dances
+function idleMoves(now){
+  if(state.mode!=="shown")idleRolled=false;
+  if(G.m||SNAP||!char||!char.visible||falling||qBox.classList.contains("open")||idleRolled||state.mode!=="shown"||state.t<3.2)return;
+  idleRolled=true;const quiet=now-lastUser;
+  if(!MOBILE&&quiet>60000&&now-lastDance>90000){lastDance=now;playMove(DANCES[danceI++%DANCES.length],{face:true});return}
+  if(Math.random()<.45){const pool=quiet>45000?["Big Yawn","Looking Around","Happy Idle"]:["Looking Around","Happy Idle","Bashful"];
+    const n=pool[Math.floor(Math.random()*pool.length)];playMove(n,n==="Happy Idle"?{loops:2}:{})}
+}
+// shake the view back and forth and she gets dizzy
+function shakeCheck(x){
+  const sx=Math.sign(x-lastX);if(!sx||sx===shakeDir)return;
+  if(Math.abs(x-shakeX)>40){const n=performance.now();shakeN=n-shakeT<700?shakeN+1:1;shakeT=n;
+    if(shakeN>=4&&!G.m&&n>dizzyAt&&state.mode!=="walk"){dizzyAt=n+12000;shakeN=0;playMove("Dizzy",{face:true})}}
+  shakeDir=sx;shakeX=x;
+}
+// tap the sign: the lamps flicker out and she is scared, then relieved when they come back
+const FLICK=[[.12,0],[.22,1],[.34,0],[.4,1],[.5,0],[3.1,1],[3.2,0],[3.35,1]];
+function signTap(){touch();hold();if(flick>=0)return;flick=0;setTimeout(()=>playMove("Terrified",{face:true,next:["Relieved",{face:true}]}),350)}
+function signFlicker(dt){
+  if(flick<0)return;flick+=dt;let on=1;for(const [u,l] of FLICK)if(flick<u){on=l;break}
+  if(flick>3.35){flick=-1;on=1}
+  SIGN.mat.color.setScalar(on?1:.08);SIGN.lens.color.copy(on?SIGN.lensOn:SIGN.lensOff);SIGN.glow.opacity=on?.6:0;
+}
+// back to the tab after a while: she waves you back in
+document.addEventListener("visibilitychange",()=>{if(document.hidden)hiddenAt=performance.now();
+  else if(hiddenAt&&performance.now()-hiddenAt>15000){hiddenAt=0;setTimeout(()=>{if(!G.m&&state.mode!=="walk")playMove("Waving Both Hands",{face:true})},700)}});
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null, pressed=null;
-const surfaces=[...panels.map(p=>p.m),floor];
+const surfaces=[body,SIGN.mesh,...panels.map(p=>p.m),floor];
 function pick(e){
   ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
   ray.setFromCamera(ndc,cam);
@@ -387,30 +507,35 @@ let pan=0,panReset=true,dragging=false,lastX=0,panHold=0;
 let zoom=1,zoom0=1,pinch0=0,pinched=false;const pts=new Map();
 const clampZ=z=>Math.max(.35,Math.min(1.6,z)),gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
 canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=clampZ(zoom*Math.exp(e.deltaY*(e.ctrlKey?.01:.0015)));hold();lastPick=performance.now()},{passive:false});
-canvas.addEventListener("pointerdown",e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){pinched=true;pinch0=gap();zoom0=zoom;down=null;dragging=false;return}if(pts.size>2)return;pressed=pick(e);down=[e.clientX,e.clientY];lastX=e.clientX;dragging=false;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointerdown",e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){pinched=true;pinch0=gap();zoom0=zoom;down=null;dragging=false;return}if(pts.size>2)return;pressed=pick(e);down=[e.clientX,e.clientY];touch();clearTimeout(pressTimer);longFired=false;
+  if(pressed&&pressed.object===body&&e.pointerType!=="mouse")pressTimer=setTimeout(()=>{if(down&&!dragging){longFired=true;hold();dance()}},550);lastX=e.clientX;dragging=false;canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener("pointermove",e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);
   if(pts.size>=2){zoom=clampZ(zoom0*pinch0/gap());hold();lastPick=performance.now();hintEl.style.opacity=0;return}
   if(!down)return;
   if(!dragging&&Math.abs(e.clientX-down[0])>12){dragging=true;panReset=false;hold();lastPick=performance.now();hintEl.style.opacity=0}
-  if(dragging){const d=-(e.clientX-lastX)*3.2/innerWidth;lastX=e.clientX;
+  if(dragging){shakeCheck(e.clientX);const d=-(e.clientX-lastX)*3.2/innerWidth;lastX=e.clientX;
     // pan freely until an end of the wall reaches the side of the screen, then stop
     const side=Math.sign(d);
     if(side&&!endInView(pan,side)){let a=pan,b=Math.max(-2*ARC,Math.min(2*ARC,pan+d));
       if(endInView(b,side)){for(let i=0;i<12;i++){const m=(a+b)/2;if(endInView(m,side))b=m;else a=m}b=a}   // stop exactly at the edge
       pan=b}}});
 const endPt=e=>{const was=pinched;pts.delete(e.pointerId);if(!pts.size)pinched=false;return was};
-canvas.addEventListener("pointercancel",e=>{endPt(e);down=null;dragging=false});
+canvas.addEventListener("pointercancel",e=>{endPt(e);down=null;dragging=false;clearTimeout(pressTimer)});
 canvas.addEventListener("pointerup",e=>{
+  clearTimeout(pressTimer);if(longFired){longFired=false;endPt(e);down=null;dragging=false;return}
   if(endPt(e)){down=null;dragging=false;return}
   const wasDrag=dragging;dragging=false;if(wasDrag)panHold=performance.now()+1500;if(!down||!char||wasDrag||Math.hypot(e.clientX-down[0],e.clientY-down[1])>12){down=null;return}down=null;
   // A moving camera can put a different object under the pointer before release.
   const hit=pressed;pressed=null;if(!hit)return;
   hold();hintEl.style.opacity=0;
   const p=panels.find(p=>p.m===hit.object);
-  if(p)openQuote(p.ad);else goFloor(hit.point);
+  if(hit.object===body)tapLouise(hit,e.pointerType==="mouse");else if(hit.object===SIGN.mesh)signTap();
+  else if(p)openQuote(p.ad);else goFloor(hit.point);
 });
 canvas.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
-  const h=ray.intersectObjects(panels.map(p=>p.m),false)[0];canvas.style.cursor=h?"pointer":"default"});
+  const h=ray.intersectObjects([body,...panels.map(p=>p.m)],false)[0];canvas.style.cursor=h?"pointer":"default";
+  // on a computer, she waves when the mouse finds her
+  if(h&&h.object===body&&!down&&!G.m&&performance.now()>hoverWave&&(state.mode==="idle"||state.mode==="shown")){hoverWave=performance.now()+20000;playMove("Waving",{face:true,loops:4})}});
 const hintEl=document.getElementById("hint");
 
 /* ---------- quote pop-up: sends to the site's contact endpoint (pwContact, see README "Contact form") ---------- */
@@ -429,7 +554,7 @@ function drawClip(){
     try{qCx.drawImage(src,u0*W,(1-v1)*H,(u1-u0)*W,(v1-v0)*H,0,0,qCv.width,qCv.height)}catch(e){}}
   qRaf=requestAnimationFrame(drawClip);
 }
-function openQuote(ad){qAd=ad;hold();qSay("");
+function openQuote(ad){qAd=ad;hold();qSay("");qSent=false;
   const p=panels[ad.id],meta=AD_META[ad.id]||[ad.name,""];
   qCrop=p?p.crop:null;
   if(p){const [u0,u1,v0,v1]=p.crop,ar=((u1-u0)*2400)/((v1-v0)*800);qCv.height=480;qCv.width=Math.round(480*ar)}
@@ -441,7 +566,8 @@ function openQuote(ad){qAd=ad;hold();qSay("");
   qBox.classList.add("open");playWall();cancelAnimationFrame(qRaf);drawClip();
   // the email box is not focused here, so a phone keyboard doesn't pop up over the video
 }
-function closeQuote(){qBox.classList.remove("open");cancelAnimationFrame(qRaf);qVid.pause()}
+function closeQuote(){qBox.classList.remove("open");cancelAnimationFrame(qRaf);qVid.pause();
+  if(!qSent&&performance.now()>shrugAt){shrugAt=performance.now()+30000;setTimeout(()=>{if(!G.m)playMove("Shrug",{face:true})},300)}}
 qBox.querySelector(".x").onclick=closeQuote;
 qBox.addEventListener("pointerdown",e=>{if(e.target===qBox)closeQuote()});
 addEventListener("keydown",e=>{if(e.key==="Escape"&&qBox.classList.contains("open"))closeQuote()});
@@ -456,7 +582,7 @@ qForm.addEventListener("submit",async e=>{
     const r=await fetch(FORM_ENDPOINT,{method:"POST",headers:{"content-type":"application/json",accept:"application/json"},
       body:JSON.stringify({name:"Homepage quote request",business:"",email,phone:"",message:"Quote request from the homepage screen wall. They clicked: "+seen+"."})});
     if(!r.ok)throw new Error("HTTP "+r.status);
-    qForm.reset();qSay("Thanks! We'll email you a quote soon.","ok");
+    qForm.reset();qSay("Thanks! We'll email you a quote soon.","ok");qSent=true;playMove("Thankful",{face:true,next:["Clapping",{face:true,loops:2}]});
   }catch(err){qSay("Sorry, that didn't send. Please try again in a minute.","err")}
   finally{qBtn.disabled=false}
 });
