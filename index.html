@@ -467,7 +467,7 @@ function tapLouise(hit,mouse){
   else if(taps===7)playMove("Dodge Back",{face:true});
   else if(taps===9)playMove("Angry Gesture",{face:true});
   else if(taps===11)playMove("Shoved",{face:true});
-  else if(taps>=13){taps=0;playMove("Slip and Fall Back",{face:true,next:["Get Up from Back",{next:["Dizzy"]}]})}
+  else if(taps>=13){taps=0;playMove("Slip and Fall Back",{face:true,next:["Get Up from Back",{next:["Dizzy",{face:true}]}]})}
 }
 // left alone at a screen, she sometimes fidgets; on a computer left alone for a minute, she dances
 function idleMoves(now){
