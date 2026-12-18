@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Vertical plumber ads</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fredoka:wght@500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin:0; background:#120e0b; color:#f3e9dd; font:14px system-ui,sans-serif; }
+  body { display:flex; flex-direction:column; align-items:center; gap:10px; padding:10px; }
+  #stage { position:relative; overflow:hidden; background:#000; width:min(100%, 74vh * 9 / 16); aspect-ratio:9/16; container-type:inline-size; cursor:pointer; }
+  canvas { display:block; width:100%; height:100%; }
+  .pool { position:fixed; left:0; top:0; width:2px; height:2px; overflow:hidden; opacity:0; pointer-events:none; }
+  /* Captions stay inside the social safe zone: clear of the app's top bar (~10% of the height), its bottom
+     caption area (~20%) and the right-hand buttons (~11% of the width). */
+  .cap { position:absolute; left:9cqw; right:11cqw; text-align:center; pointer-events:none; opacity:0; font-size:7.6cqw; line-height:1.2; }
+  #top, #mid { top:18cqw; }
+  #end { bottom:36cqw; }
+  .box { display:inline-block; text-wrap:balance; }
+  .w { display:inline-block; transform-origin:50% 100%; }
+  .biz, .web, .tel { display:block; }
+  .biz { margin-top:3cqw; font-size:.84em; }
+  .web { font-size:.62em; text-transform:none; }
+  .tel { font-size:1.12em; }
+
+  .classic .cap, .drop .cap { font-family:Fredoka,system-ui,sans-serif; font-weight:700; color:#fff6e4;
+    -webkit-text-stroke:1.8cqw #3a2012; paint-order:stroke fill; text-shadow:0 1cqw 0 #3a2012, 0 2cqw 4cqw rgba(0,0,0,.5); }
+  .classic .biz, .drop .biz { color:#ffd479; }
+  .classic .web, .drop .web { font-weight:500; -webkit-text-stroke-width:1.3cqw; }
+
+  .pop .cap { font-family:Montserrat,system-ui,sans-serif; font-weight:900; text-transform:uppercase; font-size:7.2cqw; color:#fff;
+    -webkit-text-stroke:2cqw #0b0b0b; paint-order:stroke fill; text-shadow:0 1.2cqw 3cqw rgba(0,0,0,.55); }
+  .pop .w { transform-origin:50% 60%; margin:0 .6cqw; }
+  .pop .w.hot, .pop .tel { color:#ffe14d; }
+  .pop .web { font-weight:700; text-transform:none; font-size:.58em; }
+
+  .tape .cap { font-family:'Archivo Black',Impact,sans-serif; text-transform:uppercase; font-size:6cqw; line-height:1.55; color:#fff; }
+  .tape .w { background:#c62f28; padding:0 2cqw; margin:.5cqw .8cqw; border-radius:.9cqw; box-shadow:0 1.1cqw 2cqw rgba(0,0,0,.45), inset 0 .3cqw 0 rgba(255,255,255,.25);
+    text-shadow:0 .35cqw 0 rgba(0,0,0,.35); transform-origin:50% 50%; }
+  .tape .biz { background:#f6ecd8; color:#2a1a10; text-shadow:none; display:inline-block; font-size:.86em; margin-top:2cqw; }
+  .tape .web { background:#1d1d1f; display:inline-block; font-size:.56em; font-family:Montserrat,system-ui,sans-serif; font-weight:700; margin-top:1cqw; }
+  .tape .tel { display:inline-block; margin-top:1.5cqw; }
+
+  .card .cap { font-family:Montserrat,system-ui,sans-serif; font-weight:900; font-size:6.2cqw; line-height:1.28; color:#141414; }
+  .card .box { background:#fff; border-radius:4.5cqw; padding:3.6cqw 4.5cqw; box-shadow:0 2cqw 6cqw rgba(0,0,0,.35); max-width:100%; box-sizing:border-box; }
+  .card .biz { color:#c2551c; }
+  .card .web { color:#555; font-weight:700; font-size:.6em; }
+  #big { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:20cqw; height:20cqw; border-radius:50%; border:0; background:rgba(0,0,0,.55); color:#fff; font-size:8cqw; cursor:pointer; padding:0 0 0 1.5cqw; }
+  .playing #big { display:none; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-items:center; width:100%; max-width:420px; }
+  button.ctl, .row a { background:#2b221b; color:inherit; border:1px solid #4a3b2e; border-radius:8px; padding:7px 10px; cursor:pointer; text-decoration:none; }
+  .row a.on { background:#c9742f; border-color:#c9742f; }
+  input[type=range] { flex:1; min-width:160px; }
+  body.embed { padding:0; gap:0; background:#000; }
+  body.embed #stage { width:min(100vw, (100vh - 46px) * 9 / 16); }
+  /* the admin card shows the time slider under the picture (the user, 2026-12-18) */
+  body.embed .row { display:none; }
+  body.embed .row.tl { display:flex; padding:8px 8px 0; box-sizing:border-box; max-width:none; color:#fff; font:600 14px system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+  body.embed .row.tl .ctl { display:none; }
+  body.embed #clock { min-width:96px; text-align:right; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="720" height="1280"></canvas>
+  <div class="cap" id="top"></div>
+  <div class="cap" id="mid"></div>
+  <div class="cap" id="end"></div>
+  <button id="big" aria-label="Play">&#9654;</button>
+</div>
+<div class="row tl"><button class="ctl" id="play">Play</button><input id="scrub" type="range" min="0" step="0.1" value="0"><span id="clock"></span></div>
+
+<div class="pool" id="pool"></div>
+<script src="https://profilepilot-e9d73.web.app/admin/phone-tap/phone-tap.js"></script>
+<script>
+// Music audition for Ross #1. Based on ProfilePilot /admin/vertical/.
+// Keep the source trims, framing, captions and wipes in sync with that cut.
+// Shot: [clip, start second in the clip, seconds on screen, centre of the 9:16 window as a fraction of the
+// clip's width (number, or [[seconds into the shot, x], ...]), wipe in]. "tap" = the phone-tap composite.
+const TL = "https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/";
+const BIZ = { name: "Capeway Plumbing & Heating", web: "capewayplumbingandheating.com", phone: "(508) 888-3882" };
+const hd = (n) => TL + "hd/" + n + ".mp4";
+const AD = { top: "Ross tried ignoring the leak. The leak didn't care, so ...", mid: BIZ.name + " showed up and sorted it out.", end: "Now that's a relief!",
+    tap: TL + "lead-capewayplumbingandheating-com/phone/", shots: [
+    [hd("b70d49026e3a6cf302a9b179fb8d9829"), 0.05, 2.6, 0.41],
+    [hd("8fdc3d2071d5c82f4921d08023c28fd6"), 0.125, 2.4, 0.51],
+    [hd("490da59808eb0b0d2f240ac4cae934ea"), 1.156, 2.8, 0.39],
+    "tap",
+    [hd("63d2209f3b0e5739ae2489af7ef1a14d"), 0, 3.8, 0.49, true],
+    [hd("720dd8891737a3803d8daa65168048ff"), 0.5, 2.29, [[0.45, 0.35], [1.9, 0.63]], true],
+    [hd("c3d0c4d0588ae12ec0e0fa659bbaa0d9"), 0, 3.6, [[0, 0.588], [0.375, 0.578], [0.75, 0.557], [1.125, 0.56], [1.5, 0.563], [1.875, 0.573], [2.25, 0.56], [3, 0.565]]],
+  ] };
+const TAP_X = 0.62, WIPE = 0.8;
+
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+const embed = q.get("embed") === "1";
+document.body.classList.toggle("embed", embed);
+
+const c = $("c"), g = c.getContext("2d"), W = c.width, H = c.height;
+const tapCanvas = document.createElement("canvas"); tapCanvas.width = 1376; tapCanvas.height = 768;
+let total = 0, tap = null;
+const shots = AD.shots.map((a) => {
+  const s = a === "tap" ? { tap: true, dur: 2.5, x: TAP_X, wipe: true } : { in: a[1], dur: a[2], x: a[3], wipe: !!a[4] };
+  s.start = total; total += s.dur;
+  if (!s.tap) {
+    const v = s.v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = a[0];
+    $("pool").appendChild(v);
+  }
+  return s;
+});
+const tapAt = shots.find((s) => s.tap), last = shots[shots.length - 1];
+$("scrub").max = total;
+
+// Only the soundtrack differs from the Studio default.
+const STYLES = ["classic", "pop", "drop", "tape", "card"];
+const score = q.get("score");
+const music = new Audio("score-" + (/^[1-5]$/.test(score) ? score : "1") + ".mp3");
+music.preload = "auto";
+let style = "classic", musicVol = 1;
+function fadeMusic() { music.volume = musicVol; }
+const lookReady = fetch(TL + "shared/plumber-vertical-look.json?t=" + Date.now(), { cache: "no-store" })
+  .then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((look) => {
+    const st = q.get("style") || look.graphics;
+    if (STYLES.includes(st)) style = st;
+    $("stage").classList.add(style);
+    musicVol = Math.max(0, Math.min(1, typeof look.musicVol === "number" ? look.musicVol : 1));
+  });
+
+// Captions are drawn from the clock, never from CSS transitions, so a seek always lands on the same frame.
+const GAP = 0.11;   // seconds between words
+const spring = (u, w, z) => (u <= 0 ? 0 : 1 - Math.exp(-z * w * u) * (Math.cos(w * Math.sqrt(1 - z * z) * u) + z / Math.sqrt(1 - z * z) * Math.sin(w * Math.sqrt(1 - z * z) * u)));
+const knock = (u, w, z) => (u <= 0 ? 0 : Math.exp(-z * w * u) * Math.sin(w * Math.sqrt(1 - z * z) * u));
+function bounce(u, h = 14, grav = 420, e = 0.36) {   // height above the line after falling, and the squash on each hit
+  const t0 = Math.sqrt(2 * h / grav);
+  if (u < t0) return { y: h - grav * u * u / 2, sq: 0 };
+  let v = grav * t0 * e, at = t0, k = 0, y = 0, sq = 0;
+  while (v > 8) { const d = 2 * v / grav; sq += 0.2 * Math.pow(0.45, k) * Math.exp(-(((u - at) / 0.045) ** 2)); if (u > at && u < at + d) y = v * (u - at) - grav * (u - at) ** 2 / 2; at += d; v *= e; k++; }
+  return { y, sq: sq + 0.2 * Math.pow(0.45, k) * Math.exp(-(((u - at) / 0.045) ** 2)) };
+}
+function caption(el, parts) {   // parts: [text, class]; a part with no class is split into words
+  const box = document.createElement("div"); box.className = "box";
+  const units = [];
+  for (const [text, cls] of parts) for (const word of cls ? [text] : text.split(" ")) {
+    const w = document.createElement("span"); w.className = "w" + (cls ? " " + cls : ""); w.textContent = word;
+    const holder = cls ? document.createElement("div") : box; holder.append(w, " "); if (cls) box.appendChild(holder);
+    units.push(w);
+  }
+  el.appendChild(box);
+  return { el, box, units };
+}
+const cues = {
+  top: caption($("top"), [[AD.top]]),
+  mid: caption($("mid"), [[AD.mid]]),
+  end: caption($("end"), [[AD.end], [BIZ.name, "biz"], [BIZ.web, "web"], [BIZ.phone, "tel"]]),
+};
+function drawCue(cue, from, to) {
+  const u = t - from, out = Math.max(0, Math.min(1, (t - to) / 0.2)), on = u >= 0 && out < 1;
+  cue.el.style.opacity = on ? (style === "classic" || style === "card" ? Math.min(1, u / 0.2) : 1) * (1 - out) : 0;
+  if (!on) return;
+  cue.box.style.transform = style === "classic" ? "translateY(" + (2 * (1 - Math.min(1, u / 0.25))) + "cqw)"
+    : style === "card" ? "translateY(" + (14 * (1 - spring(u, 13, 0.55))) + "cqw) scale(" + (0.85 + 0.15 * spring(u, 15, 0.5)) + ")" : "";
+  const n = cue.units.length, newest = Math.min(n - 1, Math.floor(u / GAP));
+  cue.units.forEach((w, i) => {
+    const d = u - i * GAP;
+    if (style === "pop") {
+      w.style.opacity = d >= 0 ? 1 : 0;
+      w.style.transform = "scale(" + Math.max(0, spring(d, 28, 0.45)) + ")";
+      w.classList.toggle("hot", i === newest);
+    } else if (style === "drop") {
+      const b = bounce(Math.max(0, d));
+      w.style.opacity = Math.max(0, Math.min(1, d / 0.08));
+      w.style.transform = "translateY(" + (-b.y) + "cqw) scale(" + (1 + b.sq) + "," + (1 - b.sq) + ")";
+    } else if (style === "tape") {
+      const slam = 1 + 0.8 * Math.pow(1 - Math.max(0, Math.min(1, d / 0.12)), 2);
+      w.style.opacity = d >= 0 ? 1 : 0;
+      w.style.transform = "rotate(" + ((i % 2 ? 2.2 : -2.2) + 9 * knock(d - 0.1, 22, 0.25)) + "deg) scale(" + slam + ")";
+    }
+  });
+}
+const ease = (p) => p * p * (3 - 2 * p);
+function centre(x, t) {
+  if (typeof x === "number") return x;
+  if (t <= x[0][0]) return x[0][1];
+  for (let i = 1; i < x.length; i++) if (t <= x[i][0]) return x[i - 1][1] + (x[i][1] - x[i - 1][1]) * ease((t - x[i - 1][0]) / (x[i][0] - x[i - 1][0]));
+  return x[x.length - 1][1];
+}
+function seek(v, m, playing) { if (!v.seeking && v.readyState && Math.abs(v.currentTime - m) > (playing ? 0.25 : 0.02)) v.currentTime = m; }
+function crop(img, iw, ih, x) {   // the 9:16 window of a wide picture, filling the canvas
+  const sw = ih * W / H, sx = Math.max(0, Math.min(iw - sw, x * iw - sw / 2));
+  g.drawImage(img, sx, 0, sw, ih, 0, 0, W, H);
+}
+function paint(s, local) {
+  if (s.tap) { if (tap) { tap.draw(tapCanvas.getContext("2d"), 1376, 768, Math.min(local, tap.duration - 0.01)); crop(tapCanvas, 1376, 768, s.x); } }
+  else if (s.v.readyState >= 2) crop(s.v, s.v.videoWidth, s.v.videoHeight, centre(s.x, local));
+}
+
+let posing = false, t = 0, playing = false, stamp = 0, waiting = false, waitTimer = 0;
+music.onplaying = () => { waiting = false; };
+function show() {
+  let i = shots.length - 1; while (i > 0 && t < shots[i].start) i--;
+  const s = shots[i], local = Math.min(s.dur, t - s.start), wiping = s.wipe && i > 0 && local < WIPE, prev = wiping ? shots[i - 1] : null;
+  for (const x of shots) if (x.v && x !== s && !x.v.paused) x.v.pause();
+  if (s.v) {
+    seek(s.v, s.in + local, playing);
+    if (playing && s.v.paused && !s.v.ended) s.v.play().catch(() => {});
+  }
+  const next = shots[i + 1];
+  if (next && next.v && s.start + s.dur - t < 1) seek(next.v, next.in, false);   // have the next shot's first frame ready
+  if (prev) {   // the previous shot's last frame underneath, the new one revealed by a diagonal edge from top-left
+    if (prev.v) seek(prev.v, prev.in + prev.dur - 0.05, false);
+    paint(prev, prev.dur);
+    const d = ease(local / WIPE) * (W + H);
+    g.save(); g.beginPath(); g.moveTo(0, 0); g.lineTo(d, 0); g.lineTo(0, d); g.closePath(); g.clip();
+    paint(s, local); g.restore();
+  } else paint(s, local);
+  drawCue(cues.top, 0.25, AD.topUntil ? AD.topUntil - 0.2 : tapAt.start - 0.1);   // 0.2 s fade
+  drawCue(cues.mid, tapAt.start + tapAt.dur + 0.5, tapAt.start + tapAt.dur + 5);
+  drawCue(cues.end, last.start + 0.4, Infinity);
+  $("scrub").value = t; $("clock").textContent = t.toFixed(1) + " / " + total.toFixed(1) + " s";
+}
+function set(v) { t = Math.max(0, Math.min(total, v)); show(); }
+function stop() {
+  playing = false; $("play").textContent = "Play"; $("stage").classList.remove("playing");
+  music.pause(); for (const s of shots) if (s.v) s.v.pause();
+}
+function play() {
+  if (playing) return stop();
+  if (t >= total - 0.05 || posing) t = 0;
+  posing = false;
+  playing = true; stamp = performance.now(); $("play").textContent = "Pause"; $("stage").classList.add("playing");
+  waiting = true; clearTimeout(waitTimer); waitTimer = setTimeout(() => { waiting = false; }, 1500);
+  fadeMusic();
+  music.currentTime = t; music.play().catch(() => { waiting = false; });
+}
+$("play").onclick = play; $("stage").onclick = play;
+$("scrub").oninput = (e) => { posing = false; stop(); set(+e.target.value); };
+(function tick(now) {
+  if (playing && waiting) stamp = now;
+  if (playing) {
+    t = Math.min(total, t + Math.max(0, now - stamp) / 1000); stamp = now;
+    // the picture follows the music when a slow device lets them drift apart
+    if (!waiting && !music.paused && music.currentTime > 0 && Math.abs(t - music.currentTime) > 0.25) t = Math.min(total, music.currentTime);
+    fadeMusic();
+    if (t >= total) stop();
+  }
+  show();   // also repaints when a paused seek lands
+  requestAnimationFrame(tick);
+})(0);
+Promise.all([
+  lookReady.then(() => document.fonts.ready),
+  PhoneTap(AD.tap).then((s) => { tap = s; }),
+  ...shots.filter((s) => s.v).map((s) => new Promise((r) => s.v.addEventListener("loadeddata", r, { once: true }))),
+]).then(() => {
+  // in the admin cards the still picture shows the top line, so the chosen style is visible without pressing play
+  // (the user, 2026-12-18: the card used to open posed at 2.2 s to show the caption style; it now opens at 0 so the time slider starts at 0)
+  window.__ready = true;
+});
+window.__set = (v) => { stop(); set(v); };
+</script>
+</body>
+</html>

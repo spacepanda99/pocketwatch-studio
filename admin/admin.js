@@ -800,9 +800,48 @@ const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') 
 const VERTICAL_PARTS = [['Cost', 'What this video cost to make, every try included.'], ['Shots', 'Each shot with its picture, model, reference images and prompt.']];
 // A vertical ad with music of its own (the user, 2026-12-14): 1940s orchestral scores, cut to end where the ad ends.
 const VERTICAL_OWN_MUSIC = {};
+// Local auditions only. ProfilePilot currently forces the shower track, so the five
+// synced scores use a Studio copy of cut 1. Leave the shared look and other ads alone.
+const ROSS_SCORES = [
+  ['', 'Shared music (default)'],
+  ['1', 'A Little Silver Lining · flute and harp'],
+  ['2', 'The Drip Detective · playful pizzicato'],
+  ['3', 'Sunday in June · oboe waltz'],
+  ['4', 'The Midnight Plumber · piano and clarinet'],
+  ['5', 'A Hero in Overalls · horn march'],
+];
+function setupRossMusic(box) {
+  const frame = $('iframe', box.closest('.card'));
+  const original = frame.src, storageKey = 'pw.vertical.plumbing.1.score';
+  box.innerHTML = `<div class="ad-look"><label>Music for video 1<select>
+    ${ROSS_SCORES.map(([id, title]) => `<option value="${id}">${esc(title)}</option>`).join('')}
+    </select></label>
+    <p class="small soft" style="margin:4px 0 8px">Saved in this browser only</p>
+    <audio hidden controls preload="none" aria-label="Listen to the score alone" style="width:100%"></audio></div>`;
+  const select = $('select', box), audio = $('audio', box);
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (ROSS_SCORES.some(([id]) => id === saved)) select.value = saved;
+  } catch { $('p', box).textContent = 'Preview for this session'; }
+  function apply() {
+    const id = select.value;
+    audio.pause();
+    audio.hidden = !id;
+    if (id) audio.src = 'ross/score-' + id + '.mp3';
+    else audio.removeAttribute('src');
+    const url = id ? new URL('ross/?embed=1&ad=1&score=' + id, document.baseURI).href : original;
+    if (frame.src !== url) frame.src = url;
+  }
+  select.addEventListener('change', () => {
+    apply();
+    try { localStorage.setItem(storageKey, select.value); }
+    catch { $('p', box).textContent = 'Preview for this session'; }
+  });
+  apply();
+}
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
   <div class="ad-vslot"><iframe src="${VERTICAL_PLAYER}?embed=1&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay" loading="lazy"></iframe></div>
-  <p class="small soft" style="margin:8px 0 0">Rough draft</p>${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
+  <p class="small soft" style="margin:8px 0 0">Rough draft</p>${i === 0 ? '<div data-ross-music></div>' : ''}${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
 // One look for all the vertical ads of an industry (the user, 2026-12-10): caption style, music, volume. The player
 // (admin/vertical/ on ProfilePilot) reads timelines/shared/<name>-vertical-look.json.
@@ -821,7 +860,7 @@ async function openVerticalLook(holder, industry) {
       <label>Music volume: <b data-out>${Math.round((look.musicVol ?? 1) * 100)}%</b><input type="range" min="0" max="100" step="10" value="${Math.round((look.musicVol ?? 1) * 100)}" data-k="musicVol"></label></div>
     <p class="small soft" data-status style="margin:10px 0 0">Changes save by themselves and the vertical ads reload with them.</p></div>`;
   const listen = $('[data-listen]', holder), status = $('[data-status]', holder); let timer = null;
-  const track = () => { const m = VERTICAL_MUSIC.find(([v]) => v === (look.music || 'uke')); listen.hidden = !m[2]; if (m[2]) listen.src = VERTICAL_PLAYER + m[2] + '?v=2'; };
+  const track = () => { const m = VERTICAL_MUSIC.find(([v]) => v === look.music) || VERTICAL_MUSIC[0]; listen.hidden = !m[2]; if (m[2]) listen.src = VERTICAL_PLAYER + m[2] + '?v=2'; };
   track();
   // drawn under that ad's card but saved with the shared look, so neither control overwrites the other
   const owns = Object.entries(VERTICAL_OWN_MUSIC).flatMap(([n, list]) => {
@@ -860,6 +899,7 @@ views.ads = async (el) => {
     const list = shape === 'vertical' ? [] : AD_LIST.filter((ad) => !adFilter || ad.industry === adFilter);
     $('#ad-vertical', el).innerHTML = shape === 'horizontal' ? '' : Object.keys(AD_VERTICAL_SLOTS).filter((c) => !adFilter || c === adFilter).map(verticalHtml).join('')
       || (shape === 'vertical' ? '<p class="soft">No vertical ads for this industry yet.</p>' : '');
+    $$('[data-ross-music]', el).forEach(setupRossMusic);
     $$('[data-vlook]', el).forEach((h) => openVerticalLook(h, h.dataset.vlook).catch((e) => { h.innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }));
     const pages = Math.max(1, Math.ceil(list.length / AD_PAGE));
     if (adPage >= pages) adPage = pages - 1;
