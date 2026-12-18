@@ -799,7 +799,7 @@ const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') 
 // stay empty until a real vertical ad exists
 const VERTICAL_PARTS = [['Cost', 'What this video cost to make, every try included.'], ['Shots', 'Each shot with its picture, model, reference images and prompt.']];
 // A vertical ad with music of its own (the user, 2026-12-14): 1940s orchestral scores, cut to end where the ad ends.
-const VERTICAL_OWN_MUSIC = { 4: [['', 'Same as the other three'], ['moon-boulevard', 'Moonlight over the Boulevard (1940s orchestra)', 'music-moon-boulevard.mp3'], ['moon-marquee', 'Moonlight on the Marquee (1940s orchestra)', 'music-moon-marquee.mp3']] };
+const VERTICAL_OWN_MUSIC = {};
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
   <div class="ad-vslot"><iframe src="${VERTICAL_PLAYER}?embed=1&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay" loading="lazy"></iframe></div>
   <p class="small soft" style="margin:8px 0 0">Rough draft</p>${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
@@ -808,7 +808,8 @@ const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-
 // (admin/vertical/ on ProfilePilot) reads timelines/shared/<name>-vertical-look.json.
 const VERTICAL_LOOK = { plumbing: { id: 'vertical-plumber', name: 'plumber' } };
 const VERTICAL_STYLES = [['classic', 'Cream bubble letters'], ['pop', 'Word pop: words pop in, newest one yellow'], ['drop', 'Drop and bounce: words fall into place'], ['tape', 'Label tape: words slap on'], ['card', 'White card: slides up']];
-const VERTICAL_MUSIC = [['uke', 'Ukulele bounce', 'music.mp3'], ['funk', 'Funk groove', 'music-funk.mp3'], ['lofi', 'Lo-fi whistle', 'music-lofi.mp3'], ['sunny', 'Sunny whistle', 'music-sunny.mp3'], ['marimba', 'Marimba lo-fi', 'music-marimba.mp3'], ['keys', 'Bright keys', 'music-keys.mp3'], ['blend', 'Whistle + keys 1', 'music-blend.mp3'], ['blend2', 'Whistle + keys 2', 'music-blend2.mp3'], ['banjo', 'Porch banjo', 'music-banjo.mp3'], ['bossa', 'Bossa nova', 'music-bossa.mp3'], ['electro', 'Electro pop', 'music-electro.mp3'], ['electro2', 'Nu-disco pop', 'music-electro2.mp3'], ['electro3', 'Bubblegum pop', 'music-electro3.mp3'], ['electro4', 'Tropical pop', 'music-electro4.mp3'], ['none', 'No music', '']];
+// the user, 2026-12-18: one music choice only, the 1940s shower score (every older track was removed from the list)
+const VERTICAL_MUSIC = [['shower-score', '1940s orchestral score (shower ad)', 'music-shower-score.mp3']];
 async function openVerticalLook(holder, industry) {
   const { id, name } = VERTICAL_LOOK[industry];
   const look = { ...((await getPublic(TL_BUCKET + 'shared/' + name + '-vertical-look.json')) || {}) }; delete look.at;
