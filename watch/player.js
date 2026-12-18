@@ -23,7 +23,8 @@
     el.innerHTML = `<div class="cp-stage"><video playsinline preload="metadata" disablepictureinpicture muted></video><div class="cp-ov"></div>
         <button type="button" class="cp-big" aria-label="Play"><span></span></button><span class="cp-len"></span></div>
       <div class="cp-bar"><button type="button" class="cp-pp" aria-label="Play">&#9654;</button>
-        <input type="range" class="cp-scrub" min="0" max="0" step="0.05" value="0" aria-label="Position"><span class="cp-t">0:00</span></div>`;
+        <input type="range" class="cp-scrub" min="0" max="0" step="0.1" value="0" aria-label="Position"><span class="cp-t">0:00</span></div>
+      <div class="cp-pre" style="padding:6px 4px 0;text-align:center;font:600 15px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums">0.0s</div>`;
     const q = (s) => el.querySelector(s), video = q('video'), ovBox = q('.cp-ov'), scrub = q('.cp-scrub');
     let project = null, playing = false, t = 0, curIdx = -1, lastWall = 0, started = false, primed = false;
     const audioEls = new Map(), overlayEls = new Map();
@@ -89,6 +90,9 @@ window.addEventListener("message",function(e){if(e.data&&typeof e.data.__t==="nu
       syncAudio(t); syncOverlays(t);
       scrub.value = String(t);
       q('.cp-t').textContent = `${fmt(t)} / ${fmt(project._total)}`;
+      // always-on precise time, below the player (the user, 2026-12-18): tenths of a second and which shot, so a paused frame can be named
+      { const clips = project.video.filter((c) => c.status !== 'pending' && c.src), at = clipIndexAt(t), n = clips.indexOf(project.video[at]) + 1;
+        q('.cp-pre').textContent = `${t.toFixed(1)}s / ${project._total.toFixed(1)}s` + (n ? `  ·  shot ${n}/${clips.length}` : ''); }
     }
     function tick(now) {
       requestAnimationFrame(tick);
