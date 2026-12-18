@@ -802,6 +802,13 @@ const VERTICAL_PARTS = [['Cost', 'What this video cost to make, every try includ
 const VERTICAL_OWN_MUSIC = {};
 // Local auditions only. ProfilePilot currently forces the shower track, so these
 // synced scores use a Studio copy of cut 1. Leave the shared look and other ads alone.
+const ROSS_STEADY_SWING = [
+  ['g1', 'Easy Does It · clarinet and brass'],
+  ['g2', 'Sidewalk Strut · muted trumpet'],
+  ['g3', 'Lucky Break · sax and trumpet'],
+  ['g4', 'Top Hat Shuffle · swinging reeds'],
+  ['g5', 'Right on Time · brass and drums'],
+];
 const ROSS_SWING = [
   ['s1', 'Silk and Spats · sweet saxes'],
   ['s2', 'The Leaky Lindy · muted trumpet'],
@@ -823,6 +830,7 @@ function setupRossMusic(box) {
   const original = frame.src, storageKey = 'pw.vertical.plumbing.1.score';
   box.innerHTML = `<div class="ad-look"><label>Music for video 1<select>
     <option value="">Shared music (default)</option>
+    ${group('Swing Shift · steady tempo', ROSS_STEADY_SWING)}
     ${group('Big Band Swing', ROSS_SWING)}
     ${group('Orchestral', ROSS_ORCHESTRAL)}
     </select></label>

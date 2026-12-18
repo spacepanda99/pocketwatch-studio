@@ -116,7 +116,7 @@ $("scrub").max = total;
 // Only the soundtrack differs from the Studio default.
 const STYLES = ["classic", "pop", "drop", "tape", "card"];
 const score = q.get("score");
-const music = new Audio("score-" + (/^s?[1-5]$/.test(score) ? score : "1") + ".mp3");
+const music = new Audio("score-" + (/^[sg]?[1-5]$/.test(score) ? score : "1") + ".mp3");
 music.preload = "auto";
 let style = "classic", musicVol = 1;
 function fadeMusic() { music.volume = musicVol; }
