@@ -823,38 +823,74 @@ const ROSS_ORCHESTRAL = [
   ['4', 'The Midnight Plumber · piano and clarinet'],
   ['5', 'A Hero in Overalls · horn march'],
 ];
+const ROSS_JAZZ = [
+  ['j1', 'Café on the Corner · violin'],
+  ['j2', 'Pocket Change · acoustic guitar'],
+  ['j3', 'A Paris Morning · clarinet'],
+  ['j4', 'Hot Club Hustle · guitar duet'],
+  ['j5', 'One Last Turn · violin and accordion'],
+];
+const ROSS_GENRES = [
+  { key: 'jazz', name: 'Gypsy Jazz', groups: [['Gypsy Jazz', ROSS_JAZZ]] },
+  { key: 'swing', name: 'Big Band Swing', groups: [
+    ['Swing Shift · steady tempo', ROSS_STEADY_SWING], ['Big Band Swing · original', ROSS_SWING],
+  ] },
+  { key: 'orchestra', name: 'Orchestral', groups: [['Orchestral', ROSS_ORCHESTRAL]] },
+];
 function setupRossMusic(box) {
-  const group = (name, tracks) => `<optgroup label="${name}">${tracks.map(([id, title]) =>
-    `<option value="${id}">${esc(title)}</option>`).join('')}</optgroup>`;
   const frame = $('iframe', box.closest('.card'));
   const original = frame.src, storageKey = 'pw.vertical.plumbing.1.score';
-  box.innerHTML = `<div class="ad-look"><label>Music for video 1<select>
-    <option value="">Shared music (default)</option>
-    ${group('Swing Shift · steady tempo', ROSS_STEADY_SWING)}
-    ${group('Big Band Swing', ROSS_SWING)}
-    ${group('Orchestral', ROSS_ORCHESTRAL)}
+  box.innerHTML = `<div class="ad-look">
+    <label style="display:block">Genre<select data-genre style="width:100%">
+      <option value="">All genres</option>
+      ${ROSS_GENRES.map(g => `<option value="${g.key}">${esc(g.name)}</option>`).join('')}
     </select></label>
+    <label style="display:block;margin-top:8px">Track<select data-track style="width:100%"></select></label>
     <p class="small soft" style="margin:4px 0 8px">Saved in this browser only</p>
     <audio hidden controls preload="none" aria-label="Listen to the score alone" style="width:100%"></audio></div>`;
-  const select = $('select', box), audio = $('audio', box);
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (Array.from(select.options).some(option => option.value === saved)) select.value = saved;
-  } catch { $('p', box).textContent = 'Preview for this session'; }
+  const genre = $('[data-genre]', box), track = $('[data-track]', box), audio = $('audio', box);
+  const sessionOnly = () => { $('p', box).textContent = 'Preview for this session'; };
+  const read = key => {
+    try { return localStorage.getItem(key); } catch { sessionOnly(); return null; }
+  };
+  const genreOf = id => ROSS_GENRES.find(g => g.groups.some(([, list]) => list.some(([v]) => v === id)));
+  const saved = read(storageKey);
+  const savedGenre = genreOf(saved);
+  // Older versions saved just the track ID. Infer its genre on the first visit.
+  genre.value = read(storageKey + '.filter') === '' ? '' : (savedGenre?.key || '');
+  function populate(id) {
+    const selected = ROSS_GENRES.find(g => g.key === genre.value);
+    track.replaceChildren();
+    if (!selected) track.add(new Option('Shared music (default)', ''));
+    const groups = selected ? selected.groups : ROSS_GENRES.flatMap(g => g.groups);
+    for (const [name, list] of groups) {
+      const parent = groups.length === 1 ? track : document.createElement('optgroup');
+      if (parent !== track) { parent.label = name; track.append(parent); }
+      for (const [value, title] of list) parent.append(new Option(title, value));
+    }
+    if (Array.from(track.options).some(opt => opt.value === id)) track.value = id;
+  }
   function apply() {
-    const id = select.value;
+    const id = track.value;
     audio.pause();
     audio.hidden = !id;
     if (id) audio.src = 'ross/score-' + id + '.mp3';
     else audio.removeAttribute('src');
     const url = id ? new URL('ross/?embed=1&ad=1&score=' + id, document.baseURI).href : original;
     if (frame.src !== url) frame.src = url;
+    try {
+      localStorage.setItem(storageKey, id);
+      localStorage.setItem(storageKey + '.filter', genre.value);
+      const active = genreOf(id);
+      if (active) localStorage.setItem(storageKey + '.' + active.key, id);
+    } catch { sessionOnly(); }
   }
-  select.addEventListener('change', () => {
+  genre.addEventListener('change', () => {
+    populate(genre.value ? read(storageKey + '.' + genre.value) : track.value);
     apply();
-    try { localStorage.setItem(storageKey, select.value); }
-    catch { $('p', box).textContent = 'Preview for this session'; }
   });
+  track.addEventListener('change', apply);
+  populate(saved);
   apply();
 }
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
