@@ -800,10 +800,16 @@ const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') 
 const VERTICAL_PARTS = [['Cost', 'What this video cost to make, every try included.'], ['Shots', 'Each shot with its picture, model, reference images and prompt.']];
 // A vertical ad with music of its own (the user, 2026-12-14): 1940s orchestral scores, cut to end where the ad ends.
 const VERTICAL_OWN_MUSIC = {};
-// Local auditions only. ProfilePilot currently forces the shower track, so the five
+// Local auditions only. ProfilePilot currently forces the shower track, so these
 // synced scores use a Studio copy of cut 1. Leave the shared look and other ads alone.
-const ROSS_SCORES = [
-  ['', 'Shared music (default)'],
+const ROSS_SWING = [
+  ['s1', 'Silk and Spats · sweet saxes'],
+  ['s2', 'The Leaky Lindy · muted trumpet'],
+  ['s3', 'Tick Tock Hop · vibraphone'],
+  ['s4', 'Blue Note Blues · smoky tenor'],
+  ['s5', 'Swing Shift · brass and drums'],
+];
+const ROSS_ORCHESTRAL = [
   ['1', 'A Little Silver Lining · flute and harp'],
   ['2', 'The Drip Detective · playful pizzicato'],
   ['3', 'Sunday in June · oboe waltz'],
@@ -811,17 +817,21 @@ const ROSS_SCORES = [
   ['5', 'A Hero in Overalls · horn march'],
 ];
 function setupRossMusic(box) {
+  const group = (name, tracks) => `<optgroup label="${name}">${tracks.map(([id, title]) =>
+    `<option value="${id}">${esc(title)}</option>`).join('')}</optgroup>`;
   const frame = $('iframe', box.closest('.card'));
   const original = frame.src, storageKey = 'pw.vertical.plumbing.1.score';
   box.innerHTML = `<div class="ad-look"><label>Music for video 1<select>
-    ${ROSS_SCORES.map(([id, title]) => `<option value="${id}">${esc(title)}</option>`).join('')}
+    <option value="">Shared music (default)</option>
+    ${group('Big Band Swing', ROSS_SWING)}
+    ${group('Orchestral', ROSS_ORCHESTRAL)}
     </select></label>
     <p class="small soft" style="margin:4px 0 8px">Saved in this browser only</p>
     <audio hidden controls preload="none" aria-label="Listen to the score alone" style="width:100%"></audio></div>`;
   const select = $('select', box), audio = $('audio', box);
   try {
     const saved = localStorage.getItem(storageKey);
-    if (ROSS_SCORES.some(([id]) => id === saved)) select.value = saved;
+    if (Array.from(select.options).some(option => option.value === saved)) select.value = saved;
   } catch { $('p', box).textContent = 'Preview for this session'; }
   function apply() {
     const id = select.value;
