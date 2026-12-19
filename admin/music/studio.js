@@ -94,12 +94,12 @@ const AD_KEY = 'pwMusicAd';
 function optionsFor(n) { return OPTIONS.filter((o) => o.ad === n); }
 
 const songById=id=>[...songs,...rossSongs].find(song=>song.id===id);
-function makeOptions(ready=false) {
+function makeOptions() {
   OPTIONS = MAN.ads.flatMap(ad => songsFor(ad.n).map(song => ({
     id:'lyria-'+ad.n+'-'+song.id, ad:ad.n, song,
     name:song.name+' · Section loops'
   })));
-  if (ready && MAN.ads.some(ad=>ad.n===4)) OPTIONS.unshift(...rossSongs.map(song=>({
+  if (MAN.ads.some(ad=>ad.n===4)) OPTIONS.unshift(...rossSongs.map(song=>({
     id:'lyria-4-'+song.id+'-beat',ad:4,song,beat:true,name:song.name+' · Opening beat'
   })));
 }
@@ -321,7 +321,6 @@ export async function mountStudio(root, opts = {}) {
           <label class="ms-inl ms-secpick">Section<select data-section aria-label="Section"><option value="">All</option></select></label>
         </div>
         <button class="btn ghost" data-new>New session</button>
-        <button class="btn ghost" data-ross-pack hidden>Load Ross stems</button>
       </div></div>
     <div class="ms-vidwrap" data-vidwrap>
       <div class="ms-video-frame">
@@ -457,7 +456,6 @@ export async function mountStudio(root, opts = {}) {
     return [...optionsFor(n).map((o) => ({ id: o.id, name: o.name })), ...mine.map((s) => ({ id: s.id, name: s.name + ' (yours)', at: s.at }))];
   }
   async function fillSessions() {
-    $('[data-ross-pack]',root).hidden=curAd!==4 || hasStems('C');
     const ab = $('[data-ad]', root);
     ab.innerHTML = MAN.ads.map((a) => `<option value="${a.n}">${esc(a.name)}</option>`).join(''); ab.value = String(curAd);
     const list = await sessionsList(curAd), box = $('[data-sess]', root);
@@ -720,6 +718,9 @@ export async function mountStudio(root, opts = {}) {
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
     setVideo();
     clearCuts(); await loadBuffers(); await whenShown();
+    if (ex?.beat && !missingAudio()) {
+      try { localStorage.setItem('pwRossBeatReady','1'); } catch {}
+    }
     opened=cloneSession(S);
     saveArrangement.disabled=false;
     playButton.disabled = progress.disabled = false;
@@ -2098,7 +2099,7 @@ export async function mountStudio(root, opts = {}) {
     library.value = (song.windows ? songs[0] : song).id+'0';
     $('[data-hint]',root).textContent = drawing()
       ? 'Tap the waveform grid to write a note. Tap it again to erase. Snap sets timing. Length sets note duration.'
-      : 'Load the stem pack once, then split clips to mix orchestra, bass and percussion separately. Select one clip for individual splitting or restoration. AI separation may leave some bleed.';
+      : 'Ross stems load automatically. Expand a track to switch melody, bass or percussion on and off. Use a stem pack for the full Clear Flow and Plumbing Pal tracks.';
   }
   // Two separated sources plus a residual. Subtract after decoding so that
   // even locally overridden full mixes recombine at unity without doubling.
@@ -2107,13 +2108,13 @@ export async function mountStudio(root, opts = {}) {
   const loading = new Map();
   const packLabel = $('[data-pack-label]',root);
   const packKey = 'lyria-stems-v1';
-  const hasStems=id=>!!pack?.['lyria-'+id+'-drums'];
+  const hostedStems=id=>rossSongs.some(song=>song.id===id);
+  const hasStems=id=>hostedStems(id) || !!pack?.['lyria-'+id+'-drums'];
   const packReady = () => { packLabel.firstChild.textContent = 'Stems ready · Replace pack'; };
   let pack = null;
   const storedPack = idb.getFile(packKey).then(data => {
     if (data && !pack) { pack = data; packReady(); }
   }).catch(() => {});
-  $('[data-ross-pack]',root).onclick=()=>$('[data-pack]',root).click();
   $('[data-pack]',root).onchange = async e => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -2137,7 +2138,6 @@ export async function mountStudio(root, opts = {}) {
       pack = data;
       packReady();
       stop();
-      makeOptions(hasStems('C'));
       for (const song of songsFor(4)) for (const part of Object.keys(stemNames)) buffers.delete('lyria-'+song.id+'-'+part);
       if (curAd===4 && raw['lyria-C-drums']) {
         const id=rossSongs.some(x=>x.id===S.layers[0]?.sourceId) ? S.layers[0].sourceId : 'C';
@@ -2168,7 +2168,10 @@ export async function mountStudio(root, opts = {}) {
   }
   async function renderPulse(l) {
     const song=songById('B'), {duration,pulse}=l.cut;
-    const src=(await ensureBuffer(asStem(clip(song,0,0),'drums'))).buf;
+    // A short, separately keyed excerpt cannot stand in for the full B stem.
+    const opening=pack?.['lyria-B-drums'] ? asStem(clip(song,0,0),'drums') :
+      {file:{url:'plumbing-opening.flac',name:'Opening percussion'}};
+    const src=(await ensureBuffer(opening)).buf;
     const bar=duration*4/pulse;
     // Skip the 50 ms pickup before the first kick attack.
     const spec={start:song.offset+.05,ratio:240/(bar*song.bpm),duration:bar,tail:0};
@@ -2218,8 +2221,12 @@ export async function mountStudio(root, opts = {}) {
       }
     } else {
       await storedPack;
-      if (!pack?.[key]) throw Error('Use Load stem pack to choose Pocket-Watch.pwstems once in this browser.');
-      buf = await decodeCtx.decodeAudioData(pack[key].slice(0));
+      if (pack?.[key]) buf=await decodeCtx.decodeAudioData(pack[key].slice(0));
+      else if (hostedStems(l.sourceId)) {
+        const response=await fetch(BASE+key+'.mp3');
+        if (!response.ok) throw Error('Ross stems unavailable. Reload to retry.');
+        buf=await decodeCtx.decodeAudioData(await response.arrayBuffer());
+      } else throw Error('Use Load stem pack to choose Pocket-Watch.pwstems once in this browser.');
     }
     const result = {buf,peaks:peaksOf(buf)};
     buffers.set(key,result);
@@ -2493,11 +2500,21 @@ export async function mountStudio(root, opts = {}) {
   try { MAN = await (await fetch(BASE + 'ads/manifest.json?v=' + MANIFEST_V, { cache: 'no-cache' })).json(); } catch (e) { say("Couldn't load the ads' music list: " + e.message, true); }
   if (!MAN.ads.length) { say('No ads loaded. Reload to retry.',true); return; }
   await storedPack;
-  makeOptions(hasStems('C'));
+  makeOptions();
   for (const old of await idb.all().catch(() => [])) if (old.example && EXAMPLES_GONE.test(old.id)) await idb.del(old.id).catch(() => {});   // the 15-second tests are gone
   curAd = (() => { try { return +localStorage.getItem(AD_KEY) || 4; } catch { return 4; } })();
   if (!adOf(curAd)) curAd = (MAN.ads[MAN.ads.length - 1] || { n: 4 }).n;
   const last = (() => { try { return localStorage.getItem('pwMusicSession'); } catch { return null; } })();
   const lastOk = last && (OPTIONS.some((o) => o.id === last) || /^s-/.test(last));
-  await openSession(lastOk ? last : (optionsFor(curAd)[0] || OPTIONS[0]).id);
+  let initial=lastOk ? last : (optionsFor(curAd)[0] || OPTIONS[0]).id;
+  // Show the prepared arrangement once, then remember the user's selection.
+  if (curAd===4) {
+    try {
+      if (!localStorage.getItem('pwRossBeatReady')) {
+        const current=OPTIONS.find(o=>o.id===initial)?.song.id;
+        initial='lyria-4-'+(hostedStems(current) ? current : 'C')+'-beat';
+      }
+    } catch {}
+  }
+  await openSession(initial);
 }
