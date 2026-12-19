@@ -91,7 +91,22 @@ function clip(song, section, start, skip = 0, duration = 0) {
 let MAN = { ads: [] };
 let OPTIONS = [];            // every option of every ad, plus a blank session for an ad with none
 const AD_KEY = 'pwMusicAd';
-function optionsFor(n) { return OPTIONS.filter((o) => o.ad === n); }
+function optionsFor(n) { return OPTIONS.filter(o=>o.ad===n && (n!==4 || o.ending)); }
+
+// End on the natural release of the last chord, before encoder silence.
+// A and B are already hosted in full. C–E use continuous 20 s excerpts,
+// not the noncontiguous recordings prepared for the loop editor.
+const endings={
+  A:{end:85.4,vol:-9}, B:{end:84.3,vol:-8.2}, C:{end:88.3,vol:-8.7},
+  D:{end:87.4,vol:-7.6}, E:{end:87.5,vol:-8}
+};
+function endingLayer(song) {
+  const {id,name}=song, {end,vol}=endings[id];
+  const url=song.windows ? 'ending-'+id+'.mp3' : 'lyria-'+id+'.mp3';
+  return {id:uid(),kind:'audio',name,role:'Ending',color:LOOP_COLORS[0],
+    file:{name,url},start:0,trimIn:song.windows ? 0 : +(end-20).toFixed(2),
+    len:20,repeat:1,vol,pan:0,mute:false,solo:false,fadeIn:.8,fadeOut:.05,overlay:[]};
+}
 
 const songById=id=>[...songs,...rossSongs].find(song=>song.id===id);
 // Warm Again uses the V2 melody throughout. Start and release positions
@@ -115,6 +130,9 @@ function makeOptions() {
   if (MAN.ads.some(ad=>ad.n===4)) OPTIONS.unshift({
     id:warmAgain,ad:4,song:songById('D'),name:'Ross · Warm Again'
   });
+  if (MAN.ads.some(ad=>ad.n===4)) OPTIONS.push(...songsFor(4).map(song=>({
+    id:'lyria-4-end-'+song.id, ad:4, song, ending:true, name:song.name
+  })));
 }
 const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
@@ -405,10 +423,10 @@ export async function mountStudio(root, opts = {}) {
     </details>
     <details class="card ms-help" data-tracks><summary>Layers &amp; tracks</summary>
     <div class="ms-subhead"><button hidden class="btn ghost" data-undo-swap>Undo replacement</button></div>
-    <p class="small soft">Hold a clip or right-click it to replace it with a matching section from another arrangement.</p>
+    <p class="small soft" data-loop-only>Hold a clip or right-click it to replace it with a matching section from another arrangement.</p>
     <p class="ms-credit" data-credit hidden></p>
 
-    <div class="ms-bar">
+    <div class="ms-bar" data-loop-only>
       <label class="btn ghost">Use local originals<input type="file" hidden multiple accept=".wav,.flac,.mp3" data-sources></label>
       <span class="small" data-source-status></span>
     </div>
@@ -426,7 +444,8 @@ export async function mountStudio(root, opts = {}) {
     <p class="small soft ms-hint" data-hint></p>
     </details>
     <details class="card ms-help" data-settings><summary>Track settings &amp; session</summary>
-      <div class="ms-panels"><div class="card ms-panel" data-panel></div><div class="card ms-panel" data-spanel></div></div>
+      <label class="ms-inl" data-archive-label hidden>Earlier arrangements<select data-archive></select></label>
+    <div class="ms-panels"><div class="card ms-panel" data-panel></div><div class="card ms-panel" data-spanel></div></div>
     </details>
     <details class="card ms-help"><summary>What you can control</summary><ul>
       <li><b>M and S on each track:</b> M mutes that track, S plays only the tracks with S on.</li>
@@ -465,7 +484,7 @@ export async function mountStudio(root, opts = {}) {
   let curAd = 4;
   async function sessionsList(n) {
     const saved = (await idb.all().catch(() => [])).filter((s) => !s.example || OPTIONS.some((o) => o.id === s.id));
-    const mine = saved.filter((s) => !s.example && (s.ad === n || s.ad == null));
+    const mine = saved.filter((s) => !s.example && (s.ad === n || s.ad == null) && (n!==4 || s.ending || s.newSession));
     return [...optionsFor(n).map((o) => ({ id: o.id, name: o.name })), ...mine.map((s) => ({ id: s.id, name: s.name + ' (yours)', at: s.at }))];
   }
   async function fillSessions() {
@@ -473,6 +492,12 @@ export async function mountStudio(root, opts = {}) {
     ab.innerHTML = MAN.ads.map((a) => `<option value="${a.n}">${esc(a.name)}</option>`).join(''); ab.value = String(curAd);
     const list = await sessionsList(curAd), box = $('[data-sess]', root);
     box.innerHTML = list.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    const archive=$('[data-archive]',root);
+    const old=curAd===4 ? (await idb.all().catch(()=>[])).filter(s=>s.ad===4 && !s.ending && !s.newSession) : [];
+    $('[data-archive-label]',root).hidden=!old.length;
+    archive.innerHTML='<option value="">Open a saved arrangement…</option>'+old.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
+    archive.onchange=()=>{ if (archive.value) openSession(archive.value); };
+    if (S && !list.some(item=>item.id===S.id)) box.add(new Option(S.name,S.id));
     if (S) box.value = S.id;
   }
 
@@ -667,11 +692,11 @@ export async function mountStudio(root, opts = {}) {
 
   function buildExample(ex) {
     const ad = adOf(ex.ad), song = ex.song;
-    const layers = (storySections(ad) || []).map((slot,i)=>{
+    const layers = ex.ending ? [endingLayer(song)] : (storySections(ad) || []).map((slot,i)=>{
       const take = takes([song],i)[0];
       return clip(song,take.section,slot.a);
     });
-    return { id:ex.id, name:ex.name, ad:ad.n, example:true, exVer:EXAMPLE_VERSION,
+    return { id:ex.id, name:ex.name, ad:ad.n, ending:!!ex.ending, example:true, exVer:EXAMPLE_VERSION,
       length:20, bpm:song.bpm, sig:[4,4], key:song.key, master:0, layers,
       credit:'AI · Lyria · '+song.name, tempo:null, tempoFrom:'',
       markers:ad.markers.map(([t,name,hit]) => ({id:uid(),t,name,hit:!!hit})) };
@@ -709,7 +734,7 @@ export async function mountStudio(root, opts = {}) {
       l.name='MIDI effects · '+FAMILIES[l.sound].label;
       l.role='Sound effect';
     }
-    const story = storySections(adOf(S.ad));
+    const story = S.ending ? null : storySections(adOf(S.ad));
     if (!saved && id===warmAgain) S.warm=true;
     await setupSlots(story,saved);
     if (!saved && S.warm) {
@@ -752,9 +777,7 @@ export async function mountStudio(root, opts = {}) {
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
     setVideo();
     clearCuts(); await loadBuffers(); await whenShown();
-    if (id===warmAgain && !missingAudio()) {
-      try { localStorage.setItem('pwWarmAgainReady','1'); } catch {}
-    }
+    for (const el of $$('[data-loop-only], [data-library], [data-hint]',root)) el.hidden=!!S.ending;
     opened=cloneSession(S);
     saveArrangement.disabled=false;
     playButton.disabled = progress.disabled = false;
@@ -764,7 +787,7 @@ export async function mountStudio(root, opts = {}) {
 
   async function loadBuffers() {
     const files = new Map(S.layers.filter(l => l.kind === 'audio').map(l => [fileKey(l),l]));
-    for (const song of songs) {
+    if (!S.ending) for (const song of songs) {
       const l = clip(song,0,0);
       files.set(fileKey(l),l);
     }
@@ -895,7 +918,7 @@ export async function mountStudio(root, opts = {}) {
   const cueOptions = '<option value="">Off</option>' + Object.entries(flourishes)
     .map(([key,p]) => '<option value="'+key+'">'+esc(p.name)+'</option>').join('');
   function renderStory(list) {
-    storyBox.hidden = !list[0]?.cue;
+    storyBox.hidden = !!S.ending || !list[0]?.cue;
     if (storyBox.hidden) return;
     fxOn.checked = !S.fxOff;
     if (scenes.children.length !== list.length) {
@@ -1891,7 +1914,7 @@ export async function mountStudio(root, opts = {}) {
   $('[data-ad]', root).onchange = (e) => { curAd = +e.target.value; try { localStorage.setItem(AD_KEY, String(curAd)); } catch {} openSession((optionsFor(curAd)[0] || OPTIONS[0]).id); };
   $('[data-new]', root).onclick = async () => {
     const ad = adOf(curAd);
-    const s = { id: 's-' + uid(), ad: curAd, name: 'New session ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), length: ad ? 20 : 15, bpm: 120, sig: [4, 4], key: '', master: 0,
+    const s = { id: 's-' + uid(), ad: curAd, newSession:true, name: 'New session ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), length: ad ? 20 : 15, bpm: 120, sig: [4, 4], key: '', master: 0,
       markers: ad ? ad.markers.map(([t, name, hit]) => ({ id: uid(), t, name, hit: !!hit })) : [], layers: [], tempo: null, tempoFrom: '' };
     await idb.put(s); await openSession(s.id); say('New session started');
   };
@@ -2565,11 +2588,10 @@ export async function mountStudio(root, opts = {}) {
   const last = (() => { try { return localStorage.getItem('pwMusicSession'); } catch { return null; } })();
   const lastOk = last && (OPTIONS.some((o) => o.id === last) || /^s-/.test(last));
   let initial=lastOk ? last : (optionsFor(curAd)[0] || OPTIONS[0]).id;
-  // Show the prepared arrangement once, then remember the user's selection.
-  if (curAd===4) {
-    try {
-      if (!localStorage.getItem('pwWarmAgainReady')) initial=warmAgain;
-    } catch {}
+  // Retire the previous presets without erasing any local edits.
+  if (curAd===4 && !OPTIONS.find(o=>o.id===initial)?.ending) {
+    const current=(await idb.all().catch(()=>[])).find(s=>s.id===initial);
+    if (!current?.ending && !current?.newSession) initial=optionsFor(4)[0].id;
   }
   await openSession(initial);
 }
