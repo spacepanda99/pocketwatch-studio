@@ -58,11 +58,13 @@ const ROLES = ['', 'Full mix', 'Base loop', 'Melody', 'Harmony', 'Bass', 'Drums'
 // Sections share one recording. A future aligned stem can use the same
 // source offsets and beat map with a different source ID and URL.
 const songs = [
-  { id:'A', name:'Clear Flow', bpm:120, offset:0.066, key:'G major',
+  { id:'A', name:'Clear Flow', endingAt:84.066, bpm:120, offset:0.066, key:'G major',
     sections:['Intro','Verse','Chorus','Turnaround','Verse 2','Bridge','Ending'],
+    parts:['intro','verse','theme','bridge','verse','bridge','ending'],
     bars:[0,4,12,20,22,30,36], plan:[[0,0,0],[16,2,0],[28,6,16]] },
-  { id:'B', name:'Plumbing Pal', bpm:110.02, offset:0.035, key:'',
+  { id:'B', name:'Plumbing Pal', endingAt:83.296, bpm:110.02, offset:0.035, key:'',
     sections:['Intro','Theme A','Theme B','Theme A reprise','Build','Ending'],
+    parts:['intro','verse','theme','verse','bridge','ending'],
     bars:[0,4,12,20,28,36], plan:[[0,0,0],[16,2,0],[26,5,-2]] }
 ];
 function clip(song, section, start, skip = 0, duration = 0) {
@@ -228,7 +230,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=8'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=9'; document.head.append(l); cssLoaded = true; }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -243,6 +245,22 @@ export async function mountStudio(root, opts = {}) {
       <div class="ms-sess"><label class="ms-inl">Ad<select data-ad aria-label="Ad"></select></label>
         <label class="ms-inl">Music<select data-sess aria-label="Music option"></select></label>
         <button class="btn ghost" data-new>New session</button></div></div>
+    <div class="ms-subhead"><h2>Video</h2><div class="ms-add"><button class="btn ghost" data-video-play>Play</button><label class="chip"><input type="checkbox" data-showvid> Show video</label></div></div>
+    <div class="ms-vidwrap" data-vidwrap hidden><canvas data-vid width="360" height="640" aria-label="The ad's video"></canvas></div>
+    <section class="card ms-midi">
+      <div class="ms-subhead"><h2>MIDI</h2><label class="chip"><input type="checkbox" data-show-roll checked> Show piano roll</label></div>
+      <p class="small soft" data-midi-caption></p>
+      <div class="ms-roll"><canvas data-roll aria-label="MIDI piano roll. Click to seek."></canvas><i data-roll-head></i></div>
+      <div class="ms-add">        <label class="chip"><input type="checkbox" data-over> Show MIDI notes on audio waveforms</label>
+      <label class="ms-inl"><input type="checkbox" data-pencil>Draw MIDI</label>
+      <label class="ms-inl">Length<select data-duration><option value=".5">⅛</option><option value="1" selected>¼</option><option value="2">½</option><option value="4">Whole</option></select></label>
+        <label class="btn ghost ms-file">Add MIDI<input type="file" accept=".mid,.midi,audio/midi" multiple data-add-midi hidden></label></div>
+    </section>
+    <div class="ms-subhead"><h2>Layers &amp; tracks</h2><button hidden class="btn ghost" data-undo-swap>Undo replacement</button></div>
+    <p class="small soft">Hold a clip or right-click it to replace it with a matching section from another arrangement.</p>
+    <dialog data-replace-box aria-label="Replace with"><div class="ms-subhead"><h2>Replace with</h2><form method="dialog"><button class="btn ghost">Cancel</button></form></div>
+      <p data-current></p><div data-choices></div><p class="small soft">Keeps the clip timing and fades. Each recording keeps its original tempo.</p>
+    </dialog>
     <p class="ms-credit" data-credit hidden></p>
 
     <div class="ms-bar card">
@@ -258,8 +276,6 @@ export async function mountStudio(root, opts = {}) {
       <button class="btn ghost" data-insert>Add at playhead</button>
       <label class="ms-inl">Fade (ms)<input type="number" min="0" max="2000" step="10" style="width:80px" data-fade value="90"></label>
       <button class="btn ghost" data-join>Crossfade into selected</button>
-      <label class="ms-inl"><input type="checkbox" data-pencil>Draw MIDI</label>
-      <label class="ms-inl">Length<select data-duration><option value=".5">⅛</option><option value="1" selected>¼</option><option value="2">½</option><option value="4">Whole</option></select></label>
     </div>
     <div class="ms-bar card">
       <div class="ms-transport">
@@ -273,20 +289,16 @@ export async function mountStudio(root, opts = {}) {
         <label class="ms-inl ms-secpick">Section<select data-section aria-label="Section"><option value="">All</option></select></label>
         <label class="chip"><input type="checkbox" data-loop> Loop</label>
         <label class="chip"><input type="checkbox" data-metro> Click</label>
-        <label class="chip"><input type="checkbox" data-over> MIDI on top</label>
-        <label class="chip"><input type="checkbox" data-showvid> Video</label>
         <label class="ms-inl">Snap<select data-snap><option value="bar">Bar</option><option value="beat" selected>Beat</option><option value="eighth">1/8</option><option value="off">Off</option></select></label>
         <span class="ms-zoom"><button class="btn ghost" data-zout aria-label="Zoom out">−</button><button class="btn ghost" data-fit>Fit</button><button class="btn ghost" data-zin aria-label="Zoom in">+</button></span>
         <button class="btn ghost" data-tall aria-label="Lane height">↕</button>
       </div>
       <div class="ms-add">
         <label class="btn ghost ms-file">Add audio<input type="file" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff,.ogg,.flac" multiple data-add-audio hidden></label>
-        <label class="btn ghost ms-file">Add MIDI<input type="file" accept=".mid,.midi,audio/midi" multiple data-add-midi hidden></label>
         <button class="btn ghost" data-add-marker>Add marker</button>
         <button class="btn ghost" data-export>Export mix (WAV)</button>
       </div>
     </div>
-    <div class="ms-vidwrap" data-vidwrap hidden><canvas data-vid width="360" height="640" aria-label="The ad's video"></canvas></div>
     <p class="ms-warn" data-warn hidden><span>Only the rough MIDI preview sounds are on, so the real recorded audio is silent.</span> <button class="btn red" data-restore>Hear the real audio</button></p>
     <div class="ms-tl card" data-tl><div class="ms-scroll" data-scroll><div class="ms-grid" data-grid></div><div class="ms-ph" data-ph></div></div></div>
     <p class="small soft ms-hint" data-hint></p>
@@ -297,7 +309,7 @@ export async function mountStudio(root, opts = {}) {
       <li><b>Volume and pan:</b> tap a track's name, then use Volume and Pan in the panel below.</li>
       <li><b>Section:</b> pick one part of the song to zoom in and loop it. All goes back to the whole song.</li>
       <li><b>Video:</b> shows the ad above the timeline, moving with the music. Untick it to hide the video.</li>
-      <li><b>MIDI on top:</b> shows or hides the notes drawn over the waves. MIDI lanes only play a rough preview sound.</li>
+      <li><b>Show MIDI notes on audio waveforms:</b> shows or hides the notes drawn over the waves. MIDI lanes only play a rough preview sound.</li>
       <li><b>Start, trim, repeat, fades, transpose:</b> in the panel when a track is picked. Add audio, Add MIDI and Add marker bring in more.</li>
       <li><b>Export mix (WAV):</b> saves what you hear as one file.</li>
     </ul></details>
@@ -365,12 +377,17 @@ export async function mountStudio(root, opts = {}) {
   }
   async function openSession(id) {
     stop();
+    $('[data-undo-swap]',root).hidden=true;
     if (saveT) { clearTimeout(saveT); saveT = 0; await idb.put(S); }
     let saved = (await idb.all().catch(() => [])).find((s) => s.id === id);
     const ex = OPTIONS.find((e) => e.id === id);
     if (saved && saved.example && saved.exVer !== EXAMPLE_VERSION) { await idb.del(saved.id).catch(() => {}); saved = null; }   // older example: rebuild
     S = saved || (ex ? await buildExample(ex) : null);
     if (!S) S = await buildExample(optionsFor(curAd)[0] || OPTIONS[0]);
+    for (const l of S.layers) if (l.drawn && l.name==='My melody') {
+      l.name='MIDI effects · '+FAMILIES[l.sound].label;
+      l.role='Sound effect';
+    }
     if (S.ad) curAd = S.ad;
     try { localStorage.setItem(AD_KEY, String(curAd)); } catch {}
     sel = null; pos = 0; region = null;
@@ -497,7 +514,7 @@ export async function mountStudio(root, opts = {}) {
     const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, vw, h); return g;
   }
   const css = (n) => getComputedStyle(root).getPropertyValue(n).trim() || '#888';
-  function drawAll() { drawRuler(); for (const l of S.layers) drawLane(l); checkWarn(); }
+  function drawAll() { drawRoll(); drawRuler(); for (const l of S.layers) drawLane(l); checkWarn(); }
   function checkWarn() {
     const realOn = S.layers.some((l) => l.kind === 'audio' && !l.ghost && audible(l)), midiOn = S.layers.some((l) => l.kind === 'midi' && l.sound !== 'silent' && audible(l));
     $('[data-warn]', root).hidden = !(midiOn && !realOn && S.layers.some((l) => l.kind === 'audio' && !l.ghost));
@@ -653,6 +670,7 @@ export async function mountStudio(root, opts = {}) {
     return v;
   }
   function movePh() {
+    $('[data-roll-head]',root).style.left=100*pos/contentEnd()+'%';
     if (vid) vid.show(pos, playing);
     ph.style.transform = `translateX(${headW() + pos * pps}px)`;
     $('[data-time]', root).textContent = fmt(pos);
@@ -668,6 +686,7 @@ export async function mountStudio(root, opts = {}) {
   function onResize() { if (gone() || !shown || !S) return; layout(); }
   function timeAtX(clientX, canvas) { const r = canvas.getBoundingClientRect(); return (viewport().x0 + clientX - r.left) / pps; }
   function wireRows() {
+    for (const el of $$('[data-lane],[data-pick]',gridEl)) wireReplace(el,byId(el.dataset.lane || el.dataset.pick));
     const rc = $('[data-ruler]', gridEl);
     rc.addEventListener('pointerdown', (e) => {
       const t = timeAtX(e.clientX, rc), mk = S.markers.find((m) => Math.abs(m.t * pps - t * pps) < 8 && e.offsetY > 26);
@@ -680,14 +699,15 @@ export async function mountStudio(root, opts = {}) {
     for (const r of $$('[data-hvol]', gridEl)) r.oninput = () => { const l = byId(r.dataset.hvol); l.vol = num(r.value); drawLane(l); updateBus(); save(); syncPanel(l); };
     for (const c of $$('[data-lane]', gridEl)) {
       c.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
         const l = byId(c.dataset.lane); pick(l.id, true);
         if (drawing() && l.kind === 'audio') { pencil(l,c,e); return; }
         if (e.pointerType !== 'mouse') return;            // on a phone a sideways swipe scrolls; move layers with Start in the panel
         const t0 = timeAtX(e.clientX, c), [a, b] = layerSpan(l); if (t0 < a || t0 > b) return;
         const s0 = l.start; let moved = false; c.setPointerCapture(e.pointerId);
-        const mv = (ev) => { const dt = timeAtX(ev.clientX, c) - t0; if (!moved && Math.abs(dt * pps) < 4) return; moved = true; l.start = Math.max(0, snapTo(S, s0 + dt, snap, grid) - (snap === 'off' ? 0 : 0)); drawLane(l); syncPanel(l); };
-        const up = () => { c.removeEventListener('pointermove', mv); c.removeEventListener('pointerup', up); if (moved) { changed({ layout: true }); } };
-        c.addEventListener('pointermove', mv); c.addEventListener('pointerup', up);
+        const mv = (ev) => { if (replaceBox.open) return; const dt = timeAtX(ev.clientX, c) - t0; if (!moved && Math.abs(dt * pps) < 4) return; moved = true; l.start = Math.max(0, snapTo(S, s0 + dt, snap, grid) - (snap === 'off' ? 0 : 0)); drawLane(l); syncPanel(l); };
+        const up = () => { c.removeEventListener('pointermove', mv); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); if (moved) { changed({ layout: true }); } };
+        c.addEventListener('pointermove', mv); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
       });
     }
   }
@@ -792,7 +812,7 @@ export async function mountStudio(root, opts = {}) {
       if (ahead > cursor) { scheduleNotes(ctx, bus, cursor, ahead, startPos, ctxStart, true); cursor = ahead; }
     };
     tick(); timer = setInterval(tick, 50);
-    $('[data-play]', root).textContent = 'Pause';
+    $('[data-video-play]',root).textContent = $('[data-play]', root).textContent = 'Pause';
     const frame = () => {
       if (!playing || gone()) return;
       pos = Math.max(startPos, startPos + (ctx.currentTime - ctxStart));
@@ -809,7 +829,7 @@ export async function mountStudio(root, opts = {}) {
     for (const n of live) { try { n.stop && n.stop(); n.disconnect(); } catch {} }
     live = []; bus = new Map();
   }
-  function stop() { stopPreview(); playing = false; cancelAnimationFrame(raf); stopNodes(); if (vid) vid.pause(); const b = $('[data-play]', root); if (b) b.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
+  function stop() { stopPreview(); playing = false; cancelAnimationFrame(raf); stopNodes(); if (vid) vid.pause(); const b = $('[data-play]', root); if (b) $('[data-video-play]',root).textContent = b.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
   const meterBuf = new Float32Array(1024);
   function meter() {
     analyser.getFloatTimeDomainData(meterBuf); let pk = 0; for (const x of meterBuf) pk = Math.max(pk, Math.abs(x));
@@ -822,12 +842,13 @@ export async function mountStudio(root, opts = {}) {
   }
 
   // ------------------------------------------------ toolbar
+  $('[data-video-play]',root).onclick=()=>$('[data-play]',root).click();
   $('[data-play]', root).onclick = () => (playing ? (stop(), movePh()) : play(pos));
   $('[data-home]', root).onclick = () => { scroll.scrollLeft = 0; seek(0); };
   $('[data-loop]', root).onchange = (e) => { loop = e.target.checked; };
   $('[data-metro]', root).onchange = (e) => { metro = e.target.checked; };
   $('[data-over]', root).checked = over;
-  $('[data-over]', root).onchange = (e) => { over = e.target.checked; try { localStorage.setItem('pwMusicOver', over ? '1' : '0'); } catch {} layout(); };
+  $('[data-over]', root).onchange = (e) => { over = e.target.checked; if (!over && drawing()) { $('[data-pencil]',root).checked=false; $('[data-pencil]',root).onchange(); } try { localStorage.setItem('pwMusicOver', over ? '1' : '0'); } catch {} layout(); };
   $('[data-snap]', root).onchange = (e) => { snap = e.target.value; };
   $('[data-section]', root).onchange = (e) => pickSection(e.target.value);
   const zoom = (f) => { const c = pos * pps - scroll.scrollLeft; pps = clamp(pps * f, viewW() / totalLen(), 800); layout(); scroll.scrollLeft = Math.max(0, pos * pps - c); drawAll(); };
@@ -871,7 +892,9 @@ export async function mountStudio(root, opts = {}) {
     const at = snapTo(S, pos, snap, grid), ls = midiLayers(m, f.name);
     for (const l of ls) l.start = at;
     const tempoHint = m.tempos.length > 1 || Math.abs(m.tempos[0].bpm - (S.bpm || 120)) > 0.01;
-    S.layers.push(...ls); sel = { type: 'layer', id: ls[0].id };
+    S.layers.push(...ls);
+    for (const track of S.layers.filter(l=>l.kind==='audio')) (track.overlay ||= []).push(...ls.map(l=>l.id));
+    sel = { type: 'layer', id: ls[0].id };
     S._lastMidi = { name: f.name, tempos: m.tempos.map((t) => ({ sec: +(t.sec + at).toFixed(7), bpm: +t.bpm.toFixed(6) })), sig: m.timeSig[0] ? [m.timeSig[0].num, m.timeSig[0].den] : null };
     changed({ layout: true }); panel(); spanel();
     say(`Added ${ls.length} MIDI part${ls.length === 1 ? '' : 's'} from ${f.name}${tempoHint ? '. Its tempo map can be used for the grid in Session.' : ''}`);
@@ -934,7 +957,7 @@ export async function mountStudio(root, opts = {}) {
         ${field(`Pan <b data-panv>${panTxt(l.pan)}</b>`, `<input type="range" min="-100" max="100" step="5" data-f="pan" value="${l.pan || 0}">`)}
         ${field('Color', `<input type="color" data-f="color" value="${esc(l.color)}">`)}</div>
       <div class="row"><label class="check"><input type="checkbox" data-f="mute"${l.mute ? ' checked' : ''}> Mute</label><label class="check"><input type="checkbox" data-f="solo"${l.solo ? ' checked' : ''}> Solo</label></div>`}
-      ${canSplit(l) ? '<button class="btn ghost" data-split>Split this clip into stems</button>' : ''}
+      ${canSplit(l) ? '<button class="btn ghost" data-replace>Replace with…</button> <button class="btn ghost" data-split>Split this clip into stems</button>' : ''}
       ${l.group ? '<button class="btn ghost" data-restore-mix>Restore original clip</button>' : ''}
       ${ctl}
       <div class="row ms-btns" style="margin-top:12px"><button class="btn ghost" data-dup>Duplicate</button><button class="btn ghost" data-up>Move up</button><button class="btn ghost" data-down>Move down</button><button class="btn ghost ms-del" data-del>Remove layer</button></div>`;
@@ -950,6 +973,7 @@ export async function mountStudio(root, opts = {}) {
   }
   function wirePanel(box, l) {
     const split = $('[data-split]',box), restore = $('[data-restore-mix]',box);
+    if (split) $('[data-replace]',box).onclick=()=>replaceMenu(l);
     if (split) split.onclick = () => splitClips([l],split);
     if (restore) twoTap(restore,'Tap again to discard edits to these stems',() => restoreMix(l));
     for (const i of $$('[data-f]', box)) {
@@ -1236,7 +1260,7 @@ export async function mountStudio(root, opts = {}) {
     try { await ensureBuffer(l); } catch(e) { return say(e.message,true); }
     if (S !== session) return;
     if (!S.layers.length) S.bpm = songs.find(s => s.id === l.sourceId).bpm;
-    l.overlay = S.layers.filter(x => x.drawn).map(x => x.id);
+    l.overlay = S.layers.filter(x => x.kind==='midi').map(x => x.id);
     S.layers.push(l);
     sel = {type:'layer',id:l.id};
     changed({layout:true}); panel(); spanel();
@@ -1286,7 +1310,7 @@ export async function mountStudio(root, opts = {}) {
     const pitch = 72-clamp(Math.floor((e.offsetY-22)*13/(laneH(audio)-22)),0,12);
     let l = S.layers.find(x => x.drawn);
     if (!l) {
-      l = {id:uid(),kind:'midi',drawn:true,name:'My melody',role:'Melody',color:'#2765dd',
+      l = {id:uid(),kind:'midi',drawn:true,name:'MIDI effects · Bell',role:'Sound effect',color:'#2765dd',
         sound:'bell',file:{name:'Drawn MIDI'},start:0,vol:-6,pan:0,mute:false,solo:false,
         transpose:0,velPct:100,notes:[]};
       S.layers.push(l);
@@ -1305,6 +1329,119 @@ export async function mountStudio(root, opts = {}) {
     }
     changed({layout:true}); panel();
   }
+  const roll = $('[data-roll]',root);
+  function midiParts() {
+    return S.layers.filter(l=>l.kind==='midi');
+  }
+  const showRoll=$('[data-show-roll]',root);
+  showRoll.onchange=()=>{
+    roll.parentElement.hidden=!showRoll.checked;
+    try { localStorage.setItem('pwShowRoll',String(+showRoll.checked)); } catch {}
+    drawRoll();
+  };
+  try { showRoll.checked=localStorage.getItem('pwShowRoll')!=='0'; } catch {}
+  roll.parentElement.hidden=!showRoll.checked;
+  function drawRoll() {
+    if (!S) return;
+    const parts=midiParts();
+    const notes=parts.flatMap(l=>l.notes.map(([t,len,p])=>[l.start+t,len,p+(l.transpose||0),l]));
+    $('[data-midi-caption]',root).textContent=notes.length
+      ? parts.length+' MIDI track'+(parts.length===1?'':'s')+' · '+notes.length+(notes.length===1?' note':' notes')+(showRoll.checked?' · Click the piano roll to seek':'')
+      : 'No MIDI effects yet. Turn on Draw MIDI and tap a waveform, or add a MIDI file.';
+    if (!showRoll.checked || !roll.clientWidth) return;
+    const w=roll.clientWidth,h=160,d=window.devicePixelRatio || 1;
+    roll.width=Math.round(w*d); roll.height=h*d;
+    const g=roll.getContext('2d'), scale=w/contentEnd();
+    g.scale(d,d);
+    let lo=60,hi=72;
+    for (const n of notes) { lo=Math.min(lo,n[2]); hi=Math.max(hi,n[2]); }
+    const dy=h/(hi-lo+3);
+    for(let p=lo-1;p<=hi+1;p++) {
+      const y=(hi+1-p)*dy;
+      g.fillStyle=[1,3,6,8,10].includes(p%12)?'#192339':'#222f48';
+      g.fillRect(0,y,w,dy+.5);
+      if (p%12===0 && dy>=5) {
+        g.fillStyle='#bdcce4'; g.fillText(noteName(p),4,y+dy);
+      }
+    }
+    for (const b of grid) {
+      g.fillStyle=b.isBar?'#ffffff42':'#ffffff12'; g.fillRect(b.t*scale,0,1,h);
+    }
+    for (const [t,dur,p,l] of notes) {
+      g.fillStyle=audible(l)?'#77e1c4':'#97a1b2'; g.fillRect(t*scale,(hi+1-p)*dy,Math.max(2,dur*scale),Math.max(2,dy-1));
+    }
+    $('[data-roll-head]',root).style.left=100*pos/contentEnd()+'%';
+  }
+  roll.onclick=e=>seek(e.offsetX/roll.clientWidth*contentEnd());
+
+  // Match musical functions across songs, independent of section numbering.
+  const replaceBox=$('[data-replace-box]',root);
+  function replacements(l) {
+    const song=songs.find(s=>s.id===l.sourceId);
+    return songs.flatMap(s=>s.sections.map((name,i)=>({s,i,name})))
+      .filter(({s,i})=>s.parts[i]===song.parts[l.section] && !(song===s && i===l.section));
+  }
+  function replaceMenu(l) {
+    if (!canSplit(l) || !buffers.has(fileKey(l)) || replaceBox.open) return;
+    const list=$('[data-choices]',root);
+    list.replaceChildren();
+    $('[data-current]',root).textContent=l.name.startsWith(l.file.name+' · ')?l.name:l.file.name+' · '+l.name;
+    for(const {s,i,name} of replacements(l)) {
+      const b=document.createElement('button');
+      b.className='btn ghost';
+      b.textContent=s.name+' · '+name+' · '+Math.round(s.bpm)+' BPM';
+      b.onclick=async()=>{
+        const fresh=clip(s,i,l.start);
+        try {
+          const {buf}=await ensureBuffer(fresh);
+          if(!S.layers.includes(l) || !replaceBox.open) return;
+          const length=clipLen(l);
+          if(s.parts[i]==='ending') {
+            // Preserve the resolution and leave a short tail.
+            fresh.trimIn=Math.max(0,s.endingAt-length);
+          }
+          const old={...l};
+          Object.assign(l,{name:s.name+' · '+name,sourceId:s.id,section:i,file:fresh.file,
+            trimIn:fresh.trimIn,len:Math.min(length,buf.duration-fresh.trimIn),color:fresh.color});
+          replaceBox.close(); sel={type:'layer',id:l.id};
+          changed({layout:true}); panel();
+          const undo=$('[data-undo-swap]',root);
+          undo.hidden=false;
+          undo.onclick=()=>{
+            undo.hidden=true;
+            if (!S.layers.includes(l)) return;
+            for (const k of ['name','sourceId','section','file','trimIn','len','color']) l[k]=old[k];
+            changed({layout:true}); panel();
+          };
+        } catch(err) { say(err.message,true); }
+      };
+      list.append(b);
+    }
+    if(!list.children.length) list.textContent='No other matching sections yet.';
+    replaceBox.showModal();
+  }
+  function wireReplace(el,l) {
+    if(!canSplit(l)) return;
+    let hold;
+    const cancel=()=>clearTimeout(hold);
+    el.addEventListener('contextmenu',e=>{ e.preventDefault(); cancel(); replaceMenu(l); });
+    el.addEventListener('pointerdown',e=>{
+      if(e.button!==0 || (drawing() && el.matches('canvas'))) return;
+      cancel();
+      const move=v=>{if(Math.hypot(v.clientX-e.clientX,v.clientY-e.clientY)>4) cancel();};
+      const end=()=>{
+        cancel();
+        window.removeEventListener('pointermove',move);
+        window.removeEventListener('pointerup',end);
+        window.removeEventListener('pointercancel',end);
+      };
+      window.addEventListener('pointermove',move);
+      window.addEventListener('pointerup',end);
+      window.addEventListener('pointercancel',end);
+      hold=setTimeout(()=>{end(); if(el.isConnected) replaceMenu(l);},500);
+    });
+  }
+
   try { MAN = await (await fetch(BASE + 'ads/manifest.json?v=' + MANIFEST_V, { cache: 'no-cache' })).json(); } catch (e) { say("Couldn't load the ads' music list: " + e.message, true); }
   if (!MAN.ads.length) { say('No ads loaded. Reload to retry.',true); return; }
   makeOptions();
