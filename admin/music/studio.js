@@ -67,12 +67,14 @@ const EXAMPLES = [
   // the same kit with only its backing loops, and an original melody in MIDI on the cloud orchestra, drawn on the mix
   // and on the string chords it plays over.
   { id: 'ex-claude-melody', name: "Claude's melody over Function Loops (15 s)", key: 'F# minor', audio: ['demo/claude_melody_15s.mp3', "Mix with Claude's melody"], midi: 'demo/claude_melody_15s.mid',
-    loops: 'demo/claude_melody_15s.loops.json', top: ['melody_horn', 'melody_violins', 'melody_flute'], mixOver: ['melody_horn', 'melody_violins', 'melody_flute'],
+    loops: 'demo/claude_melody_15s.loops.json', top: ['melody_horn', 'melody_violins', 'melody_flute'],
+    // the same mix as two tracks that add up to it (the user, 2026-12-19: "make that a separate track"); the full mix starts muted
+    split: [['demo/claude_melody_15s_melody.mp3', "Claude's melody", '#1f4fd1', true], ['demo/claude_melody_15s_backing.mp3', 'Backing (Function Loops)', '#8a6d3b', false]], mixOver: ['melody_horn', 'melody_violins', 'melody_flute'],
     pairs: { low_intro: [], string_pad_intro: ['melody_horn'], cymbal_swell: [], brass_hits: [], low: ['timpani', 'perc'], high: [], string_legato: ['melody_violins', 'melody_flute'], end_hit: ['horns', 'trombones', 'cellos', 'basses', 'timpani_roll'] },
     markers: [[0, 'Pre-roll + ticks'], [1.4615, 'Horn melody'], [6.231, 'Run up'], [7, 'HIT + theme', true], [12.538, 'Ending hit', true]] },
 ];
 
-const EXAMPLE_VERSION = 3;   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const EXAMPLE_VERSION = 4;   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -295,7 +297,11 @@ export async function mountStudio(root, opts = {}) {
     // top: MIDI parts placed right under the mix; mixOver: the parts drawn on the mix (default: all of them)
     const topParts = (ex.top || []).map((n) => midi.find((l) => base(l) === n)).filter(Boolean);
     mix.overlay = (ex.mixOver ? midi.filter((l) => ex.mixOver.includes(base(l))) : midi).map((l) => l.id);
-    s.layers.push(mix, ...topParts);
+    const split = (ex.split || []).map(([url, name, color, mel]) => ({ id: uid(), kind: 'audio', name, role: mel ? 'Melody' : 'Base loop', color,
+      file: { name: url.split('/').pop(), url }, start: 0, vol: 0, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: 0, fadeOut: 0,
+      overlay: mel ? (topParts.length ? topParts : midi).map((l) => l.id) : [] }));
+    if (split.length) mix.mute = true;                // the two tracks play instead of the full mix
+    s.layers.push(mix, ...split, ...topParts);
     if (ex.loops) {
       // each recorded loop, followed by the MIDI parts that play with it (those are also drawn on top of the loop)
       const clips = await (await fetch(BASE + ex.loops)).json(), placed = new Set(topParts.map((l) => l.id));
@@ -905,7 +911,7 @@ export async function mountStudio(root, opts = {}) {
   function hint() {
     $('[data-hint]', root).textContent = S.example
       ? (S.id === 'ex-claude-melody'
-        ? "The red layer is the mix. The blue lanes under it are Claude's melody, written as MIDI and drawn on top of the mix. The loops below are the kit's backing with no tune of their own, and the melody is drawn on the string chords it plays over. Solo a melody lane to hear a rough preview of just the tune."
+        ? "Press Play to hear Claude's melody and the backing together. Tap S on Claude's melody to hear only the tune, or S on Backing to hear the loops without it. The full mix at the top is the same two tracks in one, so it starts muted. The blue MIDI lanes show the melody's notes, and the loop lanes show what the backing is made of."
         : S.layers.some((l) => l.ghost)
         ? 'The red layer is the finished mix with every MIDI part drawn on top of it. Under it, each recorded loop from the kit shows its waveform with the MIDI parts that play along with it drawn on top, and those parts follow in their own MIDI lanes. The MIDI parts start muted because their sound is already in the mix. Solo one to hear a rough preview.'
         : 'The red layer is the finished mix with every MIDI part drawn on top of it, so you can see which notes make which part of the wave. The MIDI lanes below it start muted because their sound is already in the mix. Solo one to hear a rough preview.')
