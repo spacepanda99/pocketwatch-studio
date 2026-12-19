@@ -1,5 +1,6 @@
 {
- "version": 1,
+ "version": 2,
+ "loopsOnly": true,
  "ads": [
   {
    "n": 1,
@@ -136,98 +137,89 @@
    },
    "options": [
     {
-     "id": "ad1-orch",
+     "id": "ad1-z1",
      "n": 1,
-     "title": "Orchestra",
-     "about": "Full orchestra: strings, woodwinds, horns, harp and timpani.",
-     "key": "E minor to G major",
+     "title": "Zim Orchestra 1 (A minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "A minor",
+     "bpm": 69.849,
      "files": {
-      "mix": "ads/ad1/plumber1_1_orch.mp3",
-      "melody": "ads/ad1/plumber1_1_orch_melody.mp3",
-      "backing": "ads/ad1/plumber1_1_orch_backing.mp3",
-      "open": "ads/ad1/plumber1_1_orch_open.mp3",
-      "midi": "ads/ad1/plumber1_1_orch.mid"
+      "mix": "ads/ad1/plumber1_1_z1.mp3",
+      "melody": "ads/ad1/plumber1_1_z1_melody.mp3",
+      "rhythm": "ads/ad1/plumber1_1_z1_rhythm.mp3",
+      "open": "ads/ad1/plumber1_1_z1_open.mp3",
+      "midi": "ads/ad1/plumber1_1_z1.mid",
+      "lanes": "ads/ad1/plumber1_1_z1.lanes.json"
      },
-     "melody": [
-      "melody_oboe",
-      "melody_violins",
-      "melody_flute"
-     ],
-     "kit": false
+     "kit": "z1"
     },
     {
-     "id": "ad1-kit",
+     "id": "ad1-z2",
      "n": 2,
-     "title": "Cinematic (Function Loops)",
-     "about": "Recorded Function Loops cinematic kit with Claude's melody on the orchestra.",
-     "key": "F# minor to F# major",
+     "title": "Zim Orchestra 2 (D minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "D minor",
+     "bpm": 69.849,
      "files": {
-      "mix": "ads/ad1/plumber1_2_kit.mp3",
-      "melody": "ads/ad1/plumber1_2_kit_melody.mp3",
-      "backing": "ads/ad1/plumber1_2_kit_backing.mp3",
-      "open": "ads/ad1/plumber1_2_kit_open.mp3",
-      "midi": "ads/ad1/plumber1_2_kit.mid"
+      "mix": "ads/ad1/plumber1_2_z2.mp3",
+      "melody": "ads/ad1/plumber1_2_z2_melody.mp3",
+      "rhythm": "ads/ad1/plumber1_2_z2_rhythm.mp3",
+      "open": "ads/ad1/plumber1_2_z2_open.mp3",
+      "midi": "ads/ad1/plumber1_2_z2.mid",
+      "lanes": "ads/ad1/plumber1_2_z2.lanes.json"
      },
-     "melody": [
-      "melody_horn",
-      "melody_violins",
-      "melody_flute"
-     ],
-     "kit": true
+     "kit": "z2"
     },
     {
-     "id": "ad1-soul",
+     "id": "ad1-z3",
      "n": 3,
-     "title": "Smooth soul",
-     "about": "Electric piano, bass, soft drums and an alto sax melody.",
-     "key": "E minor to G major",
+     "title": "Zim Orchestra 3 (E minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "E minor",
+     "bpm": 83.818,
      "files": {
-      "mix": "ads/ad1/plumber1_3_soul.mp3",
-      "melody": "ads/ad1/plumber1_3_soul_melody.mp3",
-      "backing": "ads/ad1/plumber1_3_soul_backing.mp3",
-      "open": "ads/ad1/plumber1_3_soul_open.mp3",
-      "midi": "ads/ad1/plumber1_3_soul.mid"
+      "mix": "ads/ad1/plumber1_3_z3.mp3",
+      "melody": "ads/ad1/plumber1_3_z3_melody.mp3",
+      "rhythm": "ads/ad1/plumber1_3_z3_rhythm.mp3",
+      "open": "ads/ad1/plumber1_3_z3_open.mp3",
+      "midi": "ads/ad1/plumber1_3_z3.mid",
+      "lanes": "ads/ad1/plumber1_3_z3.lanes.json"
      },
-     "melody": [
-      "melody_sax"
-     ],
-     "kit": false
+     "kit": "z3"
     },
     {
-     "id": "ad1-funk",
+     "id": "ad1-z4",
      "n": 4,
-     "title": "Funk groove",
-     "about": "Tight drums, slap bass, funky guitar, brass stabs and a synth lead.",
-     "key": "E minor to G major",
+     "title": "Zim Orchestra 4 (C minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "C minor",
+     "bpm": 69.849,
      "files": {
-      "mix": "ads/ad1/plumber1_4_funk.mp3",
-      "melody": "ads/ad1/plumber1_4_funk_melody.mp3",
-      "backing": "ads/ad1/plumber1_4_funk_backing.mp3",
-      "open": "ads/ad1/plumber1_4_funk_open.mp3",
-      "midi": "ads/ad1/plumber1_4_funk.mid"
+      "mix": "ads/ad1/plumber1_4_z4.mp3",
+      "melody": "ads/ad1/plumber1_4_z4_melody.mp3",
+      "rhythm": "ads/ad1/plumber1_4_z4_rhythm.mp3",
+      "open": "ads/ad1/plumber1_4_z4_open.mp3",
+      "midi": "ads/ad1/plumber1_4_z4.mid",
+      "lanes": "ads/ad1/plumber1_4_z4.lanes.json"
      },
-     "melody": [
-      "melody_lead"
-     ],
-     "kit": false
+     "kit": "z4"
     },
     {
-     "id": "ad1-swing",
+     "id": "ad1-fl1",
      "n": 5,
-     "title": "1940s swing",
-     "about": "Big-band swing: brushes, walking bass, piano, saxes and a muted trumpet.",
-     "key": "E minor to G major",
+     "title": "Function Loops cinematic (F# minor)",
+     "about": "Recorded loops only: Function Loops Premium Cinematic kit 1.",
+     "key": "F# minor",
+     "bpm": 125.728,
      "files": {
-      "mix": "ads/ad1/plumber1_5_swing.mp3",
-      "melody": "ads/ad1/plumber1_5_swing_melody.mp3",
-      "backing": "ads/ad1/plumber1_5_swing_backing.mp3",
-      "open": "ads/ad1/plumber1_5_swing_open.mp3",
-      "midi": "ads/ad1/plumber1_5_swing.mid"
+      "mix": "ads/ad1/plumber1_5_fl1.mp3",
+      "melody": "ads/ad1/plumber1_5_fl1_melody.mp3",
+      "rhythm": "ads/ad1/plumber1_5_fl1_rhythm.mp3",
+      "open": "ads/ad1/plumber1_5_fl1_open.mp3",
+      "midi": "ads/ad1/plumber1_5_fl1.mid",
+      "lanes": "ads/ad1/plumber1_5_fl1.lanes.json"
      },
-     "melody": [
-      "melody_trumpet"
-     ],
-     "kit": false
+     "kit": "fl1"
     }
    ]
   },
@@ -323,98 +315,89 @@
    },
    "options": [
     {
-     "id": "ad2-orch",
+     "id": "ad2-z1",
      "n": 1,
-     "title": "Orchestra",
-     "about": "Full orchestra: strings, woodwinds, horns, harp and timpani.",
-     "key": "D minor to D major",
+     "title": "Zim Orchestra 1 (A minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "A minor",
+     "bpm": 69.903,
      "files": {
-      "mix": "ads/ad2/plumber2_1_orch.mp3",
-      "melody": "ads/ad2/plumber2_1_orch_melody.mp3",
-      "backing": "ads/ad2/plumber2_1_orch_backing.mp3",
-      "open": "ads/ad2/plumber2_1_orch_open.mp3",
-      "midi": "ads/ad2/plumber2_1_orch.mid"
+      "mix": "ads/ad2/plumber2_1_z1.mp3",
+      "melody": "ads/ad2/plumber2_1_z1_melody.mp3",
+      "rhythm": "ads/ad2/plumber2_1_z1_rhythm.mp3",
+      "open": "ads/ad2/plumber2_1_z1_open.mp3",
+      "midi": "ads/ad2/plumber2_1_z1.mid",
+      "lanes": "ads/ad2/plumber2_1_z1.lanes.json"
      },
-     "melody": [
-      "melody_oboe",
-      "melody_violins",
-      "melody_flute"
-     ],
-     "kit": false
+     "kit": "z1"
     },
     {
-     "id": "ad2-kit",
+     "id": "ad2-z2",
      "n": 2,
-     "title": "Cinematic (Function Loops)",
-     "about": "Recorded Function Loops cinematic kit with Claude's melody on the orchestra.",
-     "key": "F# minor to F# major",
+     "title": "Zim Orchestra 2 (D minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "D minor",
+     "bpm": 69.903,
      "files": {
-      "mix": "ads/ad2/plumber2_2_kit.mp3",
-      "melody": "ads/ad2/plumber2_2_kit_melody.mp3",
-      "backing": "ads/ad2/plumber2_2_kit_backing.mp3",
-      "open": "ads/ad2/plumber2_2_kit_open.mp3",
-      "midi": "ads/ad2/plumber2_2_kit.mid"
+      "mix": "ads/ad2/plumber2_2_z2.mp3",
+      "melody": "ads/ad2/plumber2_2_z2_melody.mp3",
+      "rhythm": "ads/ad2/plumber2_2_z2_rhythm.mp3",
+      "open": "ads/ad2/plumber2_2_z2_open.mp3",
+      "midi": "ads/ad2/plumber2_2_z2.mid",
+      "lanes": "ads/ad2/plumber2_2_z2.lanes.json"
      },
-     "melody": [
-      "melody_horn",
-      "melody_violins",
-      "melody_flute"
-     ],
-     "kit": true
+     "kit": "z2"
     },
     {
-     "id": "ad2-soul",
+     "id": "ad2-z3",
      "n": 3,
-     "title": "Smooth soul",
-     "about": "Electric piano, bass, soft drums and an alto sax melody.",
-     "key": "D minor to D major",
+     "title": "Zim Orchestra 3 (E minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "E minor",
+     "bpm": 81.553,
      "files": {
-      "mix": "ads/ad2/plumber2_3_soul.mp3",
-      "melody": "ads/ad2/plumber2_3_soul_melody.mp3",
-      "backing": "ads/ad2/plumber2_3_soul_backing.mp3",
-      "open": "ads/ad2/plumber2_3_soul_open.mp3",
-      "midi": "ads/ad2/plumber2_3_soul.mid"
+      "mix": "ads/ad2/plumber2_3_z3.mp3",
+      "melody": "ads/ad2/plumber2_3_z3_melody.mp3",
+      "rhythm": "ads/ad2/plumber2_3_z3_rhythm.mp3",
+      "open": "ads/ad2/plumber2_3_z3_open.mp3",
+      "midi": "ads/ad2/plumber2_3_z3.mid",
+      "lanes": "ads/ad2/plumber2_3_z3.lanes.json"
      },
-     "melody": [
-      "melody_sax"
-     ],
-     "kit": false
+     "kit": "z3"
     },
     {
-     "id": "ad2-funk",
+     "id": "ad2-z4",
      "n": 4,
-     "title": "Funk groove",
-     "about": "Tight drums, slap bass, funky guitar, brass stabs and a synth lead.",
-     "key": "D minor to D major",
+     "title": "Zim Orchestra 4 (C minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "C minor",
+     "bpm": 69.903,
      "files": {
-      "mix": "ads/ad2/plumber2_4_funk.mp3",
-      "melody": "ads/ad2/plumber2_4_funk_melody.mp3",
-      "backing": "ads/ad2/plumber2_4_funk_backing.mp3",
-      "open": "ads/ad2/plumber2_4_funk_open.mp3",
-      "midi": "ads/ad2/plumber2_4_funk.mid"
+      "mix": "ads/ad2/plumber2_4_z4.mp3",
+      "melody": "ads/ad2/plumber2_4_z4_melody.mp3",
+      "rhythm": "ads/ad2/plumber2_4_z4_rhythm.mp3",
+      "open": "ads/ad2/plumber2_4_z4_open.mp3",
+      "midi": "ads/ad2/plumber2_4_z4.mid",
+      "lanes": "ads/ad2/plumber2_4_z4.lanes.json"
      },
-     "melody": [
-      "melody_lead"
-     ],
-     "kit": false
+     "kit": "z4"
     },
     {
-     "id": "ad2-swing",
+     "id": "ad2-fl1",
      "n": 5,
-     "title": "1940s swing",
-     "about": "Big-band swing: brushes, walking bass, piano, saxes and a muted trumpet.",
-     "key": "D minor to D major",
+     "title": "Function Loops cinematic (F# minor)",
+     "about": "Recorded loops only: Function Loops Premium Cinematic kit 1.",
+     "key": "F# minor",
+     "bpm": 128.155,
      "files": {
-      "mix": "ads/ad2/plumber2_5_swing.mp3",
-      "melody": "ads/ad2/plumber2_5_swing_melody.mp3",
-      "backing": "ads/ad2/plumber2_5_swing_backing.mp3",
-      "open": "ads/ad2/plumber2_5_swing_open.mp3",
-      "midi": "ads/ad2/plumber2_5_swing.mid"
+      "mix": "ads/ad2/plumber2_5_fl1.mp3",
+      "melody": "ads/ad2/plumber2_5_fl1_melody.mp3",
+      "rhythm": "ads/ad2/plumber2_5_fl1_rhythm.mp3",
+      "open": "ads/ad2/plumber2_5_fl1_open.mp3",
+      "midi": "ads/ad2/plumber2_5_fl1.mid",
+      "lanes": "ads/ad2/plumber2_5_fl1.lanes.json"
      },
-     "melody": [
-      "melody_trumpet"
-     ],
-     "kit": false
+     "kit": "fl1"
     }
    ]
   },
@@ -545,98 +528,89 @@
    },
    "options": [
     {
-     "id": "ad3-orch",
+     "id": "ad3-z1",
      "n": 1,
-     "title": "Orchestra",
-     "about": "Full orchestra: strings, woodwinds, horns, harp and timpani.",
-     "key": "C minor to Eb major",
+     "title": "Zim Orchestra 1 (A minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "A minor",
+     "bpm": 76.19,
      "files": {
-      "mix": "ads/ad3/plumber3_1_orch.mp3",
-      "melody": "ads/ad3/plumber3_1_orch_melody.mp3",
-      "backing": "ads/ad3/plumber3_1_orch_backing.mp3",
-      "open": "ads/ad3/plumber3_1_orch_open.mp3",
-      "midi": "ads/ad3/plumber3_1_orch.mid"
+      "mix": "ads/ad3/plumber3_1_z1.mp3",
+      "melody": "ads/ad3/plumber3_1_z1_melody.mp3",
+      "rhythm": "ads/ad3/plumber3_1_z1_rhythm.mp3",
+      "open": "ads/ad3/plumber3_1_z1_open.mp3",
+      "midi": "ads/ad3/plumber3_1_z1.mid",
+      "lanes": "ads/ad3/plumber3_1_z1.lanes.json"
      },
-     "melody": [
-      "melody_oboe",
-      "melody_violins",
-      "melody_flute"
-     ],
-     "kit": false
+     "kit": "z1"
     },
     {
-     "id": "ad3-kit",
+     "id": "ad3-z2",
      "n": 2,
-     "title": "Cinematic (Function Loops)",
-     "about": "Recorded Function Loops cinematic kit with Claude's melody on the orchestra.",
-     "key": "F# minor to F# major",
+     "title": "Zim Orchestra 2 (D minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "D minor",
+     "bpm": 76.19,
      "files": {
-      "mix": "ads/ad3/plumber3_2_kit.mp3",
-      "melody": "ads/ad3/plumber3_2_kit_melody.mp3",
-      "backing": "ads/ad3/plumber3_2_kit_backing.mp3",
-      "open": "ads/ad3/plumber3_2_kit_open.mp3",
-      "midi": "ads/ad3/plumber3_2_kit.mid"
+      "mix": "ads/ad3/plumber3_2_z2.mp3",
+      "melody": "ads/ad3/plumber3_2_z2_melody.mp3",
+      "rhythm": "ads/ad3/plumber3_2_z2_rhythm.mp3",
+      "open": "ads/ad3/plumber3_2_z2_open.mp3",
+      "midi": "ads/ad3/plumber3_2_z2.mid",
+      "lanes": "ads/ad3/plumber3_2_z2.lanes.json"
      },
-     "melody": [
-      "melody_horn",
-      "melody_violins",
-      "melody_flute"
-     ],
-     "kit": true
+     "kit": "z2"
     },
     {
-     "id": "ad3-soul",
+     "id": "ad3-z3",
      "n": 3,
-     "title": "Smooth soul",
-     "about": "Electric piano, bass, soft drums and an alto sax melody.",
-     "key": "C minor to Eb major",
+     "title": "Zim Orchestra 3 (E minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "E minor",
+     "bpm": 76.19,
      "files": {
-      "mix": "ads/ad3/plumber3_3_soul.mp3",
-      "melody": "ads/ad3/plumber3_3_soul_melody.mp3",
-      "backing": "ads/ad3/plumber3_3_soul_backing.mp3",
-      "open": "ads/ad3/plumber3_3_soul_open.mp3",
-      "midi": "ads/ad3/plumber3_3_soul.mid"
+      "mix": "ads/ad3/plumber3_3_z3.mp3",
+      "melody": "ads/ad3/plumber3_3_z3_melody.mp3",
+      "rhythm": "ads/ad3/plumber3_3_z3_rhythm.mp3",
+      "open": "ads/ad3/plumber3_3_z3_open.mp3",
+      "midi": "ads/ad3/plumber3_3_z3.mid",
+      "lanes": "ads/ad3/plumber3_3_z3.lanes.json"
      },
-     "melody": [
-      "melody_sax"
-     ],
-     "kit": false
+     "kit": "z3"
     },
     {
-     "id": "ad3-funk",
+     "id": "ad3-z4",
      "n": 4,
-     "title": "Funk groove",
-     "about": "Tight drums, slap bass, funky guitar, brass stabs and a synth lead.",
-     "key": "C minor to Eb major",
+     "title": "Zim Orchestra 4 (C minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "C minor",
+     "bpm": 76.19,
      "files": {
-      "mix": "ads/ad3/plumber3_4_funk.mp3",
-      "melody": "ads/ad3/plumber3_4_funk_melody.mp3",
-      "backing": "ads/ad3/plumber3_4_funk_backing.mp3",
-      "open": "ads/ad3/plumber3_4_funk_open.mp3",
-      "midi": "ads/ad3/plumber3_4_funk.mid"
+      "mix": "ads/ad3/plumber3_4_z4.mp3",
+      "melody": "ads/ad3/plumber3_4_z4_melody.mp3",
+      "rhythm": "ads/ad3/plumber3_4_z4_rhythm.mp3",
+      "open": "ads/ad3/plumber3_4_z4_open.mp3",
+      "midi": "ads/ad3/plumber3_4_z4.mid",
+      "lanes": "ads/ad3/plumber3_4_z4.lanes.json"
      },
-     "melody": [
-      "melody_lead"
-     ],
-     "kit": false
+     "kit": "z4"
     },
     {
-     "id": "ad3-swing",
+     "id": "ad3-fl1",
      "n": 5,
-     "title": "1940s swing",
-     "about": "Big-band swing: brushes, walking bass, piano, saxes and a muted trumpet.",
-     "key": "C minor to Eb major",
+     "title": "Function Loops cinematic (F# minor)",
+     "about": "Recorded loops only: Function Loops Premium Cinematic kit 1.",
+     "key": "F# minor",
+     "bpm": 133.333,
      "files": {
-      "mix": "ads/ad3/plumber3_5_swing.mp3",
-      "melody": "ads/ad3/plumber3_5_swing_melody.mp3",
-      "backing": "ads/ad3/plumber3_5_swing_backing.mp3",
-      "open": "ads/ad3/plumber3_5_swing_open.mp3",
-      "midi": "ads/ad3/plumber3_5_swing.mid"
+      "mix": "ads/ad3/plumber3_5_fl1.mp3",
+      "melody": "ads/ad3/plumber3_5_fl1_melody.mp3",
+      "rhythm": "ads/ad3/plumber3_5_fl1_rhythm.mp3",
+      "open": "ads/ad3/plumber3_5_fl1_open.mp3",
+      "midi": "ads/ad3/plumber3_5_fl1.mid",
+      "lanes": "ads/ad3/plumber3_5_fl1.lanes.json"
      },
-     "melody": [
-      "melody_trumpet"
-     ],
-     "kit": false
+     "kit": "fl1"
     }
    ]
   },
@@ -761,98 +735,89 @@
    },
    "options": [
     {
-     "id": "ad4-orch",
+     "id": "ad4-z1",
      "n": 1,
-     "title": "Orchestra",
-     "about": "Full orchestra: strings, woodwinds, horns, harp and timpani.",
-     "key": "D minor to F major",
+     "title": "Zim Orchestra 1 (A minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "A minor",
+     "bpm": 65.934,
      "files": {
-      "mix": "ads/ad4/plumber4_1_orch.mp3",
-      "melody": "ads/ad4/plumber4_1_orch_melody.mp3",
-      "backing": "ads/ad4/plumber4_1_orch_backing.mp3",
-      "open": "ads/ad4/plumber4_1_orch_open.mp3",
-      "midi": "ads/ad4/plumber4_1_orch.mid"
+      "mix": "ads/ad4/plumber4_1_z1.mp3",
+      "melody": "ads/ad4/plumber4_1_z1_melody.mp3",
+      "rhythm": "ads/ad4/plumber4_1_z1_rhythm.mp3",
+      "open": "ads/ad4/plumber4_1_z1_open.mp3",
+      "midi": "ads/ad4/plumber4_1_z1.mid",
+      "lanes": "ads/ad4/plumber4_1_z1.lanes.json"
      },
-     "melody": [
-      "melody_oboe",
-      "melody_violins",
-      "melody_flute"
-     ],
-     "kit": false
+     "kit": "z1"
     },
     {
-     "id": "ad4-kit",
+     "id": "ad4-z2",
      "n": 2,
-     "title": "Cinematic (Function Loops)",
-     "about": "Recorded Function Loops cinematic kit with Claude's melody on the orchestra.",
-     "key": "F# minor to F# major",
+     "title": "Zim Orchestra 2 (D minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "D minor",
+     "bpm": 65.934,
      "files": {
-      "mix": "ads/ad4/plumber4_2_kit.mp3",
-      "melody": "ads/ad4/plumber4_2_kit_melody.mp3",
-      "backing": "ads/ad4/plumber4_2_kit_backing.mp3",
-      "open": "ads/ad4/plumber4_2_kit_open.mp3",
-      "midi": "ads/ad4/plumber4_2_kit.mid"
+      "mix": "ads/ad4/plumber4_2_z2.mp3",
+      "melody": "ads/ad4/plumber4_2_z2_melody.mp3",
+      "rhythm": "ads/ad4/plumber4_2_z2_rhythm.mp3",
+      "open": "ads/ad4/plumber4_2_z2_open.mp3",
+      "midi": "ads/ad4/plumber4_2_z2.mid",
+      "lanes": "ads/ad4/plumber4_2_z2.lanes.json"
      },
-     "melody": [
-      "melody_horn",
-      "melody_violins",
-      "melody_flute"
-     ],
-     "kit": true
+     "kit": "z2"
     },
     {
-     "id": "ad4-soul",
+     "id": "ad4-z3",
      "n": 3,
-     "title": "Smooth soul",
-     "about": "Electric piano, bass, soft drums and an alto sax melody.",
-     "key": "D minor to F major",
+     "title": "Zim Orchestra 3 (E minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "E minor",
+     "bpm": 79.121,
      "files": {
-      "mix": "ads/ad4/plumber4_3_soul.mp3",
-      "melody": "ads/ad4/plumber4_3_soul_melody.mp3",
-      "backing": "ads/ad4/plumber4_3_soul_backing.mp3",
-      "open": "ads/ad4/plumber4_3_soul_open.mp3",
-      "midi": "ads/ad4/plumber4_3_soul.mid"
+      "mix": "ads/ad4/plumber4_3_z3.mp3",
+      "melody": "ads/ad4/plumber4_3_z3_melody.mp3",
+      "rhythm": "ads/ad4/plumber4_3_z3_rhythm.mp3",
+      "open": "ads/ad4/plumber4_3_z3_open.mp3",
+      "midi": "ads/ad4/plumber4_3_z3.mid",
+      "lanes": "ads/ad4/plumber4_3_z3.lanes.json"
      },
-     "melody": [
-      "melody_sax"
-     ],
-     "kit": false
+     "kit": "z3"
     },
     {
-     "id": "ad4-funk",
+     "id": "ad4-z4",
      "n": 4,
-     "title": "Funk groove",
-     "about": "Tight drums, slap bass, funky guitar, brass stabs and a synth lead.",
-     "key": "D minor to F major",
+     "title": "Zim Orchestra 4 (C minor)",
+     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
+     "key": "C minor",
+     "bpm": 79.121,
      "files": {
-      "mix": "ads/ad4/plumber4_4_funk.mp3",
-      "melody": "ads/ad4/plumber4_4_funk_melody.mp3",
-      "backing": "ads/ad4/plumber4_4_funk_backing.mp3",
-      "open": "ads/ad4/plumber4_4_funk_open.mp3",
-      "midi": "ads/ad4/plumber4_4_funk.mid"
+      "mix": "ads/ad4/plumber4_4_z4.mp3",
+      "melody": "ads/ad4/plumber4_4_z4_melody.mp3",
+      "rhythm": "ads/ad4/plumber4_4_z4_rhythm.mp3",
+      "open": "ads/ad4/plumber4_4_z4_open.mp3",
+      "midi": "ads/ad4/plumber4_4_z4.mid",
+      "lanes": "ads/ad4/plumber4_4_z4.lanes.json"
      },
-     "melody": [
-      "melody_lead"
-     ],
-     "kit": false
+     "kit": "z4"
     },
     {
-     "id": "ad4-swing",
+     "id": "ad4-fl1",
      "n": 5,
-     "title": "1940s swing",
-     "about": "Big-band swing: brushes, walking bass, piano, saxes and a muted trumpet.",
-     "key": "D minor to F major",
+     "title": "Function Loops cinematic (F# minor)",
+     "about": "Recorded loops only: Function Loops Premium Cinematic kit 1.",
+     "key": "F# minor",
+     "bpm": 131.868,
      "files": {
-      "mix": "ads/ad4/plumber4_5_swing.mp3",
-      "melody": "ads/ad4/plumber4_5_swing_melody.mp3",
-      "backing": "ads/ad4/plumber4_5_swing_backing.mp3",
-      "open": "ads/ad4/plumber4_5_swing_open.mp3",
-      "midi": "ads/ad4/plumber4_5_swing.mid"
+      "mix": "ads/ad4/plumber4_5_fl1.mp3",
+      "melody": "ads/ad4/plumber4_5_fl1_melody.mp3",
+      "rhythm": "ads/ad4/plumber4_5_fl1_rhythm.mp3",
+      "open": "ads/ad4/plumber4_5_fl1_open.mp3",
+      "midi": "ads/ad4/plumber4_5_fl1.mid",
+      "lanes": "ads/ad4/plumber4_5_fl1.lanes.json"
      },
-     "melody": [
-      "melody_trumpet"
-     ],
-     "kit": false
+     "kit": "fl1"
     }
    ]
   }

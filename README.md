@@ -138,3 +138,6 @@ sounds) and its MIDI. The 15-second tests were removed from the page (their file
 Ad video on the Music page (2026-12-19): admin/music/video.js draws the selected ad from ProfilePilot's vertical player
 shot list (copied into ads/manifest.json) on a 9:16 canvas, driven by the music clock. Clips stream from the public
 timelines bucket; phone-tap.js is a copy of ProfilePilot's admin/phone-tap/phone-tap.js.
+
+## Loop-only music options (Dec 19)
+Each plumber ad has 5 options built only from recorded orchestral loops (Zim Orchestra 15 kits 1-4, Function Loops Premium Cinematic kit 1). The page has the mix, Melody loops, Rhythm loops and the ad's opening sounds as tracks, plus a waveform lane per loop. The paid loop files are not in this repo, only the rendered mixes and waveform data.

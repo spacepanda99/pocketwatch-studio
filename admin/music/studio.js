@@ -68,20 +68,21 @@ function makeOptions() {
     const markers = ad.markers;
     if (!ad.options.length) OPTIONS.push({ id: `ad${ad.n}-blank`, ad: ad.n, blank: true, name: 'No music options yet', length: ad.length, markers });
     for (const o of ad.options) {
+      const src = o.kit === 'fl1' ? 'Function Loops Premium Cinematic kit 1' : 'Fox Samples The Zim Orchestra 15';
       OPTIONS.push({ id: o.id, ad: ad.n, name: `${o.n}. ${o.title}`, length: ad.length, key: o.key, markers,
-        audio: [o.files.mix, `Full mix: ${o.title}`], midi: o.files.midi, top: o.melody, mixOver: null,
-        credit: o.kit ? "Backing = Function Loops kit with Claude's parts. Melody = written by Claude. Opening sounds = from the ad."
-          : 'Melody and backing = written by Claude. Opening sounds = from the ad.',
-        split: [[o.files.melody, "Claude's melody", '#1f4fd1', 'Melody'], [o.files.backing, o.kit ? 'Backing (Function Loops + Claude)' : "Claude's backing", '#8a6d3b', 'Base loop'],
+        audio: [o.files.mix, `Full mix: ${o.title}`], midi: o.files.midi, top: [], mixOver: [],
+        loops: o.files.lanes, pairs: {}, loopsOnly: true,
+        credit: `All music = recorded loops from ${src}. Opening sounds = from the ad.`,
+        split: [[o.files.melody, 'Melody loops', '#1f4fd1', 'Melody'], [o.files.rhythm, 'Rhythm loops', '#8a6d3b', 'Base loop'],
           [o.files.open, "Ad's opening sounds", '#6b7280', 'Sound effect']] });
     }
   }
 }
 const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
-const EXAMPLE_VERSION = 7;   // 7: the music page by ad (old test sessions are cleared)
+const EXAMPLE_VERSION = 8;   // 7: the music page by ad (old test sessions are cleared)
 const EXAMPLES_GONE = /^ex-/;
-const MANIFEST_V = 2;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const MANIFEST_V = 3;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -268,7 +269,7 @@ export async function mountStudio(root, opts = {}) {
     <details class="card ms-help"><summary>What you can control</summary><ul>
       <li><b>M and S on each track:</b> M mutes that track, S plays only the tracks with S on.</li>
       <li><b>Ad and Music:</b> pick an ad, then one of its music options. Each option has the ad's length and its cuts as markers.</li>
-      <li><b>Claude's melody ON/OFF:</b> beside Play, turns the melody track off and on.</li>
+      <li><b>Melody loops ON/OFF:</b> beside Play, turns the melody loops off and on.</li>
       <li><b>Volume and pan:</b> tap a track's name, then use Volume and Pan in the panel below.</li>
       <li><b>Section:</b> pick one part of the song to zoom in and loop it. All goes back to the whole song.</li>
       <li><b>Video:</b> shows the ad above the timeline, moving with the music. Untick it to hide the video.</li>
@@ -337,7 +338,8 @@ export async function mountStudio(root, opts = {}) {
       const clips = await (await fetch(BASE + ex.loops)).json(), placed = new Set(topParts.map((l) => l.id));
       Object.entries(clips).forEach(([key, c], i) => {
         const with_ = (ex.pairs[key] || []).map((n) => midi.find((l) => l.file.track.split(' + ')[0].replace(/_short$/, '') === n)).filter(Boolean);
-        s.layers.push({ id: uid(), kind: 'audio', ghost: true, name: c.name + (key === 'end_hit' ? ' (ending)' : key.endsWith('_intro') && !/Intro/.test(c.name) ? ' (intro)' : ''), role: 'Base loop', color: LOOP_COLORS[i % LOOP_COLORS.length],
+        const lname = ex.loopsOnly ? c.name.replace(/^P1 (.+)$/, '$1 (Part 1)').replace(/^P2 (.+)$/, '$1 (Part 2)').replace('Grand (', 'Grand staccato (') : c.name + (key === 'end_hit' ? ' (ending)' : key.endsWith('_intro') && !/Intro/.test(c.name) ? ' (intro)' : '');
+        s.layers.push({ id: uid(), kind: 'audio', ghost: true, name: lname, role: ex.loopsOnly ? (c.group === 'melody' ? 'Melody' : 'Base loop') : 'Base loop', color: ex.loopsOnly ? (c.group === 'melody' ? '#4f7fe0' : '#a07a4a') : LOOP_COLORS[i % LOOP_COLORS.length],
           file: { name: c.file, peaks: ex.loops, key }, start: c.at, vol: c.gainDb, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: c.fadeIn, fadeOut: c.fadeOut, overlay: with_.map((l) => l.id) });
         for (const l of with_) if (!placed.has(l.id)) { placed.add(l.id); s.layers.push(l); }
       });
@@ -1024,6 +1026,8 @@ export async function mountStudio(root, opts = {}) {
     const opt = OPTIONS.find((o) => o.id === S.id);
     $('[data-hint]', root).textContent = opt && opt.blank
       ? 'This ad has no music options yet. Its length and shot markers are set, so you can add audio or MIDI and line it up with the cuts.'
+      : opt && opt.loopsOnly
+      ? "Every sound here is a recorded loop. Melody loops (strings, brass, winds, choir), Rhythm loops (drums, timpani, staccato, cymbals) and the ad's opening sounds are separate tracks: tap M to mute one or S to hear only that one. The lanes under them show each loop as it is placed. The full mix at the top is the three tracks in one, so it starts muted."
       : S.example
       ? "Press Play to hear this option. Claude's melody, Claude's backing and the ad's opening sounds are separate tracks: tap M to mute one or S to hear only that one. The blue switch beside Play turns the melody off and on. The full mix at the top is the same three tracks in one, so it starts muted. The MIDI lanes show every note, drawn on top of the tracks they play in."
       : 'Add audio loops and MIDI parts, line them up on the grid, and use the markers to check that the hit lands on time.';
