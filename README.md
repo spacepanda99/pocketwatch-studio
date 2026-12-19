@@ -121,3 +121,12 @@ Los Angeles County is 71). TV markets (DMAs) were dropped because there are only
 
 Above the payment form the buyer confirms the website and phone number in the video; a correction remakes it before it is sent
 (ProfilePilot `video-editor/ad-factory/apply-fix.mjs`).
+
+## Admin: Creative › Music (2026-12-19)
+
+`admin/music/` is a small music-production page for the ads' audio: recorded audio (waveforms) and MIDI parts
+(piano rolls) on one timeline with the tempo grid and markers (hit points), per-layer mute, solo, volume, pan, start,
+trim, repeat, fades and transpose, an attributes panel, Export mix (WAV) and Download arrangement (.json).
+It runs in the browser only (no pwAdmin calls); sessions and added files are kept in that browser's IndexedDB.
+MIDI parts play through a rough preview synth; real instruments are rendered by the cloud music system.
+The two examples in `admin/music/demo/` are the 15-second cloud tests (orchestra and rock, hit at 0:07).
