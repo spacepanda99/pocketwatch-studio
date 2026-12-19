@@ -12,6 +12,7 @@ export function storySections(ad) {
 // [onset in seconds, duration, MIDI pitch, velocity]. Keep gestures in real
 // time across both tempos so their accents stay synced to the picture.
 export const flourishes = {
+  slide: { name:'Quick trombone slide', sound:'slide', vol:-3, notes:[[0,.22,58,108]] },
   dream: { name:'Dreamy bells', sound:'bell', vol:-13, notes:[
     [0,.36,74,70],[.19,.33,81,58],[.4,.43,86,60],[.83,.5,93,37]
   ] },

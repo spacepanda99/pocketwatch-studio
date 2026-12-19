@@ -8,7 +8,7 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut } from './section-loops.js?v=2';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { makeAdVideo } from './video.js?v=3';
-import { flourishes, storySections } from './flourishes.js?v=2';
+import { flourishes, storySections } from './flourishes.js?v=3';
 import { VERTICAL_STYLES } from './captions.js?v=1';
 
 const BASE = new URL('./', import.meta.url).href;
@@ -24,6 +24,7 @@ const num = (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ?
 
 // ---------------------------------------------------------------- instrument families (color + preview sound)
 const FAMILIES = {
+  slide: { label:'Muted trombone slide', color:'#bb7925' },
   strings: { label: 'Strings', color: '#c0702f' }, brass: { label: 'Brass', color: '#c9a227' }, winds: { label: 'Woodwinds', color: '#3f9a6a' },
   pluck: { label: 'Pluck (harp, pizzicato)', color: '#b8577a' }, bell: { label: 'Bell (glock, ticks)', color: '#6a8fd0' },
   timpani: { label: 'Timpani', color: '#8c5a3c' }, drums: { label: 'Drum kit', color: '#7a4ec2' }, swell: { label: 'Cymbal swell', color: '#5e6b7a' },
@@ -191,6 +192,27 @@ function voice(ctx, out, fam, p, v, when, dur) {
   if (fam === 'drums') return drum(ctx, out, p, v, when);
   const g = ctx.createGain(); g.connect(out);
   const f = hz(p);
+  if (fam === 'slide') {
+    // One articulated brass note. Bend continuously and close the mute as
+    // the pitch falls. The entire release fits inside the MIDI note.
+    const tone = ctx.createOscillator(), end = when + dur;
+    const harmonics = new Float32Array([0, .55, 1, .68, .5, .36, .24, .19, .12, .07]);
+    tone.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonics.length),harmonics));
+    tone.frequency.setValueAtTime(f*.96,when);
+    tone.frequency.exponentialRampToValueAtTime(f,when+dur*.12);
+    tone.frequency.exponentialRampToValueAtTime(f*.72,when+dur*.81);
+    tone.frequency.exponentialRampToValueAtTime(f*.70,end);
+    const mute = filt(ctx,'lowpass',1800,1.3);
+    mute.frequency.setValueAtTime(1800,when);
+    mute.frequency.exponentialRampToValueAtTime(530,end);
+    tone.connect(mute).connect(g);
+    g.gain.setValueAtTime(0,when);
+    g.gain.linearRampToValueAtTime(v*.41,when+dur*.07);
+    g.gain.linearRampToValueAtTime(v*.28,when+dur*.68);
+    g.gain.linearRampToValueAtTime(0,end);
+    tone.start(when); tone.stop(end);
+    return;
+  }
   if (fam === 'swell') { const n = noiseSrc(ctx, when, when + dur + 1.5), b = filt(ctx, 'highpass', 4000); n.connect(b).connect(g); g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(v * 0.45, when + dur * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, when + dur + 1.2); return; }
   if (fam === 'timpani') { const o = osc(ctx, 'sine', f, when, when + dur + 1.6); o.connect(g); const n = noiseSrc(ctx, when, when + 0.15), b = filt(ctx, 'lowpass', 400), ng = ctx.createGain(); ng.gain.value = 0.4; n.connect(b).connect(ng).connect(g); env(g, when, 0.005, v * 0.8, Math.min(dur, 0.1), 1.2); return; }
   if (fam === 'bell') { const o = osc(ctx, 'sine', f, when, when + 1.8), o2 = osc(ctx, 'sine', f * 2.76, when, when + 0.8), g2 = ctx.createGain(); g2.gain.value = 0.25; o.connect(g); o2.connect(g2).connect(g); env(g, when, 0.002, v * 0.35, 0.01, dur < 0.3 ? 0.25 : 1.4); return; }
@@ -576,7 +598,15 @@ export async function mountStudio(root, opts = {}) {
     }
     const story = storySections(adOf(S.ad));
     await setupSlots(story,saved);
-    if (story && !S.cueTimes) {
+    if (story && S.example && S.ad===4 && !S.singleReaction) {
+      // Replace the old section presets once, retaining imported and drawn
+      // MIDI and allowing subsequent edits (including Off) to persist.
+      story.forEach((_,i) => setFlourish(i,''));
+      S.cueTimes = story.map(x => x.at);
+      S.cueTimes[1] = 2.80;
+      setFlourish(1,'slide');
+      S.singleReaction = true;
+    } else if (story && !S.cueTimes) {
       S.cueTimes = story.map(x => +x.at.toFixed(2));
       if (S.example) story.forEach((x,i) => setFlourish(i,x.cue));
     }
