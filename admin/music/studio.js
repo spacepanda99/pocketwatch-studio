@@ -8,7 +8,7 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, sectionGain } from './section-loops.js?v=3';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { makeAdVideo } from './video.js?v=3';
-import { flourishes, storySections } from './flourishes.js?v=3';
+import { flourishes, storySections } from './flourishes.js?v=4';
 import { VERTICAL_STYLES } from './captions.js?v=1';
 
 const BASE = new URL('./', import.meta.url).href;
@@ -186,7 +186,7 @@ function drum(ctx, out, p, v, when) {
   const ride = p === 51 || p === 59, n = noiseSrc(ctx, when, when + 2.6), b = filt(ctx, 'highpass', ride ? 6000 : 4500); n.connect(b).connect(g);
   env(g, when, 0.003, v * (ride ? 0.18 : 0.4), 0.01, ride ? 0.6 : 2.2);
 }
-function voice(ctx, out, fam, p, v, when, dur) {
+function voice(ctx, out, fam, p, v, when, dur, elapsed=0) {
   if (fam === 'silent') return;
   v = clamp(v, 0, 1);
   if (fam === 'drums') return drum(ctx, out, p, v, when);
@@ -195,21 +195,33 @@ function voice(ctx, out, fam, p, v, when, dur) {
   if (fam === 'slide') {
     // One articulated brass note. Bend continuously and close the mute as
     // the pitch falls. The entire release fits inside the MIDI note.
-    const tone = ctx.createOscillator(), end = when + dur;
+    const tone = ctx.createOscillator(), end = when + dur - elapsed;
     const harmonics = new Float32Array([0, .55, 1, .68, .5, .36, .24, .19, .12, .07]);
     tone.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonics.length),harmonics));
-    tone.frequency.setValueAtTime(f*.96,when);
-    tone.frequency.exponentialRampToValueAtTime(f,when+dur*.12);
-    tone.frequency.exponentialRampToValueAtTime(f*.72,when+dur*.81);
-    tone.frequency.exponentialRampToValueAtTime(f*.70,end);
     const mute = filt(ctx,'lowpass',1800,1.3);
-    mute.frequency.setValueAtTime(1800,when);
-    mute.frequency.exponentialRampToValueAtTime(530,end);
     tone.connect(mute).connect(g);
-    g.gain.setValueAtTime(0,when);
-    g.gain.linearRampToValueAtTime(v*.41,when+dur*.07);
-    g.gain.linearRampToValueAtTime(v*.28,when+dur*.68);
-    g.gain.linearRampToValueAtTime(0,end);
+    // Start at the current point in the bend when seeking into the jiggle.
+    function envelope(param,points,exponential=false) {
+      for (let i=1;i<points.length;i++) {
+        const [a,x]=points[i-1], [b,y]=points[i];
+        if (b<=elapsed) continue;
+        if (a<=elapsed) {
+          const t=(elapsed-a)/(b-a);
+          param.setValueAtTime(exponential ? x*(y/x)**t : x+(y-x)*t,when);
+        }
+        const at=when+b-elapsed;
+        if (exponential) param.exponentialRampToValueAtTime(y,at);
+        else param.linearRampToValueAtTime(y,at);
+      }
+    }
+    // Keep the original 220 ms reaction. Let one softer note settle and
+    // fall away over the handle shot without another attack.
+    const bend=Math.min(dur,.22);
+    envelope(tone.frequency,[[0,f*.96],[bend*.12,f],[bend*.81,f*.72],[bend,f*.70],
+      ...(dur>bend ? [[dur,f*.625]] : [])],true);
+    envelope(mute.frequency,[[0,1800],[bend,530],...(dur>bend ? [[dur,390]] : [])],true);
+    envelope(g.gain,[[0,0],[bend*.07,v*.41],[bend*.68,v*.28],
+      ...(dur>bend ? [[bend,v*.18],[bend+(dur-bend)*.85,v*.13]] : []),[dur,0]]);
     tone.start(when); tone.stop(end);
     return;
   }
@@ -604,11 +616,21 @@ export async function mountStudio(root, opts = {}) {
       story.forEach((_,i) => setFlourish(i,''));
       S.cueTimes = story.map(x => x.at);
       S.cueTimes[1] = 2.80;
-      setFlourish(1,'slide');
+      setFlourish(1,'handle');
       S.singleReaction = true;
     } else if (story && !S.cueTimes) {
       S.cueTimes = story.map(x => +x.at.toFixed(2));
       if (S.example) story.forEach((x,i) => setFlourish(i,x.cue));
+    }
+    if (S.example && S.ad===4 && !S.handleSlideUpdated) {
+      // Upgrade only the old default, leaving Off, timing edits and custom cues alone.
+      const l=cueLayer(1);
+      if (l?.cue==='slide' && l.sound==='slide' && l.start===2.8) {
+        l.cue='handle';
+        l.notes[0][1]=flourishes.handle.notes[0][1];
+        if (l.name==='2 · '+flourishes.slide.name) l.name='2 · '+flourishes.handle.name;
+      }
+      S.handleSlideUpdated=true;
     }
     if (S.ad) curAd = S.ad;
     try { localStorage.setItem(AD_KEY, String(curAd)); } catch {}
@@ -1421,16 +1443,20 @@ export async function mountStudio(root, opts = {}) {
       }
     }
   }
-  function playNote(c, out, l, n, when) {
+  function playNote(c, out, l, n, when, elapsed=0) {
     const pitch = n[2] + (l.sound === 'drums' ? 0 : l.transpose || 0);
-    voice(c, out, l.sound, clamp(pitch,0,127), n[3]/127 * (l.velPct ?? 100)/100, when, n[1]);
+    voice(c, out, l.sound, clamp(pitch,0,127), n[3]/127 * (l.velPct ?? 100)/100, when, n[1], elapsed);
   }
   function scheduleNotes(c, busMap, a, b, from, t0, keepGoing) {
     for (const l of S.layers) {
       if (l.kind !== 'midi' || l.sound === 'silent' || !audible(l)) continue;
       const out = busMap.get(l.id).g;
       for (const n of l.notes) {
-        const t = l.start + n[0]; if (t < a || t >= b) continue;
+        const t = l.start + n[0];
+        if (a===from && l.cue==='handle' && t<from && t+n[1]>from) {
+          playNote(c,out,l,n,t0,from-t);
+        }
+        if (t < a || t >= b) continue;
         playNote(c, out, l, n, t0 + (t - from));
       }
     }
