@@ -5,7 +5,7 @@
 // (IndexedDB). It shows, arranges, mixes and previews only: MIDI parts play through a rough built-in synth, and the
 // real instruments are rendered by the cloud music system (pocketwatch-music/ in the project files).
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
-import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut } from './section-loops.js?v=2';
+import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, sectionGain } from './section-loops.js?v=3';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { makeAdVideo } from './video.js?v=3';
 import { flourishes, storySections } from './flourishes.js?v=3';
@@ -646,11 +646,21 @@ export async function mountStudio(root, opts = {}) {
   }
   async function buildCut(l) {
     const base = {...l,cut:null};
+    const levelMatch = S.ad===4;
     const input = await ensureBuffer(base);
     // Reuse the mix's alignment so the three separated parts still sum to it.
     const plan = l.stem==='mix' ? grainPlan(input.buf,l.cut) :
       (await ensureBuffer({...clip(songs.find(s=>s.id===l.sourceId),0,0),cut:l.cut})).plan;
     const buf = renderCut(decodeCtx,input.buf,plan);
+    if (levelMatch) {
+      // Measure after time fitting and tone shaping. Share the full mix's
+      // gain with all stems and leave the user's volume faders independent.
+      if (l.stem==='mix') plan.level = sectionGain(buf,l.cut.duration);
+      for (let c=0;c<buf.numberOfChannels;c++) {
+        const samples=buf.getChannelData(c);
+        for (let i=0;i<samples.length;i++) samples[i]*=plan.level;
+      }
+    }
     const result = {buf,peaks:peaksOf(buf),plan};
     buffers.set(fileKey(l),result);
     return result;

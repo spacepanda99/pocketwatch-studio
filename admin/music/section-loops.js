@@ -93,3 +93,37 @@ export function renderCut(context,buffer,plan) {
   }
   return out;
 }
+
+// BS.1770 K weighting at the studio's fixed 48 kHz rate. Measure only the
+// section itself, keeping any crossfade tail out of the loudness estimate.
+export function sectionGain(buffer,duration) {
+  const step=4800; // 100 ms hops with 400 ms overlapping blocks
+  const hops=new Float64Array(Math.floor((duration*48000+1e-6)/step));
+  let peak=0;
+  for (let channel=0;channel<buffer.numberOfChannels;channel++) {
+    const data=buffer.getChannelData(channel);
+    let x1=0,x2=0,y1=0,y2=0,z1=0,z2=0;
+    for (let i=0;i<data.length;i++) {
+      const x=data[i];
+      peak=Math.max(peak,Math.abs(x));
+      if (i>=hops.length*step) continue;
+      const y=1.53512485958697*x-2.69169618940638*x1+1.19839281085285*x2
+        +1.69065929318241*y1-.73248077421585*y2;
+      const z=y-2*y1+y2+1.99004745483398*z1-.99007225036621*z2;
+      x2=x1; x1=x; y2=y1; y1=y; z2=z1; z1=z;
+      hops[Math.floor(i/step)]+=z*z;
+    }
+  }
+  const blocks=[];
+  for(let i=3;i<hops.length;i++) {
+    const energy=(hops[i]+hops[i-1]+hops[i-2]+hops[i-3])/(4*step);
+    if (-.691+10*Math.log10(energy)>-70) blocks.push(energy);
+  }
+  if (!blocks.length) return 1;
+  const mean=values=>values.reduce((a,b)=>a+b,0)/values.length;
+  const gate=mean(blocks)/10;
+  const lufs=-.691+10*Math.log10(mean(blocks.filter(x=>x>gate)));
+  // Target -22 LUFS after the default -3 dB track fader. Reserve peak
+  // headroom for the reaction cue and cap boosts on very quiet material.
+  return Math.min(10**((-19-lufs)/20),.94/peak,4);
+}
