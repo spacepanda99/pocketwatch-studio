@@ -201,7 +201,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=2'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=3'; document.head.append(l); cssLoaded = true; }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -244,7 +244,7 @@ export async function mountStudio(root, opts = {}) {
   const scroll = $('[data-scroll]', root), gridEl = $('[data-grid]', root), ph = $('[data-ph]', root);
   const narrow = () => root.clientWidth < 640;
   const headW = () => (narrow() ? 136 : 168);
-  const laneH = (l) => Math.round((l.kind === 'audio' ? (over && overParts(l).length ? (narrow() ? 76 : 96) : (narrow() ? 56 : 70)) : (narrow() ? 32 : 40)) * laneScale);
+  const laneH = (l) => Math.round((l.kind === 'audio' ? (over && overParts(l).length ? (narrow() ? 124 : 132) : (narrow() ? 56 : 70)) : (narrow() ? 42 : 44)) * laneScale);
   // MIDI on top: an audio layer's overlay lists the MIDI parts drawn over its waveform (the toggle shows or hides them all)
   let over = (() => { try { return localStorage.getItem('pwMusicOver') !== '0'; } catch { return true; } })();
   const overParts = (l) => (l.overlay || []).map(byId).filter((x) => x && x.kind === 'midi');
@@ -444,7 +444,7 @@ export async function mountStudio(root, opts = {}) {
     for (const b of grid) { const x = X(b.t); if (x < 0 || x > vw) continue; g.fillStyle = b.isBar ? line : 'rgba(127,127,127,.12)'; g.fillRect(Math.round(x), 0, 1, h); }
     if (S.length) { const x = X(S.length); g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(x, 0, vw - x, h); }
     const dim = !audible(l), on = sel && sel.id === l.id;
-    g.globalAlpha = dim ? 0.3 : 1;
+    g.globalAlpha = dim ? (l.kind === 'midi' ? 0.6 : 0.3) : 1;
     if (l.kind === 'audio') drawAudio(g, l, X, vw, h, on); else drawMidi(g, l, X, vw, h, on);
     g.globalAlpha = 1;
     for (const m of S.markers) { const x = X(m.t); if (x < 0 || x > vw) continue; g.fillStyle = m.hit ? 'rgba(181,20,23,.55)' : 'rgba(110,110,120,.4)'; g.fillRect(Math.round(x), 0, 1, h); }
@@ -456,7 +456,7 @@ export async function mountStudio(root, opts = {}) {
   function drawAudio(g, l, X, vw, h, on) {
     const b = buffers.get(fileKey(l)); if (!b) { g.fillStyle = css('--soft'); g.font = '12px system-ui'; g.fillText('Loading…', 8, h / 2); return; }
     const parts = over ? overParts(l) : [], base = g.globalAlpha;
-    if (parts.length) g.globalAlpha = base * 0.7;   // the wave steps back a little so the notes on top read
+    if (parts.length) g.globalAlpha = base * 0.4;   // the wave steps back so the notes on top read
     // a loop's picture is drawn at full height (its sound is in the mix, so its own level only shows in the panel)
     const len = clipLen(l), reps = l.repeat || 1, pk = b.peaks, mid = h / 2, amp = (h - 10) / 2 * (b.buf.ghost ? Math.min(8, 0.9 / dbToGain(b.peaks.peakDb + (l.vol || 0))) : 1);
     for (let r = 0; r < reps; r++) {
@@ -472,7 +472,7 @@ export async function mountStudio(root, opts = {}) {
         const gain = dbToGain(l.vol) * fadeAt(l, cs + (px - x) / pps);
         g.fillRect(px, mid - hi * amp * gain, 1, Math.max(1, (hi - lo) * amp * gain));
       }
-      g.globalAlpha = parts.length ? base * 0.7 : base;
+      g.globalAlpha = parts.length ? base * 0.4 : base;
       if (r && x > 0) { g.fillStyle = css('--ink'); g.fillRect(Math.round(x), 4, 1, h - 8); }
     }
     // fades
@@ -490,16 +490,17 @@ export async function mountStudio(root, opts = {}) {
     let lo = 127, hi = 0;
     for (const p of parts) for (const n of p.notes) { if (!inside(p, n)) continue; const q = n[2] + (p.sound === 'drums' ? 0 : p.transpose || 0); lo = Math.min(lo, q); hi = Math.max(hi, q); }
     if (lo > hi) return;
-    lo -= 1; hi += 1; const rows = Math.max(hi - lo, 10), top = 18, nh = clamp((h - top - 6) / rows, 2.5, 7);
-    g.lineWidth = 1; g.strokeStyle = 'rgba(25,25,28,.55)';
+    lo -= 1; hi += 1; const rows = Math.max(hi - lo, 10), top = 22, nh = clamp((h - top - 6) / rows, 4, 9);
+    g.lineWidth = 1;
     for (const p of parts) {
-      g.fillStyle = p.color; const tr = p.sound === 'drums' ? 0 : p.transpose || 0;
+      const tr = p.sound === 'drums' ? 0 : p.transpose || 0;
       for (const n of p.notes) {
         if (!inside(p, n)) continue;
         const a = Math.max(s0, p.start + n[0]), e = Math.min(s1, p.start + n[0] + n[1]);
         const nx = X(a), nw = Math.max(3, (e - a) * pps - 1); if (nx > vw || nx + nw < 0) continue;
         const y = top + (hi - (n[2] + tr)) / rows * (h - top - 6 - nh);
-        g.globalAlpha = 0.6 + 0.4 * n[3] / 127; g.fillRect(nx, y, nw, nh); g.globalAlpha = 1; g.strokeRect(nx + 0.5, y + 0.5, nw - 1, nh - 1);
+        g.globalAlpha = 1; g.fillStyle = '#fff'; g.fillRect(nx - 1, y - 1, nw + 2, nh + 2);
+        g.fillStyle = p.color; g.fillRect(nx, y, nw, nh); g.strokeStyle = 'rgba(25,25,28,.7)'; g.strokeRect(nx + 0.5, y + 0.5, nw - 1, nh - 1);
       }
     }
   }
@@ -509,15 +510,15 @@ export async function mountStudio(root, opts = {}) {
     if (x > vw || x + w < 0) return;
     clipBox(g, x, w, h, l.color, on);
     let lo = 127, hi = 0; for (const n of l.notes) { lo = Math.min(lo, n[2]); hi = Math.max(hi, n[2]); }
-    lo -= 1; hi += 1; const rows = Math.max(hi - lo, 6), nh = Math.max(1.5, Math.min(5, (h - 8) / rows));
+    lo -= 1; hi += 1; const rows = Math.max(hi - lo, 6), nh = Math.max(3, Math.min(6, (h - 8) / rows));
     g.fillStyle = l.color;
     for (const n of l.notes) {
       const nx = X(l.start + n[0]), nw = Math.max(2, n[1] * pps - 1); if (nx > vw || nx + nw < 0) continue;
       const y = 4 + (hi - n[2]) / rows * (h - 8 - nh);
-      g.globalAlpha = (audible(l) ? 1 : 0.35) * (0.45 + 0.55 * n[3] / 127); g.fillRect(nx, y, nw, nh);
+      g.globalAlpha = (audible(l) ? 1 : 0.6) * (0.6 + 0.4 * n[3] / 127); g.fillRect(nx, y, nw, nh);
     }
-    g.globalAlpha = audible(l) ? 1 : 0.35;
-    if (h >= 30) label(g, l, x, h, 'MIDI');
+    g.globalAlpha = audible(l) ? 1 : 0.6;
+    if (h >= 30 && w > 56) label(g, l, x, h, 'MIDI');
   }
   // the lane's tag says what kind of layer it is (recorded audio, a loop's picture, or MIDI), then its name
   function label(g, l, x, h, tag, nOver) {
