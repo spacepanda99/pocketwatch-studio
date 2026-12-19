@@ -234,3 +234,50 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
 .ms-wave-row .ms-end.near-end::after,.ms-wave-row .ms-end.near-start::after {content:'';position:absolute;inset:0 14px 0 -14px}
 .ms-wave-row .ms-end.near-start::after {inset:0 -14px 0 14px}
 .ms-wave-row .ms-end.near-start::before {left:50%}
+
+/* Type treatments are functions of the ad clock, including the sheen and wipe. */
+.ms-captions {--paper:#122234;--type:#fff;--accent:#ffcf52;--inkOnAccent:#121829}
+.ms-captions[data-style=marquee] {--paper:#241632;--type:#fff1cf;--accent:#ffca57}
+.ms-captions[data-style=blueprint] {--paper:#072745;--type:#efffff;--accent:#59ffe3}
+.ms-captions[data-style=ribbon] {--paper:#741533;--type:#fff4e0;--accent:#ffde94}
+.ms-captions:is([data-style=marquee],[data-style=blueprint],[data-style=ribbon]) .cap:not(.contact) {
+  font:900 6.2cqw/1.13 Montserrat,system-ui,sans-serif;color:var(--type);filter:drop-shadow(0 1.1cqw 1.4cqw #08091966)
+}
+.ms-captions .cap:not(.contact) .box {position:relative}
+.ms-captions[data-style=marquee] .cap:not(.contact) .box {
+  background:linear-gradient(135deg,#4a2851,#23132e 68%);padding:4.4cqw 4cqw;border:.56cqw solid #ffe6a3;border-radius:4cqw;
+  box-shadow:0 0 0 .65cqw #711d43,0 .9cqw 0 .65cqw #32132a;overflow:hidden;vertical-align:middle;
+  font:700 7cqw/1.06 Fredoka,system-ui,sans-serif;text-shadow:0 .48cqw #a84736;box-sizing:border-box
+}
+.ms-captions[data-style=marquee] .box::before {content:'';position:absolute;inset:1.2cqw 2.5cqw;
+  background:radial-gradient(circle,#ffeeb5 18%,#ffb845 23%,transparent 37%) top left/3.7cqw 2.2cqw repeat-x,
+  radial-gradient(circle,#ffeeb5 18%,#ffb845 23%,transparent 37%) bottom left/3.7cqw 2.2cqw repeat-x}
+.ms-captions[data-style=marquee] .cap:not(.contact) .box::after {content:'';position:absolute;inset:-30% auto -30% var(--glint);width:22%;transform:skewX(-24deg);background:linear-gradient(90deg,transparent,#ffe09d3d,transparent)}
+.ms-captions[data-style=marquee] .hot {color:#ffd372;text-shadow:0 0 2cqw #ff9a43}
+.ms-captions[data-style=blueprint] .cap:not(.contact) .box {
+  background:linear-gradient(#83efff14 1px,transparent 1px) 0 0/4cqw 4cqw,linear-gradient(90deg,#83efff14 1px,transparent 1px) 0 0/4cqw 4cqw,#072745f5;
+  border-inline-start:1.3cqw solid var(--accent);box-shadow:inset 0 0 0 .28cqw #51c6df;
+  padding:3cqw 4cqw;text-align:left;box-sizing:border-box;vertical-align:middle;letter-spacing:-.035em
+}
+.ms-captions[data-style=blueprint] .cap:not(.contact) .box::after {content:'';position:absolute;top:0;bottom:0;left:var(--sweep);width:.6cqw;background:#bdfff8;box-shadow:0 0 2cqw #36fff7}
+.ms-captions[data-style=blueprint] .box .w:last-of-type {color:var(--accent)}
+.ms-captions[data-style=ribbon] .cap:not(.contact) .box {
+  background:linear-gradient(110deg,#a60e40,#ce2545 50%,#a00d35);border-block:.44cqw solid #ffc384;
+  padding:2.8cqw 3cqw;box-sizing:border-box;vertical-align:middle;font:italic 900 6.4cqw/1.1 Georgia,serif;text-shadow:0 .36cqw #690b29;
+  box-shadow:inset 0 0 0 .5cqw #ad1438, inset 0 0 0 .69cqw #ffac79
+}
+.ms-captions[data-style=ribbon] .cap:not(.contact) .box::before,.ms-captions[data-style=ribbon] .cap:not(.contact) .box::after {
+  content:'';position:absolute;width:6cqw;height:9cqw;left:-5.7cqw;bottom:-2cqw;background:linear-gradient(90deg,#c42549,#6f0b2d);
+  clip-path:polygon(0 0,100% 0,100% 79%,70% 100%,0 100%,32% 50%)}
+.ms-captions[data-style=ribbon] .cap:not(.contact) .box::after {left:auto;right:-5.7cqw;transform:scaleX(-1)}
+/* All contact rows use a constant baseline and fixed-width digits. */
+.ms-captions[data-style] .cap.contact {width:82%;max-width:82%;color:var(--type);font:700 4cqw/1.1 Montserrat,Arial,sans-serif;letter-spacing:0;text-transform:none;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 .75cqw 1.25cqw #0005)}
+.ms-captions[data-style] .contact .box {display:block;box-sizing:border-box;border:0;padding:0;box-shadow:none;background:transparent}
+.ms-captions[data-style] .contact .box::before {display:none}
+.ms-captions[data-style] .contact .box .w {display:block;margin:0;box-sizing:border-box;background:var(--paper);color:var(--type);padding:2cqw 1cqw;border-radius:2cqw;white-space:nowrap;box-shadow:none;-webkit-text-stroke:0;text-shadow:none;line-height:1.2}
+.ms-captions[data-style] .contact .box .biz {font-size:4.65cqw;letter-spacing:-.04em;background:var(--accent);color:var(--inkOnAccent)}
+.ms-captions[data-style] .contact .box .web {font-size:3.94cqw;letter-spacing:-.035em;font-weight:700}
+.ms-captions[data-style] .contact .box .tel {font:900 7.6cqw/1.24 Montserrat,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:1.8cqw 0;border:.38cqw solid var(--accent)}
+.ms-captions .digit {display:inline-block;width:.74em;text-align:center;font-variant-numeric:tabular-nums;border-radius:.16em}
+.ms-captions .punct {white-space:pre;opacity:.7;font-size:.78em}
+.ms-captions .digit.lit {background:var(--accent);color:var(--inkOnAccent);box-shadow:0 0 1.7cqw var(--accent),0 0 4cqw #ffffff55;z-index:1}

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertical ad preview</title>
+<link rel="stylesheet" href="studio.css?v=17">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fredoka:wght@500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:black;color:white;font:14px system-ui}
+#stage{position:relative;margin:auto;width:min(100vw, calc((100vh - 44px) * .5625));cursor:pointer}
+canvas{display:block;width:100%}
+#notice{position:absolute;top:45%;left:50%;transform:translateX(-50%);background:#111b;padding:10px 20px;border-radius:24px;white-space:nowrap}
+footer{display:flex;align-items:center;gap:6px;padding:0 6px;height:44px}
+input{min-width:0;flex:1;accent-color:#ffd467}
+button{color:white;background:#292929;border:none;border-radius:20px;width:60px;height:32px;cursor:pointer}
+</style>
+<div id="stage"><canvas width="720" height="1280"></canvas><div class="ms-captions"></div><div id="notice">Loading…</div></div>
+<footer><button disabled>Play</button><input type="range" min="0" step=".01" value="0" aria-label="Seek video"><output>0.0</output></footer>
+<script type="module">
+import {makeAdVideo} from './video.js?v=4';
+import {scheduleBells,audibleTime} from './chimes.js?v=1';
+import {VERTICAL_STYLES} from './captions.js?v=2';
+const q=new URLSearchParams(location.search), n=Number(q.get('ad'));
+const $=s=>document.querySelector(s), button=$('button'), slider=$('input'), notice=$('#notice');
+const [manifest,look]=await Promise.all([
+  fetch('ads/manifest.json').then(r=>r.json()),
+  fetch('https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/shared/plumber-vertical-look.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>({}))
+]);
+try { look.graphics=localStorage.getItem('pwVerticalStyle:plumber') || look.graphics; } catch {}
+const style=VERTICAL_STYLES.some(([id])=>id===look.graphics)?look.graphics:'classic';
+const score=q.get('score');
+const music=new Audio(n===1 && /^[sgj]?[1-5]$/.test(score) ? '../ross/score-'+score+'.mp3'
+  : 'https://profilepilot-e9d73.web.app/admin/vertical/music-shower-score.mp3?v=2');
+music.volume=Math.max(0,Math.min(1,look.musicVol??1));
+let ctx, running=false, frame, t=0, start, when, nodes=[], state='loading', resume=false;
+function status(s=state) {
+  state=s;
+  button.disabled=s!=='ready' && !running;
+  button.textContent=running?'Pause':'Play';
+  notice.hidden=running && s==='ready';
+  notice.textContent=s==='loading'?'Loading…':s==='error'?'Clip unavailable':'▶ Play';
+}
+const vid=makeAdVideo($('canvas'),manifest.ads.find(a=>a.n===n).video,'./',status,{style,positions:{}},null);
+slider.max=vid.length;
+function draw() {
+  slider.value=t;
+  $('output').value=t.toFixed(1)+'s';
+  vid.show(t,running);
+}
+function pause() {
+  running=false;
+  cancelAnimationFrame(frame);
+  music.pause();
+  for (const node of nodes) { node.stop?.(); node.disconnect(); }
+  nodes=[];
+  vid.pause();
+  status();
+}
+function tick() {
+  t=Math.min(vid.length,start+Math.max(0,audibleTime(ctx)-when));
+  if (t>=vid.length) pause();
+  else {
+    if (!music.paused && music.readyState>=2 && Math.abs(music.currentTime-t)>.2) music.currentTime=t;
+    frame=requestAnimationFrame(tick);
+  }
+  draw();
+}
+function play() {
+  if (running) return;
+  ctx??=new AudioContext();
+  ctx.resume();
+  if (t>=vid.length-.01) t=0;
+  running=true;
+  status();
+  start=t;
+  when=ctx.currentTime+.04;
+  music.currentTime=t;
+  music.play().catch(()=>{});
+  const gain=ctx.createGain();
+  gain.gain.value=music.volume;
+  gain.connect(ctx.destination);
+  nodes.push(gain);
+  scheduleBells(ctx,gain,vid.score,start,vid.length,when,nodes);
+  tick();
+}
+button.onclick=()=>running?pause():play();
+$('#stage').onclick=()=>button.click();
+slider.oninput=()=>{
+  if (running) { resume=true; pause(); }
+  t=Number(slider.value);
+  draw();
+};
+slider.onchange=()=>{ if (resume) play(); resume=false; };
+addEventListener('pagehide',pause);
+draw();
+</script>
+</html>

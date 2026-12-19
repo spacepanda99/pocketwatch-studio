@@ -659,8 +659,8 @@ views.logos = async (el) => {
 };
 // MUSIC (the user, 2026-12-19): a music-production page for the ads' audio, see admin/music/studio.js. It runs in the
 // browser only (no pwAdmin calls); sessions and added files stay in this browser.
-views.production = async (el) => { const { mountStudio } = await import('./music/studio.js?v=37'); mountStudio(el, { toast, loaderIcons: LOADER_ICONS,
-  verticalLook: getPublic(TL_BUCKET + 'shared/' + VERTICAL_LOOK.plumbing.name + '-vertical-look.json') }); };   // not awaited: it measures itself once shown
+views.production = async (el) => { const { mountStudio } = await import('./music/studio.js?v=38'); mountStudio(el, { toast, loaderIcons: LOADER_ICONS,
+  verticalLook: verticalLook(VERTICAL_LOOK.plumbing.name) }); };   // not awaited: it measures itself once shown
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
@@ -881,7 +881,7 @@ function setupRossMusic(box) {
     audio.hidden = !id;
     if (id) audio.src = 'ross/score-' + id + '.mp3';
     else audio.removeAttribute('src');
-    const url = id ? new URL('ross/?embed=1&ad=1&score=' + id, document.baseURI).href : original;
+    const url = id ? new URL('music/vertical.html?v=1&ad=1&score=' + id, document.baseURI).href : original;
     if (frame.src !== url) frame.src = url;
     try {
       localStorage.setItem(storageKey, id);
@@ -899,7 +899,7 @@ function setupRossMusic(box) {
   apply();
 }
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
-  <div class="ad-vslot"><iframe src="${VERTICAL_PLAYER}?embed=1&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay" loading="lazy"></iframe></div>
+  <div class="ad-vslot"><iframe src="music/vertical.html?v=1&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay" loading="lazy"></iframe></div>
   <p class="small soft" style="margin:8px 0 0">Rough draft</p>${i === 0 ? '<div data-ross-music></div>' : ''}${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
 // One look for all the vertical ads of an industry (the user, 2026-12-10): caption style, music, volume. The player
@@ -907,10 +907,15 @@ const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-
 const VERTICAL_LOOK = { plumbing: { id: 'vertical-plumber', name: 'plumber' } };
 // the user, 2026-12-18: one music choice only, the 1940s shower score (every older track was removed from the list)
 const VERTICAL_MUSIC = [['shower-score', '1940s orchestral score (shower ad)', 'music-shower-score.mp3']];
+async function verticalLook(name) {
+  const look = { ...await getPublic(TL_BUCKET + 'shared/' + name + '-vertical-look.json') };
+  try { look.graphics = localStorage.getItem('pwVerticalStyle:'+name) || look.graphics; } catch {}
+  return look;
+}
 async function openVerticalLook(holder, industry) {
-  const { VERTICAL_STYLES } = await import('./music/captions.js?v=1');
+  const { VERTICAL_STYLES } = await import('./music/captions.js?v=2');
   const { id, name } = VERTICAL_LOOK[industry];
-  const look = { ...((await getPublic(TL_BUCKET + 'shared/' + name + '-vertical-look.json')) || {}) }; delete look.at;
+  const look = await verticalLook(name); delete look.at;
   const opts = (list, cur) => list.map(([v, t], i) => `<option value="${v}"${v === (cur || list[0][0]) ? ' selected' : ''}>${esc(t)}${i ? '' : ' · default'}</option>`).join('');
   holder.innerHTML = `<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px;font-size:16px">Look and sound: all ${AD_VERTICAL_SLOTS[industry]} vertical ${esc(name)} ads</h3>
     <div class="ad-look"><label>Graphics<select data-k="graphics">${opts(VERTICAL_STYLES, look.graphics)}</select></label>
@@ -937,9 +942,20 @@ async function openVerticalLook(holder, industry) {
     owns.find((o) => o.k === k)?.show();
     clearTimeout(timer); status.textContent = 'Saving…';
     timer = setTimeout(async () => {
-      try { await api('saveAdLook', { id, look }); status.textContent = 'Saved. All the vertical ' + name + ' ads have the new look.';
-        $$(`iframe[data-vframe="${industry}"]`).forEach((fr) => { fr.src = fr.src.replace(/&t=\d+$/, '') + '&t=' + Date.now(); }); }
-      catch (err) { status.textContent = 'Not saved: ' + (err.message || err); } }, 700); };
+      const key = 'pwVerticalStyle:'+name;
+      try {
+        await api('saveAdLook', { id, look });
+        try { localStorage.removeItem(key); } catch {}
+        status.textContent = 'Saved. All the vertical ' + name + ' ads have the new look.';
+      } catch (err) {
+        if (!['marquee','blueprint','ribbon'].includes(look.graphics)) {
+          status.textContent = 'Not saved: ' + (err.message || err); return;
+        }
+        try { localStorage.setItem(key,look.graphics); }
+        catch { status.textContent = 'Unable to save graphics.'; return; }
+        status.textContent = 'Graphics saved on this browser only. Shared settings could not be saved.';
+      }
+      $$(`iframe[data-vframe="${industry}"]`).forEach((fr) => { fr.src = fr.src.replace(/&t=\d+$/, '') + '&t=' + Date.now(); }); }, 700); };
   owns.forEach((o) => o.box.addEventListener('change', changed));
   holder.addEventListener('input', (e) => { if (e.target.dataset.k === 'musicVol') $('[data-out]', holder).textContent = e.target.value + '%'; });
   holder.addEventListener('change', changed);

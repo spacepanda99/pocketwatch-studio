@@ -7,9 +7,10 @@
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
-import { makeAdVideo } from './video.js?v=3';
+import { makeAdVideo, endScore } from './video.js?v=4';
+import { scheduleBells, audibleTime } from './chimes.js?v=1';
 import { flourishes, storySections } from './flourishes.js?v=4';
-import { VERTICAL_STYLES } from './captions.js?v=1';
+import { VERTICAL_STYLES } from './captions.js?v=2';
 
 const BASE = new URL('./', import.meta.url).href;
 const SR = 48000;
@@ -327,7 +328,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=16'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=17'; document.head.append(l); cssLoaded = true; }
   if (!document.querySelector('link[data-caption-fonts]')) {
     const fonts = document.createElement('link');
     fonts.rel = 'stylesheet';
@@ -375,9 +376,12 @@ export async function mountStudio(root, opts = {}) {
       <label class="ms-inl">Graphic style<select data-graphic-style></select></label>
       <select aria-label="Jump to caption" data-caption-jump>
         <option value="">Jump to text…</option>
-        <option value="top">Opening</option><option value="mid">Middle</option><option value="end">Closing</option>
+        <option value="top">Opening</option><option value="mid">Middle</option><option value="end">Tagline</option>
+        <option value="biz">Business name</option><option value="web">Website</option><option value="tel">Phone</option>
       </select>
       <button class="btn ghost" data-caption-reset disabled>Reset position</button>
+      <label class="check"><input type="checkbox" data-bells checked> Phone bells</label>
+      <button type="button" class="btn ghost" data-preview-end>Play end tag</button>
       <span class="small soft">Pause and drag the text to move it. Changes stay with this ad in this browser.</span>
     </div>
     <section class="card ms-story" data-story hidden>
@@ -1600,6 +1604,20 @@ export async function mountStudio(root, opts = {}) {
   // Start with the Ads page's shared look, but never write editor drafts
   // to that industry-wide setting. All arrangements for one ad share a draft.
   const looks = new Map();
+  const bells=$('[data-bells]',root);
+  let score=[];
+  bells.onchange=()=>{
+    currentLook.bells=bells.checked;
+    saveLook();
+    if (playing) play(pos);
+  };
+  $('[data-preview-end]',root).onclick=()=>{
+    if (!vid || !score.length) return;
+    stop(); pickSection(''); play(Math.max(0,score[0].at-.94));
+  };
+  function phoneAudio(c,out,from,end,when,nodes) {
+    if (currentLook.bells!==false) scheduleBells(c,out,score,from,end,when,nodes);
+  }
   let defaultStyle = 'classic', currentLook;
   const validStyle = id => VERTICAL_STYLES.some(([key]) => key === id);
   function loadLook(ad) {
@@ -1608,8 +1626,11 @@ export async function mountStudio(root, opts = {}) {
     try {
       const stored = JSON.parse(localStorage.getItem('pwCaptionLook:'+ad));
       if (validStyle(stored?.style)) { look.style = stored.style; look.custom = true; }
-      for (const key of ['top','mid','end']) {
+      look.bells=stored?.bells!==false;
+      for (const key of ['top','mid','end','biz','web','tel']) {
         const point = stored?.positions?.[key];
+        // Earlier layouts stored one position for the entire closing block.
+        if (key==='end' && !stored?.split && point?.y>.45) continue;
         if (Number.isFinite(point?.x) && Number.isFinite(point?.y)) look.positions[key] = point;
       }
     } catch {}
@@ -1619,7 +1640,7 @@ export async function mountStudio(root, opts = {}) {
   function saveLook() {
     try {
       const {style,custom,positions} = currentLook;
-      localStorage.setItem('pwCaptionLook:'+S.ad, JSON.stringify({style:custom ? style : undefined, positions}));
+      localStorage.setItem('pwCaptionLook:'+S.ad, JSON.stringify({style:custom ? style : undefined, positions, split:true, bells:currentLook.bells!==false}));
     } catch { say('Caption changes will last until this page closes. Browser storage is unavailable.',true); }
   }
   opts.verticalLook?.then(look => {
@@ -1670,6 +1691,8 @@ export async function mountStudio(root, opts = {}) {
     const ad = adOf(S && S.ad), wrap = $('[data-vidwrap]', root), box = $('[data-showvid]', root);
     box.parentElement.hidden = !(ad && ad.video); box.checked = showVid;
     currentLook = loadLook(S.ad);
+    bells.checked=currentLook.bells!==false;
+    score=ad?.video ? endScore(ad.video) : [];
     stylePicker.value = currentLook.style;
     $('[data-graphics]',root).hidden = wrap.hidden = !(ad && ad.video && showVid);
     if (wrap.hidden) return;
@@ -1832,6 +1855,7 @@ export async function mountStudio(root, opts = {}) {
       cursor = passFrom;
       const nodes = [];
       scheduleAudio(ctx,bus,passFrom,passStart,nodes,end,region);
+      phoneAudio(ctx,master,passFrom,end,passStart,nodes);
       live.push({until:passStart+end-passFrom,nodes});
     };
     pass();
@@ -1854,7 +1878,7 @@ export async function mountStudio(root, opts = {}) {
     playButton.textContent = 'Pause';
     const frame = () => {
       if (!playing || gone()) return;
-      pos = Math.max(startPos,startPos+ctx.currentTime-ctxStart);
+      pos = Math.max(startPos,startPos+audibleTime(ctx)-ctxStart);
       if (pos>=end) {
         if (!loop) { stop(); pos=end; movePh(); return; }
         pos = begin + (pos-end)%span;
@@ -1960,6 +1984,7 @@ export async function mountStudio(root, opts = {}) {
     try {
       const len = (S.example || S.originalId?.startsWith('lyria-')) ? contentEnd() : contentEnd() + 0.3, c = new OfflineAudioContext(2, Math.ceil(len * SR), SR), m = c.createGain(); m.gain.value = dbToGain(S.master || 0); m.connect(c.destination);
       const b = makeBus(c, m); scheduleAudio(c, b, 0, 0); scheduleNotes(c, b, 0, len, 0, 0, false);
+      phoneAudio(c,m,0,len,0);
       // the offline render must follow mute and solo too
       for (const l of S.layers) if (!audible(l)) b.get(l.id).g.gain.value = 0;
       const out = await c.startRendering();
@@ -2116,7 +2141,7 @@ export async function mountStudio(root, opts = {}) {
       clearTimeout(saveT); saveT = 0; await idb.del(S.id); try { localStorage.removeItem('pwMusicSession'); } catch {} await openSession((optionsFor(curAd)[0] || OPTIONS[0]).id);
     });
     $('[data-plan]', box).onclick = () => {
-      const plan = { app: 'Pocket Watch music studio', version: 1, savedAt: new Date().toISOString(), ...JSON.parse(JSON.stringify(S)), graphics: {style:currentLook.style, positions:currentLook.positions} };
+      const plan = { app: 'Pocket Watch music studio', version: 1, savedAt: new Date().toISOString(), ...JSON.parse(JSON.stringify(S)), graphics: {style:currentLook.style, positions:currentLook.positions, bells:currentLook.bells!==false, phoneCues:score} };
       delete plan._lastMidi;
       download(new Blob([JSON.stringify(plan, null, 1)], { type: 'application/json' }), (S.name || 'session').replace(/[^\w\- ()]+/g, '') + '.json');
     };

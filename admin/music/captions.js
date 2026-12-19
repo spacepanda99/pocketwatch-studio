@@ -1,6 +1,9 @@
 // Caption presets shared with Ads. Word styles and animation curves follow
 // the vertical player so scrubbing and pausing use the same frame clock.
-export const VERTICAL_STYLES = [['classic', 'Cream bubble letters'], ['pop', 'Word pop: words pop in, newest one yellow'], ['drop', 'Drop and bounce: words fall into place'], ['tape', 'Label tape: words slap on'], ['card', 'White card: slides up']];
+export const VERTICAL_STYLES = [['classic', 'Cream bubble letters'], ['pop', 'Word pop: words pop in, newest one yellow'], ['drop', 'Drop and bounce: words fall into place'], ['tape', 'Label tape: words slap on'], ['card', 'White card: slides up'],
+  ['marquee','Marquee: illuminated theatre sign with a travelling glint'],
+  ['blueprint','Blueprint: drafting lines and a measured horizontal reveal'],
+  ['ribbon','Ribbon: folded satin banner with lifting type']];
 
 // Captions are drawn from the clock, never from CSS transitions, so a seek always lands on the same frame.
 const GAP = 0.11;   // seconds between words
@@ -27,13 +30,46 @@ function caption(el, parts) {   // parts: [text, class]; a part with no class is
 function drawCue(cue, t, style) {
   const u = t - cue.from, out = Math.max(0, Math.min(1, (t - cue.to) / 0.2)), on = u >= 0 && out < 1;
   cue.el.style.opacity = on ? (style === "classic" || style === "card" ? Math.min(1, u / 0.2) : 1) * (1 - out) : 0;
-  if (!on) return;
+  if (!on) { cue.digits?.forEach(d => d.classList.remove('lit')); return; }
   cue.box.style.transform = style === "classic" ? "translateY(" + (2 * (1 - Math.min(1, u / 0.25))) + "cqw)"
     : style === "card" ? "translateY(" + (14 * (1 - spring(u, 13, 0.55))) + "cqw) scale(" + (0.85 + 0.15 * spring(u, 15, 0.5)) + ")" : "";
+  // Contacts must be fully legible before the first strike, in every style.
+  if (cue.contact) {
+    const enter=bounded(u/.26,0,1);
+    cue.el.style.opacity=bounded(u/.14,0,1);
+    cue.box.style.transform='translateY('+((1-enter)**3*5)+'cqw)';
+    if (cue.score) for (const [i,digit] of cue.digits.entries()) {
+      const {at,off}=cue.score[i];
+      const lit=t>=at && t<off;
+      digit.classList.toggle('lit',lit);
+      digit.style.transform=lit ? 'translateY(-.075em) scale('+(1.06+.14*Math.exp(-18*(t-at)))+')' : '';
+    }
+    return;
+  }
+  if (style==='blueprint') {
+    const f=1-(1-bounded(u/.56,0,1))**3;
+    cue.box.style.clipPath='inset(-8% '+(100-f*106)+'% -8% -6%)';
+    cue.box.style.setProperty('--sweep',f*107+'%');
+  } else if (style==='ribbon') {
+    const f=1-(1-bounded(u/.4,0,1))**3;
+    cue.box.style.clipPath='inset(-24% '+(50-70*f)+'% -32%)';
+    cue.box.style.transform='rotate(-2deg) scaleY('+(.28+.72*spring(u,17,.68))+')';
+  } else if (style==='marquee') {
+    cue.box.style.transform='scale('+(.7+.3*spring(u,17,.61))+')';
+    cue.box.style.setProperty('--glint',(-35+170*bounded((u-.27)/.82,0,1))+'%');
+  }
   const n = cue.units.length, newest = Math.min(n - 1, Math.floor(u / GAP));
   cue.units.forEach((w, i) => {
     const d = u - i * GAP;
-    if (style === "pop") {
+    if (style==='marquee' || style==='ribbon') {
+      const local=u-(style==='ribbon' ? .12 : .04)-i*Math.min(.062,.52/n);
+      const f=bounded(local/.24,0,1);
+      w.style.opacity=bounded(local/.095,0,1);
+      w.style.transform=style==='ribbon'
+        ? 'translateY('+((1-f)**3*.86)+'em) rotate('+(-5*(1-f))+'deg)'
+        : 'scale('+(.65+.35*spring(local,22,.62))+')';
+      if (style==='marquee') w.classList.toggle('hot',local>=0 && local<.14);
+    } else if (style === "pop") {
       w.style.opacity = d >= 0 ? 1 : 0;
       w.style.transform = "scale(" + Math.max(0, spring(d, 28, 0.45)) + ")";
       w.classList.toggle("hot", i === newest);
@@ -86,7 +122,8 @@ export function createCaptions(stage, cues, look, commit) {
   function bind(cue) {
     const el = cue.el = document.createElement('div');
     el.tabIndex = -1;
-    el.className = 'cap';
+    cue.contact=['biz','web','tel'].includes(cue.id);
+    el.className = cue.contact ? 'cap contact' : 'cap';
     el.dataset.caption = cue.id;
     el.setAttribute('role','group');
     el.setAttribute('aria-label',cue.label+' caption. Drag or use the arrow keys to move.');
@@ -146,6 +183,18 @@ export function createCaptions(stage, cues, look, commit) {
     for (const cue of cues) {
       cue.el.replaceChildren();
       Object.assign(cue,caption(cue.el,cue.parts));
+      if (cue.score) {
+        const number=cue.units[0];
+        cue.digits=Array.from(number.textContent,ch=>{
+          const span=document.createElement('span');
+          span.className=/[0-9]/.test(ch) ? 'digit' : 'punct';
+          span.textContent=ch;
+          return span;
+        });
+        number.replaceChildren(...cue.digits);
+        cue.digits=cue.digits.filter(d=>d.className==='digit');
+        cue.el.setAttribute('aria-label','Phone '+number.textContent);
+      }
       place(cue);
     }
     render(time,editable);
@@ -156,7 +205,8 @@ export function createCaptions(stage, cues, look, commit) {
     render, restyle,
     jumpTime(id) {
       const cue = cues.find(c => c.id === id);
-      return Math.min(cue.to - .1, cue.from + cue.units.length * GAP + .55);
+      active=cue;
+      return cue.score ? cue.score[0].at+.04 : Math.min(cue.to - .1, cue.from + Math.min(1.8,cue.units.length * GAP + .55));
     },
     reset() {
       if (!active || !editable) return;
