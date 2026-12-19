@@ -72,7 +72,7 @@ const songs = [
     bars:[0,4,12,20,28,36] }
 ];
 // Ad 4 uses four excerpts per recording with extra audio at each end
-// for tempo fitting and crossfades. Only A and B have a separated stem pack.
+// for tempo fitting and crossfades. All Ross takes share the section grid.
 const rossSongs = ['C','D','E'].map((id,index)=>({
   id, name:'Ross V'+(index+1), bpm:index===0 ? 108 : 110, key:'',
   sections:['Dreamy','Uh-oh','Working','Happy ending'],
@@ -93,10 +93,14 @@ let OPTIONS = [];            // every option of every ad, plus a blank session f
 const AD_KEY = 'pwMusicAd';
 function optionsFor(n) { return OPTIONS.filter((o) => o.ad === n); }
 
-function makeOptions() {
+const songById=id=>[...songs,...rossSongs].find(song=>song.id===id);
+function makeOptions(ready=false) {
   OPTIONS = MAN.ads.flatMap(ad => songsFor(ad.n).map(song => ({
     id:'lyria-'+ad.n+'-'+song.id, ad:ad.n, song,
     name:song.name+' · Section loops'
+  })));
+  if (ready && MAN.ads.some(ad=>ad.n===4)) OPTIONS.unshift(...rossSongs.map(song=>({
+    id:'lyria-4-'+song.id+'-beat',ad:4,song,beat:true,name:song.name+' · Opening beat'
   })));
 }
 const adOf = (n) => MAN.ads.find((a) => a.n === n);
@@ -317,6 +321,7 @@ export async function mountStudio(root, opts = {}) {
           <label class="ms-inl ms-secpick">Section<select data-section aria-label="Section"><option value="">All</option></select></label>
         </div>
         <button class="btn ghost" data-new>New session</button>
+        <button class="btn ghost" data-ross-pack hidden>Load Ross stems</button>
       </div></div>
     <div class="ms-vidwrap" data-vidwrap>
       <div class="ms-video-frame">
@@ -452,6 +457,7 @@ export async function mountStudio(root, opts = {}) {
     return [...optionsFor(n).map((o) => ({ id: o.id, name: o.name })), ...mine.map((s) => ({ id: s.id, name: s.name + ' (yours)', at: s.at }))];
   }
   async function fillSessions() {
+    $('[data-ross-pack]',root).hidden=curAd!==4 || hasStems('C');
     const ab = $('[data-ad]', root);
     ab.innerHTML = MAN.ads.map((a) => `<option value="${a.n}">${esc(a.name)}</option>`).join(''); ab.value = String(curAd);
     const list = await sessionsList(curAd), box = $('[data-sess]', root);
@@ -470,7 +476,7 @@ export async function mountStudio(root, opts = {}) {
       const list=await sessionsList(source.ad);
       if (S!==source) return;
       const originalId=source.originalId || source.id;
-      const originalName=source.originalName || OPTIONS.find(o=>o.id===originalId)?.song.name || source.name;
+      const originalName=source.originalName || OPTIONS.find(o=>o.id===originalId && o.beat)?.name || OPTIONS.find(o=>o.id===originalId)?.song.name || source.name;
       let index=1,name;
       do { name=originalName+' · Variation '+index++; }
       while (list.some(item=>item.name===name+' (yours)' || item.name===name));
@@ -497,7 +503,7 @@ export async function mountStudio(root, opts = {}) {
   // recording under the incoming one, using the same overlap on both sides.
   const overlaps = [.18,.32,.42];
   function smoothJoin(l) {
-    if (S.ad!==4 || l.slot==null || !l.cut) return l;
+    if (S.ad!==4 || l.slot==null || !l.cut || l.cut.pulse) return l;
     const tail = overlaps[l.slot] ?? 0;
     l.cut = {...l.cut,tail};
     l.len = +(l.cut.duration+tail).toFixed(6);
@@ -515,7 +521,7 @@ export async function mountStudio(root, opts = {}) {
   }
   function replacePart(l,mix) {
     if (!l.group) return mix;
-    const part = asStem(mix,l.stem);
+    const part = l.cut?.pulse ? beatPart(mix) : asStem(mix,l.stem);
     return {...part,original:mix,group:l.group,id:l.id,vol:l.vol,pan:l.pan,
       mute:l.mute,solo:l.solo,overlay:l.overlay};
   }
@@ -602,8 +608,9 @@ export async function mountStudio(root, opts = {}) {
     const previous = parts[0]?.original || parts[0], oldBeats = S.sectionBeats[i];
     const take = takes(songsFor(S.ad),i).find(o=>o.key===key);
     const mix = take && sectionMix(list[i],i,beats,take,previous);
-    const collapse=!!(parts[0]?.group && take?.song.windows);
-    const next = !mix ? [] : parts.length && !collapse ? parts.map(l=>replacePart(l,mix)) : [mix];
+    const collapse=!!(parts[0]?.group && take && !hasStems(take.song.id));
+    const next = !mix ? [] : parts.length && !collapse ? parts.map(l=>replacePart(l,mix)) :
+      !parts.length && S.layers.some(l=>l.cut?.pulse) && hasStems(mix.sourceId) ? beatGroup(mix) : [mix];
     fitting = true; saveArrangement.disabled=true;
     scenes.setAttribute('aria-busy','true');
     try {
@@ -685,6 +692,10 @@ export async function mountStudio(root, opts = {}) {
     }
     const story = storySections(adOf(S.ad));
     await setupSlots(story,saved);
+    if (!saved && ex?.beat) {
+      S.credit='AI · '+ex.song.name+' melody & bass · Plumbing Pal opening percussion';
+      S.layers=S.layers.flatMap(l=>l.slot==null ? [l] : beatGroup(l));
+    }
     if (story && S.ad===4 && !S.smoothJoins) {
       for (const l of S.layers) {
         smoothJoin(l);
@@ -740,12 +751,13 @@ export async function mountStudio(root, opts = {}) {
     try { return await request; } finally { pendingBuffers.delete(k); }
   }
   async function buildCut(l) {
+    if (l.cut.pulse) return renderPulse(l);
     const base = {...l,cut:null};
     const levelMatch = S.ad===4;
     const input = await ensureBuffer(base);
     // Reuse the mix's alignment so the three separated parts still sum to it.
     const plan = l.stem==='mix' ? grainPlan(input.buf,l.cut) :
-      (await ensureBuffer({...clip(songs.find(s=>s.id===l.sourceId),0,0),cut:l.cut})).plan;
+      (await ensureBuffer({...clip(songById(l.sourceId),0,0),cut:l.cut})).plan;
     const buf = renderCut(decodeCtx,input.buf,plan);
     if (levelMatch) {
       // Measure after time fitting and tone shaping. Share the full mix's
@@ -1151,7 +1163,7 @@ export async function mountStudio(root, opts = {}) {
         note.className='small soft'; note.textContent='Full mix only';
         drawer.append(note);
       }
-      if ((canSplit(first) || first.group) && !pack) {
+      if ((canSplit(first) || first.group) && !hasStems(first.sourceId)) {
         button('Load stem pack',()=>$('[data-pack]',root).click());
         continue;
       }
@@ -1159,7 +1171,8 @@ export async function mountStudio(root, opts = {}) {
       for (const stem of options) {
         const track=canSplit(first) ? first : tracks.find(l=>l.stem===stem);
         if (track.ghost) continue;
-        const toggle=button(stemNames[stem] || 'Track',async()=>{
+        const title=track.cut?.pulse ? 'Opening beat' : stemNames[stem] || 'Track';
+        const toggle=button(title,async()=>{
           const enabled=audible(track);
           let target=track;
           if (canSplit(track)) {
@@ -1176,7 +1189,7 @@ export async function mountStudio(root, opts = {}) {
         });
         toggle.dataset.switch=stem || 'audio';
         toggle.setAttribute('role','switch');
-        toggle.setAttribute('aria-label',(stemNames[stem] || 'Track')+' for '+original.name);
+        toggle.setAttribute('aria-label',title+' for '+original.name);
         toggle.style.setProperty('--part',stemColors[stem] || track.color);
       }
     }
@@ -2089,16 +2102,18 @@ export async function mountStudio(root, opts = {}) {
   }
   // Two separated sources plus a residual. Subtract after decoding so that
   // even locally overridden full mixes recombine at unity without doubling.
-  const stemNames = { orchestra:'Orchestra', bass:'Bass', drums:'Percussion' };
+  const stemNames = { orchestra:'Melody & harmony', bass:'Bass', drums:'Percussion' };
   const stemColors = { orchestra:'#3366a7', bass:'#23765c', drums:'#b65521' };
   const loading = new Map();
   const packLabel = $('[data-pack-label]',root);
   const packKey = 'lyria-stems-v1';
+  const hasStems=id=>!!pack?.['lyria-'+id+'-drums'];
   const packReady = () => { packLabel.firstChild.textContent = 'Stems ready · Replace pack'; };
   let pack = null;
   const storedPack = idb.getFile(packKey).then(data => {
     if (data && !pack) { pack = data; packReady(); }
   }).catch(() => {});
+  $('[data-ross-pack]',root).onclick=()=>$('[data-pack]',root).click();
   $('[data-pack]',root).onchange = async e => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -2107,19 +2122,29 @@ export async function mountStudio(root, opts = {}) {
       if (file.size > 20e6) throw Error('Stem pack is too large.');
       packLabel.firstChild.textContent = 'Checking stems…';
       const raw = JSON.parse(await file.text()), data = {};
-      for (const song of songs) for (const part of ['bass','drums']) {
+      const sources=raw['lyria-C-drums'] ? songsFor(4) : songs;
+      for (const song of sources) for (const part of ['bass','drums']) {
         const key = 'lyria-'+song.id+'-'+part;
         const bytes = Uint8Array.from(atob(raw[key]),c => c.charCodeAt(0)).buffer;
         const audio = await decodeCtx.decodeAudioData(bytes.slice(0));
-        const duration = song.id === 'A' ? 87.82 : 86.31;
+        const duration = song.windows ? 30 : song.id === 'A' ? 87.82 : 86.31;
         if (audio.numberOfChannels !== 2 || Math.abs(audio.duration-duration) > .05) throw Error('Track length or channels do not match.');
         data[key] = bytes;
       }
+      await storedPack;
+      if (pack) for (const k in pack) data[k] ??= pack[k];
       await idb.putFile(packKey,data);
       pack = data;
       packReady();
       stop();
-      for (const song of songs) for (const part of Object.keys(stemNames)) buffers.delete('lyria-'+song.id+'-'+part);
+      makeOptions(hasStems('C'));
+      for (const song of songsFor(4)) for (const part of Object.keys(stemNames)) buffers.delete('lyria-'+song.id+'-'+part);
+      if (curAd===4 && raw['lyria-C-drums']) {
+        const id=rossSongs.some(x=>x.id===S.layers[0]?.sourceId) ? S.layers[0].sourceId : 'C';
+        await openSession('lyria-4-'+id+'-beat');
+        say('Opening beat ready. Expand a track to mix its parts.');
+        return;
+      }
       clearCuts(); await loadBuffers(); layout(); panel();
       say('Stem pack saved in this browser. Select Split all clips or pick a part to audition.');
     } catch (err) {
@@ -2128,6 +2153,43 @@ export async function mountStudio(root, opts = {}) {
       say('Could not load the Pocket Watch stem pack. '+err.message,true);
     }
   };
+  // One bar of isolated percussion, reset on each picture cue. The fitted
+  // ratio follows the melody's actual beat count, including tempo edits.
+  function beatPart(mix) {
+    const part=asStem(mix,'drums');
+    const beats=Math.round(mix.cut.duration*mix.cut.ratio*songById(mix.sourceId).bpm/60);
+    return {...part,name:'Opening beat · '+mix.name,fadeIn:.006,fadeOut:.012,
+      equalPower:false,len:mix.cut.duration,cut:{duration:mix.cut.duration,pulse:beats}};
+  }
+  function beatGroup(mix) {
+    const group=uid();
+    return [asStem(mix,'orchestra'),asStem(mix,'bass'),beatPart(mix)]
+      .map(part=>({...part,group,original:mix}));
+  }
+  async function renderPulse(l) {
+    const song=songById('B'), {duration,pulse}=l.cut;
+    const src=(await ensureBuffer(asStem(clip(song,0,0),'drums'))).buf;
+    const bar=duration*4/pulse;
+    // Skip the 50 ms pickup before the first kick attack.
+    const spec={start:song.offset+.05,ratio:240/(bar*song.bpm),duration:bar,tail:0};
+    const loop=renderCut(decodeCtx,src,grainPlan(src,spec));
+    const buf=decodeCtx.createBuffer(2,Math.round(duration*SR),SR);
+    for (let c=0;c<2;c++) {
+      const wave=loop.getChannelData(c), out=buf.getChannelData(c);
+      for (let j=0;j<out.length;j++) {
+        const k=j%wave.length;
+        out[j]=wave[k]*Math.min(1,k/120,(wave.length-1-k)/180);
+      }
+    }
+    matchSection(buf,duration,{});
+    for (let c=0;c<2;c++) {
+      const out=buf.getChannelData(c);
+      for (let j=0;j<out.length;j++) out[j]*=.31;
+    }
+    const result={buf,peaks:peaksOf(buf)};
+    buffers.set(fileKey(l),result);
+    return result;
+  }
   function asStem(l,stem) {
     if (stem === 'mix') return l;
     return {...l, id:uid(), stem, name:stemNames[stem]+' · '+l.name,
@@ -2145,7 +2207,7 @@ export async function mountStudio(root, opts = {}) {
     const key = fileKey(l);
     let buf;
     if (l.stem === 'orchestra') {
-      const mix = clip(songs.find(s => s.id === l.sourceId),0,0);
+      const mix = clip(songById(l.sourceId),0,0);
       const [full,bass,drums] = await Promise.all([mix,asStem(mix,'bass'),asStem(mix,'drums')].map(ensureBuffer));
       buf = decodeCtx.createBuffer(2,full.buf.length,SR);
       for (let c=0;c<2;c++) {
@@ -2163,7 +2225,7 @@ export async function mountStudio(root, opts = {}) {
     buffers.set(key,result);
     return result;
   }
-  const canSplit = l => l?.stem === 'mix' && songs.some(s => s.id === l.sourceId);
+  const canSplit = l => l?.stem === 'mix' && !!songById(l.sourceId);
   async function splitClips(clips,button) {
     if (!clips.length) return say('No full Lyria clips to split in this session.');
     const session = S, label = button.textContent;
@@ -2345,6 +2407,7 @@ export async function mountStudio(root, opts = {}) {
   const replaceBox=$('[data-replace-box]',root);
   function replacements(l) {
     const song=songs.find(s=>s.id===l.sourceId);
+    if (!song) return [];
     return songs.flatMap(s=>s.sections.map((name,i)=>({s,i,name})))
       .filter(({s,i})=>s.parts[i]===song.parts[l.section] && !(song===s && i===l.section));
   }
@@ -2429,7 +2492,8 @@ export async function mountStudio(root, opts = {}) {
 
   try { MAN = await (await fetch(BASE + 'ads/manifest.json?v=' + MANIFEST_V, { cache: 'no-cache' })).json(); } catch (e) { say("Couldn't load the ads' music list: " + e.message, true); }
   if (!MAN.ads.length) { say('No ads loaded. Reload to retry.',true); return; }
-  makeOptions();
+  await storedPack;
+  makeOptions(hasStems('C'));
   for (const old of await idb.all().catch(() => [])) if (old.example && EXAMPLES_GONE.test(old.id)) await idb.del(old.id).catch(() => {});   // the 15-second tests are gone
   curAd = (() => { try { return +localStorage.getItem(AD_KEY) || 4; } catch { return 4; } })();
   if (!adOf(curAd)) curAd = (MAN.ads[MAN.ads.length - 1] || { n: 4 }).n;
