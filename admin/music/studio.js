@@ -1004,6 +1004,8 @@ export async function mountStudio(root, opts = {}) {
   // Keep the fitted audio and picture markers intact. A moved boundary
   // changes the playback window, never the tempo or the underlying takes.
   const windows = new Map();
+  // Extend at the track fader level unless the user chose a quieter repeat.
+  const repeatDb = i => S.backgroundDb?.[i] ?? 0;
   function fitWindows(ends=S.loopEnds || {}) {
     windows.clear();
     if (!Object.keys(ends).length) return;
@@ -1024,7 +1026,7 @@ export async function mountStudio(root, opts = {}) {
       prev={slot:i,fromIntro:prev?.slot===0,start:cursor,stop,tail:0,fadeIn:join || Math.min(.005,size/3),fadeOut:Math.min(.075,size/3)};
       if (extended) {
         prev.bed={at:b, duration:Math.min(slotLayers(i)[0].cut?.tail || .08,stop-b),
-          gain:dbToGain(S.backgroundDb?.[i] ?? -10)};
+          gain:dbToGain(repeatDb(i))};
       }
       windows.set(i,prev);
       cursor=Math.min(stop,b);
@@ -1034,10 +1036,14 @@ export async function mountStudio(root, opts = {}) {
     if (!windows.size || l.slot==null || !l.cut || l.windowed) return l;
     const w=windows.get(l.slot);
     if (!w) return {...l,windowed:true,until:l.start,repeat:0};
-    const until=w.stop+w.tail;
+    // Percussion has no crossfade tail. Never start another drum hit
+    // just to fill the melody's release when a different row is resized.
+    const pulse=!!l.cut.pulse;
+    const until=pulse ? w.stop : w.stop+w.tail;
     // Use the recorded release for a complete take, loop on the beat for extensions.
     const cycle=!w.bed && until-w.start<=clipLen(l)+1e-6 ? clipLen(l) : Math.min(l.cut.duration,clipLen(l));
-    return {...l,...w,windowed:true,until,cycle,equalPower:true,
+    return {...l,...w,windowed:true,until,cycle,equalPower:!pulse,
+      fadeIn:pulse ? l.fadeIn : w.fadeIn, fadeOut:pulse ? l.fadeOut : w.fadeOut,
       repeat:cycle ? Math.ceil((until-w.start-1e-6)/cycle) : 0};
   }
 
@@ -1147,11 +1153,11 @@ export async function mountStudio(root, opts = {}) {
       if (windows.get(first.slot)?.bed) {
         const i=first.slot, control=document.createElement('label');
         control.className='small';
-        control.textContent='Background level ';
+        control.textContent='Repeat level ';
         const level=document.createElement('select');
         level.dataset.background=i;
-        for (const db of [-18,-14,-10,-6,-3,0]) level.add(new Option(db+' dB',db));
-        level.value=String(S.backgroundDb?.[i] ?? -10);
+        for (const db of [-18,-14,-10,-6,-3,0]) level.add(new Option(db===0 ? 'Same as first play' : db+' dB',db));
+        level.value=String(repeatDb(i));
         level.onchange=()=>{
           S.backgroundDb ??= {};
           S.backgroundDb[i]=Number(level.value);
@@ -1241,6 +1247,14 @@ export async function mountStudio(root, opts = {}) {
         edge.setAttribute('aria-valuemin',l.start+.05);
         edge.setAttribute('aria-valuenow',stop);
         edge.setAttribute('aria-valuetext',stop+' seconds');
+        if (l.bed && l.cycle>0) {
+          g.fillStyle='#ffd48a';
+          for (let r=1;r<l.repeat;r++) {
+            const x=Math.round((l.start+r*l.cycle)*scale);
+            g.fillRect(x-1,0,3,6);
+            g.fillRect(x-1,h-6,3,6);
+          }
+        }
         for (const {b} of list) {
           g.fillStyle=stop===b ? '#ffd48a' : '#ffffff75';
           g.fillRect(Math.min(w-1,Math.round(b*scale)),0,1,h);
@@ -1661,7 +1675,7 @@ export async function mountStudio(root, opts = {}) {
       const len = l.cycle || clipLen(l), reps = l.repeat || 1, [s0, s1] = layerSpan(l); if (s1 <= from || s0 >= end) continue;
       if (focus && l.slot != null && l.slot!==focus.index) continue;
       const fg = c.createGain(), output=busMap.get(l.id).g;
-      if (l.bed) {
+      if (l.bed && l.bed.gain!==1) {
         const bed=c.createGain(), start=Math.max(from,l.bed.at);
         const finish=Math.min(l.bed.at+l.bed.duration,end);
         fg.connect(bed); bed.connect(output);
