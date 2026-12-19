@@ -69,12 +69,13 @@ const EXAMPLES = [
   { id: 'ex-claude-melody', name: "Claude's melody over Function Loops (15 s)", key: 'F# minor', audio: ['demo/claude_melody_15s.mp3', "Mix with Claude's melody"], midi: 'demo/claude_melody_15s.mid',
     loops: 'demo/claude_melody_15s.loops.json', top: ['melody_horn', 'melody_violins', 'melody_flute'],
     // the same mix as two tracks that add up to it (the user, 2026-12-19: "make that a separate track"); the full mix starts muted
+    credit: 'Backing = Function Loops kit. Melody = written by Claude.',
     split: [['demo/claude_melody_15s_melody.mp3', "Claude's melody", '#1f4fd1', true], ['demo/claude_melody_15s_backing.mp3', 'Backing (Function Loops)', '#8a6d3b', false]], mixOver: ['melody_horn', 'melody_violins', 'melody_flute'],
     pairs: { low_intro: [], string_pad_intro: ['melody_horn'], cymbal_swell: [], brass_hits: [], low: ['timpani', 'perc'], high: [], string_legato: ['melody_violins', 'melody_flute'], end_hit: ['horns', 'trombones', 'cellos', 'basses', 'timpani_roll'] },
     markers: [[0, 'Pre-roll + ticks'], [1.4615, 'Horn melody'], [6.231, 'Run up'], [7, 'HIT + theme', true], [12.538, 'Ending hit', true]] },
 ];
 
-const EXAMPLE_VERSION = 5;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const EXAMPLE_VERSION = 6;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -213,7 +214,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=5'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=6'; document.head.append(l); cssLoaded = true; }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -227,10 +228,12 @@ export async function mountStudio(root, opts = {}) {
     <div class="ms-head"><h1>Music</h1>
       <div class="ms-sess"><select data-sess aria-label="Session"></select>
         <button class="btn ghost" data-new>New session</button></div></div>
+    <p class="ms-credit" data-credit hidden></p>
     <div class="ms-bar card">
       <div class="ms-transport">
         <button class="btn red ms-play" data-play aria-label="Play">Play</button>
         <button class="btn ghost" data-home aria-label="Back to start">⏮</button>
+        <button class="ms-melsw" data-melsw hidden aria-pressed="true"></button>
         <span class="ms-time" data-time>0:00.00</span><span class="ms-bbt small soft" data-bbt></span>
         <span class="ms-meter" title="Output level"><i data-meter></i></span>
       </div>
@@ -253,6 +256,15 @@ export async function mountStudio(root, opts = {}) {
     <p class="ms-warn" data-warn hidden><span>Only the rough MIDI preview sounds are on, so the real recorded audio is silent.</span> <button class="btn red" data-restore>Hear the real audio</button></p>
     <div class="ms-tl card" data-tl><div class="ms-scroll" data-scroll><div class="ms-grid" data-grid></div><div class="ms-ph" data-ph></div></div></div>
     <p class="small soft ms-hint" data-hint></p>
+    <details class="card ms-help"><summary>What you can control</summary><ul>
+      <li><b>M and S on each track:</b> M mutes that track, S plays only the tracks with S on.</li>
+      <li><b>Claude's melody ON/OFF:</b> beside Play, in the Claude's melody example, turns the melody track off and on.</li>
+      <li><b>Volume and pan:</b> tap a track's name, then use Volume and Pan in the panel below.</li>
+      <li><b>Section:</b> pick one part of the song to zoom in and loop it. All goes back to the whole song.</li>
+      <li><b>MIDI on top:</b> shows or hides the notes drawn over the waves. MIDI lanes only play a rough preview sound.</li>
+      <li><b>Start, trim, repeat, fades, transpose:</b> in the panel when a track is picked. Add audio, Add MIDI and Add marker bring in more.</li>
+      <li><b>Export mix (WAV):</b> saves what you hear as one file.</li>
+    </ul></details>
     <div class="ms-panels"><div class="card ms-panel" data-panel></div><div class="card ms-panel" data-spanel></div></div>
   </div>`;
   const scroll = $('[data-scroll]', root), gridEl = $('[data-grid]', root), ph = $('[data-ph]', root);
@@ -302,7 +314,8 @@ export async function mountStudio(root, opts = {}) {
     const split = (ex.split || []).map(([url, name, color, mel]) => ({ id: uid(), kind: 'audio', name, role: mel ? 'Melody' : 'Base loop', color,
       file: { name: url.split('/').pop(), url }, start: 0, vol: 0, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: 0, fadeOut: 0,
       overlay: mel ? (topParts.length ? topParts : midi).map((l) => l.id) : [] }));
-    if (split.length) mix.mute = true;                // the two tracks play instead of the full mix
+    if (split.length) { mix.mute = true; mix.overlay = []; }   // the two tracks play instead of the full mix
+    s.credit = ex.credit || '';
     s.layers.push(mix, ...split, ...topParts);
     if (ex.loops) {
       // each recorded loop, followed by the MIDI parts that play with it (those are also drawn on top of the loop)
@@ -343,7 +356,8 @@ export async function mountStudio(root, opts = {}) {
     sel = null; pos = 0; region = null;
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
     await loadBuffers(); await whenShown();
-    fit(); layout(); panel(); spanel(); hint(); await fillSessions();
+    const cr = $('[data-credit]', root); cr.textContent = S.credit || ''; cr.hidden = !S.credit;
+    fit(); layout(); panel(); spanel(); hint(); melSwitch(); await fillSessions();
   }
   async function loadBuffers() {
     await Promise.all(S.layers.filter((l) => l.kind === 'audio').map((l) => ensureBuffer(l).catch((e) => say(`Couldn't load ${l.file.name}: ${e.message}`, true))));
@@ -640,7 +654,16 @@ export async function mountStudio(root, opts = {}) {
     }
   }
   const byId = (id) => S.layers.find((l) => l.id === id);
+  // the melody's own audio track (a session with Claude's melody split out) gets a big on/off switch beside Play
+  const melTrack = () => S.layers.find((l) => l.kind === 'audio' && !l.ghost && l.role === 'Melody');
+  function melSwitch() {
+    const b = $('[data-melsw]', root), l = melTrack();
+    b.hidden = !l; if (!l) return;
+    const on = audible(l);
+    b.textContent = `${l.name}: ${on ? 'ON' : 'OFF'}`; b.classList.toggle('off', !on); b.setAttribute('aria-pressed', String(on));
+  }
   function refreshHead(l) {
+    melSwitch();
     const m = $(`[data-mute="${l.id}"]`, gridEl), s = $(`[data-solo="${l.id}"]`, gridEl); if (!m) return;
     m.classList.toggle('on', l.mute); m.setAttribute('aria-pressed', l.mute); s.classList.toggle('on', l.solo); s.setAttribute('aria-pressed', l.solo);
     drawLane(l); if (sel && sel.id === l.id) syncPanel(l);
@@ -770,6 +793,13 @@ export async function mountStudio(root, opts = {}) {
   $('[data-add-marker]', root).onclick = () => { const m = { id: uid(), t: +pos.toFixed(3), name: 'Marker ' + (S.markers.length + 1), hit: false }; S.markers.push(m); S.markers.sort((a, b) => a.t - b.t); sel = { type: 'marker', id: m.id }; changed({ replay: false }); panel(); spanel(); };
   $('[data-export]', root).onclick = (e) => exportMix(e.target);
   $('[data-restore]', root).onclick = restoreAudio;
+  $('[data-melsw]', root).onclick = () => {
+    const l = melTrack(); if (!l) return;
+    if (audible(l)) { l.mute = true; l.solo = false; }
+    else { l.mute = false; if (S.layers.some((x) => x.solo)) l.solo = true; }
+    for (const x of S.layers) refreshHead(x);
+    updateBus(); save(); melSwitch(); checkWarn();
+  };
   root.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) { e.preventDefault(); $('[data-play]', root).click(); } });
 
   async function addAudio(f) {
