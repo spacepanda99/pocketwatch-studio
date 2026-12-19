@@ -110,11 +110,24 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
 .ms-midi .ms-inl {flex-wrap:wrap;max-width:100%}
 .ms-midi select {max-width:100%}
 .ms-midi .ms-add + .ms-add,.ms-roll[hidden] + .ms-add {margin-top:12px}
-.ms-roll {position:relative;overflow:hidden;margin:12px 0;border-radius:8px;background:#222f48}
-.ms-roll canvas {width:100%;height:160px;display:block;cursor:crosshair}
+.ms-roll {position:relative;overflow:hidden;margin:4px 0;border-radius:8px;background:#222f48}
+.ms-roll canvas {width:100%;height:48px;display:block;cursor:crosshair}
 .ms-roll i {position:absolute;top:0;bottom:0;width:2px;background:#ffb750;pointer-events:none}
 .ms-bar:has([data-sources]), .ms-bar[data-library] {display:flex;flex-wrap:wrap;align-items:center;position:static}
 .ms [data-choices] {display:grid;gap:8px}
 .ms dialog {width:min(420px,90vw);border:1px solid var(--line);background:var(--hd);color:var(--ink);border-radius:14px;padding:18px}
 .ms dialog::backdrop {background:#11182788}
 .ms [data-pick], .ms [data-lane] {-webkit-touch-callout:none;user-select:none}
+.ms-wave-stack {position:relative;margin:4px 0 8px;overflow:hidden;border-radius:8px;background:#172235}
+.ms-wave-stack > i {position:absolute;top:0;bottom:0;width:2px;background:#ffb750;pointer-events:none}
+.ms-wave {position:relative;display:block;width:100%;padding:0;border:0;background:#202e45;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-touch-callout:none}
+.ms-wave + .ms-wave {border-top:2px solid #111b2a}
+.ms-wave canvas {display:block;width:100%;height:38px}
+.ms-wave::after {content:'';position:absolute;right:12px;top:12px;width:8px;height:8px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ms-wave[aria-expanded=true]::after {top:17px;transform:rotate(225deg)}
+.ms-wave:focus-visible {outline:2px solid #ffb750;outline-offset:-2px}
+.ms-stem-options {position:relative;z-index:1;background:var(--hd);padding:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ms-stem-options strong {margin-right:auto}
+.ms-stem-options [role=switch] {display:inline-flex;align-items:center;gap:7px}
+.ms-stem-options [role=switch]::before {content:'';display:block;width:28px;height:16px;border-radius:10px;background:radial-gradient(circle at 8px 8px,white 5px,transparent 6px),#858b95}
+.ms-stem-options [aria-checked=true]::before {background:radial-gradient(circle at 20px 8px,white 5px,transparent 6px),var(--part)}
