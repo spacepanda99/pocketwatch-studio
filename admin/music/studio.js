@@ -1000,15 +1000,21 @@ export async function mountStudio(root, opts = {}) {
     list.forEach(({a,b},i)=>{
       if (!slotLayers(i).length) { cursor=Math.max(cursor,b); prev=null; return; }
       const stop=ends[i] ?? b;
-      if (stop<=cursor) return;
+      // An extension repeats underneath subsequent clips. Only shortening
+      // a clip can bring the next entrance forward.
+      const extended=stop>b;
       const size=stop-cursor;
       const normalJoin=prev && prev.slot===i-1 && cursor===a;
       const overlap=normalJoin ? slotLayers(i-1)[0].cut?.tail : 0;
       const join=prev ? Math.min(overlap || .045,size/3,(prev.stop-prev.start)/3) : 0;
-      if (prev) { prev.tail=join; prev.fadeOut=join; }
+      if (prev && !prev.bed) { prev.tail=join; prev.fadeOut=join; }
       prev={slot:i,fromIntro:prev?.slot===0,start:cursor,stop,tail:0,fadeIn:join || Math.min(.005,size/3),fadeOut:Math.min(.075,size/3)};
+      if (extended) {
+        prev.bed={at:b, duration:Math.min(slotLayers(i)[0].cut?.tail || .08,stop-b),
+          gain:dbToGain(S.backgroundDb?.[i] ?? -10)};
+      }
       windows.set(i,prev);
-      cursor=stop;
+      cursor=Math.min(stop,b);
     });
   }
   function timed(l) {
@@ -1017,7 +1023,7 @@ export async function mountStudio(root, opts = {}) {
     if (!w) return {...l,windowed:true,until:l.start,repeat:0};
     const until=w.stop+w.tail;
     // Use the recorded release for a complete take, loop on the beat for extensions.
-    const cycle=until-w.start<=clipLen(l)+1e-6 ? clipLen(l) : Math.min(l.cut.duration,clipLen(l));
+    const cycle=!w.bed && until-w.start<=clipLen(l)+1e-6 ? clipLen(l) : Math.min(l.cut.duration,clipLen(l));
     return {...l,...w,windowed:true,until,cycle,equalPower:true,
       repeat:cycle ? Math.ceil((until-w.start-1e-6)/cycle) : 0};
   }
@@ -1125,6 +1131,21 @@ export async function mountStudio(root, opts = {}) {
         drawer.append(b); return b;
       };
       if (canSplit(first) || first.slot!=null) button('Replace with…',()=>replaceMenu(first));
+      if (windows.get(first.slot)?.bed) {
+        const i=first.slot, control=document.createElement('label');
+        control.className='small';
+        control.textContent='Background level ';
+        const level=document.createElement('select');
+        level.dataset.background=i;
+        for (const db of [-18,-14,-10,-6,-3,0]) level.add(new Option(db+' dB',db));
+        level.value=String(S.backgroundDb?.[i] ?? -10);
+        level.onchange=()=>{
+          S.backgroundDb ??= {};
+          S.backgroundDb[i]=Number(level.value);
+          fitWindows(); changed();
+        };
+        control.append(level); drawer.append(control);
+      }
       if (first.slot!=null && !first.group && !canSplit(first)) {
         const note=document.createElement('span');
         note.className='small soft'; note.textContent='Full mix only';
@@ -1192,7 +1213,7 @@ export async function mountStudio(root, opts = {}) {
           const from=Math.floor(offset*pk.rate), to=Math.min(pk.max.length,Math.ceil((offset+1/scale)*pk.rate));
           let peak=0;
           for(let i=from;i<to;i++) peak=Math.max(peak,pk.max[i],-pk.min[i]);
-          const amp=Math.min(h/2-2,Math.max(.7,peak*gain*fadeAt(l,t)));
+          const amp=Math.min(h/2-2,Math.max(.7,peak*gain*fadeAt(l,t)*(l.bed ? backgroundGain(l,t) : 1)));
           g.fillRect(x,h/2-amp,1,amp*2);
         }
         g.globalAlpha=1;
@@ -1338,7 +1359,7 @@ export async function mountStudio(root, opts = {}) {
         const ta = (px - x) / pps + (l.trimIn || 0), tb = ta + 1 / pps;
         let i = Math.floor(ta * pk.rate), j = Math.max(i + 1, Math.floor(tb * pk.rate)), lo = 0, hi = 0;
         for (; i < j && i < pk.min.length; i++) { if (pk.min[i] < lo) lo = pk.min[i]; if (pk.max[i] > hi) hi = pk.max[i]; }
-        const gain = dbToGain(l.vol) * fadeAt(l, cs + (px - x) / pps);
+        const gain = dbToGain(l.vol) * fadeAt(l, cs + (px - x) / pps) * (l.bed ? backgroundGain(l,cs+(px-x)/pps) : 1);
         g.fillRect(px, mid - hi * amp * gain, 1, Math.max(1, (hi - lo) * amp * gain));
       }
       g.globalAlpha = parts.length ? base * 0.4 : base;
@@ -1410,6 +1431,11 @@ export async function mountStudio(root, opts = {}) {
     if (rising && (l.windowed ? l.fromIntro : l.slot===1)) v=1-(1-v)**3;
     if (!rising && l.slot===0) v=v**3;
     return Math.sin(v*Math.PI/2);
+  }
+  // Follow the outgoing crossfade, retaining the selected background level.
+  function backgroundGain(l,t) {
+    const {at,duration,gain}=l.bed;
+    return gain+(1-gain)*fadeGain(l,1-(t-at)/duration,false);
   }
   function fadeAt(l, t) {
     const [s0, s1] = layerSpan(l); let v = 1;
@@ -1620,7 +1646,22 @@ export async function mountStudio(root, opts = {}) {
       if (l.kind !== 'audio' || (l.windowed && !l.repeat)) continue; const b = buffers.get(fileKey(l)); if (!b || b.buf.ghost) continue;
       const len = l.cycle || clipLen(l), reps = l.repeat || 1, [s0, s1] = layerSpan(l); if (s1 <= from || s0 >= end) continue;
       if (focus && l.slot != null && l.slot!==focus.index) continue;
-      const fg = c.createGain(); fg.connect(busMap.get(l.id).g); keep && keep.push(fg);
+      const fg = c.createGain(), output=busMap.get(l.id).g;
+      if (l.bed) {
+        const bed=c.createGain(), start=Math.max(from,l.bed.at);
+        const finish=Math.min(l.bed.at+l.bed.duration,end);
+        fg.connect(bed); bed.connect(output);
+        bed.gain.setValueAtTime(backgroundGain(l,from),t0);
+        if (start<finish) {
+          bed.gain.setValueAtTime(backgroundGain(l,start),t0+start-from);
+          for (let j=1;j<=32;j++) {
+            const time=start+(finish-start)*j/32;
+            bed.gain.linearRampToValueAtTime(backgroundGain(l,time),t0+time-from);
+          }
+        }
+        keep?.push(bed);
+      } else fg.connect(output);
+      keep?.push(fg);
       // Only use the overlap on full playback. Isolated sections get a
       // short ramp at both edges without bleeding in the adjacent loop.
       const fades = focus && l.slot!=null ? {...l,fadeIn:.004,fadeOut:.006,equalPower:false} : l;
