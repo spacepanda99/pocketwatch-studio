@@ -96,7 +96,7 @@ export function renderCut(context,buffer,plan) {
 
 // BS.1770 K weighting at the studio's fixed 48 kHz rate. Measure only the
 // section itself, keeping any crossfade tail out of the loudness estimate.
-export function sectionGain(buffer,duration) {
+function measure(buffer,duration) {
   const step=4800; // 100 ms hops with 400 ms overlapping blocks
   const hops=new Float64Array(Math.floor((duration*48000+1e-6)/step));
   let peak=0;
@@ -119,11 +119,44 @@ export function sectionGain(buffer,duration) {
     const energy=(hops[i]+hops[i-1]+hops[i-2]+hops[i-3])/(4*step);
     if (-.691+10*Math.log10(energy)>-70) blocks.push(energy);
   }
-  if (!blocks.length) return 1;
+  if (!blocks.length) return {gain:1,hops};
   const mean=values=>values.reduce((a,b)=>a+b,0)/values.length;
   const gate=mean(blocks)/10;
   const lufs=-.691+10*Math.log10(mean(blocks.filter(x=>x>gate)));
   // Target -22 LUFS after the default -3 dB track fader. Reserve peak
   // headroom for the reaction cue and cap boosts on very quiet material.
-  return Math.min(10**((-19-lufs)/20),.94/peak,4);
+  return {gain:Math.min(10**((-19-lufs)/20),.94/peak,4),hops};
+}
+
+// Ride broad swells using a centered loudness window. Smooth the changes
+// between 100 ms measurements so individual drum hits keep their attacks.
+export function matchSection(buffer,duration,plan) {
+  const step=4800;
+  if (!plan.ride) {
+    const {gain,hops}=measure(buffer,duration);
+    const db=Array.from(hops,(_,i)=>{
+      const window=hops.slice(Math.max(0,i-2),i+3);
+      const power=window.reduce((a,b)=>a+b,0)/(window.length*step);
+      const level=-.691+10*Math.log10(power*gain*gain);
+      if (level < -37) return 0;
+      return Math.max(-3,Math.min(4,(-19-level)*.68));
+    });
+    // Hold the last correction during the final chord's natural decay.
+    if (buffer.length===Math.round(duration*48000) && db.length>=7) db.fill(db[db.length-7],db.length-6);
+    plan.ride=db.map((v,i)=>10**(((db[i-1]??v)+2*v+(db[i+1]??v))/80));
+  }
+  const ride=plan.ride;
+  for(let c=0;c<buffer.numberOfChannels;c++) {
+    const data=buffer.getChannelData(c);
+    for(let i=0;i<data.length;i++) {
+      const x=Math.max(0,i/step-.5),j=Math.floor(x);
+      const a=ride[j]??ride.at(-1),b=ride[j+1]??a;
+      data[i]*=a+(b-a)*(x-j);
+    }
+  }
+  plan.level ??= measure(buffer,duration).gain;
+  for(let c=0;c<buffer.numberOfChannels;c++) {
+    const data=buffer.getChannelData(c);
+    for(let i=0;i<data.length;i++) data[i]*=plan.level;
+  }
 }

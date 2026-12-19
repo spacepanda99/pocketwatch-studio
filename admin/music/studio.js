@@ -5,7 +5,7 @@
 // (IndexedDB). It shows, arranges, mixes and previews only: MIDI parts play through a rough built-in synth, and the
 // real instruments are rendered by the cloud music system (pocketwatch-music/ in the project files).
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
-import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, sectionGain } from './section-loops.js?v=3';
+import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=4';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { makeAdVideo } from './video.js?v=3';
 import { flourishes, storySections } from './flourishes.js?v=4';
@@ -444,12 +444,25 @@ export async function mountStudio(root, opts = {}) {
 
   const slotLayers = i => S.layers.filter(l=>l.slot===i);
   const takeKey = l => l ? l.sourceId+l.section : '';
+  // Keep each downbeat on its section marker. Continue the outgoing
+  // recording under the incoming one, using the same overlap on both sides.
+  const overlaps = [.18,.32,.42];
+  function smoothJoin(l) {
+    if (S.ad!==4 || l.slot==null || !l.cut) return l;
+    const tail = overlaps[l.slot] ?? 0;
+    l.cut = {...l.cut,tail};
+    l.len = +(l.cut.duration+tail).toFixed(6);
+    if (l.slot>0) l.fadeIn=overlaps[l.slot-1];
+    if (tail) l.fadeOut=tail;
+    l.equalPower=true;
+    return l;
+  }
   function sectionMix(slot,i,beats,take,old) {
     const {song,section,label} = take, cut = cutSpec(slot,i,beats,take);
     const fresh = clip(song,section,slot.a);
-    return {...fresh,...old, slot:i, cut, start:slot.a, trimIn:0, repeat:1,
+    return smoothJoin({...fresh,...old, slot:i, cut, start:slot.a, trimIn:0, repeat:1,
       len:+(cut.duration+cut.tail).toFixed(6), fadeIn:[.005,.006,.045,.055][i], fadeOut:cut.tail || .075,
-      name:label, sourceId:song.id, file:fresh.file, section, color:fresh.color};
+      name:label, sourceId:song.id, file:fresh.file, section, color:fresh.color});
   }
   function replacePart(l,mix) {
     if (!l.group) return mix;
@@ -610,27 +623,23 @@ export async function mountStudio(root, opts = {}) {
     }
     const story = storySections(adOf(S.ad));
     await setupSlots(story,saved);
-    if (story && S.example && S.ad===4 && !S.singleReaction) {
-      // Replace the old section presets once, retaining imported and drawn
-      // MIDI and allowing subsequent edits (including Off) to persist.
-      story.forEach((_,i) => setFlourish(i,''));
-      S.cueTimes = story.map(x => x.at);
-      S.cueTimes[1] = 2.80;
-      setFlourish(1,'handle');
-      S.singleReaction = true;
-    } else if (story && !S.cueTimes) {
-      S.cueTimes = story.map(x => +x.at.toFixed(2));
-      if (S.example) story.forEach((x,i) => setFlourish(i,x.cue));
-    }
-    if (S.example && S.ad===4 && !S.handleSlideUpdated) {
-      // Upgrade only the old default, leaving Off, timing edits and custom cues alone.
-      const l=cueLayer(1);
-      if (l?.cue==='slide' && l.sound==='slide' && l.start===2.8) {
-        l.cue='handle';
-        l.notes[0][1]=flourishes.handle.notes[0][1];
-        if (l.name==='2 · '+flourishes.slide.name) l.name='2 · '+flourishes.handle.name;
+    if (story && S.ad===4 && !S.smoothJoins) {
+      for (const l of S.layers) {
+        smoothJoin(l);
+        if (l.original) smoothJoin(l.original);
       }
-      S.handleSlideUpdated=true;
+      if (S.example) {
+        // Retire the reaction cue once. Preserve imported and hand-drawn
+        // notes, plus any later choices the editor makes in the dropdown.
+        if (S.singleReaction) setFlourish(1,'');
+        else story.forEach((_,i) => setFlourish(i,''));
+        S.cueTimes ??= story.map(x=>x.at);
+      }
+      S.smoothJoins=true;
+    }
+    if (story && !S.cueTimes) {
+      S.cueTimes = story.map(x => +x.at.toFixed(2));
+      if (S.example && S.ad!==4) story.forEach((x,i) => setFlourish(i,x.cue));
     }
     if (S.ad) curAd = S.ad;
     try { localStorage.setItem(AD_KEY, String(curAd)); } catch {}
@@ -677,11 +686,7 @@ export async function mountStudio(root, opts = {}) {
     if (levelMatch) {
       // Measure after time fitting and tone shaping. Share the full mix's
       // gain with all stems and leave the user's volume faders independent.
-      if (l.stem==='mix') plan.level = sectionGain(buf,l.cut.duration);
-      for (let c=0;c<buf.numberOfChannels;c++) {
-        const samples=buf.getChannelData(c);
-        for (let i=0;i<samples.length;i++) samples[i]*=plan.level;
-      }
+      matchSection(buf,l.cut.duration,plan);
     }
     const result = {buf,peaks:peaksOf(buf),plan};
     buffers.set(fileKey(l),result);
@@ -1212,10 +1217,21 @@ export async function mountStudio(root, opts = {}) {
     if (!narrow()) { g.font = '600 11px system-ui, sans-serif'; g.fillStyle = css('--ink'); g.globalAlpha = 0.8; g.fillText(l.name + (nOver ? `  + MIDI on top (${nOver} part${nOver === 1 ? '' : 's'})` : ''), x0 + tw + 6, 15); }
     g.globalAlpha = a;
   }
+  // Matched sine and cosine gains keep the summed power constant. Share
+  // the envelope between the waveform, seeking, playback and WAV export.
+  function fadeGain(l,fraction,rising) {
+    let v=clamp(fraction,0,1);
+    if (!l.equalPower) return v;
+    // Hand off the first downbeat early, before the intro's next accent.
+    // Both sides use the same eased progress, so their powers still sum to 1.
+    if (rising && l.slot===1) v=1-(1-v)**3;
+    if (!rising && l.slot===0) v=v**3;
+    return Math.sin(v*Math.PI/2);
+  }
   function fadeAt(l, t) {
     const [s0, s1] = layerSpan(l); let v = 1;
-    if (l.fadeIn > 0) v = Math.min(v, clamp((t - s0) / l.fadeIn, 0, 1));
-    if (l.fadeOut > 0) v = Math.min(v, clamp((s1 - t) / l.fadeOut, 0, 1));
+    if (l.fadeIn > 0) v = fadeGain(l,(t-s0)/l.fadeIn,true);
+    if (l.fadeOut > 0) v = Math.min(v,fadeGain(l,(s1-t)/l.fadeOut,false));
     return v;
   }
   function movePh() {
@@ -1422,19 +1438,30 @@ export async function mountStudio(root, opts = {}) {
       const fg = c.createGain(); fg.connect(busMap.get(l.id).g); keep && keep.push(fg);
       // Only use the overlap on full playback. Isolated sections get a
       // short ramp at both edges without bleeding in the adjacent loop.
-      const fades = focus && l.slot!=null ? {...l,fadeIn:.004,fadeOut:.006} : l;
+      const fades = focus && l.slot!=null ? {...l,fadeIn:.004,fadeOut:.006,equalPower:false} : l;
       const stopAt = Math.min(end,s1);
       // fades on the whole run of repeats
       const at = (t) => t0 + Math.max(0, t - from);
       const t = Math.max(from,s0);
       const fadeOut = Math.max(fades.fadeOut || 0,stopAt<s1 ? .006 : 0);
       const fs = stopAt-fadeOut;
-      const level = Math.min(fadeAt(fades,t),fadeOut ? (stopAt-t)/fadeOut : 1);
+      const level = Math.min(fadeAt(fades,t),fadeOut ? fadeGain(fades,(stopAt-t)/fadeOut,false) : 1);
       fg.gain.setValueAtTime(level, at(t));
-      if (fades.fadeIn>0 && s0+fades.fadeIn>t) fg.gain.linearRampToValueAtTime(1,at(s0+fades.fadeIn));
+      // Schedule just the remaining part of a fade on a mid-join seek.
+      const ramp = (a,b,rising) => {
+        const start=Math.max(a,t);
+        if (start>=b) return;
+        const steps=fades.equalPower ? 32 : 1;
+        for (let j=1;j<=steps;j++) {
+          const time=start+(b-start)*j/steps;
+          const x=(time-a)/(b-a);
+          fg.gain.linearRampToValueAtTime(fadeGain(fades,rising ? x : 1-x,rising),at(time));
+        }
+      };
+      if (fades.fadeIn>0) ramp(s0,s0+fades.fadeIn,true);
       if (fadeOut>0) {
         if (fs>t) fg.gain.setValueAtTime(1,at(fs));
-        fg.gain.linearRampToValueAtTime(0,at(stopAt));
+        ramp(fs,stopAt,false);
       }
       for (let r = 0; r < reps; r++) {
         const cs = l.start + r * len, ce = Math.min(cs+len,end); if (ce <= from || ce <= cs) continue;
