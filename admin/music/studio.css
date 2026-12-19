@@ -88,3 +88,5 @@ html[data-theme="dark"] .ms-kind:not(.midi) { background: #ececf0; color: #111; 
 .ms-chips .chip { padding: 5px 9px; font-size: 13px; }
 .ms-secpick select { max-width: 240px; }
 @media (max-width: 640px) { .ms-secpick { flex: 1 1 100%; } .ms-secpick select { flex: 1; max-width: none; } }
+.ms-warn { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fff4e0; color: #5a3c00; font-size: 14px; }
+html[data-theme="dark"] .ms-warn { background: #3a2c10; color: #f6dfa8; }

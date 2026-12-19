@@ -43,7 +43,7 @@ function familyOf(name) {
   return 'piano';
 }
 const PRETTY = { violins1: 'Violins 1', violins2: 'Violins 2', violas: 'Violas', cellos: 'Cellos', basses: 'Basses', basses_pizz: 'Basses (pizzicato)', ticks: 'Watch ticks', timpani_roll: 'Timpani roll', cym_swell: 'Cymbal swell', harp: 'Harp', timpani: 'Timpani', perc: 'Percussion', horns: 'Horns', trombones: 'Trombones', tuba: 'Tuba', glock: 'Glockenspiel', trumpet: 'Trumpet', flute: 'Flute', oboe: 'Oboe', rock_drums: 'Drums', dist_guitar_L: 'Guitar L (distorted)', dist_guitar_R: 'Guitar R (distorted)', rock_bass: 'Bass', organ: 'Organ',
-  melody_horn: "Claude's melody (horn)", melody_violins: "Claude's melody (violins)", melody_flute: "Claude's melody (flute)" };
+  melody_horn: 'Melody MIDI: horn', melody_violins: 'Melody MIDI: violins', melody_flute: 'Melody MIDI: flute' };
 // Claude's own melody parts (instrument names starting melody_) get these colors so they stand out from the backing
 const MELODY_COLORS = { melody_horn: '#0b7fd6', melody_violins: '#1f4fd1', melody_flute: '#0e9f9a' };
 const pretty = (n) => PRETTY[n] || n.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -74,7 +74,7 @@ const EXAMPLES = [
     markers: [[0, 'Pre-roll + ticks'], [1.4615, 'Horn melody'], [6.231, 'Run up'], [7, 'HIT + theme', true], [12.538, 'Ending hit', true]] },
 ];
 
-const EXAMPLE_VERSION = 4;   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const EXAMPLE_VERSION = 5;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -213,7 +213,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=4'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=5'; document.head.append(l); cssLoaded = true; }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -250,6 +250,7 @@ export async function mountStudio(root, opts = {}) {
         <button class="btn ghost" data-export>Export mix (WAV)</button>
       </div>
     </div>
+    <p class="ms-warn" data-warn hidden><span>Only the rough MIDI preview sounds are on, so the real recorded audio is silent.</span> <button class="btn red" data-restore>Hear the real audio</button></p>
     <div class="ms-tl card" data-tl><div class="ms-scroll" data-scroll><div class="ms-grid" data-grid></div><div class="ms-ph" data-ph></div></div></div>
     <p class="small soft ms-hint" data-hint></p>
     <div class="ms-panels"><div class="card ms-panel" data-panel></div><div class="card ms-panel" data-spanel></div></div>
@@ -446,7 +447,19 @@ export async function mountStudio(root, opts = {}) {
     const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, vw, h); return g;
   }
   const css = (n) => getComputedStyle(root).getPropertyValue(n).trim() || '#888';
-  function drawAll() { drawRuler(); for (const l of S.layers) drawLane(l); }
+  function drawAll() { drawRuler(); for (const l of S.layers) drawLane(l); checkWarn(); }
+  function checkWarn() {
+    const realOn = S.layers.some((l) => l.kind === 'audio' && !l.ghost && audible(l)), midiOn = S.layers.some((l) => l.kind === 'midi' && l.sound !== 'silent' && audible(l));
+    $('[data-warn]', root).hidden = !(midiOn && !realOn && S.layers.some((l) => l.kind === 'audio' && !l.ghost));
+  }
+  // solos off, MIDI muted, recorded audio on (for a session that has its tracks split, the full mix stays muted)
+  function restoreAudio() {
+    const split = S.layers.some((l) => l.kind === 'audio' && !l.ghost && l.role !== 'Full mix');
+    for (const l of S.layers) { l.solo = false; if (l.kind === 'midi') l.mute = true; else if (!l.ghost) l.mute = split && l.role === 'Full mix'; }
+    if (!S.layers.some((l) => l.kind === 'audio' && !l.ghost && !l.mute)) for (const l of S.layers) if (l.kind === 'audio' && !l.ghost) l.mute = false;
+    for (const l of S.layers) refreshHead(l);
+    updateBus(); changed({ replay: true }); panel();
+  }
   function drawRuler() {
     const c = $('[data-ruler]', gridEl); if (!c) return;
     const { x0, vw } = viewport(), g = sizeCanvas(c, vw, RULER), t0 = x0 / pps, t1 = (x0 + vw) / pps, X = (t) => t * pps - x0;
@@ -756,6 +769,7 @@ export async function mountStudio(root, opts = {}) {
   $('[data-add-midi]', root).onchange = async (e) => { const files = [...e.target.files]; e.target.value = ''; for (const f of files) await addMidi(f); };
   $('[data-add-marker]', root).onclick = () => { const m = { id: uid(), t: +pos.toFixed(3), name: 'Marker ' + (S.markers.length + 1), hit: false }; S.markers.push(m); S.markers.sort((a, b) => a.t - b.t); sel = { type: 'marker', id: m.id }; changed({ replay: false }); panel(); spanel(); };
   $('[data-export]', root).onclick = (e) => exportMix(e.target);
+  $('[data-restore]', root).onclick = restoreAudio;
   root.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) { e.preventDefault(); $('[data-play]', root).click(); } });
 
   async function addAudio(f) {
