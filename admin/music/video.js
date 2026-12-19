@@ -18,14 +18,14 @@ function centre(x, t) {
 let tapScript = null;
 function loadTapScript(base) {
   if (window.PhoneTap) return Promise.resolve();
-  if (!tapScript) tapScript = new Promise((res, rej) => { const s = document.createElement('script'); s.src = base + 'phone-tap.js?v=1'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  if (!tapScript) tapScript = new Promise((res, rej) => { const s = document.createElement('script'); s.src = base + 'phone-tap.js?v=1'; s.onload = res; s.onerror = e => { tapScript = null; rej(e); }; document.head.appendChild(s); });
   return tapScript;
 }
 
-export function makeAdVideo(canvas, spec, base) {
+export function makeAdVideo(canvas, spec, base, onState = () => {}) {
   const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
   const tapCanvas = document.createElement('canvas'); tapCanvas.width = 1376; tapCanvas.height = 768;
-  let total = 0, tap = null, dead = false;
+  let total = 0, tap = null, dead = false, tapFailed = false, state;
   const shots = spec.shots.map((a) => {
     const s = a === 'tap' ? { tap: true, dur: TAP_DUR, x: TAP_X, wipe: true } : { in: a[1], dur: a[2], x: a[3], wipe: !!a[4] };
     s.start = total; total += s.dur;
@@ -36,8 +36,13 @@ export function makeAdVideo(canvas, spec, base) {
     return s;
   });
   const tapAt = shots.find((s) => s.tap), last = shots[shots.length - 1];
-  loadTapScript(base).then(() => window.PhoneTap(url(spec.tap))).then((t) => { tap = t; if (!dead) draw(lastT); }).catch(() => {});
-  for (const s of shots) if (s.v) s.v.addEventListener('loadeddata', () => { if (!dead) draw(lastT); }, { once: true });
+  loadTapScript(base).then(() => window.PhoneTap(url(spec.tap))).then((t) => { tap = t; if (!dead) draw(lastT); }).catch(() => { tapFailed = true; if (!dead) draw(lastT); });
+  for (const s of shots) if (s.v) {
+    s.v.addEventListener('loadedmetadata', () => { if (!dead && !lastT) seekV(s.v,s.in,false); }, {once:true});
+    for (const event of ['loadeddata','seeked','canplay','waiting','error']) {
+      s.v.addEventListener(event, () => { if (!dead) draw(lastT); });
+    }
+  }
   const cues = [
     { text: spec.top, from: 0.25, to: spec.topUntil ? spec.topUntil - 0.2 : tapAt.start - 0.1, y: 0.1 },
     { text: spec.mid, from: tapAt.start + tapAt.dur + 0.5, to: tapAt.start + tapAt.dur + 5, y: 0.5 },
@@ -78,6 +83,9 @@ export function makeAdVideo(canvas, spec, base) {
     lastT = t;
     let i = shots.length - 1; while (i > 0 && t < shots[i].start) i--;
     const s = shots[i], local = Math.max(0, Math.min(s.dur, t - s.start)), wiping = s.wipe && i > 0 && local < WIPE, prev = wiping ? shots[i - 1] : null;
+    const status = s.tap ? (tap ? 'ready' : tapFailed ? 'error' : 'loading')
+      : s.v.error ? 'error' : s.v.readyState >= 2 ? 'ready' : 'loading';
+    if (status !== state) { state = status; onState(state); }
     if (wiping) {
       paint(prev, prev.dur);
       const d = ease(local / WIPE) * (W + H);

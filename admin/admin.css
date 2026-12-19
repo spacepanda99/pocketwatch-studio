@@ -36,7 +36,7 @@ textarea { resize: vertical; }
 .dot-label.busy::before { background: var(--warn); }
 .dot-label:empty { display: none; }
 .tabs { display: flex; gap: 2px; overflow-x: auto; padding: 0 10px; background: #fff; border-bottom: 1px solid var(--line); }
-.navwrap { position: sticky; top: 0; z-index: 5; }
+.navwrap { position: static; }
 .tabs.sub { background: #fafafb; padding-left: 14px; }
 .tabs.sub a { padding: 8px 11px; font-size: 14px; }
 .tabs.sub2 { background: #f3f3f6; padding-left: 28px; }

@@ -6,7 +6,7 @@
 // real instruments are rendered by the cloud music system (pocketwatch-music/ in the project files).
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
-import { makeAdVideo } from './video.js?v=1';
+import { makeAdVideo } from './video.js?v=2';
 
 const BASE = new URL('./', import.meta.url).href;
 const SR = 48000;
@@ -230,7 +230,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=11'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=12'; document.head.append(l); cssLoaded = true; }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -248,16 +248,29 @@ export async function mountStudio(root, opts = {}) {
           <label class="ms-inl ms-secpick">Section<select data-section aria-label="Section"><option value="">All</option></select></label>
         </div>
         <button class="btn ghost" data-new>New session</button>
-        <button class="btn red ms-play" data-top-play>Play</button></div></div>
-    <div class="ms-vidwrap" data-vidwrap hidden><canvas data-vid width="360" height="640" aria-label="The ad's video"></canvas></div>
+      </div></div>
+    <div class="ms-vidwrap" data-vidwrap>
+      <div class="ms-video-frame">
+        <canvas data-vid width="360" height="640" aria-label="Ad preview"></canvas>
+        <div class="lwait" data-loading>
+          <div class="lorb"><div class="lring"></div><div class="licons"></div></div>
+          <span class="lclock" role="status">Loading video…</span>
+          <button class="btn ghost" data-retry hidden>Retry</button>
+        </div>
+      </div>
+    </div>
+    <div class="ms-playline">
+      <button class="btn red ms-play" data-play disabled>Play</button>
+      <input type="range" data-progress aria-label="Playback position" min="0" max="1" step="0.01" value="0" disabled>
+      <span class="ms-time"><span data-time>0:00.00</span> / <span data-total>0:00.00</span></span>
+    </div>
       <div class="ms-roll"><canvas data-roll aria-label="MIDI piano roll. Click to seek."></canvas><i data-roll-head></i></div>
     <div class="ms-wave-stack"><div data-overview></div><i data-wave-head></i></div>
     <div class="ms-bar card">
       <div class="ms-transport">
-        <button class="btn red ms-play" data-play>Play</button>
         <button class="btn ghost" data-home aria-label="Back to start">⏮</button>
         <button class="ms-melsw" data-melsw hidden aria-pressed="true"></button>
-        <span class="ms-time" data-time>0:00.00</span><span class="ms-bbt small soft" data-bbt></span>
+        <span class="ms-bbt small soft" data-bbt></span>
         <span class="ms-meter" title="Output level"><i data-meter></i></span>
       </div>
       <div class="ms-opts">
@@ -381,6 +394,7 @@ export async function mountStudio(root, opts = {}) {
   }
   async function openSession(id) {
     stop();
+    playButton.disabled = progress.disabled = true;
     expanded.clear();
     $('[data-undo-swap]',root).hidden=true;
     if (saveT) { clearTimeout(saveT); saveT = 0; await idb.put(S); }
@@ -397,9 +411,11 @@ export async function mountStudio(root, opts = {}) {
     try { localStorage.setItem(AD_KEY, String(curAd)); } catch {}
     sel = null; pos = 0; region = null;
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
+    setVideo();
     await loadBuffers(); await whenShown();
+    playButton.disabled = progress.disabled = false;
     const cr = $('[data-credit]', root); cr.textContent = (S.credit || '').replace('AI music ·','AI ·'); cr.hidden = !S.credit;
-    setVideo(); fit(); layout(); panel(); spanel(); hint(); melSwitch(); await fillSessions();
+    fit(); layout(); panel(); spanel(); hint(); melSwitch(); await fillSessions();
   }
 
   async function loadBuffers() {
@@ -796,7 +812,13 @@ export async function mountStudio(root, opts = {}) {
     $('[data-wave-head]',root).style.left=100*pos/contentEnd()+'%';
     if (vid) vid.show(pos, playing);
     ph.style.transform = `translateX(${headW() + pos * pps}px)`;
-    $('[data-time]', root).textContent = fmt(pos);
+    if (!scrubbing) {
+      const duration = contentEnd();
+      progress.max = duration;
+      progress.value = pos;
+      $('[data-time]', root).textContent = fmt(pos);
+      $('[data-total]', root).textContent = fmt(duration);
+    }
     const b = [...grid].reverse().find((q) => q.t <= pos + 1e-6);
     $('[data-bbt]', root).textContent = b ? `bar ${b.bar}.${b.inBar + 1}` : '';
     drawRuler();
@@ -837,14 +859,32 @@ export async function mountStudio(root, opts = {}) {
   const byId = (id) => S.layers.find((l) => l.id === id);
   // the ad's video, in step with the music (play, pause, seek and section loops move both)
   let vid = null, showVid = (() => { try { return localStorage.getItem('pwMusicVideo') !== '0'; } catch { return true; } })();
+  const loader = $('[data-loading]',root);
+  $('[data-vidwrap]',root).hidden = !showVid;
+  if (opts.loaderIcons) import('../logos/parts.js?v=9').then(({iconSvg}) => {
+    const colors = {main:'#1b2f6b',accent:'#d62828',accent2:'#7cc6f2',ink:'#0d1736',light:'#fff'};
+    $('.licons',loader).innerHTML = opts.loaderIcons.map((key,i) =>
+      '<span style="--i:'+i+'">'+iconSvg(key,colors,64)+'</span>').join('');
+  }).catch(() => {}); // The animated ring also works without the icon library.
+  function videoState(state) {
+    loader.hidden = state === 'ready';
+    if (loader.hidden) return;
+    const failed = state === 'error';
+    loader.classList.toggle('failed',failed);
+    $('.lorb',loader).hidden = failed;
+    $('.lclock',loader).textContent = failed ? 'Video unavailable' : 'Loading video…';
+    $('[data-retry]',loader).hidden = !failed;
+  }
+  $('[data-retry]',loader).onclick = setVideo;
   function setVideo() {
     if (vid) { vid.destroy(); vid = null; }
     const ad = adOf(S && S.ad), wrap = $('[data-vidwrap]', root), box = $('[data-showvid]', root);
     box.parentElement.hidden = !(ad && ad.video); box.checked = showVid;
     wrap.hidden = !(ad && ad.video && showVid);
     if (wrap.hidden) return;
-    vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE);
-    vid.show(pos, false);
+    videoState("loading");
+    vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE, videoState);
+    vid.show(pos, playing);
   }
   $('[data-showvid]', root).onchange = (e) => { showVid = e.target.checked; try { localStorage.setItem('pwMusicVideo', showVid ? '1' : '0'); } catch {} setVideo(); };
   // the melody's own audio track (a session with AI melody split out) gets a big on/off switch beside Play
@@ -936,7 +976,7 @@ export async function mountStudio(root, opts = {}) {
       if (ahead > cursor) { scheduleNotes(ctx, bus, cursor, ahead, startPos, ctxStart, true); cursor = ahead; }
     };
     tick(); timer = setInterval(tick, 50);
-    for (const button of playButtons) button.textContent = 'Pause';
+    playButton.textContent = 'Pause';
     const frame = () => {
       if (!playing || gone()) return;
       pos = Math.max(startPos, startPos + (ctx.currentTime - ctxStart));
@@ -953,7 +993,7 @@ export async function mountStudio(root, opts = {}) {
     for (const n of live) { try { n.stop && n.stop(); n.disconnect(); } catch {} }
     live = []; bus = new Map();
   }
-  function stop() { stopPreview(); playing = false; cancelAnimationFrame(raf); stopNodes(); if (vid) vid.pause(); for (const button of playButtons) button.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
+  function stop() { stopPreview(); playing = false; cancelAnimationFrame(raf); stopNodes(); if (vid) vid.pause(); playButton.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
   const meterBuf = new Float32Array(1024);
   function meter() {
     analyser.getFloatTimeDomainData(meterBuf); let pk = 0; for (const x of meterBuf) pk = Math.max(pk, Math.abs(x));
@@ -966,8 +1006,20 @@ export async function mountStudio(root, opts = {}) {
   }
 
   // ------------------------------------------------ toolbar
-  const playButtons = $$('[data-top-play], [data-play]', root);
-  for (const button of playButtons) button.onclick = () => (playing ? (stop(), movePh()) : play(pos));
+  const playButton = $('[data-play]',root), progress = $('[data-progress]',root);
+  let scrubbing = false;
+  progress.oninput = () => {
+    scrubbing = true;
+    $('[data-time]',root).textContent = fmt(+progress.value);
+  };
+  progress.onchange = () => {
+    scrubbing = false;
+    const t = +progress.value;
+    if (region && (t < region.a || t >= region.b)) { region = null; fillSections(); drawAll(); }
+    seek(t);
+  };
+  progress.onpointercancel = () => { scrubbing = false; movePh(); };
+  playButton.onclick = () => (playing ? (stop(), movePh()) : play(pos));
   $('[data-home]', root).onclick = () => { scroll.scrollLeft = 0; seek(0); };
   $('[data-loop]', root).onchange = (e) => { loop = e.target.checked; };
   $('[data-metro]', root).onchange = (e) => { metro = e.target.checked; };

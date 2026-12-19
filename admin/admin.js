@@ -659,7 +659,7 @@ views.logos = async (el) => {
 };
 // MUSIC (the user, 2026-12-19): a music-production page for the ads' audio, see admin/music/studio.js. It runs in the
 // browser only (no pwAdmin calls); sessions and added files stay in this browser.
-views.production = async (el) => { const { mountStudio } = await import('./music/studio.js?v=21'); mountStudio(el, { toast }); };   // not awaited: it measures itself once shown
+views.production = async (el) => { const { mountStudio } = await import('./music/studio.js?v=22'); mountStudio(el, { toast, loaderIcons: LOADER_ICONS }); };   // not awaited: it measures itself once shown
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
