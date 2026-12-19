@@ -16,6 +16,7 @@ export function defaultBeats(section,i) {
 // final chord has two beats to ring out before the section ends.
 export function takes(songs,i) {
   return songs.flatMap(song => {
+    if (song.windows) return [{song,section:i,key:song.id+i,label:song.name+' · '+song.sections[i]}];
     const last = song.sections.length-1;
     return [[0,1],song.id==='A' ? [3,5] : [3,1],[2,4],[last]][i].map(section => ({
       song, section, key:song.id+section, label:song.name+' · '+song.sections[section]
@@ -25,6 +26,12 @@ export function takes(songs,i) {
 export function cutSpec(slot,i,beats,take) {
   const {song,section} = take;
   const beat = 60/song.bpm;
+  if (song.windows) {
+    // Keep the ending chord in place as the beat count changes.
+    return {start:song.windows[i]+(i===3 ? (6-beats)*beat : 0),
+      ratio:bpmFor(slot,beats)/song.bpm,duration:slot.b-slot.a,tail:0,
+      warmth:[5400,970,0,3400][i]};
+  }
   // Final accents measured at beat 168 and 151 respectively.
   const first = i===3 ? (song.id==='A' ? 168 : 151) + 2 - beats : song.bars[section]*4;
   return {start:song.offset + first*beat, ratio:bpmFor(slot,beats)/song.bpm,

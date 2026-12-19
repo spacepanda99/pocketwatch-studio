@@ -5,7 +5,7 @@
 // (IndexedDB). It shows, arranges, mixes and previews only: MIDI parts play through a rough built-in synth, and the
 // real instruments are rendered by the cloud music system (pocketwatch-music/ in the project files).
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
-import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=4';
+import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { makeAdVideo } from './video.js?v=3';
 import { flourishes, storySections } from './flourishes.js?v=4';
@@ -71,12 +71,20 @@ const songs = [
     parts:['intro','verse','theme','verse','bridge','ending'],
     bars:[0,4,12,20,28,36] }
 ];
+// Ad 4 uses four excerpts per recording with extra audio at each end
+// for tempo fitting and crossfades. Only A and B have a separated stem pack.
+const rossSongs = ['C','D','E'].map((id,index)=>({
+  id, name:'Ross V'+(index+1), bpm:index===0 ? 108 : 110, key:'',
+  sections:['Dreamy','Uh-oh','Working','Happy ending'],
+  windows:[.15,4.15,12.15,25.8]
+}));
+const songsFor = ad => ad===4 ? [...songs,...rossSongs] : songs;
 function clip(song, section, start, skip = 0, duration = 0) {
-  const beat = 60 / song.bpm, bar = song.bars[section], next = song.bars[section+1];
+  const beat = 60 / song.bpm, bar = song.bars?.[section], next = song.bars?.[section+1];
   const source = 'lyria-' + song.id;
-  return { id:uid(), kind:'audio', name:song.sections[section], role:next ? 'Base loop' : 'Ending',
+  return { id:uid(), kind:'audio', name:song.sections[section], role:section<song.sections.length-1 ? 'Base loop' : 'Ending',
     sourceId:song.id, stem:'mix', section, color:LOOP_COLORS[section], file:{name:song.name,library:source},
-    start, trimIn:song.offset + (bar*4 + skip)*beat,
+    start, trimIn:song.windows?.[section] ?? song.offset + (bar*4 + skip)*beat,
     len:duration || (next ? (next-bar)*4*beat : 0), repeat:1, vol:-3, pan:0,
     mute:false, solo:false, fadeIn:0.01, fadeOut:0.03, overlay:[] };
 }
@@ -86,7 +94,7 @@ const AD_KEY = 'pwMusicAd';
 function optionsFor(n) { return OPTIONS.filter((o) => o.ad === n); }
 
 function makeOptions() {
-  OPTIONS = MAN.ads.flatMap(ad => songs.map(song => ({
+  OPTIONS = MAN.ads.flatMap(ad => songsFor(ad.n).map(song => ({
     id:'lyria-'+ad.n+'-'+song.id, ad:ad.n, song,
     name:song.name+' · Section loops'
   })));
@@ -110,6 +118,11 @@ const idb = (() => {
   return {
     all: () => tx('sessions', 'readonly', (s) => s.getAll()),
     put: (v) => tx('sessions', 'readwrite', (s) => s.put(v)),
+    // Commit the fork and restore the source's pre-edit state atomically.
+    fork: (source,copy) => tx('sessions','readwrite',store=>{
+      store.put(source);
+      return store.add(copy);
+    }),
     del: (id) => tx('sessions', 'readwrite', (s) => s.delete(id)),
     getFile: (id) => tx('files', 'readonly', (s) => s.get(id)),
     putFile: (id, v) => tx('files', 'readwrite', (s) => s.put(v, id)),
@@ -410,6 +423,10 @@ export async function mountStudio(root, opts = {}) {
       <li><b>Start, trim, repeat, fades, transpose:</b> in the panel when a track is picked. Add audio, Add MIDI and Add marker bring in more.</li>
       <li><b>Export mix (WAV):</b> saves what you hear as one file.</li>
     </ul></details>
+    <div class="card ms-add">
+      <button type="button" class="btn red" data-save-arrangement disabled>Save arrangement</button>
+      <span class="small soft" role="status" data-saved></span>
+    </div>
   </div>`;
   const scroll = $('[data-scroll]', root), gridEl = $('[data-grid]', root), ph = $('[data-ph]', root);
   const narrow = () => root.clientWidth < 640;
@@ -441,6 +458,38 @@ export async function mountStudio(root, opts = {}) {
     box.innerHTML = list.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     if (S) box.value = S.id;
   }
+
+  const saveArrangement=$('[data-save-arrangement]',root), savedLabel=$('[data-saved]',root);
+  let opened=null;
+  const cloneSession = session => JSON.parse(JSON.stringify(session));
+  saveArrangement.onclick=async()=>{
+    if (!opened || fitting || saveArrangement.disabled) return;
+    const source=S, baseline=opened;
+    saveArrangement.disabled=true;
+    try {
+      const list=await sessionsList(source.ad);
+      if (S!==source) return;
+      const originalId=source.originalId || source.id;
+      const originalName=source.originalName || OPTIONS.find(o=>o.id===originalId)?.song.name || source.name;
+      let index=1,name;
+      do { name=originalName+' · Variation '+index++; }
+      while (list.some(item=>item.name===name+' (yours)' || item.name===name));
+      const copy={...cloneSession(source),id:'s-'+uid(),name,originalName,originalId,example:false,at:Date.now()};
+      clearTimeout(saveT); saveT=0;
+      await idb.fork(baseline,copy);
+      if (S!==source) return;
+      // Keep playback, selection and the existing live mixer bindings.
+      Object.assign(S,{id:copy.id,name,originalId,originalName,example:false,at:copy.at});
+      opened=copy;
+      try { localStorage.setItem('pwMusicSession',S.id); } catch {}
+      spanel(); await fillSessions();
+      savedLabel.textContent='Saved '+name+' in this browser. Find it under Track.';
+      say('Saved '+name);
+    } catch(err) {
+      savedLabel.textContent='Could not save this variation. '+err.message;
+      say(savedLabel.textContent,true);
+    } finally { if (S===source) saveArrangement.disabled=false; }
+  };
 
   const slotLayers = i => S.layers.filter(l=>l.slot===i);
   const takeKey = l => l ? l.sourceId+l.section : '';
@@ -519,14 +568,14 @@ export async function mountStudio(root, opts = {}) {
     const roots = new Map();
     for (const l of S.layers) {
       const mix = l.original || l;
-      if (canSplit(mix)) roots.set(mix.id,mix);
+      if (mix.stem==='mix' && songsFor(S.ad).some(song=>song.id===mix.sourceId)) roots.set(mix.id,mix);
     }
     const clips = [...roots.values()].sort((a,b)=>a.start-b.start);
     const upgrading = !!saved;
     list.forEach((slot,i)=>{
       const oldIndex = upgrading ? [0,-1,1,2][i] : i;
       const old = previousSlots ? clips.find(l=>l.slot===oldIndex) : clips[oldIndex];
-      const options = takes(songs,i);
+      const options = takes(songsFor(S.ad),i);
       if (!old) {
         if (S.example && i===1) {
           const preferred = clips[0]?.sourceId || OPTIONS.find(o=>o.id===S.id)?.song.id;
@@ -551,10 +600,11 @@ export async function mountStudio(root, opts = {}) {
     if (fitting) { renderStory(sections()); return; }
     const session = S, list = sections(), parts = slotLayers(i);
     const previous = parts[0]?.original || parts[0], oldBeats = S.sectionBeats[i];
-    const take = takes(songs,i).find(o=>o.key===key);
+    const take = takes(songsFor(S.ad),i).find(o=>o.key===key);
     const mix = take && sectionMix(list[i],i,beats,take,previous);
-    const next = !mix ? [] : parts.length ? parts.map(l=>replacePart(l,mix)) : [mix];
-    fitting = true;
+    const collapse=!!(parts[0]?.group && take?.song.windows);
+    const next = !mix ? [] : parts.length && !collapse ? parts.map(l=>replacePart(l,mix)) : [mix];
+    fitting = true; saveArrangement.disabled=true;
     scenes.setAttribute('aria-busy','true');
     try {
       await Promise.all(next.map(ensureBuffer));
@@ -564,17 +614,27 @@ export async function mountStudio(root, opts = {}) {
         return index<0 ? [l] : next[index] ? [next[index]] : [];
       });
       if (!parts.length) S.layers.push(...next);
-      if (sel && parts.some(l=>l.id===sel.id) && !next.length) sel=null;
+      if (sel && parts.some(l=>l.id===sel.id) && (!next.length || collapse)) sel=null;
       S.sectionBeats[i] = beats;
       sectionGrid(list);
       const undo = $('[data-undo-swap]',root);
       undo.hidden = !allowUndo || !previous || !mix;
-      undo.onclick = () => changeSlot(i,takeKey(previous),oldBeats,false);
+      undo.onclick = async () => {
+        if (S!==session || !next.every(l=>S.layers.includes(l))) return;
+        try {
+          await Promise.all(parts.map(ensureBuffer));
+          if (S!==session || !next.every(l=>S.layers.includes(l))) return;
+          S.layers=S.layers.flatMap(l=>l===next[0] ? parts : next.includes(l) ? [] : [l]);
+          S.sectionBeats[i]=oldBeats;
+          sectionGrid(sections()); sel=null; undo.hidden=true;
+          pruneCuts(); changed({layout:true}); panel(); spanel();
+        } catch(err) { say(err.message,true); }
+      };
       pruneCuts(); changed({layout:true}); panel(); spanel();
     } catch(err) {
       if (session===S) { renderStory(list); say('Could not fit this loop. '+err.message,true); }
     } finally {
-      fitting = false;
+      fitting = false; if (session===S) saveArrangement.disabled=false;
       scenes.removeAttribute('aria-busy');
     }
   }
@@ -607,6 +667,8 @@ export async function mountStudio(root, opts = {}) {
   }
   async function openSession(id) {
     stop();
+    saveArrangement.disabled=true;
+    savedLabel.textContent='Save a numbered variation in this browser.';
     storyBox.hidden = true;
     playButton.disabled = progress.disabled = true;
     expanded.clear();
@@ -647,6 +709,8 @@ export async function mountStudio(root, opts = {}) {
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
     setVideo();
     clearCuts(); await loadBuffers(); await whenShown();
+    opened=cloneSession(S);
+    saveArrangement.disabled=false;
     playButton.disabled = progress.disabled = false;
     const cr = $('[data-credit]', root); cr.textContent = (S.credit || '').replace('AI music ·','AI ·'); cr.hidden = !S.credit;
     fit(); layout(); panel(); spanel(); hint(); melSwitch(); await fillSessions();
@@ -819,7 +883,7 @@ export async function mountStudio(root, opts = {}) {
       $('.ms-points',row).innerHTML = S.markers.filter(m => m.t>=a && m.t<b)
         .map(m => `<button data-point="${m.t}">${fmt(m.t)} ${esc(m.name)}</button>`).join('');
       const choices = $('[data-take]',row), tempo = $('[data-beats]',row);
-      choices.innerHTML = '<option value="">No loop</option>' + takes(songs,i)
+      choices.innerHTML = '<option value="">No loop</option>' + takes(songsFor(S.ad),i)
         .map(o=>'<option value="'+o.key+'">'+esc(o.label)+'</option>').join('');
       choices.value = takeKey(slotLayers(i)[0]);
       tempo.innerHTML = beatChoices(list[i]).map(n=>'<option value="'+n+'">'+bpmFor(list[i],n).toFixed(2)+'</option>').join('');
@@ -964,6 +1028,11 @@ export async function mountStudio(root, opts = {}) {
         drawer.append(b); return b;
       };
       if (canSplit(first) || first.slot!=null) button('Replace with…',()=>replaceMenu(first));
+      if (first.slot!=null && !first.group && !canSplit(first)) {
+        const note=document.createElement('span');
+        note.className='small soft'; note.textContent='Full mix only';
+        drawer.append(note);
+      }
       if ((canSplit(first) || first.group) && !pack) {
         button('Load stem pack',()=>$('[data-pack]',root).click());
         continue;
@@ -1634,7 +1703,7 @@ export async function mountStudio(root, opts = {}) {
     if (!S.layers.length) return say('Add a layer first', true);
     btn.disabled = true; const old = btn.textContent; btn.textContent = 'Rendering…';
     try {
-      const len = S.example ? contentEnd() : contentEnd() + 0.3, c = new OfflineAudioContext(2, Math.ceil(len * SR), SR), m = c.createGain(); m.gain.value = dbToGain(S.master || 0); m.connect(c.destination);
+      const len = (S.example || S.originalId?.startsWith('lyria-')) ? contentEnd() : contentEnd() + 0.3, c = new OfflineAudioContext(2, Math.ceil(len * SR), SR), m = c.createGain(); m.gain.value = dbToGain(S.master || 0); m.connect(c.destination);
       const b = makeBus(c, m); scheduleAudio(c, b, 0, 0); scheduleNotes(c, b, 0, len, 0, 0, false);
       // the offline render must follow mute and solo too
       for (const l of S.layers) if (!audible(l)) b.get(l.id).g.gain.value = 0;
@@ -1815,7 +1884,7 @@ export async function mountStudio(root, opts = {}) {
     const missing = songs.filter(song => !buffers.has('lyria-'+song.id));
     $('[data-source-status]',root).textContent = missing.length
       ? 'Select the original '+missing.map(s => 'lyria4_plumber_'+s.id).join(' and ')+' files once. Audio stays in this browser.'
-      : 'Both songs are ready.';
+      : 'Clear Flow and Plumbing Pal originals are ready.';
   }
   $('[data-sources]',root).onchange = async e => {
     const files = [...e.target.files];
@@ -1844,7 +1913,7 @@ export async function mountStudio(root, opts = {}) {
     library.innerHTML = songs.map(s => '<optgroup label="'+s.name+' · '+Math.round(s.bpm)+' BPM">'+
       s.sections.map((name,i) => '<option value="'+s.id+i+'">'+name+' · '+
         (s.bars[i+1] ? (s.bars[i+1]-s.bars[i])+' bars' : 'one shot')+'</option>').join('')+'</optgroup>').join('');
-    library.value = song.id+'0';
+    library.value = (song.windows ? songs[0] : song).id+'0';
     $('[data-hint]',root).textContent = drawing()
       ? 'Tap the waveform grid to write a note. Tap it again to erase. Snap sets timing. Length sets note duration.'
       : 'Load the stem pack once, then split clips to mix orchestra, bass and percussion separately. Select one clip for individual splitting or restoration. AI separation may leave some bleed.';
@@ -2119,7 +2188,7 @@ export async function mountStudio(root, opts = {}) {
       list.replaceChildren();
       $('[data-current]',root).textContent=slot.name+' · '+(l.original||l).name;
       info.textContent='All choices fit '+fmt(slot.a)+' – '+fmt(slot.b)+' at '+bpmFor(slot,beats).toFixed(2)+' BPM.';
-      for (const o of takes(songs,i).filter(o=>o.key!==takeKey(l))) {
+      for (const o of takes(songsFor(S.ad),i).filter(o=>o.key!==takeKey(l))) {
         const b=document.createElement('button');
         b.className='btn ghost'; b.textContent=o.label;
         b.onclick=()=>{ replaceBox.close(); changeSlot(i,o.key,beats); };
