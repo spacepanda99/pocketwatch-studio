@@ -292,7 +292,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=15'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=16'; document.head.append(l); cssLoaded = true; }
   if (!document.querySelector('link[data-caption-fonts]')) {
     const fonts = document.createElement('link');
     fonts.rel = 'stylesheet';
@@ -802,6 +802,8 @@ export async function mountStudio(root, opts = {}) {
   const audible = l => enabled(l) && (S.layers.some(x => enabled(x) && x.solo) ? l.solo : !l.mute);
   function clipLen(l) { const b = buffers.get(fileKey(l)); if (!b) return 0; const whole = b.buf.duration - (l.trimIn || 0); return Math.max(0.01, l.len ? Math.min(l.len, whole) : whole); }
   function layerSpan(l) {
+    l=timed(l);
+    if (l.windowed) return [l.start,l.until];
     if (l.kind === 'audio') return [l.start, l.start + clipLen(l) * (l.repeat || 1)];
     if (!l.notes.length) return [l.start, l.start];
     let a = Infinity, b = 0; for (const n of l.notes) { a = Math.min(a, n[0]); b = Math.max(b, n[0] + n[1]); }
@@ -986,7 +988,99 @@ export async function mountStudio(root, opts = {}) {
   const overview = $('[data-overview]',root);
   const expanded = new Set();
   let rows = [];
+  // Keep the fitted audio and picture markers intact. A moved boundary
+  // changes the playback window, never the tempo or the underlying takes.
+  const windows = new Map();
+  function fitWindows(ends=S.loopEnds || {}) {
+    windows.clear();
+    if (!Object.keys(ends).length) return;
+    const list=storySections(adOf(S.ad));
+    if (!list) return;
+    let cursor=0, prev=null;
+    list.forEach(({a,b},i)=>{
+      if (!slotLayers(i).length) { cursor=Math.max(cursor,b); prev=null; return; }
+      const stop=ends[i] ?? b;
+      if (stop<=cursor) return;
+      const size=stop-cursor;
+      const normalJoin=prev && prev.slot===i-1 && cursor===a;
+      const overlap=normalJoin ? slotLayers(i-1)[0].cut?.tail : 0;
+      const join=prev ? Math.min(overlap || .045,size/3,(prev.stop-prev.start)/3) : 0;
+      if (prev) { prev.tail=join; prev.fadeOut=join; }
+      prev={slot:i,fromIntro:prev?.slot===0,start:cursor,stop,tail:0,fadeIn:join || Math.min(.005,size/3),fadeOut:Math.min(.075,size/3)};
+      windows.set(i,prev);
+      cursor=stop;
+    });
+  }
+  function timed(l) {
+    if (!windows.size || l.slot==null || !l.cut || l.windowed) return l;
+    const w=windows.get(l.slot);
+    if (!w) return {...l,windowed:true,until:l.start,repeat:0};
+    const until=w.stop+w.tail;
+    // Use the recorded release for a complete take, loop on the beat for extensions.
+    const cycle=until-w.start<=clipLen(l)+1e-6 ? clipLen(l) : Math.min(l.cut.duration,clipLen(l));
+    return {...l,...w,windowed:true,until,cycle,equalPower:true,
+      repeat:cycle ? Math.ceil((until-w.start-1e-6)/cycle) : 0};
+  }
+
+  function addEdge(row,l) {
+    const list=sections(), i=l.slot, home=list[i].b, max=list.at(-1).b;
+    const edge=document.createElement('button');
+    edge.type='button'; edge.className='ms-end'; edge.dataset.edge=i;
+    edge.setAttribute('role','slider');
+    edge.setAttribute('aria-label','End of '+list[i].name);
+    edge.setAttribute('aria-valuemax',max);
+    edge.title='Drag to resize loop · Home restores section end · End fills session';
+    const hint=document.createElement('span');
+    edge.append(hint); row.append(edge);
+    const value=()=>S.loopEnds?.[i] ?? home;
+    const min=()=>+(timed(l).start+.05).toFixed(2);
+    const set=(v)=>{
+      S.loopEnds ??= {};
+      if (v===home) delete S.loopEnds[i]; else S.loopEnds[i]=v;
+      changed({layout:true});
+    };
+    edge.onkeydown=e=>{
+      const delta=e.shiftKey ? .01 : .1;
+      const v=({ArrowLeft:value()-delta,ArrowRight:value()+delta,Home:home,End:max})[e.key];
+      if (v==null) return;
+      e.preventDefault();
+      set(+clamp(v,min(),max).toFixed(2));
+      overview.querySelector('[data-edge="'+i+'"]')?.focus({preventScroll:true});
+    };
+    edge.onpointerdown=e=>{
+      if (e.button!==0 || !e.isPrimary || fitting) return;
+      e.preventDefault();
+      const rect=row.getBoundingClientRect(), scale=rect.width/contentEnd(), low=min();
+      const start=value(), session=S;
+      let next=start;
+      edge.setPointerCapture(e.pointerId);
+      edge.classList.add('moving');
+      const move=ev=>{
+        const raw=clamp(start+(ev.clientX-e.clientX)/scale,low,max);
+        const snap=list.find(x=>x.b>=low && Math.abs(raw-x.b)*scale<=9);
+        next=snap?.b ?? +raw.toFixed(2);
+        hint.textContent=(snap ? '✓ ' : '')+next.toFixed(2)+'s';
+        hint.style.left=clamp(next*scale,42,rect.width-42)-next*scale+'px';
+        fitWindows({...S.loopEnds,[i]:next});
+        drawOverview();
+      };
+      edge.onpointermove=move;
+      edge.onlostpointercapture=()=>{
+        edge.onpointermove=edge.onpointerup=edge.onlostpointercapture=null;
+        edge.classList.remove('moving');
+        fitWindows(); drawOverview();
+      };
+      edge.onpointerup=ev=>{
+        if (session!==S || next===start) return;
+        edge.onlostpointercapture=null;
+        set(next);
+      };
+      hint.textContent=start.toFixed(2)+'s';
+    };
+    return edge;
+  }
   function buildOverview() {
+    fitWindows();
     const groups = new Map();
     for (const l of S.layers.filter(l=>l.kind==='audio')) {
       const id = l.original?.id || l.id;
@@ -1006,8 +1100,11 @@ export async function mountStudio(root, opts = {}) {
       bar.setAttribute('aria-label','Track options for '+original.name);
       const canvas=document.createElement('canvas');
       bar.append(canvas);
-      overview.append(bar);
-      rows.push({canvas,tracks,bar});
+      const row=document.createElement('div');
+      row.className='ms-wave-row';
+      row.append(bar); overview.append(row);
+      const edge=first.slot!=null && first.cut ? addEdge(row,first) : null;
+      rows.push({canvas,tracks,bar,edge,row});
       if (canSplit(first) || first.slot!=null) wireReplace(bar,first);
       bar.onclick=()=>{
         if (replaceBox.open) return;
@@ -1065,7 +1162,7 @@ export async function mountStudio(root, opts = {}) {
   }
   function drawOverview() {
     const end=contentEnd();
-    for (const {canvas,tracks,bar} of rows) {
+    for (const {canvas,tracks,bar,edge,row} of rows) {
       const w=canvas.clientWidth,h=canvas.clientHeight,d=window.devicePixelRatio || 1;
       if (!w || !h) continue;
       canvas.width=Math.round(w*d); canvas.height=Math.round(h*d);
@@ -1076,8 +1173,9 @@ export async function mountStudio(root, opts = {}) {
         g.fillStyle=beat.isBar?'#ffffff20':'#ffffff09';
         g.fillRect(beat.t*scale,0,1,h);
       }
-      const switches=bar.nextElementSibling?.classList.contains('ms-stem-options') ? $$('[data-switch]',bar.nextElementSibling) : [];
-      for (const l of tracks) {
+      const switches=row.nextElementSibling?.classList.contains('ms-stem-options') ? $$('[data-switch]',row.nextElementSibling) : [];
+      for (const track of tracks) {
+        const l=timed(track);
         for(const b of switches) if(canSplit(l) || b.dataset.switch===(l.stem || 'audio')) {
           b.setAttribute('aria-checked',String(audible(l)));
         }
@@ -1090,7 +1188,7 @@ export async function mountStudio(root, opts = {}) {
         g.globalAlpha=audible(l) ? .95 : .18;
         const gain=dbToGain(l.vol)*h*.75;
         for (let x=Math.ceil(a*scale);x<b*scale;x++) {
-          const t=x/scale, offset=(l.trimIn||0)+(t-a)%len;
+          const t=x/scale, offset=(l.trimIn||0)+(t-a)%(l.cycle || len);
           const from=Math.floor(offset*pk.rate), to=Math.min(pk.max.length,Math.ceil((offset+1/scale)*pk.rate));
           let peak=0;
           for(let i=from;i<to;i++) peak=Math.max(peak,pk.max[i],-pk.min[i]);
@@ -1098,6 +1196,20 @@ export async function mountStudio(root, opts = {}) {
           g.fillRect(x,h/2-amp,1,amp*2);
         }
         g.globalAlpha=1;
+      }
+      if (edge) {
+        const l=timed(tracks[0]), list=sections(), stop=l.stop ?? list[l.slot].b;
+        edge.hidden=l.until===l.start;
+        edge.style.left=100*stop/end+'%';
+        edge.classList.toggle('near-end',(end-stop)*scale<14);
+        edge.classList.toggle('near-start',stop*scale<14);
+        edge.setAttribute('aria-valuemin',l.start+.05);
+        edge.setAttribute('aria-valuenow',stop);
+        edge.setAttribute('aria-valuetext',stop+' seconds');
+        for (const {b} of list) {
+          g.fillStyle=stop===b ? '#ffd48a' : '#ffffff75';
+          g.fillRect(Math.min(w-1,Math.round(b*scale)),0,1,h);
+        }
       }
     }
     overview.parentElement.hidden=!rows.length;
@@ -1209,13 +1321,15 @@ export async function mountStudio(root, opts = {}) {
     g.beginPath(); g.roundRect ? g.roundRect(x + 0.5, 2.5, Math.max(1, w - 1), h - 5, 5) : g.rect(x + 0.5, 2.5, w - 1, h - 5); g.fill(); g.stroke(); g.lineWidth = 1;
   }
   function drawAudio(g, l, X, vw, h, on) {
+    l=timed(l);
+    if (l.windowed && !l.repeat) return;
     const b = buffers.get(fileKey(l)); if (!b) { g.fillStyle = css('--soft'); g.font = '12px system-ui'; g.fillText(l.file.library ? 'Load '+l.file.name+' to start' : 'Loading…', 8, h / 2); return; }
     const parts = over || drawing() ? overParts(l) : [], base = g.globalAlpha;
     if (parts.length) g.globalAlpha = base * 0.4;   // the wave steps back so the notes on top read
     // a loop's picture is drawn at full height (its sound is in the mix, so its own level only shows in the panel)
-    const len = clipLen(l), reps = l.repeat || 1, pk = b.peaks, mid = h / 2, amp = (h - 10) / 2 * (b.buf.ghost ? Math.min(8, 0.9 / dbToGain(b.peaks.peakDb + (l.vol || 0))) : 1);
+    const len = l.cycle || clipLen(l), reps = l.repeat || 1, pk = b.peaks, mid = h / 2, amp = (h - 10) / 2 * (b.buf.ghost ? Math.min(8, 0.9 / dbToGain(b.peaks.peakDb + (l.vol || 0))) : 1);
     for (let r = 0; r < reps; r++) {
-      const cs = l.start + r * len, x = X(cs), w = len * pps;
+      const cs = l.start + r * len, x = X(cs), w = Math.min(len,(l.until ?? Infinity)-cs) * pps;
       if (x > vw || x + w < 0) continue;
       clipBox(g, x, w, h, l.color, on);
       g.fillStyle = l.color; g.globalAlpha *= r ? 0.75 : 1;
@@ -1293,7 +1407,7 @@ export async function mountStudio(root, opts = {}) {
     if (!l.equalPower) return v;
     // Hand off the first downbeat early, before the intro's next accent.
     // Both sides use the same eased progress, so their powers still sum to 1.
-    if (rising && l.slot===1) v=1-(1-v)**3;
+    if (rising && (l.windowed ? l.fromIntro : l.slot===1)) v=1-(1-v)**3;
     if (!rising && l.slot===0) v=v**3;
     return Math.sin(v*Math.PI/2);
   }
@@ -1500,9 +1614,11 @@ export async function mountStudio(root, opts = {}) {
   }
   // schedule the recorded audio of every layer from timeline position `from`, at context time t0
   function scheduleAudio(c, busMap, from, t0, keep, end = Infinity, focus = null) {
-    for (const l of S.layers) {
-      if (l.kind !== 'audio') continue; const b = buffers.get(fileKey(l)); if (!b || b.buf.ghost) continue;
-      const len = clipLen(l), reps = l.repeat || 1, [s0, s1] = layerSpan(l); if (s1 <= from || s0 >= end) continue;
+    if (windows.size) focus=null;
+    for (const track of S.layers) {
+      const l=timed(track);
+      if (l.kind !== 'audio' || (l.windowed && !l.repeat)) continue; const b = buffers.get(fileKey(l)); if (!b || b.buf.ghost) continue;
+      const len = l.cycle || clipLen(l), reps = l.repeat || 1, [s0, s1] = layerSpan(l); if (s1 <= from || s0 >= end) continue;
       if (focus && l.slot != null && l.slot!==focus.index) continue;
       const fg = c.createGain(); fg.connect(busMap.get(l.id).g); keep && keep.push(fg);
       // Only use the overlap on full playback. Isolated sections get a
@@ -1533,8 +1649,20 @@ export async function mountStudio(root, opts = {}) {
         ramp(fs,stopAt,false);
       }
       for (let r = 0; r < reps; r++) {
-        const cs = l.start + r * len, ce = Math.min(cs+len,end); if (ce <= from || ce <= cs) continue;
-        const off = Math.max(0, from - cs), src = c.createBufferSource(); src.buffer = b.buf; src.connect(fg);
+        // Use the fitted tail for a short crossfade at each repetition.
+        const seam=l.windowed ? Math.min(.012,Math.max(0,clipLen(l)-len)) : 0;
+        const cs = l.start + r * len, ce = Math.min(cs+len+seam,stopAt);
+        if (ce <= from || ce <= cs) continue;
+        const off = Math.max(0, from - cs), src = c.createBufferSource(); src.buffer = b.buf;
+        if (l.windowed && reps>1) {
+          const env=c.createGain(), lead=r ? seam || .003 : 0;
+          const out=cs+len+seam, release=seam || .003;
+          src.connect(env); env.connect(fg);
+          env.gain.setValueAtTime(Math.min(1,lead ? off/lead : 1,(out-cs-off)/release),at(cs));
+          if (off<lead) env.gain.linearRampToValueAtTime(1,at(cs+lead));
+          if (cs+off<out-release) env.gain.setValueAtTime(1,at(out-release));
+          env.gain.linearRampToValueAtTime(0,at(out));
+        } else src.connect(fg);
         src.start(at(cs), (l.trimIn || 0) + off, ce-cs-off); keep && keep.push(src);
       }
     }

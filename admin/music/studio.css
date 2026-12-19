@@ -122,7 +122,7 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
 .ms-wave-stack {position:relative;margin:4px 0 8px;overflow:hidden;border-radius:8px;background:#172235}
 .ms-wave-stack > i {position:absolute;top:0;bottom:0;width:2px;background:#ffb750;pointer-events:none}
 .ms-wave {position:relative;display:block;width:100%;padding:0;border:0;background:#202e45;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-touch-callout:none}
-.ms-wave + .ms-wave {border-top:2px solid #111b2a}
+.ms-wave-row + .ms-wave-row {border-top:2px solid #111b2a}
 .ms-wave canvas {display:block;width:100%;height:38px}
 .ms-wave::after {content:'';position:absolute;right:12px;top:12px;width:8px;height:8px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .ms-wave[aria-expanded=true]::after {top:17px;transform:rotate(225deg)}
@@ -224,3 +224,13 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
   .ms-scene-info .ms-cut { grid-template-columns:minmax(0,1fr) 100px; }
   .ms-cut .btn { grid-column:1/-1; }
 }
+.ms-wave-row {position:relative}
+.ms-wave-row:has(.ms-end:not([hidden])) .ms-wave::after {right:34px}
+.ms-wave-row .ms-end {position:absolute;top:0;bottom:0;width:28px;transform:translateX(-50%);background:transparent;border:0;padding:0;cursor:ew-resize;touch-action:none;z-index:2;user-select:none}
+.ms-wave-row .ms-end::before {content:'';position:absolute;right:50%;top:4px;bottom:4px;width:11px;border-radius:4px;background:linear-gradient(90deg,#ffcf78 32%,#53370f 32% 43%,#ffcf78 43% 57%,#53370f 57% 68%,#ffcf78 68%);box-shadow:0 0 0 1px #172235}
+.ms-wave-row .ms-end:is(:hover,:focus-visible,.moving)::before {filter:brightness(1.25)}
+.ms-end span {display:none}
+.ms-end.moving span {display:block;position:absolute;top:7px;margin-left:-25px;width:78px;border-radius:5px;background:#101927;color:white;font:600 12px/24px system-ui;pointer-events:none}
+.ms-wave-row .ms-end.near-end::after,.ms-wave-row .ms-end.near-start::after {content:'';position:absolute;inset:0 14px 0 -14px}
+.ms-wave-row .ms-end.near-start::after {inset:0 -14px 0 14px}
+.ms-wave-row .ms-end.near-start::before {left:50%}
