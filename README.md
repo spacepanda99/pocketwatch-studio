@@ -130,3 +130,8 @@ trim, repeat, fades and transpose, an attributes panel, Export mix (WAV) and Dow
 It runs in the browser only (no pwAdmin calls); sessions and added files are kept in that browser's IndexedDB.
 MIDI parts play through a rough preview synth; real instruments are rendered by the cloud music system.
 The two examples in `admin/music/demo/` are the 15-second cloud tests (orchestra and rock, hit at 0:07).
+
+Music by ad (2026-12-19): the Music page now starts with an Ad menu (Plumber vertical 1-4) and a Music menu with that
+ad's options, listed in admin/music/ads/manifest.json. Each option is rendered by the cloud music system (project files
+pocketwatch-music/ads/): a full mix, the same mix as three tracks (Claude's melody, Claude's backing, the ad's opening
+sounds) and its MIDI. The 15-second tests were removed from the page (their files stay in Drive).

@@ -31,51 +31,56 @@ function familyOf(name) {
   const n = name.toLowerCase();
   if (/swell/.test(n)) return 'swell';
   if (/timp/.test(n)) return 'timpani';
-  if (/drum|perc|kit|snare|kick|hat/.test(n)) return 'drums';
+  if (/drum|perc|kit|snare|kick|hat|brush/.test(n)) return 'drums';
   if (/glock|bell|tick|celesta|chime/.test(n)) return 'bell';
   if (/pizz|harp|pluck/.test(n)) return 'pluck';
   if (/viol|cello|string|contrabass|^basses/.test(n)) return 'strings';
   if (/horn|trumpet|tromb|tuba|brass/.test(n)) return 'brass';
-  if (/flute|oboe|clar|bassoon|wind|piccolo/.test(n)) return 'winds';
+  if (/flute|oboe|clar|bassoon|wind|piccolo|sax/.test(n)) return 'winds';
+  if (/trumpet|bone/.test(n)) return 'brass';
+  if (/^ep$|lead/.test(n)) return 'organ';
   if (/guitar/.test(n)) return 'guitar';
   if (/bass/.test(n)) return 'bass';
   if (/organ|keys|synth|pad/.test(n)) return 'organ';
   return 'piano';
 }
 const PRETTY = { violins1: 'Violins 1', violins2: 'Violins 2', violas: 'Violas', cellos: 'Cellos', basses: 'Basses', basses_pizz: 'Basses (pizzicato)', ticks: 'Watch ticks', timpani_roll: 'Timpani roll', cym_swell: 'Cymbal swell', harp: 'Harp', timpani: 'Timpani', perc: 'Percussion', horns: 'Horns', trombones: 'Trombones', tuba: 'Tuba', glock: 'Glockenspiel', trumpet: 'Trumpet', flute: 'Flute', oboe: 'Oboe', rock_drums: 'Drums', dist_guitar_L: 'Guitar L (distorted)', dist_guitar_R: 'Guitar R (distorted)', rock_bass: 'Bass', organ: 'Organ',
-  melody_horn: 'Melody MIDI: horn', melody_violins: 'Melody MIDI: violins', melody_flute: 'Melody MIDI: flute' };
+  melody_horn: 'Melody MIDI: horn', melody_violins: 'Melody MIDI: violins', melody_flute: 'Melody MIDI: flute',
+  melody_oboe: 'Melody MIDI: oboe', melody_sax: 'Melody MIDI: alto sax', melody_lead: 'Melody MIDI: synth lead', melody_trumpet: 'Melody MIDI: muted trumpet',
+  ep: 'Electric piano', pad: 'Warm pad', fbass: 'Bass', kit: 'Drums', brush: 'Brush drums', slap: 'Slap bass', gtr: 'Funk guitar', brass: 'Brass section', abass: 'Upright bass', piano: 'Piano', saxes: 'Sax section', bone: 'Trombone' };
 // Claude's own melody parts (instrument names starting melody_) get these colors so they stand out from the backing
-const MELODY_COLORS = { melody_horn: '#0b7fd6', melody_violins: '#1f4fd1', melody_flute: '#0e9f9a' };
+const MELODY_COLORS = { melody_horn: '#0b7fd6', melody_violins: '#1f4fd1', melody_flute: '#0e9f9a', melody_oboe: '#0b7fd6', melody_sax: '#1f4fd1', melody_lead: '#1f4fd1', melody_trumpet: '#1f4fd1' };
 const pretty = (n) => PRETTY[n] || n.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 const ROLES = ['', 'Full mix', 'Base loop', 'Melody', 'Harmony', 'Bass', 'Drums', 'Hit', 'Transition', 'Sound effect', 'Ending'];
 
-// ---------------------------------------------------------------- examples: the 15-second cloud tests (Dec 18-19)
-const EXAMPLES = [
-  { id: 'ex-orchestra', name: 'Orchestra test (15 s)', key: 'D major', audio: ['demo/orchestra_test_15s.mp3', 'Orchestra test mix'], midi: 'demo/orchestra_test_15s.mid',
-    markers: [[0, 'Bach Air'], [5, 'Transition'], [7, 'HIT', true], [13, 'Button ending', true]] },
-  { id: 'ex-rock', name: 'Rock test (15 s)', key: 'D minor', audio: ['demo/rock_test_15s.mp3', 'Rock test mix'], midi: 'demo/rock_test_15s.mid',
-    markers: [[0, 'Half-time intro'], [6.125, 'Drum fill'], [7, 'HIT', true], [14, 'Ending hit', true]] },
-  // Function Loops "Premium Cinematic" Kit 01 (130 BPM, F#): its recorded loops are the base, its own MIDI is doubled on
-  // the cloud orchestra (the MIDI layers here). The kit's string MIDI is stored 6 semitones low, so it was moved up to F#.
-  // loops: waveform pictures of the kit's recorded loops as placed (min/max peaks only: the paid loop files themselves stay
-  // off this public site, their sound is in the mix). pairs: which MIDI parts are drawn on top of which loop.
-  { id: 'ex-functionloops', name: 'Function Loops kit test (15 s)', key: 'F# minor', audio: ['demo/functionloops_test_15s.mp3', 'Function Loops test mix'], midi: 'demo/functionloops_test_15s.mid',
-    loops: 'demo/functionloops_test_15s.loops.json',
-    pairs: { intro_rise: ['horns', 'trombones', 'violins1'], low_intro: [], cymbal_swell: [], brass_hits: ['horns'], low: ['timpani', 'perc'], high: ['glock'], string_legato: ['violins2', 'violas', 'cellos'], end_hit: ['tuba', 'basses', 'timpani_roll'] },
-    markers: [[0, 'Pre-roll + ticks'], [1.4615, 'Kit intro rise'], [6.75, 'String run'], [7, 'HIT', true], [12.538, 'Ending hit', true]] },
-  // Claude's melody (the user, 2026-12-19: "it doesn't have the melody and then you play the melody on top of it"):
-  // the same kit with only its backing loops, and an original melody in MIDI on the cloud orchestra, drawn on the mix
-  // and on the string chords it plays over.
-  { id: 'ex-claude-melody', name: "Claude's melody over Function Loops (15 s)", key: 'F# minor', audio: ['demo/claude_melody_15s.mp3', "Mix with Claude's melody"], midi: 'demo/claude_melody_15s.mid',
-    loops: 'demo/claude_melody_15s.loops.json', top: ['melody_horn', 'melody_violins', 'melody_flute'],
-    // the same mix as two tracks that add up to it (the user, 2026-12-19: "make that a separate track"); the full mix starts muted
-    credit: 'Backing = Function Loops kit. Melody = written by Claude.',
-    split: [['demo/claude_melody_15s_melody.mp3', "Claude's melody", '#1f4fd1', true], ['demo/claude_melody_15s_backing.mp3', 'Backing (Function Loops)', '#8a6d3b', false]], mixOver: ['melody_horn', 'melody_violins', 'melody_flute'],
-    pairs: { low_intro: [], string_pad_intro: ['melody_horn'], cymbal_swell: [], brass_hits: [], low: ['timpani', 'perc'], high: [], string_legato: ['melody_violins', 'melody_flute'], end_hit: ['horns', 'trombones', 'cellos', 'basses', 'timpani_roll'] },
-    markers: [[0, 'Pre-roll + ticks'], [1.4615, 'Horn melody'], [6.231, 'Run up'], [7, 'HIT + theme', true], [12.538, 'Ending hit', true]] },
-];
+// ---------------------------------------------------------------- music options per ad (the user, 2026-12-19): "first you pick
+// your ad ... and then the next menu has the different music options". ads/manifest.json lists the vertical plumber ads
+// (length, shot markers, the player's shot list) and each ad's options, rendered by the cloud music system: a full mix
+// plus the same mix as three tracks (Claude's melody, Claude's backing, the ad's own opening sounds) and its MIDI.
+let MAN = { ads: [] };
+let OPTIONS = [];            // every option of every ad, plus a blank session for an ad with none
+const AD_KEY = 'pwMusicAd';
+function optionsFor(n) { return OPTIONS.filter((o) => o.ad === n); }
+function makeOptions() {
+  OPTIONS = [];
+  for (const ad of MAN.ads) {
+    const markers = ad.markers;
+    if (!ad.options.length) OPTIONS.push({ id: `ad${ad.n}-blank`, ad: ad.n, blank: true, name: 'No music options yet', length: ad.length, markers });
+    for (const o of ad.options) {
+      OPTIONS.push({ id: o.id, ad: ad.n, name: `${o.n}. ${o.title}`, length: ad.length, key: o.key, markers,
+        audio: [o.files.mix, `Full mix: ${o.title}`], midi: o.files.midi, top: o.melody, mixOver: null,
+        credit: o.kit ? "Backing = Function Loops kit with Claude's parts. Melody = written by Claude. Opening sounds = from the ad."
+          : 'Melody and backing = written by Claude. Opening sounds = from the ad.',
+        split: [[o.files.melody, "Claude's melody", '#1f4fd1', 'Melody'], [o.files.backing, o.kit ? 'Backing (Function Loops + Claude)' : "Claude's backing", '#8a6d3b', 'Base loop'],
+          [o.files.open, "Ad's opening sounds", '#6b7280', 'Sound effect']] });
+    }
+  }
+}
+const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
-const EXAMPLE_VERSION = 6;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const EXAMPLE_VERSION = 7;   // 7: the music page by ad (old test sessions are cleared)
+const EXAMPLES_GONE = /^ex-/;
+const MANIFEST_V = 1;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -214,7 +219,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=6'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=7'; document.head.append(l); cssLoaded = true; }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -226,7 +231,8 @@ export async function mountStudio(root, opts = {}) {
 
   root.innerHTML = `<div class="ms">
     <div class="ms-head"><h1>Music</h1>
-      <div class="ms-sess"><select data-sess aria-label="Session"></select>
+      <div class="ms-sess"><label class="ms-inl">Ad<select data-ad aria-label="Ad"></select></label>
+        <label class="ms-inl">Music<select data-sess aria-label="Music option"></select></label>
         <button class="btn ghost" data-new>New session</button></div></div>
     <p class="ms-credit" data-credit hidden></p>
     <div class="ms-bar card">
@@ -258,7 +264,8 @@ export async function mountStudio(root, opts = {}) {
     <p class="small soft ms-hint" data-hint></p>
     <details class="card ms-help"><summary>What you can control</summary><ul>
       <li><b>M and S on each track:</b> M mutes that track, S plays only the tracks with S on.</li>
-      <li><b>Claude's melody ON/OFF:</b> beside Play, in the Claude's melody example, turns the melody track off and on.</li>
+      <li><b>Ad and Music:</b> pick an ad, then one of its music options. Each option has the ad's length and its cuts as markers.</li>
+      <li><b>Claude's melody ON/OFF:</b> beside Play, turns the melody track off and on.</li>
       <li><b>Volume and pan:</b> tap a track's name, then use Volume and Pan in the panel below.</li>
       <li><b>Section:</b> pick one part of the song to zoom in and loop it. All goes back to the whole song.</li>
       <li><b>MIDI on top:</b> shows or hides the notes drawn over the waves. MIDI lanes only play a rough preview sound.</li>
@@ -284,18 +291,22 @@ export async function mountStudio(root, opts = {}) {
   addEventListener('hashchange', onHash);
 
   // ------------------------------------------------ sessions
-  async function sessionsList() {
-    const saved = await idb.all().catch(() => []);
-    const ids = new Set(saved.map((s) => s.id));
-    return [...EXAMPLES.filter((e) => !ids.has(e.id)).map((e) => ({ id: e.id, name: e.name })), ...saved.map((s) => ({ id: s.id, name: s.name, at: s.at }))];
+  let curAd = 4;
+  async function sessionsList(n) {
+    const saved = (await idb.all().catch(() => [])).filter((s) => !s.example || OPTIONS.some((o) => o.id === s.id));
+    const mine = saved.filter((s) => !s.example && (s.ad === n || s.ad == null));
+    return [...optionsFor(n).map((o) => ({ id: o.id, name: o.name })), ...mine.map((s) => ({ id: s.id, name: s.name + ' (yours)', at: s.at }))];
   }
   async function fillSessions() {
-    const list = await sessionsList(), box = $('[data-sess]', root);
+    const ab = $('[data-ad]', root);
+    ab.innerHTML = MAN.ads.map((a) => `<option value="${a.n}">${esc(a.name)}</option>`).join(''); ab.value = String(curAd);
+    const list = await sessionsList(curAd), box = $('[data-sess]', root);
     box.innerHTML = list.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     if (S) box.value = S.id;
   }
   async function buildExample(ex) {
-    const s = { id: ex.id, name: ex.name, example: true, length: 15, bpm: 120, sig: [4, 4], key: ex.key, master: 0, markers: [], layers: [], tempo: null, tempoFrom: '' };
+    const s = { id: ex.id, name: ex.name, ad: ex.ad, example: true, length: ex.length || 15, bpm: 120, sig: [4, 4], key: ex.key, master: 0, markers: [], layers: [], tempo: null, tempoFrom: '' };
+    if (ex.blank) { s.exVer = EXAMPLE_VERSION; s.markers = ex.markers.map(([t, name, hit]) => ({ id: uid(), t, name, hit: !!hit })); return s; }
     const res = await fetch(BASE + ex.midi);
     // (a hosted preview copy can't serve .mid files, so it ships them as base64 in .json)
     const midiBuf = ex.midi.endsWith('.json') ? Uint8Array.from(atob((await res.json()).b64), (c) => c.charCodeAt(0)).buffer : await res.arrayBuffer();
@@ -311,9 +322,9 @@ export async function mountStudio(root, opts = {}) {
     // top: MIDI parts placed right under the mix; mixOver: the parts drawn on the mix (default: all of them)
     const topParts = (ex.top || []).map((n) => midi.find((l) => base(l) === n)).filter(Boolean);
     mix.overlay = (ex.mixOver ? midi.filter((l) => ex.mixOver.includes(base(l))) : midi).map((l) => l.id);
-    const split = (ex.split || []).map(([url, name, color, mel]) => ({ id: uid(), kind: 'audio', name, role: mel ? 'Melody' : 'Base loop', color,
+    const split = (ex.split || []).map(([url, name, color, role]) => ({ id: uid(), kind: 'audio', name, role: role === true ? 'Melody' : role === false ? 'Base loop' : role, color,
       file: { name: url.split('/').pop(), url }, start: 0, vol: 0, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: 0, fadeOut: 0,
-      overlay: mel ? (topParts.length ? topParts : midi).map((l) => l.id) : [] }));
+      overlay: role === true || role === 'Melody' ? (topParts.length ? topParts : midi).map((l) => l.id) : role === 'Base loop' ? midi.filter((l) => !topParts.includes(l)).map((l) => l.id) : [] }));
     if (split.length) { mix.mute = true; mix.overlay = []; }   // the two tracks play instead of the full mix
     s.credit = ex.credit || '';
     s.layers.push(mix, ...split, ...topParts);
@@ -349,10 +360,12 @@ export async function mountStudio(root, opts = {}) {
   async function openSession(id) {
     stop();
     let saved = (await idb.all().catch(() => [])).find((s) => s.id === id);
-    const ex = EXAMPLES.find((e) => e.id === id);
+    const ex = OPTIONS.find((e) => e.id === id);
     if (saved && saved.example && saved.exVer !== EXAMPLE_VERSION) { await idb.del(saved.id).catch(() => {}); saved = null; }   // older example: rebuild
     S = saved || (ex ? await buildExample(ex) : null);
-    if (!S) S = (await idb.all())[0] || await buildExample(EXAMPLES[0]);
+    if (!S) S = await buildExample(optionsFor(curAd)[0] || OPTIONS[0]);
+    if (S.ad) curAd = S.ad;
+    try { localStorage.setItem(AD_KEY, String(curAd)); } catch {}
     sel = null; pos = 0; region = null;
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
     await loadBuffers(); await whenShown();
@@ -784,8 +797,11 @@ export async function mountStudio(root, opts = {}) {
   $('[data-fit]', root).onclick = () => { fit(); layout(); if (region) { region = null; fillSections(); drawAll(); } };
   $('[data-tall]', root).onclick = () => { laneScale = laneScale === 1 ? 1.6 : laneScale === 1.6 ? 0.75 : 1; layout(); };
   $('[data-sess]', root).onchange = (e) => openSession(e.target.value);
+  $('[data-ad]', root).onchange = (e) => { curAd = +e.target.value; try { localStorage.setItem(AD_KEY, String(curAd)); } catch {} openSession((optionsFor(curAd)[0] || OPTIONS[0]).id); };
   $('[data-new]', root).onclick = async () => {
-    const s = { id: 's-' + uid(), name: 'New session ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), length: 15, bpm: 120, sig: [4, 4], key: '', master: 0, markers: [], layers: [], tempo: null, tempoFrom: '' };
+    const ad = adOf(curAd);
+    const s = { id: 's-' + uid(), ad: curAd, name: 'New session ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), length: ad ? ad.length : 15, bpm: 120, sig: [4, 4], key: '', master: 0,
+      markers: ad ? ad.markers.map(([t, name, hit]) => ({ id: uid(), t, name, hit: !!hit })) : [], layers: [], tempo: null, tempoFrom: '' };
     await idb.put(s); await openSession(s.id); say('New session started');
   };
   $('[data-add-audio]', root).onchange = async (e) => { const files = [...e.target.files]; e.target.value = ''; for (const f of files) await addAudio(f); };
@@ -974,7 +990,7 @@ export async function mountStudio(root, opts = {}) {
     const ds = $('[data-delsess]', box); if (ds) twoTap(ds, 'Tap again to delete it and its files', async () => {
       const all = await idb.all(), mine = S.layers.map((l) => l.file.blob).filter(Boolean);
       for (const f of mine) if (!all.some((s) => s.id !== S.id && s.layers.some((x) => x.file.blob === f))) await idb.delFile(f).catch(() => {});
-      await idb.del(S.id); try { localStorage.removeItem('pwMusicSession'); } catch {} await openSession(EXAMPLES[0].id);
+      await idb.del(S.id); try { localStorage.removeItem('pwMusicSession'); } catch {} await openSession((optionsFor(curAd)[0] || OPTIONS[0]).id);
     });
     $('[data-plan]', box).onclick = () => {
       const plan = { app: 'Pocket Watch music studio', version: 1, savedAt: new Date().toISOString(), ...JSON.parse(JSON.stringify(S)) };
@@ -988,15 +1004,20 @@ export async function mountStudio(root, opts = {}) {
     return parts.join(', ');
   }
   function hint() {
-    $('[data-hint]', root).textContent = S.example
-      ? (S.id === 'ex-claude-melody'
-        ? "Press Play to hear Claude's melody and the backing together. Tap S on Claude's melody to hear only the tune, or S on Backing to hear the loops without it. The full mix at the top is the same two tracks in one, so it starts muted. The blue MIDI lanes show the melody's notes, and the loop lanes show what the backing is made of."
-        : S.layers.some((l) => l.ghost)
-        ? 'The red layer is the finished mix with every MIDI part drawn on top of it. Under it, each recorded loop from the kit shows its waveform with the MIDI parts that play along with it drawn on top, and those parts follow in their own MIDI lanes. The MIDI parts start muted because their sound is already in the mix. Solo one to hear a rough preview.'
-        : 'The red layer is the finished mix with every MIDI part drawn on top of it, so you can see which notes make which part of the wave. The MIDI lanes below it start muted because their sound is already in the mix. Solo one to hear a rough preview.')
+    const opt = OPTIONS.find((o) => o.id === S.id);
+    $('[data-hint]', root).textContent = opt && opt.blank
+      ? 'This ad has no music options yet. Its length and shot markers are set, so you can add audio or MIDI and line it up with the cuts.'
+      : S.example
+      ? "Press Play to hear this option. Claude's melody, Claude's backing and the ad's opening sounds are separate tracks: tap M to mute one or S to hear only that one. The blue switch beside Play turns the melody off and on. The full mix at the top is the same three tracks in one, so it starts muted. The MIDI lanes show every note, drawn on top of the tracks they play in."
       : 'Add audio loops and MIDI parts, line them up on the grid, and use the markers to check that the hit lands on time.';
   }
 
+  try { MAN = await (await fetch(BASE + 'ads/manifest.json?v=' + MANIFEST_V, { cache: 'no-cache' })).json(); } catch (e) { say("Couldn't load the ads' music list: " + e.message, true); }
+  makeOptions();
+  for (const old of await idb.all().catch(() => [])) if (old.example && EXAMPLES_GONE.test(old.id)) await idb.del(old.id).catch(() => {});   // the 15-second tests are gone
+  curAd = (() => { try { return +localStorage.getItem(AD_KEY) || 4; } catch { return 4; } })();
+  if (!adOf(curAd)) curAd = (MAN.ads[MAN.ads.length - 1] || { n: 4 }).n;
   const last = (() => { try { return localStorage.getItem('pwMusicSession'); } catch { return null; } })();
-  await openSession(last || EXAMPLES[0].id);
+  const lastOk = last && (OPTIONS.some((o) => o.id === last) || /^s-/.test(last));
+  await openSession(lastOk ? last : (optionsFor(curAd)[0] || OPTIONS[0]).id);
 }

@@ -1,0 +1,575 @@
+{
+ "version": 1,
+ "ads": [
+  {
+   "n": 1,
+   "name": "Plumber vertical 1",
+   "length": 19.99,
+   "story": "Ross tried ignoring the leak. The leak didn't care.",
+   "mood": "apprehensive",
+   "markers": [
+    [
+     0.0,
+     "Leak under the sink",
+     false
+    ],
+    [
+     2.6,
+     "Shot 2",
+     false
+    ],
+    [
+     5.0,
+     "Shot 3",
+     false
+    ],
+    [
+     7.8,
+     "Phone tap",
+     true
+    ],
+    [
+     10.3,
+     "Capeway arrives",
+     false
+    ],
+    [
+     14.1,
+     "Shot 6",
+     false
+    ],
+    [
+     16.39,
+     "Relief",
+     true
+    ]
+   ],
+   "video": {
+    "top": "Ross tried ignoring the leak. The leak didn't care, so ...",
+    "mid": "Capeway Plumbing & Heating showed up and sorted it out.",
+    "end": "Now that's a relief!",
+    "tap": "TL/lead-capewayplumbingandheating-com/phone/",
+    "shots": [
+     [
+      "TL/hd/b70d49026e3a6cf302a9b179fb8d9829.mp4",
+      0.05,
+      2.6,
+      0.41
+     ],
+     [
+      "TL/hd/8fdc3d2071d5c82f4921d08023c28fd6.mp4",
+      0.125,
+      2.4,
+      0.51
+     ],
+     [
+      "TL/hd/490da59808eb0b0d2f240ac4cae934ea.mp4",
+      1.156,
+      2.8,
+      0.39
+     ],
+     "tap",
+     [
+      "TL/hd/63d2209f3b0e5739ae2489af7ef1a14d.mp4",
+      0,
+      3.8,
+      0.49,
+      true
+     ],
+     [
+      "TL/hd/720dd8891737a3803d8daa65168048ff.mp4",
+      0.5,
+      2.29,
+      [
+       [
+        0.45,
+        0.35
+       ],
+       [
+        1.9,
+        0.63
+       ]
+      ],
+      true
+     ],
+     [
+      "TL/hd/c3d0c4d0588ae12ec0e0fa659bbaa0d9.mp4",
+      0,
+      3.6,
+      [
+       [
+        0,
+        0.588
+       ],
+       [
+        0.375,
+        0.578
+       ],
+       [
+        0.75,
+        0.557
+       ],
+       [
+        1.125,
+        0.56
+       ],
+       [
+        1.5,
+        0.563
+       ],
+       [
+        1.875,
+        0.573
+       ],
+       [
+        2.25,
+        0.56
+       ],
+       [
+        3,
+        0.565
+       ]
+      ]
+     ]
+    ],
+    "musicIn": 0.75
+   },
+   "options": []
+  },
+  {
+   "n": 2,
+   "name": "Plumber vertical 2",
+   "length": 20.0,
+   "story": "Ross heard scary noises in the night.",
+   "mood": "scary",
+   "markers": [
+    [
+     0.0,
+     "Scary noises",
+     false
+    ],
+    [
+     2.6,
+     "Shot 2",
+     false
+    ],
+    [
+     5.15,
+     "Phone tap",
+     true
+    ],
+    [
+     7.65,
+     "Capeway arrives",
+     false
+    ],
+    [
+     12.05,
+     "The monster",
+     false
+    ],
+    [
+     15.45,
+     "Ross laughing",
+     true
+    ]
+   ],
+   "video": {
+    "top": "Ross heard scary noises in the night, so ...",
+    "mid": "Capeway Plumbing & Heating tracked down the monster in his water heater.",
+    "end": "And now the only thing making noise is Ross, laughing!",
+    "tap": "TL/lead-plumber2/phone/",
+    "shots": [
+     [
+      "TL/hd/396dc5525039938318abb06a9d44bfb5.mp4",
+      2.44,
+      2.6,
+      0.38
+     ],
+     [
+      "TL/hd/ff3d8f869bf587ae847f72758d60693a.mp4",
+      1.2,
+      2.55,
+      0.38
+     ],
+     "tap",
+     [
+      "TL/hd/a823d6a1ec7745a170cb2920d10f3e2e.mp4",
+      0,
+      4.4,
+      0.55,
+      true
+     ],
+     [
+      "TL/hd/6cfe287c2a047d70fcba11a16a6d765b.mp4",
+      0,
+      3.4,
+      [
+       [
+        1.4,
+        0.73
+       ],
+       [
+        1.9,
+        0.24
+       ]
+      ],
+      true
+     ],
+     [
+      "TL/hd/bfcb417a0682c7200255d6e04abf739e.mp4",
+      0.4,
+      4.55,
+      0.47,
+      true
+     ]
+    ],
+    "musicIn": 3.4
+   },
+   "options": []
+  },
+  {
+   "n": 3,
+   "name": "Plumber vertical 3",
+   "length": 19.99,
+   "story": "Ross's toilet kept him up all night.",
+   "mood": "frustrated",
+   "markers": [
+    [
+     0.0,
+     "Up all night",
+     false
+    ],
+    [
+     2.3,
+     "Shot 2",
+     false
+    ],
+    [
+     6.0,
+     "Shot 3",
+     false
+    ],
+    [
+     9.9,
+     "Phone tap",
+     true
+    ],
+    [
+     12.4,
+     "Capeway arrives",
+     false
+    ],
+    [
+     16.2,
+     "Sleeping like a baby",
+     true
+    ]
+   ],
+   "video": {
+    "top": "Ross's toilet kept him up all night, so ...",
+    "mid": "Capeway Plumbing & Heating put the problem to bed.",
+    "end": "And now he's sleeping like a baby!",
+    "tap": "TL/lead-plumber3/phone/",
+    "shots": [
+     [
+      "TL/hd/edcdf07ff99b21040d053d723dc62fb5.mp4",
+      1.95,
+      2.3,
+      [
+       [
+        0.6,
+        0.5
+       ],
+       [
+        2,
+        0.44
+       ]
+      ]
+     ],
+     [
+      "TL/hd/198919abb2cd3f44db8864a63be5f9b4.mp4",
+      0.125,
+      3.7,
+      [
+       [
+        1.4,
+        0.46
+       ],
+       [
+        2.2,
+        0.4
+       ]
+      ]
+     ],
+     [
+      "TL/hd/51f14d7643daf7a187c9e1336b113b6d.mp4",
+      1.1,
+      3.9,
+      [
+       [
+        0.9,
+        0.65
+       ],
+       [
+        1.5,
+        0.38
+       ],
+       [
+        2.3,
+        0.38
+       ],
+       [
+        2.9,
+        0.62
+       ]
+      ],
+      true
+     ],
+     "tap",
+     [
+      "TL/hd/4c85efc344aa34fa3670d0a2c6106e6c.mp4",
+      0,
+      3.8,
+      0.62,
+      true
+     ],
+     [
+      "TL/hd/43aee2506a51231c7b17e7f96341ac79.mp4",
+      0.25,
+      3.79,
+      [
+       [
+        0.3,
+        0.49
+       ],
+       [
+        2.3,
+        0.31
+       ]
+      ],
+      true
+     ]
+    ],
+    "musicIn": 4.4
+   },
+   "options": []
+  },
+  {
+   "n": 4,
+   "name": "Plumber vertical 4",
+   "length": 20.0,
+   "story": "Ross's water heater was giving him the cold shoulder.",
+   "mood": "panicked",
+   "markers": [
+    [
+     0.0,
+     "Cold shower",
+     false
+    ],
+    [
+     3.5,
+     "Handle jiggle",
+     false
+    ],
+    [
+     4.25,
+     "Calls for help",
+     false
+    ],
+    [
+     7.15,
+     "Phone tap",
+     true
+    ],
+    [
+     9.65,
+     "Heater fix",
+     false
+    ],
+    [
+     13.45,
+     "Plumber at work",
+     false
+    ],
+    [
+     16.25,
+     "Warm shower",
+     true
+    ]
+   ],
+   "video": {
+    "topUntil": 4.25,
+    "top": "Ross's water heater was giving him the cold shoulder, so ...",
+    "mid": "Capeway Plumbing & Heating fixed him up with someone new.",
+    "end": "And now things are heating up!",
+    "tap": "TL/lead-plumber4/phone/",
+    "shots": [
+     [
+      "TL/lead-plumber4/clips/shower-k6-steam.mp4",
+      1.2,
+      3.5,
+      0.47
+     ],
+     [
+      "TL/lead-plumber4/clips/shower-handle-short.mp4",
+      0,
+      0.75,
+      0.46
+     ],
+     [
+      "TL/lead-plumber4/clips/bathrobe-phone.mp4",
+      0.59,
+      2.9,
+      [
+       [
+        1.1,
+        0.51
+       ],
+       [
+        1.6,
+        0.47
+       ],
+       [
+        2.4,
+        0.47
+       ],
+       [
+        2.9,
+        0.5
+       ]
+      ]
+     ],
+     "tap",
+     [
+      "TL/lead-plumber4/clips/heater-wrench-10.mp4",
+      0,
+      3.8,
+      0.52,
+      true
+     ],
+     [
+      "TL/hd/1ad4d3901db28a5d935bc39f5b5a7114.mp4",
+      1,
+      2.8,
+      [
+       [
+        0.3,
+        0.62
+       ],
+       [
+        2.4,
+        0.5
+       ]
+      ],
+      true
+     ],
+     [
+      "TL/lead-plumber4/clips/shower-sigh-1.mp4",
+      0,
+      3.75,
+      0.46,
+      true
+     ]
+    ],
+    "musicIn": 3.15
+   },
+   "options": [
+    {
+     "id": "ad4-orch",
+     "n": 1,
+     "title": "Orchestra",
+     "about": "Full orchestra: strings, woodwinds, horns, harp and timpani.",
+     "key": "D minor to F major",
+     "files": {
+      "mix": "ads/ad4/plumber4_1_orch.mp3",
+      "melody": "ads/ad4/plumber4_1_orch_melody.mp3",
+      "backing": "ads/ad4/plumber4_1_orch_backing.mp3",
+      "open": "ads/ad4/plumber4_1_orch_open.mp3",
+      "midi": "ads/ad4/plumber4_1_orch.mid"
+     },
+     "melody": [
+      "melody_oboe",
+      "melody_violins",
+      "melody_flute"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad4-kit",
+     "n": 2,
+     "title": "Cinematic (Function Loops)",
+     "about": "Recorded Function Loops cinematic kit with Claude's melody on the orchestra.",
+     "key": "F# minor to F# major",
+     "files": {
+      "mix": "ads/ad4/plumber4_2_kit.mp3",
+      "melody": "ads/ad4/plumber4_2_kit_melody.mp3",
+      "backing": "ads/ad4/plumber4_2_kit_backing.mp3",
+      "open": "ads/ad4/plumber4_2_kit_open.mp3",
+      "midi": "ads/ad4/plumber4_2_kit.mid"
+     },
+     "melody": [
+      "melody_horn",
+      "melody_violins",
+      "melody_flute"
+     ],
+     "kit": true
+    },
+    {
+     "id": "ad4-soul",
+     "n": 3,
+     "title": "Smooth soul",
+     "about": "Electric piano, bass, soft drums and an alto sax melody.",
+     "key": "D minor to F major",
+     "files": {
+      "mix": "ads/ad4/plumber4_3_soul.mp3",
+      "melody": "ads/ad4/plumber4_3_soul_melody.mp3",
+      "backing": "ads/ad4/plumber4_3_soul_backing.mp3",
+      "open": "ads/ad4/plumber4_3_soul_open.mp3",
+      "midi": "ads/ad4/plumber4_3_soul.mid"
+     },
+     "melody": [
+      "melody_sax"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad4-funk",
+     "n": 4,
+     "title": "Funk groove",
+     "about": "Tight drums, slap bass, funky guitar, brass stabs and a synth lead.",
+     "key": "D minor to F major",
+     "files": {
+      "mix": "ads/ad4/plumber4_4_funk.mp3",
+      "melody": "ads/ad4/plumber4_4_funk_melody.mp3",
+      "backing": "ads/ad4/plumber4_4_funk_backing.mp3",
+      "open": "ads/ad4/plumber4_4_funk_open.mp3",
+      "midi": "ads/ad4/plumber4_4_funk.mid"
+     },
+     "melody": [
+      "melody_lead"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad4-swing",
+     "n": 5,
+     "title": "1940s swing",
+     "about": "Big-band swing: brushes, walking bass, piano, saxes and a muted trumpet.",
+     "key": "D minor to F major",
+     "files": {
+      "mix": "ads/ad4/plumber4_5_swing.mp3",
+      "melody": "ads/ad4/plumber4_5_swing_melody.mp3",
+      "backing": "ads/ad4/plumber4_5_swing_backing.mp3",
+      "open": "ads/ad4/plumber4_5_swing_open.mp3",
+      "midi": "ads/ad4/plumber4_5_swing.mid"
+     },
+     "melody": [
+      "melody_trumpet"
+     ],
+     "kit": false
+    }
+   ]
+  }
+ ]
+}
