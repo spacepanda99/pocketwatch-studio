@@ -12,33 +12,29 @@ export function phoneScore(total,lastStart,phone) {
   });
 }
 
-// Render a struck bell once per note. Short upper partials soften into a
-// longer pitched resonance. The tail is clipped smoothly at a loop boundary.
-const banks=new WeakMap();
-function bell(ctx,pitch) {
-  if (!banks.has(ctx)) banks.set(ctx,new Map());
-  const bank=banks.get(ctx);
-  if (bank.has(pitch)) return bank.get(pitch);
-  const rate=ctx.sampleRate, buf=ctx.createBuffer(1,Math.round(rate*.46),rate);
-  const data=buf.getChannelData(0), omega=2*Math.PI*440*2**((pitch-69)/12);
-  for (let j=0;j<data.length;j++) {
-    const t=j/rate, x=omega*t;
-    data[j]=.086*Math.min(1,t/.003,(.46-t)/.03)*(
-      Math.sin(x)*Math.exp(-9*t)+.34*Math.sin(2.01*x)*Math.exp(-15*t)
-      +.19*Math.sin(3.93*x)*Math.exp(-24*t)+.09*Math.sin(5.42*x)*Math.exp(-40*t));
+import { recording } from './bell-recording.js?v=1';
+
+// Repitch one clean strike from its measured 1088 Hz fundamental.
+const bells = new WeakMap();
+function bell(ctx) {
+  if (!bells.has(ctx)) {
+    const buffer = ctx.createBuffer(1,recording.length,24000);
+    buffer.copyToChannel(recording,0);
+    bells.set(ctx,buffer);
   }
-  bank.set(pitch,buf);
-  return buf;
+  return bells.get(ctx);
 }
 export function scheduleBells(ctx,dest,score,from,end,when,nodes) {
   for (const {at,pitch} of score) {
     if (at<from-1e-6 || at>=end) continue;
     const src=ctx.createBufferSource(), g=ctx.createGain();
-    src.buffer=bell(ctx,pitch);
-    const t=when+Math.max(0,at-from), len=Math.min(src.buffer.duration,end-at);
-    g.gain.setValueAtTime(1,t+Math.max(0,len-.012));
+    src.buffer=bell(ctx);
+    const rate=440*2**((pitch-69)/12)/1088;
+    src.playbackRate.value=rate;
+    const t=when+Math.max(0,at-from), len=Math.min(src.buffer.duration/rate,end-at);
+    g.gain.setValueAtTime(1,t+Math.max(0,len-.08));
     g.gain.linearRampToValueAtTime(0,t+len);
-    src.connect(g); g.connect(dest); src.start(t,0,len);
+    src.connect(g); g.connect(dest); src.start(t); src.stop(t+len);
     nodes?.push(src,g);
   }
 }
