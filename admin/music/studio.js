@@ -54,9 +54,16 @@ const EXAMPLES = [
     markers: [[0, 'Half-time intro'], [6.125, 'Drum fill'], [7, 'HIT', true], [14, 'Ending hit', true]] },
   // Function Loops "Premium Cinematic" Kit 01 (130 BPM, F#): its recorded loops are the base, its own MIDI is doubled on
   // the cloud orchestra (the MIDI layers here). The kit's string MIDI is stored 6 semitones low, so it was moved up to F#.
+  // loops: waveform pictures of the kit's recorded loops as placed (min/max peaks only: the paid loop files themselves stay
+  // off this public site, their sound is in the mix). pairs: which MIDI parts are drawn on top of which loop.
   { id: 'ex-functionloops', name: 'Function Loops kit test (15 s)', key: 'F# minor', audio: ['demo/functionloops_test_15s.mp3', 'Function Loops test mix'], midi: 'demo/functionloops_test_15s.mid',
+    loops: 'demo/functionloops_test_15s.loops.json',
+    pairs: { intro_rise: ['horns', 'trombones', 'violins1'], low_intro: [], cymbal_swell: [], brass_hits: ['horns'], low: ['timpani', 'perc'], high: ['glock'], string_legato: ['violins2', 'violas', 'cellos'], end_hit: ['tuba', 'basses', 'timpani_roll'] },
     markers: [[0, 'Pre-roll + ticks'], [1.4615, 'Kit intro rise'], [6.75, 'String run'], [7, 'HIT', true], [12.538, 'Ending hit', true]] },
 ];
+
+const EXAMPLE_VERSION = 2;   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
 const idb = (() => {
@@ -194,7 +201,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=1'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=2'; document.head.append(l); cssLoaded = true; }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -218,6 +225,7 @@ export async function mountStudio(root, opts = {}) {
       <div class="ms-opts">
         <label class="chip"><input type="checkbox" data-loop> Loop</label>
         <label class="chip"><input type="checkbox" data-metro> Click</label>
+        <label class="chip"><input type="checkbox" data-over> MIDI on top</label>
         <label class="ms-inl">Snap<select data-snap><option value="bar">Bar</option><option value="beat" selected>Beat</option><option value="eighth">1/8</option><option value="off">Off</option></select></label>
         <span class="ms-zoom"><button class="btn ghost" data-zout aria-label="Zoom out">−</button><button class="btn ghost" data-fit>Fit</button><button class="btn ghost" data-zin aria-label="Zoom in">+</button></span>
         <button class="btn ghost" data-tall aria-label="Lane height">↕</button>
@@ -236,7 +244,10 @@ export async function mountStudio(root, opts = {}) {
   const scroll = $('[data-scroll]', root), gridEl = $('[data-grid]', root), ph = $('[data-ph]', root);
   const narrow = () => root.clientWidth < 640;
   const headW = () => (narrow() ? 136 : 168);
-  const laneH = (l) => Math.round((l.kind === 'audio' ? (narrow() ? 56 : 70) : (narrow() ? 32 : 40)) * laneScale);
+  const laneH = (l) => Math.round((l.kind === 'audio' ? (over && overParts(l).length ? (narrow() ? 76 : 96) : (narrow() ? 56 : 70)) : (narrow() ? 32 : 40)) * laneScale);
+  // MIDI on top: an audio layer's overlay lists the MIDI parts drawn over its waveform (the toggle shows or hides them all)
+  let over = (() => { try { return localStorage.getItem('pwMusicOver') !== '0'; } catch { return true; } })();
+  const overParts = (l) => (l.overlay || []).map(byId).filter((x) => x && x.kind === 'midi');
   const RULER = 46;
   // admin.js draws a view into a detached element and shows it afterwards: wait until it's on screen to measure
   let shown = false;
@@ -263,11 +274,26 @@ export async function mountStudio(root, opts = {}) {
     // (a hosted preview copy can't serve .mid files, so it ships them as base64 in .json)
     const midiBuf = ex.midi.endsWith('.json') ? Uint8Array.from(atob((await res.json()).b64), (c) => c.charCodeAt(0)).buffer : await res.arrayBuffer();
     const m = readMidi(midiBuf);
-    s.tempo = m.tempos.map((t) => ({ sec: +t.sec.toFixed(4), bpm: +t.bpm.toFixed(3) }));
+    s.tempo = m.tempos.map((t) => ({ sec: +t.sec.toFixed(7), bpm: +t.bpm.toFixed(6) }));
     s.bpm = Math.round(m.tempos[m.tempos.length - 1].bpm * 100) / 100; s.tempoFrom = ex.midi.split('/').pop();
     s.sig = m.timeSig[0] ? [m.timeSig[0].num, m.timeSig[0].den] : [4, 4];
-    s.layers.push({ id: uid(), kind: 'audio', name: ex.audio[1], role: 'Full mix', color: AUDIO_COLOR, file: { name: ex.audio[0].split('/').pop(), url: ex.audio[0] }, start: 0, vol: 0, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: 0, fadeOut: 0 });
-    for (const l of midiLayers(m, s.tempoFrom)) { l.mute = true; s.layers.push(l); }
+    s.exVer = EXAMPLE_VERSION;
+    const mix = { id: uid(), kind: 'audio', name: ex.audio[1], role: 'Full mix', color: AUDIO_COLOR, file: { name: ex.audio[0].split('/').pop(), url: ex.audio[0] }, start: 0, vol: 0, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: 0, fadeOut: 0 };
+    const midi = midiLayers(m, s.tempoFrom);
+    for (const l of midi) l.mute = true;
+    mix.overlay = midi.map((l) => l.id);              // every MIDI part drawn on top of the finished mix
+    s.layers.push(mix);
+    if (ex.loops) {
+      // each recorded loop, followed by the MIDI parts that play with it (those are also drawn on top of the loop)
+      const clips = await (await fetch(BASE + ex.loops)).json(), placed = new Set();
+      Object.entries(clips).forEach(([key, c], i) => {
+        const with_ = (ex.pairs[key] || []).map((n) => midi.find((l) => l.file.track.split(' + ')[0].replace(/_short$/, '') === n)).filter(Boolean);
+        s.layers.push({ id: uid(), kind: 'audio', ghost: true, name: c.name + (key === 'end_hit' ? ' (ending)' : ''), role: 'Base loop', color: LOOP_COLORS[i % LOOP_COLORS.length],
+          file: { name: c.file, peaks: ex.loops, key }, start: c.at, vol: c.gainDb, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: c.fadeIn, fadeOut: c.fadeOut, overlay: with_.map((l) => l.id) });
+        for (const l of with_) if (!placed.has(l.id)) { placed.add(l.id); s.layers.push(l); }
+      });
+      for (const l of midi) if (!placed.has(l.id)) s.layers.push(l);
+    } else s.layers.push(...midi);
     s.markers = ex.markers.map(([t, name, hit]) => ({ id: uid(), t, name, hit: !!hit }));
     return s;
   }
@@ -288,8 +314,9 @@ export async function mountStudio(root, opts = {}) {
   }
   async function openSession(id) {
     stop();
-    const saved = (await idb.all().catch(() => [])).find((s) => s.id === id);
+    let saved = (await idb.all().catch(() => [])).find((s) => s.id === id);
     const ex = EXAMPLES.find((e) => e.id === id);
+    if (saved && saved.example && saved.exVer !== EXAMPLE_VERSION) { await idb.del(saved.id).catch(() => {}); saved = null; }   // older example: rebuild
     S = saved || (ex ? await buildExample(ex) : null);
     if (!S) S = (await idb.all())[0] || await buildExample(EXAMPLES[0]);
     sel = null; pos = 0;
@@ -300,10 +327,18 @@ export async function mountStudio(root, opts = {}) {
   async function loadBuffers() {
     await Promise.all(S.layers.filter((l) => l.kind === 'audio').map((l) => ensureBuffer(l).catch((e) => say(`Couldn't load ${l.file.name}: ${e.message}`, true))));
   }
-  const fileKey = (l) => l.file.url || l.file.blob;
+  const fileKey = (l) => (l.file.peaks ? l.file.peaks + '#' + l.file.key : l.file.url || l.file.blob);
+  const jsonCache = new Map();
   async function ensureBuffer(l) {
     const k = fileKey(l);
     if (buffers.has(k)) return buffers.get(k);
+    if (l.file.peaks) {   // a waveform picture with no sound of its own
+      if (!jsonCache.has(l.file.peaks)) jsonCache.set(l.file.peaks, fetch(BASE + l.file.peaks).then((r) => r.json()));
+      const c = (await jsonCache.get(l.file.peaks))[l.file.key];
+      const v = { buf: { ghost: true, duration: c.srcEnd - c.srcStart, sampleRate: c.sampleRate, numberOfChannels: c.channels, source: c.sourceDuration, srcStart: c.srcStart },
+        peaks: { min: Float32Array.from(c.min, (x) => x / 127), max: Float32Array.from(c.max, (x) => x / 127), rate: c.rate, peakDb: c.peakDb, rmsDb: c.rmsDb } };
+      buffers.set(k, v); return v;
+    }
     let bytes;
     if (l.file.url) bytes = await (await fetch(BASE + l.file.url)).arrayBuffer();
     else { const f = await idb.getFile(l.file.blob); if (!f) throw new Error('the file is no longer stored in this browser'); bytes = f.bytes.slice(0); }
@@ -342,8 +377,8 @@ export async function mountStudio(root, opts = {}) {
       S.layers.map((l) => `<div class="ms-row${sel && sel.id === l.id ? ' sel' : ''}${l.kind === 'audio' ? ' tall' : ''}" data-row="${l.id}" style="height:${laneH(l)}px">
         <div class="ms-hd" style="width:${hw}px;--c:${esc(l.color)}">
           <button class="ms-name" data-pick="${l.id}" title="${esc(l.name)}"><i></i>${esc(l.name)}</button>
-          <span class="ms-ms"><button class="ms-m${l.mute ? ' on' : ''}" data-mute="${l.id}" aria-label="Mute ${esc(l.name)}" aria-pressed="${l.mute}">M</button><button class="ms-s${l.solo ? ' on' : ''}" data-solo="${l.id}" aria-label="Solo ${esc(l.name)}" aria-pressed="${l.solo}">S</button>
-          <input type="range" class="ms-hvol" min="-40" max="6" step="0.5" value="${l.vol}" data-hvol="${l.id}" aria-label="Volume ${esc(l.name)}"></span>
+          ${l.ghost ? '<span class="ms-ms small soft">In the mix</span>' : `<span class="ms-ms"><span class="ms-kind${l.kind === 'midi' ? ' midi' : ''}">${l.kind === 'midi' ? 'MIDI' : 'Audio'}</span><button class="ms-m${l.mute ? ' on' : ''}" data-mute="${l.id}" aria-label="Mute ${esc(l.name)}" aria-pressed="${l.mute}">M</button><button class="ms-s${l.solo ? ' on' : ''}" data-solo="${l.id}" aria-label="Solo ${esc(l.name)}" aria-pressed="${l.solo}">S</button>
+          <input type="range" class="ms-hvol" min="-40" max="6" step="0.5" value="${l.vol}" data-hvol="${l.id}" aria-label="Volume ${esc(l.name)}"></span>`}
         </div>
         <div class="ms-lane" style="width:${W}px"><canvas data-lane="${l.id}" height="${laneH(l)}" style="left:${hw}px"></canvas></div></div>`).join('') +
       (S.layers.length ? '' : `<div class="ms-row ms-empty"><div class="ms-hd" style="width:${hw}px"></div><p class="small soft">No layers yet. Add audio or MIDI above.</p></div>`);
@@ -420,7 +455,10 @@ export async function mountStudio(root, opts = {}) {
   }
   function drawAudio(g, l, X, vw, h, on) {
     const b = buffers.get(fileKey(l)); if (!b) { g.fillStyle = css('--soft'); g.font = '12px system-ui'; g.fillText('Loading…', 8, h / 2); return; }
-    const len = clipLen(l), reps = l.repeat || 1, pk = b.peaks, mid = h / 2, amp = (h - 10) / 2;
+    const parts = over ? overParts(l) : [], base = g.globalAlpha;
+    if (parts.length) g.globalAlpha = base * 0.7;   // the wave steps back a little so the notes on top read
+    // a loop's picture is drawn at full height (its sound is in the mix, so its own level only shows in the panel)
+    const len = clipLen(l), reps = l.repeat || 1, pk = b.peaks, mid = h / 2, amp = (h - 10) / 2 * (b.buf.ghost ? Math.min(8, 0.9 / dbToGain(b.peaks.peakDb + (l.vol || 0))) : 1);
     for (let r = 0; r < reps; r++) {
       const cs = l.start + r * len, x = X(cs), w = len * pps;
       if (x > vw || x + w < 0) continue;
@@ -434,14 +472,36 @@ export async function mountStudio(root, opts = {}) {
         const gain = dbToGain(l.vol) * fadeAt(l, cs + (px - x) / pps);
         g.fillRect(px, mid - hi * amp * gain, 1, Math.max(1, (hi - lo) * amp * gain));
       }
-      g.globalAlpha = audible(l) ? 1 : 0.35;
+      g.globalAlpha = parts.length ? base * 0.7 : base;
       if (r && x > 0) { g.fillStyle = css('--ink'); g.fillRect(Math.round(x), 4, 1, h - 8); }
     }
     // fades
     const [s0, s1] = layerSpan(l); g.strokeStyle = css('--ink'); g.globalAlpha *= 0.6;
     if (l.fadeIn > 0) { g.beginPath(); g.moveTo(X(s0), h - 4); g.lineTo(X(s0 + l.fadeIn), 4); g.stroke(); }
     if (l.fadeOut > 0) { g.beginPath(); g.moveTo(X(s1 - l.fadeOut), 4); g.lineTo(X(s1), h - 4); g.stroke(); }
-    label(g, l, X(s0), h);
+    g.globalAlpha = base;
+    if (parts.length) drawOverlay(g, parts, X, vw, h, s0, s1);
+    label(g, l, X(s0), h, b.buf.ghost ? 'LOOP' : 'AUDIO', parts.length);
+  }
+  // MIDI notes of the given parts drawn over an audio lane, each part in its own color, outlined so they read on the wave
+  // only the notes that sound while this audio plays (s0..s1), cut to it
+  function drawOverlay(g, parts, X, vw, h, s0, s1) {
+    const inside = (p, n) => p.start + n[0] < s1 - 0.005 && p.start + n[0] + n[1] > s0 + 0.005;
+    let lo = 127, hi = 0;
+    for (const p of parts) for (const n of p.notes) { if (!inside(p, n)) continue; const q = n[2] + (p.sound === 'drums' ? 0 : p.transpose || 0); lo = Math.min(lo, q); hi = Math.max(hi, q); }
+    if (lo > hi) return;
+    lo -= 1; hi += 1; const rows = Math.max(hi - lo, 10), top = 18, nh = clamp((h - top - 6) / rows, 2.5, 7);
+    g.lineWidth = 1; g.strokeStyle = 'rgba(25,25,28,.55)';
+    for (const p of parts) {
+      g.fillStyle = p.color; const tr = p.sound === 'drums' ? 0 : p.transpose || 0;
+      for (const n of p.notes) {
+        if (!inside(p, n)) continue;
+        const a = Math.max(s0, p.start + n[0]), e = Math.min(s1, p.start + n[0] + n[1]);
+        const nx = X(a), nw = Math.max(3, (e - a) * pps - 1); if (nx > vw || nx + nw < 0) continue;
+        const y = top + (hi - (n[2] + tr)) / rows * (h - top - 6 - nh);
+        g.globalAlpha = 0.6 + 0.4 * n[3] / 127; g.fillRect(nx, y, nw, nh); g.globalAlpha = 1; g.strokeRect(nx + 0.5, y + 0.5, nw - 1, nh - 1);
+      }
+    }
   }
   function drawMidi(g, l, X, vw, h, on) {
     const [s0, s1] = layerSpan(l); if (s1 <= s0) return;
@@ -457,10 +517,18 @@ export async function mountStudio(root, opts = {}) {
       g.globalAlpha = (audible(l) ? 1 : 0.35) * (0.45 + 0.55 * n[3] / 127); g.fillRect(nx, y, nw, nh);
     }
     g.globalAlpha = audible(l) ? 1 : 0.35;
-    if (h >= 30) label(g, l, x, h);
+    if (h >= 30) label(g, l, x, h, 'MIDI');
   }
-  function label(g, l, x, h) {
-    if (!narrow() && h >= 30) { g.font = '600 11px system-ui, sans-serif'; g.fillStyle = css('--ink'); g.globalAlpha = 0.75; g.fillText(l.name, Math.max(4, x + 6), 14); g.globalAlpha = 1; }
+  // the lane's tag says what kind of layer it is (recorded audio, a loop's picture, or MIDI), then its name
+  function label(g, l, x, h, tag, nOver) {
+    if (h < 26) return;
+    const x0 = Math.max(4, x + 6), a = g.globalAlpha; g.globalAlpha = 1;
+    g.font = '700 9px system-ui, sans-serif'; const tw = g.measureText(tag).width + 8;
+    g.fillStyle = tag === 'MIDI' ? '#2f7de0' : tag === 'AUDIO' ? '#19191c' : '#6b6b76';
+    g.beginPath(); g.roundRect ? g.roundRect(x0, 5, tw, 13, 3) : g.rect(x0, 5, tw, 13); g.fill();
+    g.fillStyle = '#fff'; g.fillText(tag, x0 + 4, 14.5);
+    if (!narrow()) { g.font = '600 11px system-ui, sans-serif'; g.fillStyle = css('--ink'); g.globalAlpha = 0.8; g.fillText(l.name + (nOver ? `  + MIDI on top (${nOver} part${nOver === 1 ? '' : 's'})` : ''), x0 + tw + 6, 15); }
+    g.globalAlpha = a;
   }
   function fadeAt(l, t) {
     const [s0, s1] = layerSpan(l); let v = 1;
@@ -544,7 +612,7 @@ export async function mountStudio(root, opts = {}) {
   // schedule the recorded audio of every layer from timeline position `from`, at context time t0
   function scheduleAudio(c, busMap, from, t0, keep) {
     for (const l of S.layers) {
-      if (l.kind !== 'audio') continue; const b = buffers.get(fileKey(l)); if (!b) continue;
+      if (l.kind !== 'audio') continue; const b = buffers.get(fileKey(l)); if (!b || b.buf.ghost) continue;
       const len = clipLen(l), reps = l.repeat || 1, [s0, s1] = layerSpan(l); if (s1 <= from) continue;
       const fg = c.createGain(); fg.connect(busMap.get(l.id).g); keep && keep.push(fg);
       // fades on the whole run of repeats
@@ -616,6 +684,8 @@ export async function mountStudio(root, opts = {}) {
   $('[data-home]', root).onclick = () => { scroll.scrollLeft = 0; seek(0); };
   $('[data-loop]', root).onchange = (e) => { loop = e.target.checked; };
   $('[data-metro]', root).onchange = (e) => { metro = e.target.checked; };
+  $('[data-over]', root).checked = over;
+  $('[data-over]', root).onchange = (e) => { over = e.target.checked; try { localStorage.setItem('pwMusicOver', over ? '1' : '0'); } catch {} layout(); };
   $('[data-snap]', root).onchange = (e) => { snap = e.target.value; };
   const zoom = (f) => { const c = pos * pps - scroll.scrollLeft; pps = clamp(pps * f, viewW() / totalLen(), 800); layout(); scroll.scrollLeft = Math.max(0, pos * pps - c); drawAll(); };
   $('[data-zin]', root).onclick = () => zoom(1.6);
@@ -648,7 +718,7 @@ export async function mountStudio(root, opts = {}) {
     for (const l of ls) l.start = at;
     const tempoHint = m.tempos.length > 1 || Math.abs(m.tempos[0].bpm - (S.bpm || 120)) > 0.01;
     S.layers.push(...ls); sel = { type: 'layer', id: ls[0].id };
-    S._lastMidi = { name: f.name, tempos: m.tempos.map((t) => ({ sec: +(t.sec + at).toFixed(4), bpm: +t.bpm.toFixed(3) })), sig: m.timeSig[0] ? [m.timeSig[0].num, m.timeSig[0].den] : null };
+    S._lastMidi = { name: f.name, tempos: m.tempos.map((t) => ({ sec: +(t.sec + at).toFixed(7), bpm: +t.bpm.toFixed(6) })), sig: m.timeSig[0] ? [m.timeSig[0].num, m.timeSig[0].den] : null };
     changed({ layout: true }); panel(); spanel();
     say(`Added ${ls.length} MIDI part${ls.length === 1 ? '' : 's'} from ${f.name}${tempoHint ? '. Its tempo map can be used for the grid in Session.' : ''}`);
   }
@@ -677,11 +747,19 @@ export async function mountStudio(root, opts = {}) {
     const [s0, s1] = layerSpan(l), b = l.kind === 'audio' ? buffers.get(fileKey(l)) : null;
     let info = '', ctl = '';
     if (l.kind === 'audio') {
-      info = `<dl class="ms-dl"><dt>File</dt><dd>${esc(l.file.name)}${l.file.url ? ' (example)' : ''}</dd>
+      info = l.ghost && b ? `<dl class="ms-dl"><dt>Loop</dt><dd>${esc(l.file.name)}, ${b.buf.srcStart.toFixed(2)} to ${(b.buf.srcStart + b.buf.duration).toFixed(2)} s of its ${b.buf.source} s</dd>
+        <dt>Levels</dt><dd>peak ${b.peaks.peakDb.toFixed(1)} dBFS · average ${b.peaks.rmsDb.toFixed(1)} dBFS · placed at ${l.vol > 0 ? '+' : ''}${l.vol} dB</dd>
+        <dt>Plays</dt><dd>${fmt(s0)} to ${fmt(s1)}</dd></dl>
+        <p class="small soft" style="margin:0">This shows the recorded loop's waveform only. Its sound is part of the mix at the top, so it has no sound or volume of its own here.</p>`
+      : `<dl class="ms-dl"><dt>File</dt><dd>${esc(l.file.name)}${l.file.url ? ' (example)' : ''}</dd>
         ${b ? `<dt>Length</dt><dd>${b.buf.duration.toFixed(2)} s · ${b.buf.sampleRate / 1000} kHz · ${b.buf.numberOfChannels === 1 ? 'mono' : 'stereo'}</dd>
         <dt>Levels</dt><dd>peak ${b.peaks.peakDb.toFixed(1)} dBFS · average ${b.peaks.rmsDb.toFixed(1)} dBFS</dd>` : ''}
         <dt>Plays</dt><dd>${fmt(s0)} to ${fmt(s1)}</dd></dl>`;
-      ctl = `<div class="ms-f3">${field('Trim start (s)', numIn('trimIn', l.trimIn || 0, 0.01, 0))}${field('Length (s, 0 = whole)', numIn('len', l.len || 0, 0.01, 0))}${field('Repeat ×', numIn('repeat', l.repeat || 1, 1, 1, 64))}</div>
+      const mids = S.layers.filter((x) => x.kind === 'midi'), on = new Set(l.overlay || []);
+      const pick = mids.length ? `<div class="ms-over"><b>MIDI on top of this audio</b>
+        <div class="ms-chips">${mids.map((x) => `<label class="chip"><input type="checkbox" data-ov="${x.id}"${on.has(x.id) ? ' checked' : ''}><i class="ms-dot" style="background:${esc(x.color)};margin:0"></i>${esc(x.name)}</label>`).join('')}</div>
+        <span class="ms-btns"><button class="link" data-ovall>All</button><button class="link" data-ovnone>None</button></span></div>` : '';
+      ctl = l.ghost ? pick : pick + `<div class="ms-f3">${field('Trim start (s)', numIn('trimIn', l.trimIn || 0, 0.01, 0))}${field('Length (s, 0 = whole)', numIn('len', l.len || 0, 0.01, 0))}${field('Repeat ×', numIn('repeat', l.repeat || 1, 1, 1, 64))}</div>
         <div class="ms-f3">${field('Fade in (s)', numIn('fadeIn', l.fadeIn || 0, 0.05, 0))}${field('Fade out (s)', numIn('fadeOut', l.fadeOut || 0, 0.05, 0))}<span class="ms-btns"><button class="btn ghost" data-loopfit title="Set the length to whole bars at the session tempo">Fit length to bars</button></span></div>`;
     } else {
       const ps = l.notes.map((n) => n[2]), vel = l.notes.reduce((a, n) => a + n[3], 0) / (l.notes.length || 1);
@@ -697,10 +775,10 @@ export async function mountStudio(root, opts = {}) {
       ${info}
       <div class="ms-start">${field('Start (s)', numIn('start', +l.start.toFixed(3), 0.01, 0))}
         <span class="ms-btns"><button class="btn ghost" data-nudge="-1" aria-label="Earlier">◀</button><button class="btn ghost" data-nudge="1" aria-label="Later">▶</button><button class="btn ghost" data-toph>Start at playhead</button></span></div>
-      <div class="ms-f3">${field(`Volume <b data-volv>${(+l.vol).toFixed(1)} dB</b>`, `<input type="range" min="-40" max="6" step="0.5" data-f="vol" value="${l.vol}">`)}
+      ${l.ghost ? '' : `<div class="ms-f3">${field(`Volume <b data-volv>${(+l.vol).toFixed(1)} dB</b>`, `<input type="range" min="-40" max="6" step="0.5" data-f="vol" value="${l.vol}">`)}
         ${field(`Pan <b data-panv>${panTxt(l.pan)}</b>`, `<input type="range" min="-100" max="100" step="5" data-f="pan" value="${l.pan || 0}">`)}
         ${field('Color', `<input type="color" data-f="color" value="${esc(l.color)}">`)}</div>
-      <div class="row"><label class="check"><input type="checkbox" data-f="mute"${l.mute ? ' checked' : ''}> Mute</label><label class="check"><input type="checkbox" data-f="solo"${l.solo ? ' checked' : ''}> Solo</label></div>
+      <div class="row"><label class="check"><input type="checkbox" data-f="mute"${l.mute ? ' checked' : ''}> Mute</label><label class="check"><input type="checkbox" data-f="solo"${l.solo ? ' checked' : ''}> Solo</label></div>`}
       ${ctl}
       <div class="row ms-btns" style="margin-top:12px"><button class="btn ghost" data-dup>Duplicate</button><button class="btn ghost" data-up>Move up</button><button class="btn ghost" data-down>Move down</button><button class="btn ghost ms-del" data-del>Remove layer</button></div>`;
     wirePanel(box, l);
@@ -743,6 +821,10 @@ export async function mountStudio(root, opts = {}) {
       if (l.file.blob && !S.layers.some((x) => x.file.blob === l.file.blob)) { const others = (await idb.all()).filter((s) => s.id !== S.id).some((s) => s.layers.some((x) => x.file.blob === l.file.blob)); if (!others) idb.delFile(l.file.blob).catch(() => {}); }
       changed({ layout: true }); panel();
     });
+    const setOv = (ids) => { l.overlay = ids; if (!over) { over = true; $('[data-over]', root).checked = true; } changed({ layout: true, replay: false }); panel(); };
+    for (const c of $$('[data-ov]', box)) c.onchange = () => { const ids = new Set(l.overlay || []); if (c.checked) ids.add(c.dataset.ov); else ids.delete(c.dataset.ov); setOv([...ids]); };
+    const oa = $('[data-ovall]', box); if (oa) oa.onclick = () => setOv(S.layers.filter((x) => x.kind === 'midi').map((x) => x.id));
+    const on0 = $('[data-ovnone]', box); if (on0) on0.onclick = () => setOv([]);
     const lf = $('[data-loopfit]', box);
     if (lf) lf.onclick = () => {
       const b = buffers.get(fileKey(l)); if (!b) return;
@@ -808,7 +890,9 @@ export async function mountStudio(root, opts = {}) {
   }
   function hint() {
     $('[data-hint]', root).textContent = S.example
-      ? 'The red layer is the finished mix. The MIDI parts below it are what the mix was rendered from, so they start muted. Solo one to hear a rough preview of that part.'
+      ? (S.layers.some((l) => l.ghost)
+        ? 'The red layer is the finished mix with every MIDI part drawn on top of it. Under it, each recorded loop from the kit shows its waveform with the MIDI parts that play along with it drawn on top, and those parts follow in their own MIDI lanes. The MIDI parts start muted because their sound is already in the mix. Solo one to hear a rough preview.'
+        : 'The red layer is the finished mix with every MIDI part drawn on top of it, so you can see which notes make which part of the wave. The MIDI lanes below it start muted because their sound is already in the mix. Solo one to hear a rough preview.')
       : 'Add audio loops and MIDI parts, line them up on the grid, and use the markers to check that the hit lands on time.';
   }
 
