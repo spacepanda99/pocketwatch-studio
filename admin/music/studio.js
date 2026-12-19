@@ -42,7 +42,10 @@ function familyOf(name) {
   if (/organ|keys|synth|pad/.test(n)) return 'organ';
   return 'piano';
 }
-const PRETTY = { violins1: 'Violins 1', violins2: 'Violins 2', violas: 'Violas', cellos: 'Cellos', basses: 'Basses', basses_pizz: 'Basses (pizzicato)', ticks: 'Watch ticks', timpani_roll: 'Timpani roll', cym_swell: 'Cymbal swell', harp: 'Harp', timpani: 'Timpani', perc: 'Percussion', horns: 'Horns', trombones: 'Trombones', tuba: 'Tuba', glock: 'Glockenspiel', trumpet: 'Trumpet', flute: 'Flute', oboe: 'Oboe', rock_drums: 'Drums', dist_guitar_L: 'Guitar L (distorted)', dist_guitar_R: 'Guitar R (distorted)', rock_bass: 'Bass', organ: 'Organ' };
+const PRETTY = { violins1: 'Violins 1', violins2: 'Violins 2', violas: 'Violas', cellos: 'Cellos', basses: 'Basses', basses_pizz: 'Basses (pizzicato)', ticks: 'Watch ticks', timpani_roll: 'Timpani roll', cym_swell: 'Cymbal swell', harp: 'Harp', timpani: 'Timpani', perc: 'Percussion', horns: 'Horns', trombones: 'Trombones', tuba: 'Tuba', glock: 'Glockenspiel', trumpet: 'Trumpet', flute: 'Flute', oboe: 'Oboe', rock_drums: 'Drums', dist_guitar_L: 'Guitar L (distorted)', dist_guitar_R: 'Guitar R (distorted)', rock_bass: 'Bass', organ: 'Organ',
+  melody_horn: "Claude's melody (horn)", melody_violins: "Claude's melody (violins)", melody_flute: "Claude's melody (flute)" };
+// Claude's own melody parts (instrument names starting melody_) get these colors so they stand out from the backing
+const MELODY_COLORS = { melody_horn: '#0b7fd6', melody_violins: '#1f4fd1', melody_flute: '#0e9f9a' };
 const pretty = (n) => PRETTY[n] || n.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 const ROLES = ['', 'Full mix', 'Base loop', 'Melody', 'Harmony', 'Bass', 'Drums', 'Hit', 'Transition', 'Sound effect', 'Ending'];
 
@@ -60,9 +63,16 @@ const EXAMPLES = [
     loops: 'demo/functionloops_test_15s.loops.json',
     pairs: { intro_rise: ['horns', 'trombones', 'violins1'], low_intro: [], cymbal_swell: [], brass_hits: ['horns'], low: ['timpani', 'perc'], high: ['glock'], string_legato: ['violins2', 'violas', 'cellos'], end_hit: ['tuba', 'basses', 'timpani_roll'] },
     markers: [[0, 'Pre-roll + ticks'], [1.4615, 'Kit intro rise'], [6.75, 'String run'], [7, 'HIT', true], [12.538, 'Ending hit', true]] },
+  // Claude's melody (the user, 2026-12-19: "it doesn't have the melody and then you play the melody on top of it"):
+  // the same kit with only its backing loops, and an original melody in MIDI on the cloud orchestra, drawn on the mix
+  // and on the string chords it plays over.
+  { id: 'ex-claude-melody', name: "Claude's melody over Function Loops (15 s)", key: 'F# minor', audio: ['demo/claude_melody_15s.mp3', "Mix with Claude's melody"], midi: 'demo/claude_melody_15s.mid',
+    loops: 'demo/claude_melody_15s.loops.json', top: ['melody_horn', 'melody_violins', 'melody_flute'], mixOver: ['melody_horn', 'melody_violins', 'melody_flute'],
+    pairs: { low_intro: [], string_pad_intro: ['melody_horn'], cymbal_swell: [], brass_hits: [], low: ['timpani', 'perc'], high: [], string_legato: ['melody_violins', 'melody_flute'], end_hit: ['horns', 'trombones', 'cellos', 'basses', 'timpani_roll'] },
+    markers: [[0, 'Pre-roll + ticks'], [1.4615, 'Horn melody'], [6.231, 'Run up'], [7, 'HIT + theme', true], [12.538, 'Ending hit', true]] },
 ];
 
-const EXAMPLE_VERSION = 2;   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const EXAMPLE_VERSION = 3;   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -281,19 +291,22 @@ export async function mountStudio(root, opts = {}) {
     const mix = { id: uid(), kind: 'audio', name: ex.audio[1], role: 'Full mix', color: AUDIO_COLOR, file: { name: ex.audio[0].split('/').pop(), url: ex.audio[0] }, start: 0, vol: 0, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: 0, fadeOut: 0 };
     const midi = midiLayers(m, s.tempoFrom);
     for (const l of midi) l.mute = true;
-    mix.overlay = midi.map((l) => l.id);              // every MIDI part drawn on top of the finished mix
-    s.layers.push(mix);
+    const base = (l) => l.file.track.split(' + ')[0].replace(/_short$/, '');
+    // top: MIDI parts placed right under the mix; mixOver: the parts drawn on the mix (default: all of them)
+    const topParts = (ex.top || []).map((n) => midi.find((l) => base(l) === n)).filter(Boolean);
+    mix.overlay = (ex.mixOver ? midi.filter((l) => ex.mixOver.includes(base(l))) : midi).map((l) => l.id);
+    s.layers.push(mix, ...topParts);
     if (ex.loops) {
       // each recorded loop, followed by the MIDI parts that play with it (those are also drawn on top of the loop)
-      const clips = await (await fetch(BASE + ex.loops)).json(), placed = new Set();
+      const clips = await (await fetch(BASE + ex.loops)).json(), placed = new Set(topParts.map((l) => l.id));
       Object.entries(clips).forEach(([key, c], i) => {
         const with_ = (ex.pairs[key] || []).map((n) => midi.find((l) => l.file.track.split(' + ')[0].replace(/_short$/, '') === n)).filter(Boolean);
-        s.layers.push({ id: uid(), kind: 'audio', ghost: true, name: c.name + (key === 'end_hit' ? ' (ending)' : ''), role: 'Base loop', color: LOOP_COLORS[i % LOOP_COLORS.length],
+        s.layers.push({ id: uid(), kind: 'audio', ghost: true, name: c.name + (key === 'end_hit' ? ' (ending)' : key.endsWith('_intro') && !/Intro/.test(c.name) ? ' (intro)' : ''), role: 'Base loop', color: LOOP_COLORS[i % LOOP_COLORS.length],
           file: { name: c.file, peaks: ex.loops, key }, start: c.at, vol: c.gainDb, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: c.fadeIn, fadeOut: c.fadeOut, overlay: with_.map((l) => l.id) });
         for (const l of with_) if (!placed.has(l.id)) { placed.add(l.id); s.layers.push(l); }
       });
       for (const l of midi) if (!placed.has(l.id)) s.layers.push(l);
-    } else s.layers.push(...midi);
+    } else s.layers.push(...midi.filter((l) => !topParts.includes(l)));
     s.markers = ex.markers.map(([t, name, hit]) => ({ id: uid(), t, name, hit: !!hit }));
     return s;
   }
@@ -309,7 +322,7 @@ export async function mountStudio(root, opts = {}) {
     return [...by.values()].map((g) => {
       g.notes.sort((a, b) => a[0] - b[0]);
       const fam = familyOf(g.name);
-      return { id: uid(), kind: 'midi', name: pretty(g.name), role: '', color: FAMILIES[fam].color, sound: fam, file: { name: fileName, track: g.tracks.join(' + ') }, start: 0, vol: 0, pan: 0, mute: false, solo: false, transpose: 0, velPct: 100, notes: g.notes };
+      return { id: uid(), kind: 'midi', name: pretty(g.name), role: MELODY_COLORS[g.name] ? 'Melody' : '', color: MELODY_COLORS[g.name] || FAMILIES[fam].color, sound: fam, file: { name: fileName, track: g.tracks.join(' + ') }, start: 0, vol: 0, pan: 0, mute: false, solo: false, transpose: 0, velPct: 100, notes: g.notes };
     });
   }
   async function openSession(id) {
@@ -891,7 +904,9 @@ export async function mountStudio(root, opts = {}) {
   }
   function hint() {
     $('[data-hint]', root).textContent = S.example
-      ? (S.layers.some((l) => l.ghost)
+      ? (S.id === 'ex-claude-melody'
+        ? "The red layer is the mix. The blue lanes under it are Claude's melody, written as MIDI and drawn on top of the mix. The loops below are the kit's backing with no tune of their own, and the melody is drawn on the string chords it plays over. Solo a melody lane to hear a rough preview of just the tune."
+        : S.layers.some((l) => l.ghost)
         ? 'The red layer is the finished mix with every MIDI part drawn on top of it. Under it, each recorded loop from the kit shows its waveform with the MIDI parts that play along with it drawn on top, and those parts follow in their own MIDI lanes. The MIDI parts start muted because their sound is already in the mix. Solo one to hear a rough preview.'
         : 'The red layer is the finished mix with every MIDI part drawn on top of it, so you can see which notes make which part of the wave. The MIDI lanes below it start muted because their sound is already in the mix. Solo one to hear a rough preview.')
       : 'Add audio loops and MIDI parts, line them up on the grid, and use the markers to check that the hit lands on time.';
