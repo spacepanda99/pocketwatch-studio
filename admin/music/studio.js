@@ -94,6 +94,16 @@ const AD_KEY = 'pwMusicAd';
 function optionsFor(n) { return OPTIONS.filter((o) => o.ad === n); }
 
 const songById=id=>[...songs,...rossSongs].find(song=>song.id===id);
+// Warm Again uses the V2 melody throughout. Start and release positions
+// are in the packed recording, including room for the outgoing fade.
+// The E carries over, F# leads to G, and the last chord rings out.
+const warmAgain='lyria-4-warm';
+const phrases=[
+  {beats:4, start:.080, release:2.318, tail:.058, warmth:5700},
+  {beats:10,start:4.078,release:9.583, tail:.052, warmth:3350},
+  {beats:20,start:13.502,release:24.40,tail:.036, warmth:5600},
+  {beats:6, start:25.606,release:29.27,tail:0, warmth:5200}
+];
 function makeOptions() {
   OPTIONS = MAN.ads.flatMap(ad => songsFor(ad.n).map(song => ({
     id:'lyria-'+ad.n+'-'+song.id, ad:ad.n, song,
@@ -102,6 +112,9 @@ function makeOptions() {
   if (MAN.ads.some(ad=>ad.n===4)) OPTIONS.unshift(...rossSongs.map(song=>({
     id:'lyria-4-'+song.id+'-beat',ad:4,song,beat:true,name:song.name+' · Opening beat'
   })));
+  if (MAN.ads.some(ad=>ad.n===4)) OPTIONS.unshift({
+    id:warmAgain,ad:4,song:songById('D'),name:'Ross · Warm Again'
+  });
 }
 const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
@@ -474,7 +487,7 @@ export async function mountStudio(root, opts = {}) {
       const list=await sessionsList(source.ad);
       if (S!==source) return;
       const originalId=source.originalId || source.id;
-      const originalName=source.originalName || OPTIONS.find(o=>o.id===originalId && o.beat)?.name || OPTIONS.find(o=>o.id===originalId)?.song.name || source.name;
+      const originalName=source.originalName || OPTIONS.find(o=>o.id===originalId && (o.beat || o.id===warmAgain))?.name || OPTIONS.find(o=>o.id===originalId)?.song.name || source.name;
       let index=1,name;
       do { name=originalName+' · Variation '+index++; }
       while (list.some(item=>item.name===name+' (yours)' || item.name===name));
@@ -502,16 +515,24 @@ export async function mountStudio(root, opts = {}) {
   const overlaps = [.18,.32,.42];
   function smoothJoin(l) {
     if (S.ad!==4 || l.slot==null || !l.cut || l.cut.pulse) return l;
-    const tail = overlaps[l.slot] ?? 0;
+    const joins=S.warm ? phrases.map(p=>p.tail) : overlaps;
+    const tail = joins[l.slot] ?? 0;
     l.cut = {...l.cut,tail};
     l.len = +(l.cut.duration+tail).toFixed(6);
-    if (l.slot>0) l.fadeIn=overlaps[l.slot-1];
+    if (l.slot>0) l.fadeIn=joins[l.slot-1];
     if (tail) l.fadeOut=tail;
     l.equalPower=true;
     return l;
   }
   function sectionMix(slot,i,beats,take,old) {
     const {song,section,label} = take, cut = cutSpec(slot,i,beats,take);
+    if (S.warm && song.id==='D') {
+      const p=phrases[i];
+      // Fit complete phrases at the arranged tempos. A manual tempo
+      // change uses the regular beat-based cutter until reset.
+      if (beats===p.beats) Object.assign(cut,{start:p.start,
+        ratio:(p.release-p.start)/(cut.duration+p.tail),warmth:p.warmth,legato:true});
+    }
     const fresh = clip(song,section,slot.a);
     return smoothJoin({...fresh,...old, slot:i, cut, start:slot.a, trimIn:0, repeat:1,
       len:+(cut.duration+cut.tail).toFixed(6), fadeIn:[.005,.006,.045,.055][i], fadeOut:cut.tail || .075,
@@ -551,7 +572,7 @@ export async function mountStudio(root, opts = {}) {
         await idb.put({...saved,id:backup,example:false,name:saved.name+' · Previous cuts'});
       }
     }
-    S.sectionBeats = list.map(defaultBeats);
+    S.sectionBeats = S.warm ? phrases.map(p=>p.beats) : list.map(defaultBeats);
     if (S.cueTimes?.length===3) {
       // The former opening cue belongs to the reaction, not the dream.
       const times=S.cueTimes;
@@ -689,7 +710,20 @@ export async function mountStudio(root, opts = {}) {
       l.role='Sound effect';
     }
     const story = storySections(adOf(S.ad));
+    if (!saved && id===warmAgain) S.warm=true;
     await setupSlots(story,saved);
+    if (!saved && S.warm) {
+      S.credit='Warm Again · Ross V2 · Melody & harmony throughout, bass and percussion during work';
+      S.layers=S.layers.flatMap(l=>{
+        if (l.slot==null) return [l];
+        const group=uid();
+        return Object.keys(stemNames).map(stem=>({
+          ...asStem(l,stem),group,original:l,
+          mute:stem!=='orchestra' && l.slot!==2,
+          vol:l.vol-(stem==='drums' ? 3 : stem==='bass' ? 1 : 0)
+        }));
+      });
+    }
     if (!saved && ex?.beat) {
       S.credit='AI · '+ex.song.name+' melody & bass · Plumbing Pal opening percussion';
       S.layers=S.layers.flatMap(l=>l.slot==null ? [l] : beatGroup(l));
@@ -718,8 +752,8 @@ export async function mountStudio(root, opts = {}) {
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
     setVideo();
     clearCuts(); await loadBuffers(); await whenShown();
-    if (ex?.beat && !missingAudio()) {
-      try { localStorage.setItem('pwRossBeatReady','1'); } catch {}
+    if (id===warmAgain && !missingAudio()) {
+      try { localStorage.setItem('pwWarmAgainReady','1'); } catch {}
     }
     opened=cloneSession(S);
     saveArrangement.disabled=false;
@@ -1456,6 +1490,7 @@ export async function mountStudio(root, opts = {}) {
     if (!l.equalPower) return v;
     // Hand off the first downbeat early, before the intro's next accent.
     // Both sides use the same eased progress, so their powers still sum to 1.
+    if (l.cut?.legato) return Math.sin(v*Math.PI/2);
     if (rising && (l.windowed ? l.fromIntro : l.slot===1)) v=1-(1-v)**3;
     if (!rising && l.slot===0) v=v**3;
     return Math.sin(v*Math.PI/2);
@@ -2241,6 +2276,15 @@ export async function mountStudio(root, opts = {}) {
         if (!response.ok) throw Error('Ross stems unavailable. Reload to retry.');
         buf=await decodeCtx.decodeAudioData(await response.arrayBuffer());
       } else throw Error('Use Load stem pack to choose Pocket-Watch.pwstems once in this browser.');
+      // The Ross separators read the source MP3's encoder delay as audio.
+      // Remove it before subtraction so muting a part actually cancels it.
+      if (hostedStems(l.sourceId) && buf.length===30*SR+1152) {
+        for (let c=0;c<buf.numberOfChannels;c++) {
+          const samples=buf.getChannelData(c);
+          samples.copyWithin(0,1105);
+          samples.fill(0,-1105);
+        }
+      }
     }
     const result = {buf,peaks:peaksOf(buf)};
     buffers.set(key,result);
@@ -2524,10 +2568,7 @@ export async function mountStudio(root, opts = {}) {
   // Show the prepared arrangement once, then remember the user's selection.
   if (curAd===4) {
     try {
-      if (!localStorage.getItem('pwRossBeatReady')) {
-        const current=OPTIONS.find(o=>o.id===initial)?.song.id;
-        initial='lyria-4-'+(hostedStems(current) ? current : 'C')+'-beat';
-      }
+      if (!localStorage.getItem('pwWarmAgainReady')) initial=warmAgain;
     } catch {}
   }
   await openSession(initial);
