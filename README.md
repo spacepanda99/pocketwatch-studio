@@ -135,3 +135,6 @@ Music by ad (2026-12-19): the Music page now starts with an Ad menu (Plumber ver
 ad's options, listed in admin/music/ads/manifest.json. Each option is rendered by the cloud music system (project files
 pocketwatch-music/ads/): a full mix, the same mix as three tracks (Claude's melody, Claude's backing, the ad's opening
 sounds) and its MIDI. The 15-second tests were removed from the page (their files stay in Drive).
+Ad video on the Music page (2026-12-19): admin/music/video.js draws the selected ad from ProfilePilot's vertical player
+shot list (copied into ads/manifest.json) on a 9:16 canvas, driven by the music clock. Clips stream from the public
+timelines bucket; phone-tap.js is a copy of ProfilePilot's admin/phone-tap/phone-tap.js.

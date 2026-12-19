@@ -6,6 +6,7 @@
 // real instruments are rendered by the cloud music system (pocketwatch-music/ in the project files).
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
+import { makeAdVideo } from './video.js?v=1';
 
 const BASE = new URL('./', import.meta.url).href;
 const SR = 48000;
@@ -80,7 +81,7 @@ const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
 const EXAMPLE_VERSION = 7;   // 7: the music page by ad (old test sessions are cleared)
 const EXAMPLES_GONE = /^ex-/;
-const MANIFEST_V = 1;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const MANIFEST_V = 2;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -248,6 +249,7 @@ export async function mountStudio(root, opts = {}) {
         <label class="chip"><input type="checkbox" data-loop> Loop</label>
         <label class="chip"><input type="checkbox" data-metro> Click</label>
         <label class="chip"><input type="checkbox" data-over> MIDI on top</label>
+        <label class="chip"><input type="checkbox" data-showvid> Video</label>
         <label class="ms-inl">Snap<select data-snap><option value="bar">Bar</option><option value="beat" selected>Beat</option><option value="eighth">1/8</option><option value="off">Off</option></select></label>
         <span class="ms-zoom"><button class="btn ghost" data-zout aria-label="Zoom out">−</button><button class="btn ghost" data-fit>Fit</button><button class="btn ghost" data-zin aria-label="Zoom in">+</button></span>
         <button class="btn ghost" data-tall aria-label="Lane height">↕</button>
@@ -259,6 +261,7 @@ export async function mountStudio(root, opts = {}) {
         <button class="btn ghost" data-export>Export mix (WAV)</button>
       </div>
     </div>
+    <div class="ms-vidwrap" data-vidwrap hidden><canvas data-vid width="360" height="640" aria-label="The ad's video"></canvas></div>
     <p class="ms-warn" data-warn hidden><span>Only the rough MIDI preview sounds are on, so the real recorded audio is silent.</span> <button class="btn red" data-restore>Hear the real audio</button></p>
     <div class="ms-tl card" data-tl><div class="ms-scroll" data-scroll><div class="ms-grid" data-grid></div><div class="ms-ph" data-ph></div></div></div>
     <p class="small soft ms-hint" data-hint></p>
@@ -268,6 +271,7 @@ export async function mountStudio(root, opts = {}) {
       <li><b>Claude's melody ON/OFF:</b> beside Play, turns the melody track off and on.</li>
       <li><b>Volume and pan:</b> tap a track's name, then use Volume and Pan in the panel below.</li>
       <li><b>Section:</b> pick one part of the song to zoom in and loop it. All goes back to the whole song.</li>
+      <li><b>Video:</b> shows the ad above the timeline, moving with the music. Untick it to hide the video.</li>
       <li><b>MIDI on top:</b> shows or hides the notes drawn over the waves. MIDI lanes only play a rough preview sound.</li>
       <li><b>Start, trim, repeat, fades, transpose:</b> in the panel when a track is picked. Add audio, Add MIDI and Add marker bring in more.</li>
       <li><b>Export mix (WAV):</b> saves what you hear as one file.</li>
@@ -370,7 +374,7 @@ export async function mountStudio(root, opts = {}) {
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
     await loadBuffers(); await whenShown();
     const cr = $('[data-credit]', root); cr.textContent = S.credit || ''; cr.hidden = !S.credit;
-    fit(); layout(); panel(); spanel(); hint(); melSwitch(); await fillSessions();
+    setVideo(); fit(); layout(); panel(); spanel(); hint(); melSwitch(); await fillSessions();
   }
   async function loadBuffers() {
     await Promise.all(S.layers.filter((l) => l.kind === 'audio').map((l) => ensureBuffer(l).catch((e) => say(`Couldn't load ${l.file.name}: ${e.message}`, true))));
@@ -630,6 +634,7 @@ export async function mountStudio(root, opts = {}) {
     return v;
   }
   function movePh() {
+    if (vid) vid.show(pos, playing);
     ph.style.transform = `translateX(${headW() + pos * pps}px)`;
     $('[data-time]', root).textContent = fmt(pos);
     const b = [...grid].reverse().find((q) => q.t <= pos + 1e-6);
@@ -667,6 +672,18 @@ export async function mountStudio(root, opts = {}) {
     }
   }
   const byId = (id) => S.layers.find((l) => l.id === id);
+  // the ad's video, in step with the music (play, pause, seek and section loops move both)
+  let vid = null, showVid = (() => { try { return localStorage.getItem('pwMusicVideo') !== '0'; } catch { return true; } })();
+  function setVideo() {
+    if (vid) { vid.destroy(); vid = null; }
+    const ad = adOf(S && S.ad), wrap = $('[data-vidwrap]', root), box = $('[data-showvid]', root);
+    box.parentElement.hidden = !(ad && ad.video); box.checked = showVid;
+    wrap.hidden = !(ad && ad.video && showVid);
+    if (wrap.hidden) return;
+    vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE);
+    vid.show(pos, false);
+  }
+  $('[data-showvid]', root).onchange = (e) => { showVid = e.target.checked; try { localStorage.setItem('pwMusicVideo', showVid ? '1' : '0'); } catch {} setVideo(); };
   // the melody's own audio track (a session with Claude's melody split out) gets a big on/off switch beside Play
   const melTrack = () => S.layers.find((l) => l.kind === 'audio' && !l.ghost && l.role === 'Melody');
   function melSwitch() {
@@ -770,7 +787,7 @@ export async function mountStudio(root, opts = {}) {
     for (const n of live) { try { n.stop && n.stop(); n.disconnect(); } catch {} }
     live = []; bus = new Map();
   }
-  function stop() { playing = false; cancelAnimationFrame(raf); stopNodes(); const b = $('[data-play]', root); if (b) b.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
+  function stop() { playing = false; cancelAnimationFrame(raf); stopNodes(); if (vid) vid.pause(); const b = $('[data-play]', root); if (b) b.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
   const meterBuf = new Float32Array(1024);
   function meter() {
     analyser.getFloatTimeDomainData(meterBuf); let pk = 0; for (const x of meterBuf) pk = Math.max(pk, Math.abs(x));

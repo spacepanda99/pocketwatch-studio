@@ -134,7 +134,102 @@
     ],
     "musicIn": 0.75
    },
-   "options": []
+   "options": [
+    {
+     "id": "ad1-orch",
+     "n": 1,
+     "title": "Orchestra",
+     "about": "Full orchestra: strings, woodwinds, horns, harp and timpani.",
+     "key": "E minor to G major",
+     "files": {
+      "mix": "ads/ad1/plumber1_1_orch.mp3",
+      "melody": "ads/ad1/plumber1_1_orch_melody.mp3",
+      "backing": "ads/ad1/plumber1_1_orch_backing.mp3",
+      "open": "ads/ad1/plumber1_1_orch_open.mp3",
+      "midi": "ads/ad1/plumber1_1_orch.mid"
+     },
+     "melody": [
+      "melody_oboe",
+      "melody_violins",
+      "melody_flute"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad1-kit",
+     "n": 2,
+     "title": "Cinematic (Function Loops)",
+     "about": "Recorded Function Loops cinematic kit with Claude's melody on the orchestra.",
+     "key": "F# minor to F# major",
+     "files": {
+      "mix": "ads/ad1/plumber1_2_kit.mp3",
+      "melody": "ads/ad1/plumber1_2_kit_melody.mp3",
+      "backing": "ads/ad1/plumber1_2_kit_backing.mp3",
+      "open": "ads/ad1/plumber1_2_kit_open.mp3",
+      "midi": "ads/ad1/plumber1_2_kit.mid"
+     },
+     "melody": [
+      "melody_horn",
+      "melody_violins",
+      "melody_flute"
+     ],
+     "kit": true
+    },
+    {
+     "id": "ad1-soul",
+     "n": 3,
+     "title": "Smooth soul",
+     "about": "Electric piano, bass, soft drums and an alto sax melody.",
+     "key": "E minor to G major",
+     "files": {
+      "mix": "ads/ad1/plumber1_3_soul.mp3",
+      "melody": "ads/ad1/plumber1_3_soul_melody.mp3",
+      "backing": "ads/ad1/plumber1_3_soul_backing.mp3",
+      "open": "ads/ad1/plumber1_3_soul_open.mp3",
+      "midi": "ads/ad1/plumber1_3_soul.mid"
+     },
+     "melody": [
+      "melody_sax"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad1-funk",
+     "n": 4,
+     "title": "Funk groove",
+     "about": "Tight drums, slap bass, funky guitar, brass stabs and a synth lead.",
+     "key": "E minor to G major",
+     "files": {
+      "mix": "ads/ad1/plumber1_4_funk.mp3",
+      "melody": "ads/ad1/plumber1_4_funk_melody.mp3",
+      "backing": "ads/ad1/plumber1_4_funk_backing.mp3",
+      "open": "ads/ad1/plumber1_4_funk_open.mp3",
+      "midi": "ads/ad1/plumber1_4_funk.mid"
+     },
+     "melody": [
+      "melody_lead"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad1-swing",
+     "n": 5,
+     "title": "1940s swing",
+     "about": "Big-band swing: brushes, walking bass, piano, saxes and a muted trumpet.",
+     "key": "E minor to G major",
+     "files": {
+      "mix": "ads/ad1/plumber1_5_swing.mp3",
+      "melody": "ads/ad1/plumber1_5_swing_melody.mp3",
+      "backing": "ads/ad1/plumber1_5_swing_backing.mp3",
+      "open": "ads/ad1/plumber1_5_swing_open.mp3",
+      "midi": "ads/ad1/plumber1_5_swing.mid"
+     },
+     "melody": [
+      "melody_trumpet"
+     ],
+     "kit": false
+    }
+   ]
   },
   {
    "n": 2,
@@ -226,7 +321,102 @@
     ],
     "musicIn": 3.4
    },
-   "options": []
+   "options": [
+    {
+     "id": "ad2-orch",
+     "n": 1,
+     "title": "Orchestra",
+     "about": "Full orchestra: strings, woodwinds, horns, harp and timpani.",
+     "key": "D minor to D major",
+     "files": {
+      "mix": "ads/ad2/plumber2_1_orch.mp3",
+      "melody": "ads/ad2/plumber2_1_orch_melody.mp3",
+      "backing": "ads/ad2/plumber2_1_orch_backing.mp3",
+      "open": "ads/ad2/plumber2_1_orch_open.mp3",
+      "midi": "ads/ad2/plumber2_1_orch.mid"
+     },
+     "melody": [
+      "melody_oboe",
+      "melody_violins",
+      "melody_flute"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad2-kit",
+     "n": 2,
+     "title": "Cinematic (Function Loops)",
+     "about": "Recorded Function Loops cinematic kit with Claude's melody on the orchestra.",
+     "key": "F# minor to F# major",
+     "files": {
+      "mix": "ads/ad2/plumber2_2_kit.mp3",
+      "melody": "ads/ad2/plumber2_2_kit_melody.mp3",
+      "backing": "ads/ad2/plumber2_2_kit_backing.mp3",
+      "open": "ads/ad2/plumber2_2_kit_open.mp3",
+      "midi": "ads/ad2/plumber2_2_kit.mid"
+     },
+     "melody": [
+      "melody_horn",
+      "melody_violins",
+      "melody_flute"
+     ],
+     "kit": true
+    },
+    {
+     "id": "ad2-soul",
+     "n": 3,
+     "title": "Smooth soul",
+     "about": "Electric piano, bass, soft drums and an alto sax melody.",
+     "key": "D minor to D major",
+     "files": {
+      "mix": "ads/ad2/plumber2_3_soul.mp3",
+      "melody": "ads/ad2/plumber2_3_soul_melody.mp3",
+      "backing": "ads/ad2/plumber2_3_soul_backing.mp3",
+      "open": "ads/ad2/plumber2_3_soul_open.mp3",
+      "midi": "ads/ad2/plumber2_3_soul.mid"
+     },
+     "melody": [
+      "melody_sax"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad2-funk",
+     "n": 4,
+     "title": "Funk groove",
+     "about": "Tight drums, slap bass, funky guitar, brass stabs and a synth lead.",
+     "key": "D minor to D major",
+     "files": {
+      "mix": "ads/ad2/plumber2_4_funk.mp3",
+      "melody": "ads/ad2/plumber2_4_funk_melody.mp3",
+      "backing": "ads/ad2/plumber2_4_funk_backing.mp3",
+      "open": "ads/ad2/plumber2_4_funk_open.mp3",
+      "midi": "ads/ad2/plumber2_4_funk.mid"
+     },
+     "melody": [
+      "melody_lead"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad2-swing",
+     "n": 5,
+     "title": "1940s swing",
+     "about": "Big-band swing: brushes, walking bass, piano, saxes and a muted trumpet.",
+     "key": "D minor to D major",
+     "files": {
+      "mix": "ads/ad2/plumber2_5_swing.mp3",
+      "melody": "ads/ad2/plumber2_5_swing_melody.mp3",
+      "backing": "ads/ad2/plumber2_5_swing_backing.mp3",
+      "open": "ads/ad2/plumber2_5_swing_open.mp3",
+      "midi": "ads/ad2/plumber2_5_swing.mid"
+     },
+     "melody": [
+      "melody_trumpet"
+     ],
+     "kit": false
+    }
+   ]
   },
   {
    "n": 3,
@@ -353,7 +543,102 @@
     ],
     "musicIn": 4.4
    },
-   "options": []
+   "options": [
+    {
+     "id": "ad3-orch",
+     "n": 1,
+     "title": "Orchestra",
+     "about": "Full orchestra: strings, woodwinds, horns, harp and timpani.",
+     "key": "C minor to Eb major",
+     "files": {
+      "mix": "ads/ad3/plumber3_1_orch.mp3",
+      "melody": "ads/ad3/plumber3_1_orch_melody.mp3",
+      "backing": "ads/ad3/plumber3_1_orch_backing.mp3",
+      "open": "ads/ad3/plumber3_1_orch_open.mp3",
+      "midi": "ads/ad3/plumber3_1_orch.mid"
+     },
+     "melody": [
+      "melody_oboe",
+      "melody_violins",
+      "melody_flute"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad3-kit",
+     "n": 2,
+     "title": "Cinematic (Function Loops)",
+     "about": "Recorded Function Loops cinematic kit with Claude's melody on the orchestra.",
+     "key": "F# minor to F# major",
+     "files": {
+      "mix": "ads/ad3/plumber3_2_kit.mp3",
+      "melody": "ads/ad3/plumber3_2_kit_melody.mp3",
+      "backing": "ads/ad3/plumber3_2_kit_backing.mp3",
+      "open": "ads/ad3/plumber3_2_kit_open.mp3",
+      "midi": "ads/ad3/plumber3_2_kit.mid"
+     },
+     "melody": [
+      "melody_horn",
+      "melody_violins",
+      "melody_flute"
+     ],
+     "kit": true
+    },
+    {
+     "id": "ad3-soul",
+     "n": 3,
+     "title": "Smooth soul",
+     "about": "Electric piano, bass, soft drums and an alto sax melody.",
+     "key": "C minor to Eb major",
+     "files": {
+      "mix": "ads/ad3/plumber3_3_soul.mp3",
+      "melody": "ads/ad3/plumber3_3_soul_melody.mp3",
+      "backing": "ads/ad3/plumber3_3_soul_backing.mp3",
+      "open": "ads/ad3/plumber3_3_soul_open.mp3",
+      "midi": "ads/ad3/plumber3_3_soul.mid"
+     },
+     "melody": [
+      "melody_sax"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad3-funk",
+     "n": 4,
+     "title": "Funk groove",
+     "about": "Tight drums, slap bass, funky guitar, brass stabs and a synth lead.",
+     "key": "C minor to Eb major",
+     "files": {
+      "mix": "ads/ad3/plumber3_4_funk.mp3",
+      "melody": "ads/ad3/plumber3_4_funk_melody.mp3",
+      "backing": "ads/ad3/plumber3_4_funk_backing.mp3",
+      "open": "ads/ad3/plumber3_4_funk_open.mp3",
+      "midi": "ads/ad3/plumber3_4_funk.mid"
+     },
+     "melody": [
+      "melody_lead"
+     ],
+     "kit": false
+    },
+    {
+     "id": "ad3-swing",
+     "n": 5,
+     "title": "1940s swing",
+     "about": "Big-band swing: brushes, walking bass, piano, saxes and a muted trumpet.",
+     "key": "C minor to Eb major",
+     "files": {
+      "mix": "ads/ad3/plumber3_5_swing.mp3",
+      "melody": "ads/ad3/plumber3_5_swing_melody.mp3",
+      "backing": "ads/ad3/plumber3_5_swing_backing.mp3",
+      "open": "ads/ad3/plumber3_5_swing_open.mp3",
+      "midi": "ads/ad3/plumber3_5_swing.mid"
+     },
+     "melody": [
+      "melody_trumpet"
+     ],
+     "kit": false
+    }
+   ]
   },
   {
    "n": 4,
