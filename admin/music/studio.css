@@ -189,3 +189,26 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
 .ms-captions[data-style="card"] .box { background:#fff; border-radius:4.5cqw; padding:3.6cqw 4.5cqw; box-shadow:0 2cqw 6cqw rgba(0,0,0,.35); max-width:100%; box-sizing:border-box; }
 .ms-captions[data-style="card"] .biz { color:#c2551c; }
 .ms-captions[data-style="card"] .web { color:#555; font-weight:700; font-size:.6em; }
+
+/* Story timing and MIDI cues */
+.ms-story { padding: 0 14px; margin-bottom: 10px; container-type: inline-size; }
+.ms-story .ms-subhead { margin: 10px 0; }
+.ms-scene { display: grid; grid-template-columns: minmax(0,1fr) minmax(275px, 35%); align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.ms-scene-info > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ms-scene-info .soft, .ms-points button, .ms-cue input { font-variant-numeric: tabular-nums; }
+.ms-scene-info .soft { font-size: 13px; }
+.ms-scene-info .ms-points { margin-top: 6px; gap: 5px; }
+.ms-points button { cursor: pointer; color: var(--ink); background: var(--hd); border: 1px solid var(--line); border-radius: 7px; font: inherit; font-size: 12px; padding: 5px 7px; }
+.ms-points button:hover { border-color: var(--red); }
+.ms-cue { display: grid; grid-template-columns: minmax(0,1fr) 78px; gap: 6px; }
+.ms-cue select, .ms-cue input { height: 36px; padding: 5px 6px; font-size: 14px; }
+.ms-cue-actions { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 5px; }
+.ms-cue .btn { flex: auto; padding: 7px 5px; font-size: 13px; }
+.ms-help { margin-bottom: 8px; }
+.ms-help[open] > summary { margin-bottom: 12px; }
+.ms-help .ms-bar { padding: 0; }
+@container (max-width: 630px) {
+  .ms-scene { grid-template-columns: minmax(0,1fr); gap: 8px; }
+}
+.ms-scene[aria-current] strong { color: var(--red); }
+.ms-scene[aria-current] { box-shadow: -3px 0 var(--red); padding-left: 9px; margin-left: -9px; }

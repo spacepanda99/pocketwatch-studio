@@ -7,6 +7,7 @@
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { makeAdVideo } from './video.js?v=3';
+import { flourishes, storySections } from './flourishes.js?v=1';
 import { VERTICAL_STYLES } from './captions.js?v=1';
 
 const BASE = new URL('./', import.meta.url).href;
@@ -231,7 +232,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=13'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=14'; document.head.append(l); cssLoaded = true; }
   if (!document.querySelector('link[data-caption-fonts]')) {
     const fonts = document.createElement('link');
     fonts.rel = 'stylesheet';
@@ -284,7 +285,18 @@ export async function mountStudio(root, opts = {}) {
       <button class="btn ghost" data-caption-reset disabled>Reset position</button>
       <span class="small soft">Pause and drag the text to move it. Changes stay with this ad in this browser.</span>
     </div>
-    <div class="ms-bar card">
+    <section class="card ms-story" data-story hidden>
+      <div class="ms-subhead"><h2>Section editor</h2>
+        <label class="check"><input type="checkbox" data-fx-on checked> MIDI flourishes</label>
+      </div>
+      <div data-scenes></div>
+    </section>
+    <dialog data-replace-box aria-label="Replace with"><div class="ms-subhead"><h2>Replace with</h2><form method="dialog"><button class="btn ghost">Cancel</button></form></div>
+      <p data-current></p><div data-choices></div><p class="small soft">Keeps the clip timing and fades. Each recording keeps its original tempo.</p>
+    </dialog>
+    <p class="ms-warn" data-warn hidden><span>Only the rough MIDI preview sounds are on, so the real recorded audio is silent.</span> <button class="btn red" data-restore>Hear the real audio</button></p>
+    <details class="card ms-help"><summary>Playback &amp; export</summary>
+    <div class="ms-bar">
       <div class="ms-transport">
         <button class="btn ghost" data-home aria-label="Back to start">⏮</button>
         <button class="ms-melsw" data-melsw hidden aria-pressed="true"></button>
@@ -305,26 +317,25 @@ export async function mountStudio(root, opts = {}) {
         <button class="btn ghost" data-export>Export mix (WAV)</button>
       </div>
     </div>
-    <section class="card ms-midi">
-      <div class="ms-subhead"><h2>MIDI</h2><label class="chip"><input type="checkbox" data-show-roll checked> Show piano roll</label></div>
+    </details>
+    <details class="card ms-help ms-midi"><summary>MIDI tools</summary>
+      <div class="ms-subhead"><label class="chip"><input type="checkbox" data-show-roll checked> Show piano roll</label></div>
       <p class="small soft" data-midi-caption></p>
       <div class="ms-add">        <label class="chip"><input type="checkbox" data-over> Show MIDI notes on audio waveforms</label>
       <label class="ms-inl"><input type="checkbox" data-pencil>Draw MIDI</label>
       <label class="ms-inl">Length<select data-duration><option value=".5">⅛</option><option value="1" selected>¼</option><option value="2">½</option><option value="4">Whole</option></select></label>
         <label class="btn ghost ms-file">Add MIDI<input type="file" accept=".mid,.midi,audio/midi" multiple data-add-midi hidden></label></div>
-    </section>
-    <div class="ms-subhead"><h2>Layers &amp; tracks</h2><button hidden class="btn ghost" data-undo-swap>Undo replacement</button></div>
+    </details>
+    <details class="card ms-help" data-tracks><summary>Layers &amp; tracks</summary>
+    <div class="ms-subhead"><button hidden class="btn ghost" data-undo-swap>Undo replacement</button></div>
     <p class="small soft">Hold a clip or right-click it to replace it with a matching section from another arrangement.</p>
-    <dialog data-replace-box aria-label="Replace with"><div class="ms-subhead"><h2>Replace with</h2><form method="dialog"><button class="btn ghost">Cancel</button></form></div>
-      <p data-current></p><div data-choices></div><p class="small soft">Keeps the clip timing and fades. Each recording keeps its original tempo.</p>
-    </dialog>
     <p class="ms-credit" data-credit hidden></p>
 
-    <div class="ms-bar card">
+    <div class="ms-bar">
       <label class="btn ghost">Use local originals<input type="file" hidden multiple accept=".wav,.flac,.mp3" data-sources></label>
       <span class="small" data-source-status></span>
     </div>
-    <div class="ms-bar card" data-library>
+    <div class="ms-bar" data-library>
       <label class="ms-inl">Loop library<select data-library-section></select></label>
       <label class="ms-inl">Part<select data-stem><option value="mix">Full mix</option><option value="orchestra">Orchestra</option><option value="bass">Bass</option><option value="drums">Percussion</option></select></label>
       <label class="btn ghost" data-pack-label>Load stem pack<input type="file" accept=".pwstems" hidden data-pack></label>
@@ -334,13 +345,16 @@ export async function mountStudio(root, opts = {}) {
       <label class="ms-inl">Fade (ms)<input type="number" min="0" max="2000" step="10" style="width:80px" data-fade value="90"></label>
       <button class="btn ghost" data-join>Crossfade into selected</button>
     </div>
-    <p class="ms-warn" data-warn hidden><span>Only the rough MIDI preview sounds are on, so the real recorded audio is silent.</span> <button class="btn red" data-restore>Hear the real audio</button></p>
     <div class="ms-tl card" data-tl><div class="ms-scroll" data-scroll><div class="ms-grid" data-grid></div><div class="ms-ph" data-ph></div></div></div>
     <p class="small soft ms-hint" data-hint></p>
+    </details>
+    <details class="card ms-help" data-settings><summary>Track settings &amp; session</summary>
+      <div class="ms-panels"><div class="card ms-panel" data-panel></div><div class="card ms-panel" data-spanel></div></div>
+    </details>
     <details class="card ms-help"><summary>What you can control</summary><ul>
       <li><b>M and S on each track:</b> M mutes that track, S plays only the tracks with S on.</li>
       <li><b>Ad and Track:</b> pick an ad, then choose its soundtrack. Each option has the ad's length and its cuts as markers.</li>
-      <li><b>Melody loops ON/OFF:</b> beside Play, turns the melody loops off and on.</li>
+      <li><b>Section editor</b> groups the shots into three parts. Tap a marker to seek. Use the playhead to time a cue or type its start in seconds from the beginning. Hear cue plays it alone. Play here starts just before it in the mix.</li>
       <li><b>Volume and pan:</b> tap a track's name, then use Volume and Pan in the panel below.</li>
       <li><b>Section:</b> pick one part of the song to zoom in and loop it. All goes back to the whole song.</li>
       <li><b>Video:</b> shows the ad above the timeline, moving with playback. Untick it to hide the video.</li>
@@ -348,7 +362,6 @@ export async function mountStudio(root, opts = {}) {
       <li><b>Start, trim, repeat, fades, transpose:</b> in the panel when a track is picked. Add audio, Add MIDI and Add marker bring in more.</li>
       <li><b>Export mix (WAV):</b> saves what you hear as one file.</li>
     </ul></details>
-    <div class="ms-panels"><div class="card ms-panel" data-panel></div><div class="card ms-panel" data-spanel></div></div>
   </div>`;
   const scroll = $('[data-scroll]', root), gridEl = $('[data-grid]', root), ph = $('[data-ph]', root);
   const narrow = () => root.clientWidth < 640;
@@ -412,6 +425,7 @@ export async function mountStudio(root, opts = {}) {
   }
   async function openSession(id) {
     stop();
+    storyBox.hidden = true;
     playButton.disabled = progress.disabled = true;
     expanded.clear();
     $('[data-undo-swap]',root).hidden=true;
@@ -424,6 +438,11 @@ export async function mountStudio(root, opts = {}) {
     for (const l of S.layers) if (l.drawn && l.name==='My melody') {
       l.name='MIDI effects · '+FAMILIES[l.sound].label;
       l.role='Sound effect';
+    }
+    const story = storySections(adOf(S.ad));
+    if (story && !S.cueTimes) {
+      S.cueTimes = story.map(x => +x.at.toFixed(2));
+      if (S.example) story.forEach((x,i) => setFlourish(i,x.cue));
     }
     if (S.ad) curAd = S.ad;
     try { localStorage.setItem(AD_KEY, String(curAd)); } catch {}
@@ -478,10 +497,17 @@ export async function mountStudio(root, opts = {}) {
     saveT = setTimeout(async () => { saveT = 0; S.at = Date.now(); await idb.put(JSON.parse(JSON.stringify(S))).catch((e) => say('Couldn\'t save in this browser: ' + e.message, true)); fillSessions(); }, 500);
   }
   // a change to the session: save it, redraw, and restart playback so the change is heard
-  function changed(opts = {}) { save(); if (opts.layout) layout(); else drawAll(); if (playing && opts.replay !== false) play(pos); }
+  function changed(opts = {}) {
+    if (opts.layout) for (const l of S.layers) constrainCue(l);
+    save();
+    if (opts.layout) layout();
+    else { fillSections(); drawAll(); }
+    if (playing && opts.replay !== false) play(pos);
+  }
 
   // ------------------------------------------------ geometry
-  const audible = (l) => (S.layers.some((x) => x.solo) ? l.solo : !l.mute);
+  const enabled = l => l.scene == null || !S.fxOff;
+  const audible = l => enabled(l) && (S.layers.some(x => enabled(x) && x.solo) ? l.solo : !l.mute);
   function clipLen(l) { const b = buffers.get(fileKey(l)); if (!b) return 0; const whole = b.buf.duration - (l.trimIn || 0); return Math.max(0.01, l.len ? Math.min(l.len, whole) : whole); }
   function layerSpan(l) {
     if (l.kind === 'audio') return [l.start, l.start + clipLen(l) * (l.repeat || 1)];
@@ -491,14 +517,130 @@ export async function mountStudio(root, opts = {}) {
   }
   const contentEnd = () => Math.max(S.length || 0, ...S.layers.map((l) => layerSpan(l)[1]), 1);
   const totalLen = () => contentEnd() + 0.5;
-  const viewW = () => Math.max(100, scroll.clientWidth - headW());
+  const viewW = () => Math.max(100, (scroll.clientWidth || root.clientWidth) - headW());
   function fit() { pps = clamp(viewW() / totalLen(), 4, 800); }
 
   // ------------------------------------------------ layout (DOM rows; lane canvases only as wide as the view)
-  // SECTIONS (the user, 2026-12-19: "isolate the sections ... focus on one section at a time"): each marker starts a
-  // section that runs to the next one. A marker under 0.75 s before the next is only a marker (a quick run, say).
+  const tracks = $('[data-tracks]',root), settings = $('[data-settings]',root);
+  tracks.ontoggle = () => { if (tracks.open && shown && S) layout(); };
+
+  // A flourish is a normal MIDI layer, so the roll, mixer, save and export
+  // all use the same notes. Keep the slot time even when Off is selected.
+  const storyBox = $('[data-story]',root), scenes = $('[data-scenes]',root);
+  const fxOn = $('[data-fx-on]',root);
+  const cueLayer = i => S.layers.find(l => l.scene === i);
+  function setFlourish(i, key) {
+    const old = cueLayer(i), preset = flourishes[key];
+    if (!preset) {
+      if (!old) return;
+      if (sel?.id === old.id) sel = null;
+      S.layers.splice(S.layers.indexOf(old),1);
+      for (const l of S.layers) if (l.overlay) l.overlay = l.overlay.filter(id => id !== old.id);
+      return;
+    }
+    const layer = old || { id:uid(), kind:'midi', scene:i, file:{name:'MIDI flourish'},
+      role:'Sound effect', start:S.cueTimes[i], pan:0, mute:false, solo:false, transpose:0, velPct:100 };
+    Object.assign(layer, { cue:key, name:(i+1)+' · '+preset.name, sound:preset.sound,
+      color:FAMILIES[preset.sound].color, vol:preset.vol, notes:preset.notes.map(n => n.slice()) });
+    if (!old) S.layers.push(layer);
+    constrainCue(layer);
+  }
+  function constrainCue(l) {
+    if (l.scene == null) return;
+    const {a,b} = storySections(adOf(S.ad))[l.scene];
+    const duration = Math.max(...l.notes.map(n => n[0]+n[1]));
+    l.start = S.cueTimes[l.scene] = +clamp(l.start,a,b-duration).toFixed(2);
+  }
+  const cueOptions = '<option value="">Off</option>' + Object.entries(flourishes)
+    .map(([key,p]) => '<option value="'+key+'">'+esc(p.name)+'</option>').join('');
+  function renderStory(list) {
+    storyBox.hidden = !list[0]?.cue;
+    if (storyBox.hidden) return;
+    fxOn.checked = !S.fxOff;
+    if (scenes.children.length !== list.length) {
+      scenes.innerHTML = list.map((_,i) => `
+        <div class="ms-scene" data-scene="${i}">
+          <div class="ms-scene-info">
+            <div><strong></strong> <span class="soft"></span></div>
+            <div class="ms-points"></div>
+          </div>
+          <div class="ms-cue">
+            <label>MIDI flourish<select data-cue>${cueOptions}</select></label>
+            <label>Start (s)<input type="number" data-at step="0.01" inputmode="decimal"></label>
+            <div class="ms-cue-actions">
+              <button class="btn ghost" data-place>Use playhead</button>
+              <button class="btn ghost" data-hear>Hear cue</button>
+              <button class="btn ghost" data-context>Play here</button>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+    list.forEach(({name,a,b},i) => {
+      const row = scenes.children[i], layer = cueLayer(i);
+      row.dataset.start = a;
+      row.dataset.end = b;
+      row.setAttribute('role','group');
+      row.setAttribute('aria-label',name);
+      $('strong',row).textContent = (i+1)+'. '+name;
+      $('.soft',row).textContent = fmt(a)+' – '+fmt(b);
+      $('.ms-points',row).innerHTML = S.markers.filter(m => m.t>=a && m.t<b)
+        .map(m => `<button data-point="${m.t}">${fmt(m.t)} ${esc(m.name)}</button>`).join('');
+      $('[data-cue]',row).value = layer?.cue || '';
+      const input = $('[data-at]',row);
+      input.min = a;
+      input.max = (b - (layer ? layerSpan(layer)[1]-layer.start : .01)).toFixed(2);
+      input.value = S.cueTimes[i].toFixed(2);
+      $('[data-hear]',row).disabled = !layer;
+    });
+  }
+  fxOn.onchange = () => {
+    S.fxOff = !fxOn.checked;
+    stopPreview();
+    changed();
+  };
+  function placeCue(i,time) {
+    const {a,b} = sections()[i], layer = cueLayer(i);
+    S.cueTimes[i] = +clamp(time,a,b-.01).toFixed(2);
+    if (layer) { layer.start = S.cueTimes[i]; constrainCue(layer); }
+    if (Math.abs(time-S.cueTimes[i])>.005) say('Moved to the nearest time that fits in this section.');
+  }
+  scenes.onchange = e => {
+    const i = +e.target.closest('[data-scene]').dataset.scene;
+    stopPreview();
+    if (e.target.matches('[data-cue]')) setFlourish(i,e.target.value);
+    else placeCue(i,num(e.target.value,S.cueTimes[i]));
+    changed({layout:true}); panel();
+  };
+  scenes.onclick = e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const i = +btn.closest('[data-scene]').dataset.scene, layer = cueLayer(i);
+    if (btn.matches('[data-place]')) {
+      placeCue(i,pos); changed({layout:true}); panel(); return;
+    }
+    stop(); movePh();
+    if (btn.matches('[data-hear]')) {
+      ensureCtx(); ctx.resume();
+      const out = ctx.createGain();
+      out.gain.value = dbToGain(layer.vol);
+      out.connect(ctx.destination);
+      preview = {stop:() => out.disconnect()};
+      const start = ctx.currentTime + .04;
+      for (const n of layer.notes) playNote(ctx,out,layer,n,start+n[0]);
+      return;
+    }
+    const section = sections()[i];
+    const frame = $('[data-vidwrap]',root);
+    if (!frame.hidden && frame.getBoundingClientRect().top < 0) frame.scrollIntoView({block:'start'});
+    if (region && region.a !== section.a) pickSection('');
+    if (btn.hasAttribute('data-point')) seek(+btn.dataset.point);
+    else play(Math.max(section.a,S.cueTimes[i]-.7));
+  };
+
   let region = null;   // { a, b, name } while one section is picked
   function sections() {
+    const story = storySections(adOf(S.ad));
+    if (story) return story;
     const ms = [...S.markers].sort((p, q) => p.t - q.t), end = contentEnd(), out = [];
     const starts = ms.filter((m, i) => (ms[i + 1] ? ms[i + 1].t : end) - m.t >= 0.75);
     if (!starts.length || starts[0].t > 0.5) starts.unshift({ t: 0, name: 'Start' });
@@ -507,7 +649,8 @@ export async function mountStudio(root, opts = {}) {
   }
   function fillSections() {
     const box = $('[data-section]', root), list = sections();
-    box.innerHTML = '<option value="">All</option>' + list.map((x, i) => `<option value="${i}">${i + 1}. ${esc(x.name)} (${fmt(x.a, x.a % 1 ? 1 : 0)} to ${fmt(x.b, x.b % 1 ? 1 : 0)})</option>`).join('');
+    renderStory(list);
+    box.innerHTML = '<option value="">All</option>' + list.map((x, i) => `<option value="${i}">${i + 1}. ${esc(x.name)} (${fmt(x.a)} to ${fmt(x.b)})</option>`).join('');
     const i = region ? list.findIndex((x) => Math.abs(x.a - region.a) < 1e-3 && Math.abs(x.b - region.b) < 1e-3) : -1;
     if (region && i < 0) region = null;      // the section went away (a marker moved or was removed)
     box.value = i < 0 ? '' : String(i);
@@ -684,6 +827,7 @@ export async function mountStudio(root, opts = {}) {
     updateBus(); changed({ replay: true }); panel();
   }
   function drawRuler() {
+    if (!tracks.open) return;
     const c = $('[data-ruler]', gridEl); if (!c) return;
     const { x0, vw } = viewport(), g = sizeCanvas(c, vw, RULER), t0 = x0 / pps, t1 = (x0 + vw) / pps, X = (t) => t * pps - x0;
     const ink = css('--ink'), soft = css('--soft'), line = css('--line');
@@ -724,6 +868,7 @@ export async function mountStudio(root, opts = {}) {
     const px = X(pos); g.fillStyle = css('--ink'); g.beginPath(); g.moveTo(px - 5, RULER - 8); g.lineTo(px + 5, RULER - 8); g.lineTo(px, RULER - 1); g.fill();
   }
   function drawLane(l) {
+    if (!tracks.open) return;
     const c = $(`[data-lane="${l.id}"]`, gridEl); if (!c) return;
     const h = laneH(l), { x0, vw } = viewport(), g = sizeCanvas(c, vw, h), X = (t) => t * pps - x0, line = css('--line');
     // grid
@@ -826,6 +971,13 @@ export async function mountStudio(root, opts = {}) {
     return v;
   }
   function movePh() {
+    for (const row of scenes.children) {
+      const current = pos >= +row.dataset.start && pos < +row.dataset.end;
+      if (row.hasAttribute('aria-current') !== current) {
+        if (current) row.setAttribute('aria-current','time');
+        else row.removeAttribute('aria-current');
+      }
+    }
     $('[data-roll-head]',root).style.left=100*pos/contentEnd()+'%';
     $('[data-wave-head]',root).style.left=100*pos/contentEnd()+'%';
     if (vid) vid.show(pos, playing);
@@ -854,7 +1006,7 @@ export async function mountStudio(root, opts = {}) {
     const rc = $('[data-ruler]', gridEl);
     rc.addEventListener('pointerdown', (e) => {
       const t = timeAtX(e.clientX, rc), mk = S.markers.find((m) => Math.abs(m.t * pps - t * pps) < 8 && e.offsetY > 26);
-      if (mk) { sel = { type: 'marker', id: mk.id }; panel(); drawRuler(); return; }
+      if (mk) { settings.open = true; sel = { type: 'marker', id: mk.id }; panel(); drawRuler(); return; }
       seek(clamp(t, 0, totalLen()));
     });
     for (const b of $$('[data-pick]', gridEl)) b.onclick = () => pick(b.dataset.pick);
@@ -985,6 +1137,7 @@ export async function mountStudio(root, opts = {}) {
     sel = { type: 'layer', id };
     for (const r of $$('[data-row]', gridEl)) r.classList.toggle('sel', r.dataset.row === id);
     drawAll(); panel();
+    if (!keepPanelScroll) settings.open = true;
     if (!keepPanelScroll && narrow()) $('[data-panel]', root).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   function seek(t) { pos = t; if (playing) play(pos); else movePh(); }
@@ -1030,13 +1183,17 @@ export async function mountStudio(root, opts = {}) {
       }
     }
   }
+  function playNote(c, out, l, n, when) {
+    const pitch = n[2] + (l.sound === 'drums' ? 0 : l.transpose || 0);
+    voice(c, out, l.sound, clamp(pitch,0,127), n[3]/127 * (l.velPct ?? 100)/100, when, n[1]);
+  }
   function scheduleNotes(c, busMap, a, b, from, t0, keepGoing) {
     for (const l of S.layers) {
       if (l.kind !== 'midi' || l.sound === 'silent' || !audible(l)) continue;
-      const out = busMap.get(l.id).g, vs = (l.velPct ?? 100) / 100, tr = l.transpose || 0;
+      const out = busMap.get(l.id).g;
       for (const n of l.notes) {
         const t = l.start + n[0]; if (t < a || t >= b) continue;
-        voice(c, out, l.sound, clamp(n[2] + (l.sound === 'drums' ? 0 : tr), 0, 127), n[3] / 127 * vs, t0 + (t - from), n[1]);
+        playNote(c, out, l, n, t0 + (t - from));
       }
     }
     if (metro && keepGoing) for (const g of grid) if (g.t >= a && g.t < b) click(c, master, t0 + (g.t - from), g.isBar);
@@ -1081,6 +1238,7 @@ export async function mountStudio(root, opts = {}) {
     m.style.width = clamp((db + 48) / 48 * 100, 0, 100) + '%'; m.classList.toggle('clip', db > -0.5);
   }
   function follow() {
+    if (!tracks.open) return;
     const x = pos * pps, x0 = scroll.scrollLeft, vw = viewW();
     if (x > x0 + vw - 30 || x < x0) scroll.scrollLeft = Math.max(0, x - 40);
   }
@@ -1122,7 +1280,7 @@ export async function mountStudio(root, opts = {}) {
   };
   $('[data-add-audio]', root).onchange = async (e) => { const files = [...e.target.files]; e.target.value = ''; for (const f of files) await addAudio(f); };
   $('[data-add-midi]', root).onchange = async (e) => { const files = [...e.target.files]; e.target.value = ''; for (const f of files) await addMidi(f); };
-  $('[data-add-marker]', root).onclick = () => { const m = { id: uid(), t: +pos.toFixed(3), name: 'Marker ' + (S.markers.length + 1), hit: false }; S.markers.push(m); S.markers.sort((a, b) => a.t - b.t); sel = { type: 'marker', id: m.id }; changed({ replay: false }); panel(); spanel(); };
+  $('[data-add-marker]', root).onclick = () => { const m = { id: uid(), t: +pos.toFixed(3), name: 'Marker ' + (S.markers.length + 1), hit: false }; settings.open = true; S.markers.push(m); S.markers.sort((a, b) => a.t - b.t); sel = { type: 'marker', id: m.id }; changed({ replay: false }); panel(); spanel(); };
   $('[data-export]', root).onclick = (e) => exportMix(e.target);
   $('[data-restore]', root).onclick = restoreAudio;
   $('[data-melsw]', root).onclick = () => {
@@ -1253,7 +1411,7 @@ export async function mountStudio(root, opts = {}) {
     const unit = () => { const i = Math.max(0, grid.findIndex((g) => g.t > l.start) - 1); const a = grid[i], b = grid[i + 1]; const beat = b && a ? b.t - a.t : 0.5; return snap === 'off' ? 0.01 : snap === 'bar' ? beat * S.sig[0] : snap === 'eighth' ? beat / 2 : beat; };
     for (const b of $$('[data-nudge]', box)) b.onclick = () => { l.start = Math.max(0, +(l.start + unit() * +b.dataset.nudge).toFixed(4)); if (snap !== 'off') l.start = snapTo(S, l.start, snap, grid); changed({ layout: true }); panel(); };
     $('[data-toph]', box).onclick = () => { l.start = +pos.toFixed(4); changed({ layout: true }); panel(); };
-    $('[data-dup]', box).onclick = () => { const c = JSON.parse(JSON.stringify(l)); delete c.group; delete c.original; c.id = uid(); c.name = l.name + ' copy'; c.solo = false; const [, e] = layerSpan(l); c.start = +e.toFixed(4); S.layers.splice(S.layers.indexOf(l) + 1, 0, c); sel = { type: 'layer', id: c.id }; changed({ layout: true }); panel(); };
+    $('[data-dup]', box).onclick = () => { const c = JSON.parse(JSON.stringify(l)); delete c.group; delete c.original; delete c.scene; delete c.cue; c.id = uid(); c.name = l.name + ' copy'; c.solo = false; const [, e] = layerSpan(l); c.start = +e.toFixed(4); S.layers.splice(S.layers.indexOf(l) + 1, 0, c); sel = { type: 'layer', id: c.id }; changed({ layout: true }); panel(); };
     const mv = (d) => { const i = S.layers.indexOf(l), j = i + d; if (j < 0 || j >= S.layers.length) return; [S.layers[i], S.layers[j]] = [S.layers[j], S.layers[i]]; changed({ layout: true, replay: false }); };
     $('[data-up]', box).onclick = () => mv(-1); $('[data-down]', box).onclick = () => mv(1);
     twoTap($('[data-del]', box), 'Tap again to remove', async () => {
@@ -1540,7 +1698,7 @@ export async function mountStudio(root, opts = {}) {
     changed({layout:true}); panel();
   };
   $('[data-pencil]',root).onchange = () => {
-    if (drawing()) { over = true; $('[data-over]',root).checked = true; }
+    if (drawing()) { tracks.open = true; over = true; $('[data-over]',root).checked = true; }
     const value = library.value;
     hint(); library.value = value; layout();
   };
