@@ -230,7 +230,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=10'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=11'; document.head.append(l); cssLoaded = true; }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -241,9 +241,12 @@ export async function mountStudio(root, opts = {}) {
   let saveT = 0;
 
   root.innerHTML = `<div class="ms">
-    <div class="ms-head"><h1>Music</h1>
+    <div class="ms-head">
       <div class="ms-sess"><label class="ms-inl">Ad<select data-ad aria-label="Ad"></select></label>
-        <label class="ms-inl">Music<select data-sess aria-label="Music option"></select></label>
+        <div class="ms-track-pickers">
+          <label class="ms-inl">Track<select data-sess aria-label="Track"></select></label>
+          <label class="ms-inl ms-secpick">Section<select data-section aria-label="Section"><option value="">All</option></select></label>
+        </div>
         <button class="btn ghost" data-new>New session</button>
         <button class="btn red ms-play" data-top-play>Play</button></div></div>
     <div class="ms-vidwrap" data-vidwrap hidden><canvas data-vid width="360" height="640" aria-label="The ad's video"></canvas></div>
@@ -258,7 +261,6 @@ export async function mountStudio(root, opts = {}) {
         <span class="ms-meter" title="Output level"><i data-meter></i></span>
       </div>
       <div class="ms-opts">
-        <label class="ms-inl ms-secpick">Section<select data-section aria-label="Section"><option value="">All</option></select></label>
         <label class="chip"><input type="checkbox" data-showvid> Show video</label>
         <label class="chip"><input type="checkbox" data-loop> Loop</label>
         <label class="chip"><input type="checkbox" data-metro> Click</label>
@@ -306,11 +308,11 @@ export async function mountStudio(root, opts = {}) {
     <p class="small soft ms-hint" data-hint></p>
     <details class="card ms-help"><summary>What you can control</summary><ul>
       <li><b>M and S on each track:</b> M mutes that track, S plays only the tracks with S on.</li>
-      <li><b>Ad and Music:</b> pick an ad, then one of its music options. Each option has the ad's length and its cuts as markers.</li>
+      <li><b>Ad and Track:</b> pick an ad, then choose its soundtrack. Each option has the ad's length and its cuts as markers.</li>
       <li><b>Melody loops ON/OFF:</b> beside Play, turns the melody loops off and on.</li>
       <li><b>Volume and pan:</b> tap a track's name, then use Volume and Pan in the panel below.</li>
       <li><b>Section:</b> pick one part of the song to zoom in and loop it. All goes back to the whole song.</li>
-      <li><b>Video:</b> shows the ad above the timeline, moving with the music. Untick it to hide the video.</li>
+      <li><b>Video:</b> shows the ad above the timeline, moving with playback. Untick it to hide the video.</li>
       <li><b>Show MIDI notes on audio waveforms:</b> shows or hides the notes drawn over the waves. MIDI lanes only play a rough preview sound.</li>
       <li><b>Start, trim, repeat, fades, transpose:</b> in the panel when a track is picked. Add audio, Add MIDI and Add marker bring in more.</li>
       <li><b>Export mix (WAV):</b> saves what you hear as one file.</li>
@@ -359,7 +361,7 @@ export async function mountStudio(root, opts = {}) {
     });
     return { id:ex.id, name:ex.name, ad:ad.n, example:true, exVer:EXAMPLE_VERSION,
       length:ad.length, bpm:song.bpm, sig:[4,4], key:song.key, master:0, layers,
-      credit:'AI music · Lyria · '+song.name, tempo:null, tempoFrom:'',
+      credit:'AI · Lyria · '+song.name, tempo:null, tempoFrom:'',
       markers:ad.markers.map(([t,name,hit]) => ({id:uid(),t,name,hit:!!hit})) };
   }
   function midiLayers(m, fileName) {
@@ -396,7 +398,7 @@ export async function mountStudio(root, opts = {}) {
     sel = null; pos = 0; region = null;
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
     await loadBuffers(); await whenShown();
-    const cr = $('[data-credit]', root); cr.textContent = S.credit || ''; cr.hidden = !S.credit;
+    const cr = $('[data-credit]', root); cr.textContent = (S.credit || '').replace('AI music ·','AI ·'); cr.hidden = !S.credit;
     setVideo(); fit(); layout(); panel(); spanel(); hint(); melSwitch(); await fillSessions();
   }
 

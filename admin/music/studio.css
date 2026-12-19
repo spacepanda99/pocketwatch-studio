@@ -2,8 +2,10 @@
 .ms { --hd: #fafafb; }
 html[data-theme="dark"] .ms { --hd: #202025; }
 .ms-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
-.ms-head h1 { margin: 0 auto 0 0; }
-.ms-sess { display: flex; gap: 8px; align-items: center; flex: 1 1 280px; justify-content: flex-end; flex-wrap: wrap; }
+.ms-track-pickers {display:grid; gap:8px; min-width:0; max-width:100%}
+.ms-track-pickers .ms-inl {display:grid;grid-template-columns:56px minmax(0,1fr)}
+.ms .ms-track-pickers select {width:100%;max-width:none;min-width:0}
+.ms-sess { display: flex; gap: 8px; align-items: center; flex: 1 1 280px; justify-content: center; flex-wrap: wrap; }
 .ms-sess select { max-width: 320px; }
 .ms .btn { padding: 9px 13px; }
 .ms-bar { display: grid; gap: 10px; padding: 12px; position: sticky; top: 92px; z-index: 4; margin-bottom: 10px; }
@@ -131,3 +133,10 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
 .ms-stem-options [role=switch] {display:inline-flex;align-items:center;gap:7px}
 .ms-stem-options [role=switch]::before {content:'';display:block;width:28px;height:16px;border-radius:10px;background:radial-gradient(circle at 8px 8px,white 5px,transparent 6px),#858b95}
 .ms-stem-options [aria-checked=true]::before {background:radial-gradient(circle at 20px 8px,white 5px,transparent 6px),var(--part)}
+
+@media (max-width: 780px) {
+  .ms-sess {min-width:0;justify-content:center}
+  .ms-sess > label, .ms-track-pickers {width:100%}
+  .ms-sess > label {display:grid;grid-template-columns:56px minmax(0,1fr)}
+  .ms-sess > label select {width:100%;max-width:none;min-width:0}
+}
