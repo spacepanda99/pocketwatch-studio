@@ -213,7 +213,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=3'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=4'; document.head.append(l); cssLoaded = true; }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -235,6 +235,7 @@ export async function mountStudio(root, opts = {}) {
         <span class="ms-meter" title="Output level"><i data-meter></i></span>
       </div>
       <div class="ms-opts">
+        <label class="ms-inl ms-secpick">Section<select data-section aria-label="Section"><option value="">All</option></select></label>
         <label class="chip"><input type="checkbox" data-loop> Loop</label>
         <label class="chip"><input type="checkbox" data-metro> Click</label>
         <label class="chip"><input type="checkbox" data-over> MIDI on top</label>
@@ -338,7 +339,7 @@ export async function mountStudio(root, opts = {}) {
     if (saved && saved.example && saved.exVer !== EXAMPLE_VERSION) { await idb.del(saved.id).catch(() => {}); saved = null; }   // older example: rebuild
     S = saved || (ex ? await buildExample(ex) : null);
     if (!S) S = (await idb.all())[0] || await buildExample(EXAMPLES[0]);
-    sel = null; pos = 0;
+    sel = null; pos = 0; region = null;
     try { localStorage.setItem('pwMusicSession', S.id); } catch {}
     await loadBuffers(); await whenShown();
     fit(); layout(); panel(); spanel(); hint(); await fillSessions();
@@ -387,6 +388,35 @@ export async function mountStudio(root, opts = {}) {
   function fit() { pps = clamp(viewW() / totalLen(), 4, 800); }
 
   // ------------------------------------------------ layout (DOM rows; lane canvases only as wide as the view)
+  // SECTIONS (the user, 2026-12-19: "isolate the sections ... focus on one section at a time"): each marker starts a
+  // section that runs to the next one. A marker under 0.75 s before the next is only a marker (a quick run, say).
+  let region = null;   // { a, b, name } while one section is picked
+  function sections() {
+    const ms = [...S.markers].sort((p, q) => p.t - q.t), end = contentEnd(), out = [];
+    const starts = ms.filter((m, i) => (ms[i + 1] ? ms[i + 1].t : end) - m.t >= 0.75);
+    if (!starts.length || starts[0].t > 0.5) starts.unshift({ t: 0, name: 'Start' });
+    starts.forEach((m, i) => out.push({ a: m.t, b: starts[i + 1] ? starts[i + 1].t : end, name: m.name }));
+    return out;
+  }
+  function fillSections() {
+    const box = $('[data-section]', root), list = sections();
+    box.innerHTML = '<option value="">All</option>' + list.map((x, i) => `<option value="${i}">${i + 1}. ${esc(x.name)} (${fmt(x.a, x.a % 1 ? 1 : 0)} to ${fmt(x.b, x.b % 1 ? 1 : 0)})</option>`).join('');
+    const i = region ? list.findIndex((x) => Math.abs(x.a - region.a) < 1e-3 && Math.abs(x.b - region.b) < 1e-3) : -1;
+    if (region && i < 0) region = null;      // the section went away (a marker moved or was removed)
+    box.value = i < 0 ? '' : String(i);
+  }
+  function pickSection(i) {
+    const list = sections(), x = list[+i];
+    region = i === '' || !x ? null : { a: x.a, b: x.b, name: x.name };
+    if (region) {
+      const span = region.b - region.a;
+      pps = clamp(viewW() / (span + 0.6), viewW() / totalLen(), 800);
+      layout(); scroll.scrollLeft = Math.max(0, (region.a - 0.3) * pps);
+      $('[data-loop]', root).checked = loop = true;
+      seek(region.a);
+    } else { fit(); layout(); scroll.scrollLeft = 0; }
+    drawAll();
+  }
   function layout() {
     grid = gridLines(S, totalLen());
     const W = Math.round(totalLen() * pps), hw = headW();
@@ -402,7 +432,7 @@ export async function mountStudio(root, opts = {}) {
         <div class="ms-lane" style="width:${W}px"><canvas data-lane="${l.id}" height="${laneH(l)}" style="left:${hw}px"></canvas></div></div>`).join('') +
       (S.layers.length ? '' : `<div class="ms-row ms-empty"><div class="ms-hd" style="width:${hw}px"></div><p class="small soft">No layers yet. Add audio or MIDI above.</p></div>`);
     ph.style.height = gridEl.offsetHeight + 'px';
-    wireRows(); drawAll(); movePh();
+    wireRows(); fillSections(); drawAll(); movePh();
   }
   function tempoText() {
     if (S.tempo && S.tempo.length > 1) { const a = S.tempo[0].bpm, b = S.tempo[S.tempo.length - 1].bpm; return `${+a.toFixed(1)}→${+b.toFixed(1)} BPM`; }
@@ -440,6 +470,7 @@ export async function mountStudio(root, opts = {}) {
     }
     // ad length
     if (S.length) { const x = X(S.length); g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(x, 0, vw - x, RULER); }
+    if (region) { g.fillStyle = 'rgba(181,20,23,.12)'; g.fillRect(X(region.a), 0, (region.b - region.a) * pps, 16); }
     // markers: every flag is drawn; a name is left off where it would cover another (the selected one and hit points first)
     const taken = [], order = [...S.markers].sort((p, q) => (sel && q.id === sel.id) - (sel && p.id === sel.id) || q.hit - p.hit || p.t - q.t);
     for (const m of order) {
@@ -462,11 +493,13 @@ export async function mountStudio(root, opts = {}) {
     // grid
     for (const b of grid) { const x = X(b.t); if (x < 0 || x > vw) continue; g.fillStyle = b.isBar ? line : 'rgba(127,127,127,.12)'; g.fillRect(Math.round(x), 0, 1, h); }
     if (S.length) { const x = X(S.length); g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(x, 0, vw - x, h); }
+    const shade = () => { if (!region) return; g.fillStyle = 'rgba(120,120,128,.28)'; const a = X(region.a), b = X(region.b); if (a > 0) g.fillRect(0, 0, a, h); if (b < vw) g.fillRect(b, 0, vw - b, h); };
     const dim = !audible(l), on = sel && sel.id === l.id;
     g.globalAlpha = dim ? (l.kind === 'midi' ? 0.6 : 0.3) : 1;
     if (l.kind === 'audio') drawAudio(g, l, X, vw, h, on); else drawMidi(g, l, X, vw, h, on);
     g.globalAlpha = 1;
     for (const m of S.markers) { const x = X(m.t); if (x < 0 || x > vw) continue; g.fillStyle = m.hit ? 'rgba(181,20,23,.55)' : 'rgba(110,110,120,.4)'; g.fillRect(Math.round(x), 0, 1, h); }
+    shade();
   }
   function clipBox(g, x, w, h, color, on) {
     g.fillStyle = color + '26'; g.strokeStyle = on ? css('--ink') : color; g.lineWidth = on ? 2 : 1;
@@ -662,6 +695,7 @@ export async function mountStudio(root, opts = {}) {
     ensureCtx(); if (ctx.state !== 'running') await ctx.resume();
     stopNodes();
     if (from >= contentEnd() - 0.01) from = 0;
+    if (region && (from < region.a - 1e-3 || from >= region.b - 0.01)) from = region.a;
     playing = true; startPos = from; pos = from; ctxStart = ctx.currentTime + 0.06; cursor = from;
     bus = makeBus(ctx, master); updateBus();
     live = []; scheduleAudio(ctx, bus, from, ctxStart, live);
@@ -674,8 +708,8 @@ export async function mountStudio(root, opts = {}) {
     const frame = () => {
       if (!playing || gone()) return;
       pos = Math.max(startPos, startPos + (ctx.currentTime - ctxStart));
-      const end = loop ? (S.length || contentEnd()) : contentEnd();
-      if (pos >= end) { if (loop) { play(0); return; } stop(); pos = end; movePh(); return; }
+      const end = region ? region.b : loop ? (S.length || contentEnd()) : contentEnd();
+      if (pos >= end) { if (loop) { play(region ? region.a : 0); return; } stop(); pos = end; movePh(); return; }
       movePh(); meter(); follow();
       raf = requestAnimationFrame(frame);
     };
@@ -707,10 +741,11 @@ export async function mountStudio(root, opts = {}) {
   $('[data-over]', root).checked = over;
   $('[data-over]', root).onchange = (e) => { over = e.target.checked; try { localStorage.setItem('pwMusicOver', over ? '1' : '0'); } catch {} layout(); };
   $('[data-snap]', root).onchange = (e) => { snap = e.target.value; };
+  $('[data-section]', root).onchange = (e) => pickSection(e.target.value);
   const zoom = (f) => { const c = pos * pps - scroll.scrollLeft; pps = clamp(pps * f, viewW() / totalLen(), 800); layout(); scroll.scrollLeft = Math.max(0, pos * pps - c); drawAll(); };
   $('[data-zin]', root).onclick = () => zoom(1.6);
   $('[data-zout]', root).onclick = () => zoom(1 / 1.6);
-  $('[data-fit]', root).onclick = () => { fit(); layout(); };
+  $('[data-fit]', root).onclick = () => { fit(); layout(); if (region) { region = null; fillSections(); drawAll(); } };
   $('[data-tall]', root).onclick = () => { laneScale = laneScale === 1 ? 1.6 : laneScale === 1.6 ? 0.75 : 1; layout(); };
   $('[data-sess]', root).onchange = (e) => openSession(e.target.value);
   $('[data-new]', root).onclick = async () => {

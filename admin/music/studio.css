@@ -86,3 +86,5 @@ html[data-theme="dark"] .ms-kind:not(.midi) { background: #ececf0; color: #111; 
 .ms-over { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
 .ms-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ms-chips .chip { padding: 5px 9px; font-size: 13px; }
+.ms-secpick select { max-width: 240px; }
+@media (max-width: 640px) { .ms-secpick { flex: 1 1 100%; } .ms-secpick select { flex: 1; max-width: none; } }
