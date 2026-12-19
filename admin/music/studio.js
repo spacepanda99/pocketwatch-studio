@@ -68,6 +68,14 @@ function makeOptions() {
     const markers = ad.markers;
     if (!ad.options.length) OPTIONS.push({ id: `ad${ad.n}-blank`, ad: ad.n, blank: true, name: 'No music options yet', length: ad.length, markers });
     for (const o of ad.options) {
+      if (o.layout === 'bed+paint') {
+        OPTIONS.push({ id: o.id, ad: ad.n, name: `${o.n}. ${o.title}`, length: ad.length, key: o.key, markers,
+          audio: [o.files.mix, `Full mix: ${o.title}`], midi: o.files.midi, top: [], mixOver: [],
+          loops: o.files.lanes, pairs: {}, bedPaint: true,
+          credit: 'Recorded loop = String Rhythm 04 from Function Loops Premium Cinematic, running the whole way. MIDI on top = played by our orchestra.',
+          split: [[o.files.paint, 'MIDI on top', '#1f4fd1', 'Melody'], [o.files.bed, 'Recorded loop', '#8a6d3b', 'Base loop']] });
+        continue;
+      }
       const src = o.kit === 'fl1' ? 'Function Loops Premium Cinematic kit 1' : 'Fox Samples The Zim Orchestra 15';
       OPTIONS.push({ id: o.id, ad: ad.n, name: `${o.n}. ${o.title}`, length: ad.length, key: o.key, markers,
         audio: [o.files.mix, `Full mix: ${o.title}`], midi: o.files.midi, top: [], mixOver: [],
@@ -80,9 +88,9 @@ function makeOptions() {
 }
 const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
-const EXAMPLE_VERSION = 8;   // 7: the music page by ad (old test sessions are cleared)
+const EXAMPLE_VERSION = 9;   // 7: the music page by ad (old test sessions are cleared)
 const EXAMPLES_GONE = /^ex-/;
-const MANIFEST_V = 3;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const MANIFEST_V = 4;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -329,7 +337,7 @@ export async function mountStudio(root, opts = {}) {
     mix.overlay = (ex.mixOver ? midi.filter((l) => ex.mixOver.includes(base(l))) : midi).map((l) => l.id);
     const split = (ex.split || []).map(([url, name, color, role]) => ({ id: uid(), kind: 'audio', name, role: role === true ? 'Melody' : role === false ? 'Base loop' : role, color,
       file: { name: url.split('/').pop(), url }, start: 0, vol: 0, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: 0, fadeOut: 0,
-      overlay: role === true || role === 'Melody' ? (topParts.length ? topParts : midi).map((l) => l.id) : role === 'Base loop' ? midi.filter((l) => !topParts.includes(l)).map((l) => l.id) : [] }));
+      overlay: role === true || role === 'Melody' ? (topParts.length ? topParts : midi).map((l) => l.id) : role === 'Base loop' && !ex.bedPaint ? midi.filter((l) => !topParts.includes(l)).map((l) => l.id) : [] }));
     if (split.length) { mix.mute = true; mix.overlay = []; }   // the two tracks play instead of the full mix
     s.credit = ex.credit || '';
     s.layers.push(mix, ...split, ...topParts);
@@ -1026,6 +1034,8 @@ export async function mountStudio(root, opts = {}) {
     const opt = OPTIONS.find((o) => o.id === S.id);
     $('[data-hint]', root).textContent = opt && opt.blank
       ? 'This ad has no music options yet. Its length and shot markers are set, so you can add audio or MIDI and line it up with the cuts.'
+      : opt && opt.bedPaint
+      ? "One recorded string loop runs under the whole ad, and the MIDI parts are painted on top of it. MIDI on top and Recorded loop are separate tracks: tap M to mute one or S to hear only that one, or use the blue switch beside Play. The MIDI lanes below show every note, drawn on top of the MIDI track. The full mix at the top is both tracks in one, so it starts muted."
       : opt && opt.loopsOnly
       ? "Every sound here is a recorded loop. Melody loops (strings, brass, winds, choir), Rhythm loops (drums, timpani, staccato, cymbals) and the ad's opening sounds are separate tracks: tap M to mute one or S to hear only that one. The lanes under them show each loop as it is placed. The full mix at the top is the three tracks in one, so it starts muted."
       : S.example

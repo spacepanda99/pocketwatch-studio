@@ -1,6 +1,5 @@
 {
- "version": 2,
- "loopsOnly": true,
+ "version": 3,
  "ads": [
   {
    "n": 1,
@@ -135,93 +134,7 @@
     ],
     "musicIn": 0.75
    },
-   "options": [
-    {
-     "id": "ad1-z1",
-     "n": 1,
-     "title": "Zim Orchestra 1 (A minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "A minor",
-     "bpm": 69.849,
-     "files": {
-      "mix": "ads/ad1/plumber1_1_z1.mp3",
-      "melody": "ads/ad1/plumber1_1_z1_melody.mp3",
-      "rhythm": "ads/ad1/plumber1_1_z1_rhythm.mp3",
-      "open": "ads/ad1/plumber1_1_z1_open.mp3",
-      "midi": "ads/ad1/plumber1_1_z1.mid",
-      "lanes": "ads/ad1/plumber1_1_z1.lanes.json"
-     },
-     "kit": "z1"
-    },
-    {
-     "id": "ad1-z2",
-     "n": 2,
-     "title": "Zim Orchestra 2 (D minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "D minor",
-     "bpm": 69.849,
-     "files": {
-      "mix": "ads/ad1/plumber1_2_z2.mp3",
-      "melody": "ads/ad1/plumber1_2_z2_melody.mp3",
-      "rhythm": "ads/ad1/plumber1_2_z2_rhythm.mp3",
-      "open": "ads/ad1/plumber1_2_z2_open.mp3",
-      "midi": "ads/ad1/plumber1_2_z2.mid",
-      "lanes": "ads/ad1/plumber1_2_z2.lanes.json"
-     },
-     "kit": "z2"
-    },
-    {
-     "id": "ad1-z3",
-     "n": 3,
-     "title": "Zim Orchestra 3 (E minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "E minor",
-     "bpm": 83.818,
-     "files": {
-      "mix": "ads/ad1/plumber1_3_z3.mp3",
-      "melody": "ads/ad1/plumber1_3_z3_melody.mp3",
-      "rhythm": "ads/ad1/plumber1_3_z3_rhythm.mp3",
-      "open": "ads/ad1/plumber1_3_z3_open.mp3",
-      "midi": "ads/ad1/plumber1_3_z3.mid",
-      "lanes": "ads/ad1/plumber1_3_z3.lanes.json"
-     },
-     "kit": "z3"
-    },
-    {
-     "id": "ad1-z4",
-     "n": 4,
-     "title": "Zim Orchestra 4 (C minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "C minor",
-     "bpm": 69.849,
-     "files": {
-      "mix": "ads/ad1/plumber1_4_z4.mp3",
-      "melody": "ads/ad1/plumber1_4_z4_melody.mp3",
-      "rhythm": "ads/ad1/plumber1_4_z4_rhythm.mp3",
-      "open": "ads/ad1/plumber1_4_z4_open.mp3",
-      "midi": "ads/ad1/plumber1_4_z4.mid",
-      "lanes": "ads/ad1/plumber1_4_z4.lanes.json"
-     },
-     "kit": "z4"
-    },
-    {
-     "id": "ad1-fl1",
-     "n": 5,
-     "title": "Function Loops cinematic (F# minor)",
-     "about": "Recorded loops only: Function Loops Premium Cinematic kit 1.",
-     "key": "F# minor",
-     "bpm": 125.728,
-     "files": {
-      "mix": "ads/ad1/plumber1_5_fl1.mp3",
-      "melody": "ads/ad1/plumber1_5_fl1_melody.mp3",
-      "rhythm": "ads/ad1/plumber1_5_fl1_rhythm.mp3",
-      "open": "ads/ad1/plumber1_5_fl1_open.mp3",
-      "midi": "ads/ad1/plumber1_5_fl1.mid",
-      "lanes": "ads/ad1/plumber1_5_fl1.lanes.json"
-     },
-     "kit": "fl1"
-    }
-   ]
+   "options": []
   },
   {
    "n": 2,
@@ -313,93 +226,7 @@
     ],
     "musicIn": 3.4
    },
-   "options": [
-    {
-     "id": "ad2-z1",
-     "n": 1,
-     "title": "Zim Orchestra 1 (A minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "A minor",
-     "bpm": 69.903,
-     "files": {
-      "mix": "ads/ad2/plumber2_1_z1.mp3",
-      "melody": "ads/ad2/plumber2_1_z1_melody.mp3",
-      "rhythm": "ads/ad2/plumber2_1_z1_rhythm.mp3",
-      "open": "ads/ad2/plumber2_1_z1_open.mp3",
-      "midi": "ads/ad2/plumber2_1_z1.mid",
-      "lanes": "ads/ad2/plumber2_1_z1.lanes.json"
-     },
-     "kit": "z1"
-    },
-    {
-     "id": "ad2-z2",
-     "n": 2,
-     "title": "Zim Orchestra 2 (D minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "D minor",
-     "bpm": 69.903,
-     "files": {
-      "mix": "ads/ad2/plumber2_2_z2.mp3",
-      "melody": "ads/ad2/plumber2_2_z2_melody.mp3",
-      "rhythm": "ads/ad2/plumber2_2_z2_rhythm.mp3",
-      "open": "ads/ad2/plumber2_2_z2_open.mp3",
-      "midi": "ads/ad2/plumber2_2_z2.mid",
-      "lanes": "ads/ad2/plumber2_2_z2.lanes.json"
-     },
-     "kit": "z2"
-    },
-    {
-     "id": "ad2-z3",
-     "n": 3,
-     "title": "Zim Orchestra 3 (E minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "E minor",
-     "bpm": 81.553,
-     "files": {
-      "mix": "ads/ad2/plumber2_3_z3.mp3",
-      "melody": "ads/ad2/plumber2_3_z3_melody.mp3",
-      "rhythm": "ads/ad2/plumber2_3_z3_rhythm.mp3",
-      "open": "ads/ad2/plumber2_3_z3_open.mp3",
-      "midi": "ads/ad2/plumber2_3_z3.mid",
-      "lanes": "ads/ad2/plumber2_3_z3.lanes.json"
-     },
-     "kit": "z3"
-    },
-    {
-     "id": "ad2-z4",
-     "n": 4,
-     "title": "Zim Orchestra 4 (C minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "C minor",
-     "bpm": 69.903,
-     "files": {
-      "mix": "ads/ad2/plumber2_4_z4.mp3",
-      "melody": "ads/ad2/plumber2_4_z4_melody.mp3",
-      "rhythm": "ads/ad2/plumber2_4_z4_rhythm.mp3",
-      "open": "ads/ad2/plumber2_4_z4_open.mp3",
-      "midi": "ads/ad2/plumber2_4_z4.mid",
-      "lanes": "ads/ad2/plumber2_4_z4.lanes.json"
-     },
-     "kit": "z4"
-    },
-    {
-     "id": "ad2-fl1",
-     "n": 5,
-     "title": "Function Loops cinematic (F# minor)",
-     "about": "Recorded loops only: Function Loops Premium Cinematic kit 1.",
-     "key": "F# minor",
-     "bpm": 128.155,
-     "files": {
-      "mix": "ads/ad2/plumber2_5_fl1.mp3",
-      "melody": "ads/ad2/plumber2_5_fl1_melody.mp3",
-      "rhythm": "ads/ad2/plumber2_5_fl1_rhythm.mp3",
-      "open": "ads/ad2/plumber2_5_fl1_open.mp3",
-      "midi": "ads/ad2/plumber2_5_fl1.mid",
-      "lanes": "ads/ad2/plumber2_5_fl1.lanes.json"
-     },
-     "kit": "fl1"
-    }
-   ]
+   "options": []
   },
   {
    "n": 3,
@@ -526,93 +353,7 @@
     ],
     "musicIn": 4.4
    },
-   "options": [
-    {
-     "id": "ad3-z1",
-     "n": 1,
-     "title": "Zim Orchestra 1 (A minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "A minor",
-     "bpm": 76.19,
-     "files": {
-      "mix": "ads/ad3/plumber3_1_z1.mp3",
-      "melody": "ads/ad3/plumber3_1_z1_melody.mp3",
-      "rhythm": "ads/ad3/plumber3_1_z1_rhythm.mp3",
-      "open": "ads/ad3/plumber3_1_z1_open.mp3",
-      "midi": "ads/ad3/plumber3_1_z1.mid",
-      "lanes": "ads/ad3/plumber3_1_z1.lanes.json"
-     },
-     "kit": "z1"
-    },
-    {
-     "id": "ad3-z2",
-     "n": 2,
-     "title": "Zim Orchestra 2 (D minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "D minor",
-     "bpm": 76.19,
-     "files": {
-      "mix": "ads/ad3/plumber3_2_z2.mp3",
-      "melody": "ads/ad3/plumber3_2_z2_melody.mp3",
-      "rhythm": "ads/ad3/plumber3_2_z2_rhythm.mp3",
-      "open": "ads/ad3/plumber3_2_z2_open.mp3",
-      "midi": "ads/ad3/plumber3_2_z2.mid",
-      "lanes": "ads/ad3/plumber3_2_z2.lanes.json"
-     },
-     "kit": "z2"
-    },
-    {
-     "id": "ad3-z3",
-     "n": 3,
-     "title": "Zim Orchestra 3 (E minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "E minor",
-     "bpm": 76.19,
-     "files": {
-      "mix": "ads/ad3/plumber3_3_z3.mp3",
-      "melody": "ads/ad3/plumber3_3_z3_melody.mp3",
-      "rhythm": "ads/ad3/plumber3_3_z3_rhythm.mp3",
-      "open": "ads/ad3/plumber3_3_z3_open.mp3",
-      "midi": "ads/ad3/plumber3_3_z3.mid",
-      "lanes": "ads/ad3/plumber3_3_z3.lanes.json"
-     },
-     "kit": "z3"
-    },
-    {
-     "id": "ad3-z4",
-     "n": 4,
-     "title": "Zim Orchestra 4 (C minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "C minor",
-     "bpm": 76.19,
-     "files": {
-      "mix": "ads/ad3/plumber3_4_z4.mp3",
-      "melody": "ads/ad3/plumber3_4_z4_melody.mp3",
-      "rhythm": "ads/ad3/plumber3_4_z4_rhythm.mp3",
-      "open": "ads/ad3/plumber3_4_z4_open.mp3",
-      "midi": "ads/ad3/plumber3_4_z4.mid",
-      "lanes": "ads/ad3/plumber3_4_z4.lanes.json"
-     },
-     "kit": "z4"
-    },
-    {
-     "id": "ad3-fl1",
-     "n": 5,
-     "title": "Function Loops cinematic (F# minor)",
-     "about": "Recorded loops only: Function Loops Premium Cinematic kit 1.",
-     "key": "F# minor",
-     "bpm": 133.333,
-     "files": {
-      "mix": "ads/ad3/plumber3_5_fl1.mp3",
-      "melody": "ads/ad3/plumber3_5_fl1_melody.mp3",
-      "rhythm": "ads/ad3/plumber3_5_fl1_rhythm.mp3",
-      "open": "ads/ad3/plumber3_5_fl1_open.mp3",
-      "midi": "ads/ad3/plumber3_5_fl1.mid",
-      "lanes": "ads/ad3/plumber3_5_fl1.lanes.json"
-     },
-     "kit": "fl1"
-    }
-   ]
+   "options": []
   },
   {
    "n": 4,
@@ -735,89 +476,20 @@
    },
    "options": [
     {
-     "id": "ad4-z1",
+     "id": "ad4-carefree",
      "n": 1,
-     "title": "Zim Orchestra 1 (A minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "A minor",
-     "bpm": 65.934,
-     "files": {
-      "mix": "ads/ad4/plumber4_1_z1.mp3",
-      "melody": "ads/ad4/plumber4_1_z1_melody.mp3",
-      "rhythm": "ads/ad4/plumber4_1_z1_rhythm.mp3",
-      "open": "ads/ad4/plumber4_1_z1_open.mp3",
-      "midi": "ads/ad4/plumber4_1_z1.mid",
-      "lanes": "ads/ad4/plumber4_1_z1.lanes.json"
-     },
-     "kit": "z1"
-    },
-    {
-     "id": "ad4-z2",
-     "n": 2,
-     "title": "Zim Orchestra 2 (D minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "D minor",
-     "bpm": 65.934,
-     "files": {
-      "mix": "ads/ad4/plumber4_2_z2.mp3",
-      "melody": "ads/ad4/plumber4_2_z2_melody.mp3",
-      "rhythm": "ads/ad4/plumber4_2_z2_rhythm.mp3",
-      "open": "ads/ad4/plumber4_2_z2_open.mp3",
-      "midi": "ads/ad4/plumber4_2_z2.mid",
-      "lanes": "ads/ad4/plumber4_2_z2.lanes.json"
-     },
-     "kit": "z2"
-    },
-    {
-     "id": "ad4-z3",
-     "n": 3,
-     "title": "Zim Orchestra 3 (E minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "E minor",
-     "bpm": 79.121,
-     "files": {
-      "mix": "ads/ad4/plumber4_3_z3.mp3",
-      "melody": "ads/ad4/plumber4_3_z3_melody.mp3",
-      "rhythm": "ads/ad4/plumber4_3_z3_rhythm.mp3",
-      "open": "ads/ad4/plumber4_3_z3_open.mp3",
-      "midi": "ads/ad4/plumber4_3_z3.mid",
-      "lanes": "ads/ad4/plumber4_3_z3.lanes.json"
-     },
-     "kit": "z3"
-    },
-    {
-     "id": "ad4-z4",
-     "n": 4,
-     "title": "Zim Orchestra 4 (C minor)",
-     "about": "Recorded loops only: Fox Samples The Zim Orchestra 15.",
-     "key": "C minor",
-     "bpm": 79.121,
-     "files": {
-      "mix": "ads/ad4/plumber4_4_z4.mp3",
-      "melody": "ads/ad4/plumber4_4_z4_melody.mp3",
-      "rhythm": "ads/ad4/plumber4_4_z4_rhythm.mp3",
-      "open": "ads/ad4/plumber4_4_z4_open.mp3",
-      "midi": "ads/ad4/plumber4_4_z4.mid",
-      "lanes": "ads/ad4/plumber4_4_z4.lanes.json"
-     },
-     "kit": "z4"
-    },
-    {
-     "id": "ad4-fl1",
-     "n": 5,
-     "title": "Function Loops cinematic (F# minor)",
-     "about": "Recorded loops only: Function Loops Premium Cinematic kit 1.",
-     "key": "F# minor",
+     "title": "Upbeat and carefree (F major)",
+     "about": "Recorded bed: Function Loops Premium Cinematic bonus String Rhythm 04, running through every section. Painted on top in MIDI: glockenspiel, pizzicato bass, oboe, flute tune, tambourine and shaker, harp, warm final chord.",
+     "key": "F major",
      "bpm": 131.868,
      "files": {
-      "mix": "ads/ad4/plumber4_5_fl1.mp3",
-      "melody": "ads/ad4/plumber4_5_fl1_melody.mp3",
-      "rhythm": "ads/ad4/plumber4_5_fl1_rhythm.mp3",
-      "open": "ads/ad4/plumber4_5_fl1_open.mp3",
-      "midi": "ads/ad4/plumber4_5_fl1.mid",
-      "lanes": "ads/ad4/plumber4_5_fl1.lanes.json"
+      "mix": "ads/ad4/plumber4_carefree.mp3",
+      "bed": "ads/ad4/plumber4_carefree_bed.mp3",
+      "paint": "ads/ad4/plumber4_carefree_paint.mp3",
+      "midi": "ads/ad4/plumber4_carefree.mid",
+      "lanes": "ads/ad4/plumber4_carefree.lanes.json"
      },
-     "kit": "fl1"
+     "layout": "bed+paint"
     }
    ]
   }
