@@ -1,5 +1,5 @@
 {
- "version": 3,
+ "version": 4,
  "ads": [
   {
    "n": 1,
@@ -476,8 +476,28 @@
    },
    "options": [
     {
-     "id": "ad4-carefree",
+     "id": "ad4-lyria",
      "n": 1,
+     "title": "Lyria loops: Clear Flow",
+     "about": "Lyria 4 song A cut into whole-bar loops: verse to the phone tap, chorus to the warm shower, the song's ending on the payoff.",
+     "key": "G major",
+     "bpm": 131.9,
+     "files": {
+      "mix": "ads/ad4/plumber4_lyria.mp3",
+      "bed": "ads/ad4/plumber4_lyria_bed.mp3",
+      "paint": "ads/ad4/plumber4_lyria_paint.mp3",
+      "midi": "ads/ad4/plumber4_lyria.mid",
+      "lanes": "ads/ad4/plumber4_lyria.lanes.json"
+     },
+     "layout": "bed+paint",
+     "bedName": "Lyria loops",
+     "paintName": "MIDI touches",
+     "credit": "Lyria loops = song A, Clear Flow, made with Lyria 4 and cut on whole bars. MIDI touches = harp and glockenspiel played by our orchestra.",
+     "hint": "Three loops from the Lyria song A run back to back: the verse until the phone tap, the chorus until the warm shower, then the song's ending. Each one overlaps the next a little, so nothing stops. Lyria loops and MIDI touches are separate tracks: tap M to mute one or S to hear only that one. The lanes below show each loop where it sits. The full mix at the top is both tracks in one, so it starts muted."
+    },
+    {
+     "id": "ad4-carefree",
+     "n": 2,
      "title": "Upbeat and carefree (F major)",
      "about": "Recorded bed: Function Loops Premium Cinematic bonus String Rhythm 04, running through every section. Painted on top in MIDI: glockenspiel, pizzicato bass, oboe, flute tune, tambourine and shaker, harp, warm final chord.",
      "key": "F major",

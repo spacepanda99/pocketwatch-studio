@@ -71,9 +71,9 @@ function makeOptions() {
       if (o.layout === 'bed+paint') {
         OPTIONS.push({ id: o.id, ad: ad.n, name: `${o.n}. ${o.title}`, length: ad.length, key: o.key, markers,
           audio: [o.files.mix, `Full mix: ${o.title}`], midi: o.files.midi, top: [], mixOver: [],
-          loops: o.files.lanes, pairs: {}, bedPaint: true,
-          credit: 'Recorded loop = String Rhythm 04 from Function Loops Premium Cinematic, running the whole way. MIDI on top = played by our orchestra.',
-          split: [[o.files.paint, 'MIDI on top', '#1f4fd1', 'Melody'], [o.files.bed, 'Recorded loop', '#8a6d3b', 'Base loop']] });
+          loops: o.files.lanes, pairs: {}, bedPaint: true, hint: o.hint || '',
+          credit: o.credit || 'Recorded loop = String Rhythm 04 from Function Loops Premium Cinematic, running the whole way. MIDI on top = played by our orchestra.',
+          split: [[o.files.paint, o.paintName || 'MIDI on top', '#1f4fd1', 'Melody'], [o.files.bed, o.bedName || 'Recorded loop', '#8a6d3b', 'Base loop']] });
         continue;
       }
       const src = o.kit === 'fl1' ? 'Function Loops Premium Cinematic kit 1' : 'Fox Samples The Zim Orchestra 15';
@@ -88,9 +88,9 @@ function makeOptions() {
 }
 const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
-const EXAMPLE_VERSION = 9;   // 7: the music page by ad (old test sessions are cleared)
+const EXAMPLE_VERSION = 10;   // 7: the music page by ad (old test sessions are cleared)
 const EXAMPLES_GONE = /^ex-/;
-const MANIFEST_V = 4;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const MANIFEST_V = 5;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -1034,6 +1034,8 @@ export async function mountStudio(root, opts = {}) {
     const opt = OPTIONS.find((o) => o.id === S.id);
     $('[data-hint]', root).textContent = opt && opt.blank
       ? 'This ad has no music options yet. Its length and shot markers are set, so you can add audio or MIDI and line it up with the cuts.'
+      : opt && opt.hint
+      ? opt.hint
       : opt && opt.bedPaint
       ? "One recorded string loop runs under the whole ad, and the MIDI parts are painted on top of it. MIDI on top and Recorded loop are separate tracks: tap M to mute one or S to hear only that one, or use the blue switch beside Play. The MIDI lanes below show every note, drawn on top of the MIDI track. The full mix at the top is both tracks in one, so it starts muted."
       : opt && opt.loopsOnly
