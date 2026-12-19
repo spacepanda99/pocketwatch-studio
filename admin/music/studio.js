@@ -46,12 +46,16 @@ const PRETTY = { violins1: 'Violins 1', violins2: 'Violins 2', violas: 'Violas',
 const pretty = (n) => PRETTY[n] || n.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 const ROLES = ['', 'Full mix', 'Base loop', 'Melody', 'Harmony', 'Bass', 'Drums', 'Hit', 'Transition', 'Sound effect', 'Ending'];
 
-// ---------------------------------------------------------------- examples: the two 15-second cloud tests (Dec 18)
+// ---------------------------------------------------------------- examples: the 15-second cloud tests (Dec 18-19)
 const EXAMPLES = [
   { id: 'ex-orchestra', name: 'Orchestra test (15 s)', key: 'D major', audio: ['demo/orchestra_test_15s.mp3', 'Orchestra test mix'], midi: 'demo/orchestra_test_15s.mid',
     markers: [[0, 'Bach Air'], [5, 'Transition'], [7, 'HIT', true], [13, 'Button ending', true]] },
   { id: 'ex-rock', name: 'Rock test (15 s)', key: 'D minor', audio: ['demo/rock_test_15s.mp3', 'Rock test mix'], midi: 'demo/rock_test_15s.mid',
     markers: [[0, 'Half-time intro'], [6.125, 'Drum fill'], [7, 'HIT', true], [14, 'Ending hit', true]] },
+  // Function Loops "Premium Cinematic" Kit 01 (130 BPM, F#): its recorded loops are the base, its own MIDI is doubled on
+  // the cloud orchestra (the MIDI layers here). The kit's string MIDI is stored 6 semitones low, so it was moved up to F#.
+  { id: 'ex-functionloops', name: 'Function Loops kit test (15 s)', key: 'F# minor', audio: ['demo/functionloops_test_15s.mp3', 'Function Loops test mix'], midi: 'demo/functionloops_test_15s.mid',
+    markers: [[0, 'Pre-roll + ticks'], [1.4615, 'Kit intro rise'], [6.75, 'String run'], [7, 'HIT', true], [12.538, 'Ending hit', true]] },
 ];
 
 // ---------------------------------------------------------------- storage (this browser only)
