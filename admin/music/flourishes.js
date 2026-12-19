@@ -1,21 +1,33 @@
-// The two hit cuts in the plumber edits divide the story. Other shots and
-// user markers are navigation points inside it, independent of the score.
-const reactions = { 1: 1.55, 2: 0.25, 3: 2.8, 4: 2.8 };
+// These are score sections. Shot markers and caption changes are independent.
 export function storySections(ad) {
-  const hits = ad?.markers.filter(([, , hit]) => hit);
-  if (hits?.length !== 2) return null;
-  const call = hits[0][0], relief = hits[1][0];
-  // PhoneTap contact keyframes are relative to the start of the phone shot.
+  if (!ad) return null;
   return [
-    { name:'Trouble', a:0, b:call, at:reactions[ad.n] ?? 0, cue:'startle' },
-    { name:'Call & repair', a:call, b:relief, at:call + (ad.n === 3 ? 1.62 : 1.12), cue:'tap' },
-    { name:'Relief', a:relief, b:ad.length, at:relief + 0.2, cue:'sparkle' }
+    { name:'Optimistic & dreamy', a:0, b:2.3, at:.12, cue:'dream' },
+    { name:'Uh-oh! Startled & anxious', a:2.3, b:7.5, at:2.3, cue:'anxious' },
+    { name:'Work in progress', a:7.5, b:16.6, at:7.5, cue:'fix' },
+    { name:'Romantic happy ending', a:16.6, b:20, at:16.6, cue:'romance' }
   ];
 }
 
 // [onset in seconds, duration, MIDI pitch, velocity]. Keep gestures in real
 // time across both tempos so their accents stay synced to the picture.
 export const flourishes = {
+  dream: { name:'Dreamy bells', sound:'bell', vol:-13, notes:[
+    [0,.36,74,70],[.19,.33,81,58],[.4,.43,86,60],[.83,.5,93,37]
+  ] },
+  anxious: { name:'Uh-oh · anxious strings', sound:'strings', vol:-5, notes:[
+    [0,.1,79,112],[0,.13,73,98],[.07,.16,78,82],
+    [.13,.66,43,99],[.14,.56,50,88],[.19,.46,58,81],[.3,.4,61,62],
+    [.96,.14,43,85],[1.13,.1,50,68],[1.52,.42,55,69],[1.54,.4,58,70],
+    [2,.15,43,91],[2.17,.09,50,76],[2.59,.45,58,70],[2.61,.39,61,61],
+    [3.04,.16,43,91],[3.21,.11,50,71],[3.62,.12,55,85],[3.87,.14,58,86],
+    [4.14,.16,61,90],[4.39,.22,62,82]
+  ] },
+  romance: { name:'Love theme · harp', sound:'pluck', vol:-5, notes:[
+    [0,.21,55,84],[.12,.22,62,81],[.26,.24,71,91],[.4,.36,74,90],
+    [.58,.53,79,98],[1.14,.35,78,74],[1.42,.38,74,79],
+    [1.7,.45,71,77],[2.16,.61,67,92],[2.18,.52,74,64],[2.21,.49,79,53]
+  ] },
   startle: { name:'Surprise & apprehension', sound:'strings', vol:-6, notes:[
     [0,.12,79,114], [0,.13,73,97], [.08,.12,78,93],
     [.17,.62,48,90], [.18,.55,54,80], [.21,.49,63,79], [.42,.28,62,66]

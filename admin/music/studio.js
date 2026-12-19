@@ -5,10 +5,10 @@
 // (IndexedDB). It shows, arranges, mixes and previews only: MIDI parts play through a rough built-in synth, and the
 // real instruments are rendered by the cloud music system (pocketwatch-music/ in the project files).
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
-import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut } from './section-loops.js?v=1';
+import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut } from './section-loops.js?v=2';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { makeAdVideo } from './video.js?v=3';
-import { flourishes, storySections } from './flourishes.js?v=1';
+import { flourishes, storySections } from './flourishes.js?v=2';
 import { VERTICAL_STYLES } from './captions.js?v=1';
 
 const BASE = new URL('./', import.meta.url).href;
@@ -368,7 +368,7 @@ export async function mountStudio(root, opts = {}) {
       <li><b>M and S on each track:</b> M mutes that track, S plays only the tracks with S on.</li>
       <li><b>Ad and Track:</b> pick an ad, then choose its soundtrack. Each option has the ad's length and its cuts as markers.</li>
       <li><b>Music loop</b> fits each take to the selected section. Tempo choices fit whole beats. Loop repeats the section with its MIDI, and Exit loop returns to the full arrangement. The library below keeps the original recordings at their native tempos.</li>
-      <li><b>Section editor</b> groups the shots into three parts. Tap a marker to seek. Use the playhead to time a cue or type its start in seconds from the beginning. Hear cue plays it alone. Play here starts just before it in the mix.</li>
+      <li><b>Section editor</b> uses four timed music sections. Tap a marker to seek. Use the playhead to time a cue or type its start in seconds from the beginning. Hear cue plays it alone. Play here starts just before it in the mix.</li>
       <li><b>Volume and pan:</b> tap a track's name, then use Volume and Pan in the panel below.</li>
       <li><b>Section:</b> pick one part of the song to zoom in and loop it. All goes back to the whole song.</li>
       <li><b>Video:</b> shows the ad above the timeline, moving with playback. Untick it to hide the video.</li>
@@ -414,7 +414,7 @@ export async function mountStudio(root, opts = {}) {
     const {song,section,label} = take, cut = cutSpec(slot,i,beats,take);
     const fresh = clip(song,section,slot.a);
     return {...fresh,...old, slot:i, cut, start:slot.a, trimIn:0, repeat:1,
-      len:+(cut.duration+cut.tail).toFixed(6), fadeIn:i ? .055 : .005, fadeOut:cut.tail || .075,
+      len:+(cut.duration+cut.tail).toFixed(6), fadeIn:[.005,.006,.045,.055][i], fadeOut:cut.tail || .075,
       name:label, sourceId:song.id, file:fresh.file, section, color:fresh.color};
   }
   function replacePart(l,mix) {
@@ -429,32 +429,71 @@ export async function mountStudio(root, opts = {}) {
     S.bpm = S.tempo[0].bpm;
   }
   async function setupSlots(list,saved) {
-    if (!list || S.sectionBeats) return;
-    // Keep a separate, playable copy of any previously saved arrangement.
+    if (!list || S.sectionBeats?.length===list.length) return;
+    const previousSlots = S.sectionBeats;
+    if (/^s-before-(cuts|four)-/.test(S.id)) {
+      // Leave old cuts and MIDI in place as independent timeline layers.
+      // No automatic fitting or cue moves when auditioning a backup.
+      for (const l of S.layers) {
+        delete l.scene;
+        delete l.slot;
+        if (l.original) delete l.original.slot;
+      }
+      S.sectionBeats=list.map(defaultBeats);
+      S.cueTimes=list.map(x=>x.at);
+      return;
+    }
+    // Preserve the original browser arrangement, including custom trims.
     if (saved && S.example) {
-      const backup = 's-before-cuts-'+S.id;
+      const backup = (previousSlots ? 's-before-four-' : 's-before-cuts-')+S.id;
       const stored = await idb.all();
       if (!stored.some(s=>s.id===backup)) {
         await idb.put({...saved,id:backup,example:false,name:saved.name+' · Previous cuts'});
       }
     }
     S.sectionBeats = list.map(defaultBeats);
-    if (!S.example) return;
+    if (S.cueTimes?.length===3) {
+      // The former opening cue belongs to the reaction, not the dream.
+      const times=S.cueTimes;
+      S.cueTimes=list.map(x=>x.at);
+      for (const l of S.layers.filter(l=>l.scene!=null)) l.scene++;
+      if (S.example) setFlourish(0,list[0].cue);
+      for (let i=1;i<list.length;i++) {
+        const layer=cueLayer(i);
+        if (!layer) continue;
+        if (S.example && layer.cue===['','startle','tap','sparkle'][i]) {
+          layer.start=list[i].at;
+          setFlourish(i,list[i].cue);
+        } else placeCue(i,times[i-1]);
+      }
+    }
+    if (!S.example && !previousSlots) return;
+    if (S.example || S.length===19.99) S.length=20;
     const roots = new Map();
     for (const l of S.layers) {
       const mix = l.original || l;
       if (canSplit(mix)) roots.set(mix.id,mix);
     }
     const clips = [...roots.values()].sort((a,b)=>a.start-b.start);
+    const upgrading = !!saved;
     list.forEach((slot,i)=>{
-      const old = clips[i];
-      if (!old) return;
+      const oldIndex = upgrading ? [0,-1,1,2][i] : i;
+      const old = previousSlots ? clips.find(l=>l.slot===oldIndex) : clips[oldIndex];
       const options = takes(songs,i);
+      if (!old) {
+        if (S.example && i===1) {
+          const preferred = clips[0]?.sourceId || OPTIONS.find(o=>o.id===S.id)?.song.id;
+          const take = options.find(o=>o.song.id===preferred) || options[0];
+          const insert = S.layers.findIndex(l=>l.kind==='audio' && l.start>slot.a);
+          S.layers.splice(insert<0 ? S.layers.length : insert,0,sectionMix(slot,i,S.sectionBeats[i],take));
+        }
+        return;
+      }
       const take = options.find(o=>o.key===takeKey(old)) || options.find(o=>o.song.id===old.sourceId);
       const mix = sectionMix(slot,i,S.sectionBeats[i],take,old);
       S.layers = S.layers.map(l=>(l.original || l).id===old.id ? replacePart(l,mix) : l);
     });
-    sectionGrid(list);
+    if (S.example || S.layers.some(l=>l.slot!=null)) sectionGrid(list);
   }
   function pruneCuts() {
     const keep = new Set(S.layers.flatMap(l=>[fileKey(l),l.original && fileKey(l.original)]));
@@ -500,7 +539,7 @@ export async function mountStudio(root, opts = {}) {
       return clip(song,take.section,slot.a);
     });
     return { id:ex.id, name:ex.name, ad:ad.n, example:true, exVer:EXAMPLE_VERSION,
-      length:ad.length, bpm:song.bpm, sig:[4,4], key:song.key, master:0, layers,
+      length:20, bpm:song.bpm, sig:[4,4], key:song.key, master:0, layers,
       credit:'AI · Lyria · '+song.name, tempo:null, tempoFrom:'',
       markers:ad.markers.map(([t,name,hit]) => ({id:uid(),t,name,hit:!!hit})) };
   }
@@ -1458,7 +1497,7 @@ export async function mountStudio(root, opts = {}) {
   $('[data-ad]', root).onchange = (e) => { curAd = +e.target.value; try { localStorage.setItem(AD_KEY, String(curAd)); } catch {} openSession((optionsFor(curAd)[0] || OPTIONS[0]).id); };
   $('[data-new]', root).onclick = async () => {
     const ad = adOf(curAd);
-    const s = { id: 's-' + uid(), ad: curAd, name: 'New session ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), length: ad ? ad.length : 15, bpm: 120, sig: [4, 4], key: '', master: 0,
+    const s = { id: 's-' + uid(), ad: curAd, name: 'New session ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), length: ad ? 20 : 15, bpm: 120, sig: [4, 4], key: '', master: 0,
       markers: ad ? ad.markers.map(([t, name, hit]) => ({ id: uid(), t, name, hit: !!hit })) : [], layers: [], tempo: null, tempoFrom: '' };
     await idb.put(s); await openSession(s.id); say('New session started');
   };
