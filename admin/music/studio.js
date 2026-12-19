@@ -246,7 +246,7 @@ export async function mountStudio(root, opts = {}) {
     <p class="ms-credit" data-credit hidden></p>
 
     <div class="ms-bar card">
-      <label class="btn ghost">Load Lyria files<input type="file" hidden multiple accept=".wav,.flac,.mp3" data-sources></label>
+      <label class="btn ghost">Use local originals<input type="file" hidden multiple accept=".wav,.flac,.mp3" data-sources></label>
       <span class="small" data-source-status></span>
     </div>
     <div class="ms-bar card" data-library>
@@ -380,12 +380,11 @@ export async function mountStudio(root, opts = {}) {
   async function loadBuffers() {
     const files = new Map(S.layers.filter(l => l.kind === 'audio').map(l => [fileKey(l),l]));
     for (const song of songs) {
-      const key = 'lyria-'+song.id;
-      if (!buffers.has(key) && await idb.getFile(key)) await ensureBuffer(clip(song,0,0));
-      if (!buffers.has(key)) files.delete(key);
+      const l = clip(song,0,0);
+      files.set(fileKey(l),l);
     }
-    updateSources();
     await Promise.all([...files.values()].map(l => ensureBuffer(l).catch(e => say('Could not load '+l.file.name+': '+e.message,true))));
+    updateSources();
   }
   const fileKey = (l) => (l.file.peaks ? l.file.peaks + '#' + l.file.key : l.file.library || l.file.url || l.file.blob);
   const jsonCache = new Map();
@@ -402,8 +401,12 @@ export async function mountStudio(root, opts = {}) {
     let bytes;
     if (l.file.library) {
       const stored = await idb.getFile(l.file.library);
-      if (!stored) throw new Error('Load '+l.file.name+' using Load Lyria files.');
-      bytes = stored.bytes;
+      if (stored) bytes = stored.bytes;
+      else {
+        const response = await fetch(BASE + l.file.library + '.mp3');
+        if (!response.ok) throw new Error('Recording unavailable. Try loading the original file.');
+        bytes = await response.arrayBuffer();
+      }
     } else if (l.file.url) bytes = await (await fetch(BASE + l.file.url)).arrayBuffer();
     else { const f = await idb.getFile(l.file.blob); if (!f) throw new Error('the file is no longer stored in this browser'); bytes = f.bytes.slice(0); }
     const buf = await decodeCtx.decodeAudioData(bytes);
@@ -1048,7 +1051,7 @@ export async function mountStudio(root, opts = {}) {
     const missing = songs.filter(song => !buffers.has('lyria-'+song.id));
     $('[data-source-status]',root).textContent = missing.length
       ? 'Select the original '+missing.map(s => 'lyria4_plumber_'+s.id).join(' and ')+' files once. Audio stays in this browser.'
-      : 'Both recordings are saved in this browser.';
+      : 'Both songs are ready.';
   }
   $('[data-sources]',root).onchange = async e => {
     const files = [...e.target.files];

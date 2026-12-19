@@ -130,8 +130,8 @@ trim, repeat, fades and transpose, an attributes panel, Export mix (WAV) and Dow
 It runs in the browser only (no pwAdmin calls); sessions and added files are kept in that browser's IndexedDB.
 MIDI parts play through a rough preview synth; real instruments are rendered by the cloud music system.
 
-Select both original Lyria FLACs once with Load Lyria files. IndexedDB keeps
-the recordings private to this browser. All four ads use the same two
+Both Lyria songs load from publicly hosted MP3 files. Use local originals
+to override them with FLAC files saved in IndexedDB in this browser. All four ads use the same two
 recordings with separate arrangements. The ad manifest supplies the video,
 shot times and markers. Clip boundaries use the source tempo, independent
 of the editable grid. Changing tempo does not stretch audio.
