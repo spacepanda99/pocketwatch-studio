@@ -1,5 +1,5 @@
 {
- "version": 3,
+ "version": 5,
  "ads": [
   {
    "n": 1,
@@ -133,8 +133,7 @@
      ]
     ],
     "musicIn": 0.75
-   },
-   "options": []
+   }
   },
   {
    "n": 2,
@@ -225,8 +224,7 @@
      ]
     ],
     "musicIn": 3.4
-   },
-   "options": []
+   }
   },
   {
    "n": 3,
@@ -352,8 +350,7 @@
      ]
     ],
     "musicIn": 4.4
-   },
-   "options": []
+   }
   },
   {
    "n": 4,
@@ -473,25 +470,7 @@
      ]
     ],
     "musicIn": 3.15
-   },
-   "options": [
-    {
-     "id": "ad4-carefree",
-     "n": 1,
-     "title": "Upbeat and carefree (F major)",
-     "about": "Recorded bed: Function Loops Premium Cinematic bonus String Rhythm 04, running through every section. Painted on top in MIDI: glockenspiel, pizzicato bass, oboe, flute tune, tambourine and shaker, harp, warm final chord.",
-     "key": "F major",
-     "bpm": 131.868,
-     "files": {
-      "mix": "ads/ad4/plumber4_carefree.mp3",
-      "bed": "ads/ad4/plumber4_carefree_bed.mp3",
-      "paint": "ads/ad4/plumber4_carefree_paint.mp3",
-      "midi": "ads/ad4/plumber4_carefree.mid",
-      "lanes": "ads/ad4/plumber4_carefree.lanes.json"
-     },
-     "layout": "bed+paint"
-    }
-   ]
+   }
   }
  ]
 }

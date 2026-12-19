@@ -49,48 +49,47 @@ const PRETTY = { violins1: 'Violins 1', violins2: 'Violins 2', violas: 'Violas',
   melody_horn: 'Melody MIDI: horn', melody_violins: 'Melody MIDI: violins', melody_flute: 'Melody MIDI: flute',
   melody_oboe: 'Melody MIDI: oboe', melody_sax: 'Melody MIDI: alto sax', melody_lead: 'Melody MIDI: synth lead', melody_trumpet: 'Melody MIDI: muted trumpet',
   ep: 'Electric piano', pad: 'Warm pad', fbass: 'Bass', kit: 'Drums', brush: 'Brush drums', slap: 'Slap bass', gtr: 'Funk guitar', brass: 'Brass section', abass: 'Upright bass', piano: 'Piano', saxes: 'Sax section', bone: 'Trombone' };
-// Claude's own melody parts (instrument names starting melody_) get these colors so they stand out from the backing
+// AI own melody parts (instrument names starting melody_) get these colors so they stand out from the backing
 const MELODY_COLORS = { melody_horn: '#0b7fd6', melody_violins: '#1f4fd1', melody_flute: '#0e9f9a', melody_oboe: '#0b7fd6', melody_sax: '#1f4fd1', melody_lead: '#1f4fd1', melody_trumpet: '#1f4fd1' };
 const pretty = (n) => PRETTY[n] || n.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 const ROLES = ['', 'Full mix', 'Base loop', 'Melody', 'Harmony', 'Bass', 'Drums', 'Hit', 'Transition', 'Sound effect', 'Ending'];
 
-// ---------------------------------------------------------------- music options per ad (the user, 2026-12-19): "first you pick
-// your ad ... and then the next menu has the different music options". ads/manifest.json lists the vertical plumber ads
-// (length, shot markers, the player's shot list) and each ad's options, rendered by the cloud music system: a full mix
-// plus the same mix as three tracks (Claude's melody, Claude's backing, the ad's own opening sounds) and its MIDI.
+
+// Sections share one recording. A future aligned stem can use the same
+// source offsets and beat map with a different source ID and URL.
+const songs = [
+  { id:'A', name:'Clear Flow', bpm:120, offset:0.066, key:'G major',
+    sections:['Intro','Verse','Chorus','Turnaround','Verse 2','Bridge','Ending'],
+    bars:[0,4,12,20,22,30,36], plan:[[0,0,0],[16,2,0],[28,6,16]] },
+  { id:'B', name:'Plumbing Pal', bpm:110.02, offset:0.035, key:'',
+    sections:['Intro','Theme A','Theme B','Theme A reprise','Build','Ending'],
+    bars:[0,4,12,20,28,36], plan:[[0,0,0],[16,2,0],[26,5,-2]] }
+];
+function clip(song, section, start, skip = 0, duration = 0) {
+  const beat = 60 / song.bpm, bar = song.bars[section], next = song.bars[section+1];
+  const source = 'lyria-' + song.id;
+  return { id:uid(), kind:'audio', name:song.sections[section], role:next ? 'Base loop' : 'Ending',
+    sourceId:song.id, stem:'mix', section, color:LOOP_COLORS[section], file:{name:song.name,library:source},
+    start, trimIn:song.offset + (bar*4 + skip)*beat,
+    len:duration || (next ? (next-bar)*4*beat : 0), repeat:1, vol:-3, pan:0,
+    mute:false, solo:false, fadeIn:0.01, fadeOut:0.03, overlay:[] };
+}
 let MAN = { ads: [] };
 let OPTIONS = [];            // every option of every ad, plus a blank session for an ad with none
 const AD_KEY = 'pwMusicAd';
 function optionsFor(n) { return OPTIONS.filter((o) => o.ad === n); }
+
 function makeOptions() {
-  OPTIONS = [];
-  for (const ad of MAN.ads) {
-    const markers = ad.markers;
-    if (!ad.options.length) OPTIONS.push({ id: `ad${ad.n}-blank`, ad: ad.n, blank: true, name: 'No music options yet', length: ad.length, markers });
-    for (const o of ad.options) {
-      if (o.layout === 'bed+paint') {
-        OPTIONS.push({ id: o.id, ad: ad.n, name: `${o.n}. ${o.title}`, length: ad.length, key: o.key, markers,
-          audio: [o.files.mix, `Full mix: ${o.title}`], midi: o.files.midi, top: [], mixOver: [],
-          loops: o.files.lanes, pairs: {}, bedPaint: true,
-          credit: 'Recorded loop = String Rhythm 04 from Function Loops Premium Cinematic, running the whole way. MIDI on top = played by our orchestra.',
-          split: [[o.files.paint, 'MIDI on top', '#1f4fd1', 'Melody'], [o.files.bed, 'Recorded loop', '#8a6d3b', 'Base loop']] });
-        continue;
-      }
-      const src = o.kit === 'fl1' ? 'Function Loops Premium Cinematic kit 1' : 'Fox Samples The Zim Orchestra 15';
-      OPTIONS.push({ id: o.id, ad: ad.n, name: `${o.n}. ${o.title}`, length: ad.length, key: o.key, markers,
-        audio: [o.files.mix, `Full mix: ${o.title}`], midi: o.files.midi, top: [], mixOver: [],
-        loops: o.files.lanes, pairs: {}, loopsOnly: true,
-        credit: `All music = recorded loops from ${src}. Opening sounds = from the ad.`,
-        split: [[o.files.melody, 'Melody loops', '#1f4fd1', 'Melody'], [o.files.rhythm, 'Rhythm loops', '#8a6d3b', 'Base loop'],
-          [o.files.open, "Ad's opening sounds", '#6b7280', 'Sound effect']] });
-    }
-  }
+  OPTIONS = MAN.ads.flatMap(ad => songs.map(song => ({
+    id:'lyria-'+ad.n+'-'+song.id, ad:ad.n, song,
+    name:song.name+' · '+Math.round(song.bpm)+' BPM'
+  })));
 }
 const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
-const EXAMPLE_VERSION = 9;   // 7: the music page by ad (old test sessions are cleared)
+const EXAMPLE_VERSION = 10;   // 7: the music page by ad (old test sessions are cleared)
 const EXAMPLES_GONE = /^ex-/;
-const MANIFEST_V = 4;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const MANIFEST_V = 5;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -245,6 +244,20 @@ export async function mountStudio(root, opts = {}) {
         <label class="ms-inl">Music<select data-sess aria-label="Music option"></select></label>
         <button class="btn ghost" data-new>New session</button></div></div>
     <p class="ms-credit" data-credit hidden></p>
+
+    <div class="ms-bar card">
+      <label class="btn ghost">Load Lyria files<input type="file" hidden multiple accept=".wav,.flac,.mp3" data-sources></label>
+      <span class="small" data-source-status></span>
+    </div>
+    <div class="ms-bar card" data-library>
+      <label class="ms-inl">Loop library<select data-section></select></label>
+      <button class="btn ghost" data-listen>Audition</button>
+      <button class="btn ghost" data-insert>Add at playhead</button>
+      <label class="ms-inl">Fade (ms)<input type="number" min="0" max="2000" step="10" style="width:80px" data-fade value="90"></label>
+      <button class="btn ghost" data-join>Crossfade into selected</button>
+      <label class="ms-inl"><input type="checkbox" data-pencil>Draw MIDI</label>
+      <label class="ms-inl">Length<select data-duration><option value=".5">⅛</option><option value="1" selected>¼</option><option value="2">½</option><option value="4">Whole</option></select></label>
+    </div>
     <div class="ms-bar card">
       <div class="ms-transport">
         <button class="btn red ms-play" data-play aria-label="Play">Play</button>
@@ -290,7 +303,7 @@ export async function mountStudio(root, opts = {}) {
   const scroll = $('[data-scroll]', root), gridEl = $('[data-grid]', root), ph = $('[data-ph]', root);
   const narrow = () => root.clientWidth < 640;
   const headW = () => (narrow() ? 136 : 168);
-  const laneH = (l) => Math.round((l.kind === 'audio' ? (over && overParts(l).length ? (narrow() ? 124 : 132) : (narrow() ? 56 : 70)) : (narrow() ? 42 : 44)) * laneScale);
+  const laneH = (l) => Math.round((l.kind === 'audio' ? (drawing() ? 196 : over && overParts(l).length ? (narrow() ? 124 : 132) : (narrow() ? 56 : 70)) : (narrow() ? 42 : 44)) * laneScale);
   // MIDI on top: an audio layer's overlay lists the MIDI parts drawn over its waveform (the toggle shows or hides them all)
   let over = (() => { try { return localStorage.getItem('pwMusicOver') !== '0'; } catch { return true; } })();
   const overParts = (l) => (l.overlay || []).map(byId).filter((x) => x && x.kind === 'midi');
@@ -317,44 +330,20 @@ export async function mountStudio(root, opts = {}) {
     box.innerHTML = list.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     if (S) box.value = S.id;
   }
-  async function buildExample(ex) {
-    const s = { id: ex.id, name: ex.name, ad: ex.ad, example: true, length: ex.length || 15, bpm: 120, sig: [4, 4], key: ex.key, master: 0, markers: [], layers: [], tempo: null, tempoFrom: '' };
-    if (ex.blank) { s.exVer = EXAMPLE_VERSION; s.markers = ex.markers.map(([t, name, hit]) => ({ id: uid(), t, name, hit: !!hit })); return s; }
-    const res = await fetch(BASE + ex.midi);
-    // (a hosted preview copy can't serve .mid files, so it ships them as base64 in .json)
-    const midiBuf = ex.midi.endsWith('.json') ? Uint8Array.from(atob((await res.json()).b64), (c) => c.charCodeAt(0)).buffer : await res.arrayBuffer();
-    const m = readMidi(midiBuf);
-    s.tempo = m.tempos.map((t) => ({ sec: +t.sec.toFixed(7), bpm: +t.bpm.toFixed(6) }));
-    s.bpm = Math.round(m.tempos[m.tempos.length - 1].bpm * 100) / 100; s.tempoFrom = ex.midi.split('/').pop();
-    s.sig = m.timeSig[0] ? [m.timeSig[0].num, m.timeSig[0].den] : [4, 4];
-    s.exVer = EXAMPLE_VERSION;
-    const mix = { id: uid(), kind: 'audio', name: ex.audio[1], role: 'Full mix', color: AUDIO_COLOR, file: { name: ex.audio[0].split('/').pop(), url: ex.audio[0] }, start: 0, vol: 0, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: 0, fadeOut: 0 };
-    const midi = midiLayers(m, s.tempoFrom);
-    for (const l of midi) l.mute = true;
-    const base = (l) => l.file.track.split(' + ')[0].replace(/_short$/, '');
-    // top: MIDI parts placed right under the mix; mixOver: the parts drawn on the mix (default: all of them)
-    const topParts = (ex.top || []).map((n) => midi.find((l) => base(l) === n)).filter(Boolean);
-    mix.overlay = (ex.mixOver ? midi.filter((l) => ex.mixOver.includes(base(l))) : midi).map((l) => l.id);
-    const split = (ex.split || []).map(([url, name, color, role]) => ({ id: uid(), kind: 'audio', name, role: role === true ? 'Melody' : role === false ? 'Base loop' : role, color,
-      file: { name: url.split('/').pop(), url }, start: 0, vol: 0, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: 0, fadeOut: 0,
-      overlay: role === true || role === 'Melody' ? (topParts.length ? topParts : midi).map((l) => l.id) : role === 'Base loop' && !ex.bedPaint ? midi.filter((l) => !topParts.includes(l)).map((l) => l.id) : [] }));
-    if (split.length) { mix.mute = true; mix.overlay = []; }   // the two tracks play instead of the full mix
-    s.credit = ex.credit || '';
-    s.layers.push(mix, ...split, ...topParts);
-    if (ex.loops) {
-      // each recorded loop, followed by the MIDI parts that play with it (those are also drawn on top of the loop)
-      const clips = await (await fetch(BASE + ex.loops)).json(), placed = new Set(topParts.map((l) => l.id));
-      Object.entries(clips).forEach(([key, c], i) => {
-        const with_ = (ex.pairs[key] || []).map((n) => midi.find((l) => l.file.track.split(' + ')[0].replace(/_short$/, '') === n)).filter(Boolean);
-        const lname = ex.loopsOnly ? c.name.replace(/^P1 (.+)$/, '$1 (Part 1)').replace(/^P2 (.+)$/, '$1 (Part 2)').replace('Grand (', 'Grand staccato (') : c.name + (key === 'end_hit' ? ' (ending)' : key.endsWith('_intro') && !/Intro/.test(c.name) ? ' (intro)' : '');
-        s.layers.push({ id: uid(), kind: 'audio', ghost: true, name: lname, role: ex.loopsOnly ? (c.group === 'melody' ? 'Melody' : 'Base loop') : 'Base loop', color: ex.loopsOnly ? (c.group === 'melody' ? '#4f7fe0' : '#a07a4a') : LOOP_COLORS[i % LOOP_COLORS.length],
-          file: { name: c.file, peaks: ex.loops, key }, start: c.at, vol: c.gainDb, pan: 0, mute: false, solo: false, trimIn: 0, len: 0, repeat: 1, fadeIn: c.fadeIn, fadeOut: c.fadeOut, overlay: with_.map((l) => l.id) });
-        for (const l of with_) if (!placed.has(l.id)) { placed.add(l.id); s.layers.push(l); }
-      });
-      for (const l of midi) if (!placed.has(l.id)) s.layers.push(l);
-    } else s.layers.push(...midi.filter((l) => !topParts.includes(l)));
-    s.markers = ex.markers.map(([t, name, hit]) => ({ id: uid(), t, name, hit: !!hit }));
-    return s;
+
+  function buildExample(ex) {
+    const ad = adOf(ex.ad), song = ex.song, beat = 60/song.bpm;
+    const layers = song.plan.map(([at, section, skip], i) => {
+      const start = at*beat, next = song.plan[i+1];
+      const l = clip(song, section, start, skip, next ? next[0]*beat-start+0.09 : ad.length-start);
+      l.fadeIn = i ? 0.09 : 0.01;
+      l.fadeOut = next ? 0.09 : 0.25;
+      return l;
+    });
+    return { id:ex.id, name:ex.name, ad:ad.n, example:true, exVer:EXAMPLE_VERSION,
+      length:ad.length, bpm:song.bpm, sig:[4,4], key:song.key, master:0, layers,
+      credit:'AI music · Lyria · '+song.name, tempo:null, tempoFrom:'',
+      markers:ad.markers.map(([t,name,hit]) => ({id:uid(),t,name,hit:!!hit})) };
   }
   function midiLayers(m, fileName) {
     // the cloud engine writes short notes of an instrument to "<name>_short": fold those into the instrument's layer
@@ -373,6 +362,7 @@ export async function mountStudio(root, opts = {}) {
   }
   async function openSession(id) {
     stop();
+    if (saveT) { clearTimeout(saveT); saveT = 0; await idb.put(S); }
     let saved = (await idb.all().catch(() => [])).find((s) => s.id === id);
     const ex = OPTIONS.find((e) => e.id === id);
     if (saved && saved.example && saved.exVer !== EXAMPLE_VERSION) { await idb.del(saved.id).catch(() => {}); saved = null; }   // older example: rebuild
@@ -386,10 +376,18 @@ export async function mountStudio(root, opts = {}) {
     const cr = $('[data-credit]', root); cr.textContent = S.credit || ''; cr.hidden = !S.credit;
     setVideo(); fit(); layout(); panel(); spanel(); hint(); melSwitch(); await fillSessions();
   }
+
   async function loadBuffers() {
-    await Promise.all(S.layers.filter((l) => l.kind === 'audio').map((l) => ensureBuffer(l).catch((e) => say(`Couldn't load ${l.file.name}: ${e.message}`, true))));
+    const files = new Map(S.layers.filter(l => l.kind === 'audio').map(l => [fileKey(l),l]));
+    for (const song of songs) {
+      const key = 'lyria-'+song.id;
+      if (!buffers.has(key) && await idb.getFile(key)) await ensureBuffer(clip(song,0,0));
+      if (!buffers.has(key)) files.delete(key);
+    }
+    updateSources();
+    await Promise.all([...files.values()].map(l => ensureBuffer(l).catch(e => say('Could not load '+l.file.name+': '+e.message,true))));
   }
-  const fileKey = (l) => (l.file.peaks ? l.file.peaks + '#' + l.file.key : l.file.url || l.file.blob);
+  const fileKey = (l) => (l.file.peaks ? l.file.peaks + '#' + l.file.key : l.file.library || l.file.url || l.file.blob);
   const jsonCache = new Map();
   async function ensureBuffer(l) {
     const k = fileKey(l);
@@ -402,7 +400,11 @@ export async function mountStudio(root, opts = {}) {
       buffers.set(k, v); return v;
     }
     let bytes;
-    if (l.file.url) bytes = await (await fetch(BASE + l.file.url)).arrayBuffer();
+    if (l.file.library) {
+      const stored = await idb.getFile(l.file.library);
+      if (!stored) throw new Error('Load '+l.file.name+' using Load Lyria files.');
+      bytes = stored.bytes;
+    } else if (l.file.url) bytes = await (await fetch(BASE + l.file.url)).arrayBuffer();
     else { const f = await idb.getFile(l.file.blob); if (!f) throw new Error('the file is no longer stored in this browser'); bytes = f.bytes.slice(0); }
     const buf = await decodeCtx.decodeAudioData(bytes);
     const v = { buf, peaks: peaksOf(buf) };
@@ -410,7 +412,7 @@ export async function mountStudio(root, opts = {}) {
   }
   function save() {
     clearTimeout(saveT);
-    saveT = setTimeout(async () => { S.at = Date.now(); await idb.put(JSON.parse(JSON.stringify(S))).catch((e) => say('Couldn\'t save in this browser: ' + e.message, true)); fillSessions(); }, 500);
+    saveT = setTimeout(async () => { saveT = 0; S.at = Date.now(); await idb.put(JSON.parse(JSON.stringify(S))).catch((e) => say('Couldn\'t save in this browser: ' + e.message, true)); fillSessions(); }, 500);
   }
   // a change to the session: save it, redraw, and restart playback so the change is heard
   function changed(opts = {}) { save(); if (opts.layout) layout(); else drawAll(); if (playing && opts.replay !== false) play(pos); }
@@ -560,8 +562,8 @@ export async function mountStudio(root, opts = {}) {
     g.beginPath(); g.roundRect ? g.roundRect(x + 0.5, 2.5, Math.max(1, w - 1), h - 5, 5) : g.rect(x + 0.5, 2.5, w - 1, h - 5); g.fill(); g.stroke(); g.lineWidth = 1;
   }
   function drawAudio(g, l, X, vw, h, on) {
-    const b = buffers.get(fileKey(l)); if (!b) { g.fillStyle = css('--soft'); g.font = '12px system-ui'; g.fillText('Loading…', 8, h / 2); return; }
-    const parts = over ? overParts(l) : [], base = g.globalAlpha;
+    const b = buffers.get(fileKey(l)); if (!b) { g.fillStyle = css('--soft'); g.font = '12px system-ui'; g.fillText(l.file.library ? 'Load '+l.file.name+' to start' : 'Loading…', 8, h / 2); return; }
+    const parts = over || drawing() ? overParts(l) : [], base = g.globalAlpha;
     if (parts.length) g.globalAlpha = base * 0.4;   // the wave steps back so the notes on top read
     // a loop's picture is drawn at full height (its sound is in the mix, so its own level only shows in the panel)
     const len = clipLen(l), reps = l.repeat || 1, pk = b.peaks, mid = h / 2, amp = (h - 10) / 2 * (b.buf.ghost ? Math.min(8, 0.9 / dbToGain(b.peaks.peakDb + (l.vol || 0))) : 1);
@@ -586,7 +588,7 @@ export async function mountStudio(root, opts = {}) {
     if (l.fadeIn > 0) { g.beginPath(); g.moveTo(X(s0), h - 4); g.lineTo(X(s0 + l.fadeIn), 4); g.stroke(); }
     if (l.fadeOut > 0) { g.beginPath(); g.moveTo(X(s1 - l.fadeOut), 4); g.lineTo(X(s1), h - 4); g.stroke(); }
     g.globalAlpha = base;
-    if (parts.length) drawOverlay(g, parts, X, vw, h, s0, s1);
+    if (drawing()) drawKeys(g,parts,X,h,s0,s1); else if (parts.length) drawOverlay(g, parts, X, vw, h, s0, s1);
     label(g, l, X(s0), h, b.buf.ghost ? 'LOOP' : 'AUDIO', parts.length);
   }
   // MIDI notes of the given parts drawn over an audio lane, each part in its own color, outlined so they read on the wave
@@ -672,6 +674,7 @@ export async function mountStudio(root, opts = {}) {
     for (const c of $$('[data-lane]', gridEl)) {
       c.addEventListener('pointerdown', (e) => {
         const l = byId(c.dataset.lane); pick(l.id, true);
+        if (drawing() && l.kind === 'audio') { pencil(l,c,e); return; }
         if (e.pointerType !== 'mouse') return;            // on a phone a sideways swipe scrolls; move layers with Start in the panel
         const t0 = timeAtX(e.clientX, c), [a, b] = layerSpan(l); if (t0 < a || t0 > b) return;
         const s0 = l.start; let moved = false; c.setPointerCapture(e.pointerId);
@@ -694,7 +697,7 @@ export async function mountStudio(root, opts = {}) {
     vid.show(pos, false);
   }
   $('[data-showvid]', root).onchange = (e) => { showVid = e.target.checked; try { localStorage.setItem('pwMusicVideo', showVid ? '1' : '0'); } catch {} setVideo(); };
-  // the melody's own audio track (a session with Claude's melody split out) gets a big on/off switch beside Play
+  // the melody's own audio track (a session with AI melody split out) gets a big on/off switch beside Play
   const melTrack = () => S.layers.find((l) => l.kind === 'audio' && !l.ghost && l.role === 'Melody');
   function melSwitch() {
     const b = $('[data-melsw]', root), l = melTrack();
@@ -768,6 +771,8 @@ export async function mountStudio(root, opts = {}) {
     if (metro && keepGoing) for (const g of grid) if (g.t >= a && g.t < b) click(c, master, t0 + (g.t - from), g.isBar);
   }
   async function play(from = pos) {
+    stopPreview();
+    if (missingAudio()) return say('Load the missing recording first.',true);
     ensureCtx(); if (ctx.state !== 'running') await ctx.resume();
     stopNodes();
     if (from >= contentEnd() - 0.01) from = 0;
@@ -797,7 +802,7 @@ export async function mountStudio(root, opts = {}) {
     for (const n of live) { try { n.stop && n.stop(); n.disconnect(); } catch {} }
     live = []; bus = new Map();
   }
-  function stop() { playing = false; cancelAnimationFrame(raf); stopNodes(); if (vid) vid.pause(); const b = $('[data-play]', root); if (b) b.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
+  function stop() { stopPreview(); playing = false; cancelAnimationFrame(raf); stopNodes(); if (vid) vid.pause(); const b = $('[data-play]', root); if (b) b.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
   const meterBuf = new Float32Array(1024);
   function meter() {
     analyser.getFloatTimeDomainData(meterBuf); let pk = 0; for (const x of meterBuf) pk = Math.max(pk, Math.abs(x));
@@ -865,10 +870,11 @@ export async function mountStudio(root, opts = {}) {
     say(`Added ${ls.length} MIDI part${ls.length === 1 ? '' : 's'} from ${f.name}${tempoHint ? '. Its tempo map can be used for the grid in Session.' : ''}`);
   }
   async function exportMix(btn) {
+    if (missingAudio()) return say('Load the missing recording first.',true);
     if (!S.layers.length) return say('Add a layer first', true);
     btn.disabled = true; const old = btn.textContent; btn.textContent = 'Rendering…';
     try {
-      const len = contentEnd() + 0.3, c = new OfflineAudioContext(2, Math.ceil(len * SR), SR), m = c.createGain(); m.gain.value = dbToGain(S.master || 0); m.connect(c.destination);
+      const len = S.example ? contentEnd() : contentEnd() + 0.3, c = new OfflineAudioContext(2, Math.ceil(len * SR), SR), m = c.createGain(); m.gain.value = dbToGain(S.master || 0); m.connect(c.destination);
       const b = makeBus(c, m); scheduleAudio(c, b, 0, 0); scheduleNotes(c, b, 0, len, 0, 0, false);
       // the offline render must follow mute and solo too
       for (const l of S.layers) if (!audible(l)) b.get(l.id).g.gain.value = 0;
@@ -904,7 +910,7 @@ export async function mountStudio(root, opts = {}) {
       ctl = l.ghost ? pick : pick + `<div class="ms-f3">${field('Trim start (s)', numIn('trimIn', l.trimIn || 0, 0.01, 0))}${field('Length (s, 0 = whole)', numIn('len', l.len || 0, 0.01, 0))}${field('Repeat ×', numIn('repeat', l.repeat || 1, 1, 1, 64))}</div>
         <div class="ms-f3">${field('Fade in (s)', numIn('fadeIn', l.fadeIn || 0, 0.05, 0))}${field('Fade out (s)', numIn('fadeOut', l.fadeOut || 0, 0.05, 0))}<span class="ms-btns"><button class="btn ghost" data-loopfit title="Set the length to whole bars at the session tempo">Fit length to bars</button></span></div>`;
     } else {
-      const ps = l.notes.map((n) => n[2]), vel = l.notes.reduce((a, n) => a + n[3], 0) / (l.notes.length || 1);
+      const ps = l.notes.length ? l.notes.map((n) => n[2]) : [60], vel = l.notes.reduce((a, n) => a + n[3], 0) / (l.notes.length || 1);
       info = `<dl class="ms-dl"><dt>Source</dt><dd>${esc(l.file.name)}${l.file.track ? ` · track ${esc(l.file.track)}` : ''}</dd>
         <dt>Notes</dt><dd>${l.notes.length} · ${noteName(Math.min(...ps) + (l.transpose || 0))} to ${noteName(Math.max(...ps) + (l.transpose || 0))} · average velocity ${Math.round(vel)}</dd>
         <dt>Key (guess)</dt><dd>${esc(guessKey(l.notes.map((n) => ({ pitch: n[2] + (l.transpose || 0), start: n[0], end: n[0] + n[1] }))) || '–')}</dd>
@@ -1017,7 +1023,7 @@ export async function mountStudio(root, opts = {}) {
     const ds = $('[data-delsess]', box); if (ds) twoTap(ds, 'Tap again to delete it and its files', async () => {
       const all = await idb.all(), mine = S.layers.map((l) => l.file.blob).filter(Boolean);
       for (const f of mine) if (!all.some((s) => s.id !== S.id && s.layers.some((x) => x.file.blob === f))) await idb.delFile(f).catch(() => {});
-      await idb.del(S.id); try { localStorage.removeItem('pwMusicSession'); } catch {} await openSession((optionsFor(curAd)[0] || OPTIONS[0]).id);
+      clearTimeout(saveT); saveT = 0; await idb.del(S.id); try { localStorage.removeItem('pwMusicSession'); } catch {} await openSession((optionsFor(curAd)[0] || OPTIONS[0]).id);
     });
     $('[data-plan]', box).onclick = () => {
       const plan = { app: 'Pocket Watch music studio', version: 1, savedAt: new Date().toISOString(), ...JSON.parse(JSON.stringify(S)) };
@@ -1030,20 +1036,149 @@ export async function mountStudio(root, opts = {}) {
     const parts = [`${+t[0].bpm.toFixed(1)} BPM`]; if (t.length > 2) parts.push(`slowing from ${fmt(t[1].sec)}`); parts.push(`${+t[t.length - 1].bpm.toFixed(1)} BPM from ${fmt(t[t.length - 1].sec)}`);
     return parts.join(', ');
   }
-  function hint() {
-    const opt = OPTIONS.find((o) => o.id === S.id);
-    $('[data-hint]', root).textContent = opt && opt.blank
-      ? 'This ad has no music options yet. Its length and shot markers are set, so you can add audio or MIDI and line it up with the cuts.'
-      : opt && opt.bedPaint
-      ? "One recorded string loop runs under the whole ad, and the MIDI parts are painted on top of it. MIDI on top and Recorded loop are separate tracks: tap M to mute one or S to hear only that one, or use the blue switch beside Play. The MIDI lanes below show every note, drawn on top of the MIDI track. The full mix at the top is both tracks in one, so it starts muted."
-      : opt && opt.loopsOnly
-      ? "Every sound here is a recorded loop. Melody loops (strings, brass, winds, choir), Rhythm loops (drums, timpani, staccato, cymbals) and the ad's opening sounds are separate tracks: tap M to mute one or S to hear only that one. The lanes under them show each loop as it is placed. The full mix at the top is the three tracks in one, so it starts muted."
-      : S.example
-      ? "Press Play to hear this option. Claude's melody, Claude's backing and the ad's opening sounds are separate tracks: tap M to mute one or S to hear only that one. The blue switch beside Play turns the melody off and on. The full mix at the top is the same three tracks in one, so it starts muted. The MIDI lanes show every note, drawn on top of the tracks they play in."
-      : 'Add audio loops and MIDI parts, line them up on the grid, and use the markers to check that the hit lands on time.';
+  const library = $('[data-section]',root), listen = $('[data-listen]',root);
+  const drawing = () => $('[data-pencil]',root).checked;
+  let preview = null;
+  function stopPreview() {
+    if (preview) preview.stop();
+    preview = null;
+    listen.textContent = 'Audition';
   }
-
+  function updateSources() {
+    const missing = songs.filter(song => !buffers.has('lyria-'+song.id));
+    $('[data-source-status]',root).textContent = missing.length
+      ? 'Select the original '+missing.map(s => 'lyria4_plumber_'+s.id).join(' and ')+' files once. Audio stays in this browser.'
+      : 'Both recordings are saved in this browser.';
+  }
+  $('[data-sources]',root).onchange = async e => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    stop();
+    for (const f of files) {
+      const song = songs.find(s => f.name.toLowerCase().startsWith('lyria4_plumber_'+s.id.toLowerCase()+'_'));
+      if (!song || f.size > 80000000) { say('Choose the original Lyria A or B file.',true); continue; }
+      try {
+        const bytes = await f.arrayBuffer(), buf = await decodeCtx.decodeAudioData(bytes.slice(0));
+        if (Math.abs(buf.duration-(song.id === 'A' ? 87.82 : 86.31)) > .5) throw Error('Recording length does not match '+song.name);
+        const key = 'lyria-'+song.id;
+        await idb.putFile(key,{name:f.name,bytes});
+        buffers.set(key,{buf,peaks:peaksOf(buf)});
+        updateSources(); fit(); layout(); panel();
+      } catch(err) { say('Could not import '+f.name+' — '+err.message,true); }
+    }
+  };
+  function missingAudio() {
+    return S.layers.some(l => l.kind === 'audio' && audible(l) && !buffers.has(fileKey(l)));
+  }
+  function hint() {
+    const song = OPTIONS.find(o => o.id === S.id)?.song || songs[0];
+    library.innerHTML = songs.map(s => '<optgroup label="'+s.name+' · '+Math.round(s.bpm)+' BPM">'+
+      s.sections.map((name,i) => '<option value="'+s.id+i+'">'+name+' · '+
+        (s.bars[i+1] ? (s.bars[i+1]-s.bars[i])+' bars' : 'one shot')+'</option>').join('')+'</optgroup>').join('');
+    library.value = song.id+'0';
+    $('[data-hint]',root).textContent = drawing()
+      ? 'Tap the waveform grid to write a note. Tap it again to erase. Snap sets timing. Length sets note duration.'
+      : 'Click the ruler to place a loop. Select a later clip to crossfade from the previous one. Loops keep their original tempo.';
+  }
+  function chosen() {
+    return clip(songs.find(s => s.id === library.value[0]), +library.value.slice(1), snapTo(S,pos,snap,grid));
+  }
+  library.onchange = stopPreview;
+  listen.onclick = async () => {
+    if (preview) return stopPreview();
+    stop(); ensureCtx();
+    const l = chosen();
+    try {
+      await ctx.resume();
+      const {buf} = await ensureBuffer(l);
+      if (playing || gone()) return;
+      stopPreview();
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.onended = () => { if (preview === src) stopPreview(); };
+      src.start(0,l.trimIn,clipLen(l));
+      preview = src;
+      listen.textContent = 'Stop audition';
+    } catch (e) { say(e.message,true); }
+  };
+  $('[data-insert]',root).onclick = async () => {
+    const l = chosen(), session = S;
+    stopPreview();
+    try { await ensureBuffer(l); } catch(e) { return say(e.message,true); }
+    if (S !== session) return;
+    if (!S.layers.length) S.bpm = songs.find(s => s.id === l.sourceId).bpm;
+    l.overlay = S.layers.filter(x => x.drawn).map(x => x.id);
+    S.layers.push(l);
+    sel = {type:'layer',id:l.id};
+    changed({layout:true}); panel(); spanel();
+  };
+  $('[data-join]',root).onclick = () => {
+    const b = sel && byId(sel.id);
+    if (b?.kind !== 'audio' || b.ghost) return say('Select the incoming audio clip first.',true);
+    const a = S.layers.filter(l => l.kind === 'audio' && !l.ghost && l.start < b.start)
+      .sort((x,y) => y.start-x.start)[0];
+    if (!a) return say('Place another clip before this one first.',true);
+    if (![a,b].every(l => buffers.has(fileKey(l)))) return say('Load both clips first.',true);
+    const end = layerSpan(a)[1], span = layerSpan(b)[1]-b.start;
+    const fade = clamp(num($('[data-fade]',root).value)/1000,0,
+      Math.max(0,Math.min(2,end-a.start-a.fadeIn,span-b.fadeOut)));
+    // Extend the outgoing handle where possible to keep the downbeat fixed.
+    const available = buffers.get(fileKey(a)).buf.duration-a.trimIn;
+    const wanted = b.start-a.start+fade;
+    if (a.repeat === 1 && wanted > a.fadeIn + fade && wanted <= available && Math.abs(end-b.start) <= 2) a.len = wanted;
+    else b.start = end-fade;
+    a.fadeOut = b.fadeIn = fade;
+    changed({layout:true}); panel();
+  };
+  $('[data-pencil]',root).onchange = () => {
+    if (drawing()) { over = true; $('[data-over]',root).checked = true; }
+    const value = library.value;
+    hint(); library.value = value; layout();
+  };
+  function drawKeys(g,parts,X,h,a,b) {
+    const step = (h-22)/13;
+    g.save();
+    g.beginPath(); g.rect(X(a),22,X(b)-X(a),h-22); g.clip();
+    g.font = '10px system-ui';
+    for (let i=0;i<13;i++) {
+      const y = 22+i*step;
+      g.fillStyle = [1,3,6,8,10].includes(i) ? '#121b3288' : '#121b3244';
+      g.fillRect(X(a),y,X(b)-X(a),step-1);
+      g.fillStyle = '#fff'; g.fillText(noteName(72-i),Math.max(2,X(a)+3),y+step*.85);
+    }
+    for (const l of parts) for (const [t,d,p] of l.notes) {
+      g.fillStyle = l.color; g.fillRect(X(t+l.start),22+(72-p)*step,Math.max(2,d*pps-1),step-1);
+    }
+    g.restore();
+  }
+  function pencil(audio,c,e) {
+    const [a,b] = layerSpan(audio), x = timeAtX(e.clientX,c);
+    if (x<a || x>=b || e.offsetY<22) return;
+    const pitch = 72-clamp(Math.floor((e.offsetY-22)*13/(laneH(audio)-22)),0,12);
+    let l = S.layers.find(x => x.drawn);
+    if (!l) {
+      l = {id:uid(),kind:'midi',drawn:true,name:'My melody',role:'Melody',color:'#2765dd',
+        sound:'bell',file:{name:'Drawn MIDI'},start:0,vol:-6,pan:0,mute:false,solo:false,
+        transpose:0,velPct:100,notes:[]};
+      S.layers.push(l);
+      for (const track of S.layers.filter(x => x.kind === 'audio')) (track.overlay ||= []).push(l.id);
+    }
+    audio.overlay ||= [];
+    if (!audio.overlay.includes(l.id)) audio.overlay.push(l.id);
+    const t = Math.max(0,clamp(snapTo(S,x,snap,grid),a,b-.01)-l.start);
+    const index = l.notes.findIndex(n => n[2] === pitch &&
+      ((x-l.start >= n[0] && x-l.start < n[0]+n[1]) || Math.abs(n[0]-t)<.001));
+    if (index>=0) l.notes.splice(index,1);
+    else {
+      const d = +$('[data-duration]',root).value*60/S.bpm;
+      l.notes.push([t,d,pitch,96]); l.notes.sort((a,b) => a[0]-b[0]);
+      if (!playing) { ensureCtx(); ctx.resume(); voice(ctx,ctx.destination,l.sound,pitch,.35,ctx.currentTime,Math.min(d,.45)); }
+    }
+    changed({layout:true}); panel();
+  }
   try { MAN = await (await fetch(BASE + 'ads/manifest.json?v=' + MANIFEST_V, { cache: 'no-cache' })).json(); } catch (e) { say("Couldn't load the ads' music list: " + e.message, true); }
+  if (!MAN.ads.length) { say('No ads loaded. Reload to retry.',true); return; }
   makeOptions();
   for (const old of await idb.all().catch(() => [])) if (old.example && EXAMPLES_GONE.test(old.id)) await idb.del(old.id).catch(() => {});   // the 15-second tests are gone
   curAd = (() => { try { return +localStorage.getItem(AD_KEY) || 4; } catch { return 4; } })();

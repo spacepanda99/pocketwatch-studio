@@ -129,15 +129,18 @@ Above the payment form the buyer confirms the website and phone number in the vi
 trim, repeat, fades and transpose, an attributes panel, Export mix (WAV) and Download arrangement (.json).
 It runs in the browser only (no pwAdmin calls); sessions and added files are kept in that browser's IndexedDB.
 MIDI parts play through a rough preview synth; real instruments are rendered by the cloud music system.
-The two examples in `admin/music/demo/` are the 15-second cloud tests (orchestra and rock, hit at 0:07).
 
-Music by ad (2026-12-19): the Music page now starts with an Ad menu (Plumber vertical 1-4) and a Music menu with that
-ad's options, listed in admin/music/ads/manifest.json. Each option is rendered by the cloud music system (project files
-pocketwatch-music/ads/): a full mix, the same mix as three tracks (Claude's melody, Claude's backing, the ad's opening
-sounds) and its MIDI. The 15-second tests were removed from the page (their files stay in Drive).
-Ad video on the Music page (2026-12-19): admin/music/video.js draws the selected ad from ProfilePilot's vertical player
-shot list (copied into ads/manifest.json) on a 9:16 canvas, driven by the music clock. Clips stream from the public
-timelines bucket; phone-tap.js is a copy of ProfilePilot's admin/phone-tap/phone-tap.js.
+Select both original Lyria FLACs once with Load Lyria files. IndexedDB keeps
+the recordings private to this browser. All four ads use the same two
+recordings with separate arrangements. The ad manifest supplies the video,
+shot times and markers. Clip boundaries use the source tempo, independent
+of the editable grid. Changing tempo does not stretch audio.
 
-## Loop-only music options (Dec 19)
-Each plumber ad has 5 options built only from recorded orchestral loops (Zim Orchestra 15 kits 1-4, Function Loops Premium Cinematic kit 1). The page has the mix, Melody loops, Rhythm loops and the ad's opening sounds as tracks, plus a waveform lane per loop. The paid loop files are not in this repo, only the rendered mixes and waveform data.
+Audition a section, click the ruler and add it. Select the incoming clip
+and crossfade to pair it with the previous clip by start time. Draw MIDI
+on an audio lane to add notes to a shared melody. Tap a note to erase it.
+Export renders the mix locally with the preview instruments.
+
+For stem support, store each aligned stem under a separate library key
+and reuse the source ID, beat map and trims. Mute the full mix when using
+its stems to avoid doubling the signal. No stem separation runs here.
