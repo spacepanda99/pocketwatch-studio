@@ -6,7 +6,8 @@
 // real instruments are rendered by the cloud music system (pocketwatch-music/ in the project files).
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
-import { makeAdVideo } from './video.js?v=2';
+import { makeAdVideo } from './video.js?v=3';
+import { VERTICAL_STYLES } from './captions.js?v=1';
 
 const BASE = new URL('./', import.meta.url).href;
 const SR = 48000;
@@ -230,7 +231,14 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=12'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=13'; document.head.append(l); cssLoaded = true; }
+  if (!document.querySelector('link[data-caption-fonts]')) {
+    const fonts = document.createElement('link');
+    fonts.rel = 'stylesheet';
+    fonts.dataset.captionFonts = '';
+    fonts.href = 'https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fredoka:wght@500;700&family=Montserrat:wght@700;900&display=swap';
+    document.head.append(fonts);
+  }
   const say = opts.toast || ((m) => console.log(m));
   const decodeCtx = new OfflineAudioContext(2, 1, SR);
   const buffers = new Map();   // file key -> { buf, peaks }
@@ -252,6 +260,7 @@ export async function mountStudio(root, opts = {}) {
     <div class="ms-vidwrap" data-vidwrap>
       <div class="ms-video-frame">
         <canvas data-vid width="360" height="640" aria-label="Ad preview"></canvas>
+        <div class="ms-captions"></div>
         <div class="lwait" data-loading>
           <div class="lorb"><div class="lring"></div><div class="licons"></div></div>
           <span class="lclock" role="status">Loading video…</span>
@@ -266,6 +275,15 @@ export async function mountStudio(root, opts = {}) {
     </div>
       <div class="ms-roll"><canvas data-roll aria-label="MIDI piano roll. Click to seek."></canvas><i data-roll-head></i></div>
     <div class="ms-wave-stack"><div data-overview></div><i data-wave-head></i></div>
+    <div class="ms-graphics card" data-graphics hidden>
+      <label class="ms-inl">Graphic style<select data-graphic-style></select></label>
+      <select aria-label="Jump to caption" data-caption-jump>
+        <option value="">Jump to text…</option>
+        <option value="top">Opening</option><option value="mid">Middle</option><option value="end">Closing</option>
+      </select>
+      <button class="btn ghost" data-caption-reset disabled>Reset position</button>
+      <span class="small soft">Pause and drag the text to move it. Changes stay with this ad in this browser.</span>
+    </div>
     <div class="ms-bar card">
       <div class="ms-transport">
         <button class="btn ghost" data-home aria-label="Back to start">⏮</button>
@@ -344,7 +362,7 @@ export async function mountStudio(root, opts = {}) {
   let shown = false;
   const whenShown = () => new Promise((res) => { const f = () => (root.isConnected && root.clientWidth ? (shown = true, res()) : requestAnimationFrame(f)); f(); });
   // leaving the page (another tab of the admin) stops the sound
-  const gone = () => { if (shown && !root.isConnected) { stop(); removeEventListener('resize', onResize); removeEventListener('hashchange', onHash); return true; } return false; };
+  const gone = () => { if (shown && !root.isConnected) { stop(); vid?.destroy(); vid = null; removeEventListener('resize', onResize); removeEventListener('hashchange', onHash); return true; } return false; };
   const onHash = () => setTimeout(gone, 0);
   addEventListener('hashchange', onHash);
 
@@ -811,6 +829,7 @@ export async function mountStudio(root, opts = {}) {
     $('[data-roll-head]',root).style.left=100*pos/contentEnd()+'%';
     $('[data-wave-head]',root).style.left=100*pos/contentEnd()+'%';
     if (vid) vid.show(pos, playing);
+    resetCaption.disabled = !vid?.captions.movable;
     ph.style.transform = `translateX(${headW() + pos * pps}px)`;
     if (!scrubbing) {
       const duration = contentEnd();
@@ -859,6 +878,64 @@ export async function mountStudio(root, opts = {}) {
   const byId = (id) => S.layers.find((l) => l.id === id);
   // the ad's video, in step with the music (play, pause, seek and section loops move both)
   let vid = null, showVid = (() => { try { return localStorage.getItem('pwMusicVideo') !== '0'; } catch { return true; } })();
+  const stylePicker = $('[data-graphic-style]',root);
+  const jump = $('[data-caption-jump]',root);
+  const resetCaption = $('[data-caption-reset]',root);
+  for (const [id,label] of VERTICAL_STYLES) {
+    const option = new Option(label.split(':')[0],id);
+    option.title = label;
+    stylePicker.add(option);
+  }
+  // Start with the Ads page's shared look, but never write editor drafts
+  // to that industry-wide setting. All arrangements for one ad share a draft.
+  const looks = new Map();
+  let defaultStyle = 'classic', currentLook;
+  const validStyle = id => VERTICAL_STYLES.some(([key]) => key === id);
+  function loadLook(ad) {
+    if (looks.has(ad)) return looks.get(ad);
+    const look = { style:defaultStyle, positions:{} };
+    try {
+      const stored = JSON.parse(localStorage.getItem('pwCaptionLook:'+ad));
+      if (validStyle(stored?.style)) { look.style = stored.style; look.custom = true; }
+      for (const key of ['top','mid','end']) {
+        const point = stored?.positions?.[key];
+        if (Number.isFinite(point?.x) && Number.isFinite(point?.y)) look.positions[key] = point;
+      }
+    } catch {}
+    looks.set(ad,look);
+    return look;
+  }
+  function saveLook() {
+    try {
+      const {style,custom,positions} = currentLook;
+      localStorage.setItem('pwCaptionLook:'+S.ad, JSON.stringify({style:custom ? style : undefined, positions}));
+    } catch { say('Caption changes will last until this page closes. Browser storage is unavailable.',true); }
+  }
+  opts.verticalLook?.then(look => {
+    if (!validStyle(look?.graphics)) return;
+    defaultStyle = look.graphics;
+    for (const draft of looks.values()) if (!draft.custom) draft.style = defaultStyle;
+    if (currentLook && !currentLook.custom) {
+      stylePicker.value = defaultStyle;
+      vid?.captions.restyle();
+    }
+  });
+  stylePicker.onchange = () => {
+    currentLook.style = stylePicker.value;
+    currentLook.custom = true;
+    vid?.captions.restyle();
+    saveLook();
+  };
+  resetCaption.onclick = () => vid?.captions.reset();
+  jump.onchange = () => {
+    if (!jump.value || !vid) return;
+    stop();
+    const t = Math.min(vid.captions.jumpTime(jump.value),vid.length-.1);
+    if (region && (t < region.a || t >= region.b)) pickSection('');
+    seek(t);
+    jump.value = '';
+  };
+
   const loader = $('[data-loading]',root);
   $('[data-vidwrap]',root).hidden = !showVid;
   if (opts.loaderIcons) import('../logos/parts.js?v=9').then(({iconSvg}) => {
@@ -868,6 +945,7 @@ export async function mountStudio(root, opts = {}) {
   }).catch(() => {}); // The animated ring also works without the icon library.
   function videoState(state) {
     loader.hidden = state === 'ready';
+    queueMicrotask(() => { resetCaption.disabled = !vid?.captions.movable; });
     if (loader.hidden) return;
     const failed = state === 'error';
     loader.classList.toggle('failed',failed);
@@ -880,10 +958,12 @@ export async function mountStudio(root, opts = {}) {
     if (vid) { vid.destroy(); vid = null; }
     const ad = adOf(S && S.ad), wrap = $('[data-vidwrap]', root), box = $('[data-showvid]', root);
     box.parentElement.hidden = !(ad && ad.video); box.checked = showVid;
-    wrap.hidden = !(ad && ad.video && showVid);
+    currentLook = loadLook(S.ad);
+    stylePicker.value = currentLook.style;
+    $('[data-graphics]',root).hidden = wrap.hidden = !(ad && ad.video && showVid);
     if (wrap.hidden) return;
     videoState("loading");
-    vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE, videoState);
+    vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE, videoState, currentLook, saveLook);
     vid.show(pos, playing);
   }
   $('[data-showvid]', root).onchange = (e) => { showVid = e.target.checked; try { localStorage.setItem('pwMusicVideo', showVid ? '1' : '0'); } catch {} setVideo(); };
@@ -1238,7 +1318,7 @@ export async function mountStudio(root, opts = {}) {
       clearTimeout(saveT); saveT = 0; await idb.del(S.id); try { localStorage.removeItem('pwMusicSession'); } catch {} await openSession((optionsFor(curAd)[0] || OPTIONS[0]).id);
     });
     $('[data-plan]', box).onclick = () => {
-      const plan = { app: 'Pocket Watch music studio', version: 1, savedAt: new Date().toISOString(), ...JSON.parse(JSON.stringify(S)) };
+      const plan = { app: 'Pocket Watch music studio', version: 1, savedAt: new Date().toISOString(), ...JSON.parse(JSON.stringify(S)), graphics: {style:currentLook.style, positions:currentLook.positions} };
       delete plan._lastMidi;
       download(new Blob([JSON.stringify(plan, null, 1)], { type: 'application/json' }), (S.name || 'session').replace(/[^\w\- ()]+/g, '') + '.json');
     };

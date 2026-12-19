@@ -659,7 +659,8 @@ views.logos = async (el) => {
 };
 // MUSIC (the user, 2026-12-19): a music-production page for the ads' audio, see admin/music/studio.js. It runs in the
 // browser only (no pwAdmin calls); sessions and added files stay in this browser.
-views.production = async (el) => { const { mountStudio } = await import('./music/studio.js?v=22'); mountStudio(el, { toast, loaderIcons: LOADER_ICONS }); };   // not awaited: it measures itself once shown
+views.production = async (el) => { const { mountStudio } = await import('./music/studio.js?v=23'); mountStudio(el, { toast, loaderIcons: LOADER_ICONS,
+  verticalLook: getPublic(TL_BUCKET + 'shared/' + VERTICAL_LOOK.plumbing.name + '-vertical-look.json') }); };   // not awaited: it measures itself once shown
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
@@ -904,10 +905,10 @@ const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-
 // One look for all the vertical ads of an industry (the user, 2026-12-10): caption style, music, volume. The player
 // (admin/vertical/ on ProfilePilot) reads timelines/shared/<name>-vertical-look.json.
 const VERTICAL_LOOK = { plumbing: { id: 'vertical-plumber', name: 'plumber' } };
-const VERTICAL_STYLES = [['classic', 'Cream bubble letters'], ['pop', 'Word pop: words pop in, newest one yellow'], ['drop', 'Drop and bounce: words fall into place'], ['tape', 'Label tape: words slap on'], ['card', 'White card: slides up']];
 // the user, 2026-12-18: one music choice only, the 1940s shower score (every older track was removed from the list)
 const VERTICAL_MUSIC = [['shower-score', '1940s orchestral score (shower ad)', 'music-shower-score.mp3']];
 async function openVerticalLook(holder, industry) {
+  const { VERTICAL_STYLES } = await import('./music/captions.js?v=1');
   const { id, name } = VERTICAL_LOOK[industry];
   const look = { ...((await getPublic(TL_BUCKET + 'shared/' + name + '-vertical-look.json')) || {}) }; delete look.at;
   const opts = (list, cur) => list.map(([v, t], i) => `<option value="${v}"${v === (cur || list[0][0]) ? ' selected' : ''}>${esc(t)}${i ? '' : ' · default'}</option>`).join('');

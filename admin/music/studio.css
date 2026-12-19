@@ -148,3 +148,44 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
 .ms-playline input[type=range] {flex:1;min-width:0;accent-color:var(--red);padding:0;border:0;cursor:pointer;height:28px}
 .ms-playline .ms-time {font-size:15px;min-width:0;white-space:nowrap}
 @media(max-width:480px){.ms-playline {gap:6px}.ms-playline .ms-time {font-size:12px}}
+
+/* The text surface is independent of the video canvas and follows its size. */
+.ms-captions { position:absolute; inset:0; overflow:hidden; border-radius:12px; container-type:inline-size; pointer-events:none; }
+.ms-captions .cap { position:absolute; width:max-content; max-width:80%; text-align:center; opacity:0; font-size:7.6cqw; line-height:1.2; }
+.ms-captions .cap[tabindex="0"] { pointer-events:auto; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.ms-captions .cap[tabindex="0"]:is(:hover,:focus-visible,[data-moving]) { outline:1px dashed #fff; outline-offset:2px; box-shadow:0 0 0 3px #0006; border-radius:4px; }
+.ms-captions .cap[data-moving] { cursor:grabbing; }
+.ms-captions .box, .ms-captions .w { max-width:100%; overflow-wrap:anywhere; }
+.ms-graphics { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; margin-bottom:10px; }
+.ms-graphics .ms-inl { flex-wrap:wrap; max-width:100%; }
+.ms-graphics select { width:auto; min-width:0; max-width:100%; }
+.ms-graphics .small { flex-basis:100%; }
+.ms-captions .box { display:inline-block; text-wrap:balance; }
+.ms-captions .w { display:inline-block; transform-origin:50% 100%; }
+.ms-captions .biz, .ms-captions .web, .ms-captions .tel { display:block; }
+.ms-captions .biz { margin-top:3cqw; font-size:.84em; }
+.ms-captions .web { font-size:.62em; text-transform:none; }
+.ms-captions .tel { font-size:1.12em; }
+
+.ms-captions[data-style="classic"] .cap, .ms-captions[data-style="drop"] .cap { font-family:Fredoka,system-ui,sans-serif; font-weight:700; color:#fff6e4;
+    -webkit-text-stroke:1.8cqw #3a2012; paint-order:stroke fill; text-shadow:0 1cqw 0 #3a2012, 0 2cqw 4cqw rgba(0,0,0,.5); }
+.ms-captions[data-style="classic"] .biz, .ms-captions[data-style="drop"] .biz { color:#ffd479; }
+.ms-captions[data-style="classic"] .web, .ms-captions[data-style="drop"] .web { font-weight:500; -webkit-text-stroke-width:1.3cqw; }
+
+.ms-captions[data-style="pop"] .cap { font-family:Montserrat,system-ui,sans-serif; font-weight:900; text-transform:uppercase; font-size:7.2cqw; color:#fff;
+    -webkit-text-stroke:2cqw #0b0b0b; paint-order:stroke fill; text-shadow:0 1.2cqw 3cqw rgba(0,0,0,.55); }
+.ms-captions[data-style="pop"] .w { transform-origin:50% 60%; margin:0 .6cqw; }
+.ms-captions[data-style="pop"] .w.hot, .ms-captions[data-style="pop"] .tel { color:#ffe14d; }
+.ms-captions[data-style="pop"] .web { font-weight:700; text-transform:none; font-size:.58em; }
+
+.ms-captions[data-style="tape"] .cap { font-family:'Archivo Black',Impact,sans-serif; text-transform:uppercase; font-size:6cqw; line-height:1.55; color:#fff; }
+.ms-captions[data-style="tape"] .w { background:#c62f28; padding:0 2cqw; margin:.5cqw .8cqw; border-radius:.9cqw; box-shadow:0 1.1cqw 2cqw rgba(0,0,0,.45), inset 0 .3cqw 0 rgba(255,255,255,.25);
+    text-shadow:0 .35cqw 0 rgba(0,0,0,.35); transform-origin:50% 50%; }
+.ms-captions[data-style="tape"] .biz { background:#f6ecd8; color:#2a1a10; text-shadow:none; display:inline-block; font-size:.86em; margin-top:2cqw; }
+.ms-captions[data-style="tape"] .web { background:#1d1d1f; display:inline-block; font-size:.56em; font-family:Montserrat,system-ui,sans-serif; font-weight:700; margin-top:1cqw; }
+.ms-captions[data-style="tape"] .tel { display:inline-block; margin-top:1.5cqw; }
+
+.ms-captions[data-style="card"] .cap { font-family:Montserrat,system-ui,sans-serif; font-weight:900; font-size:6.2cqw; line-height:1.28; color:#141414; }
+.ms-captions[data-style="card"] .box { background:#fff; border-radius:4.5cqw; padding:3.6cqw 4.5cqw; box-shadow:0 2cqw 6cqw rgba(0,0,0,.35); max-width:100%; box-sizing:border-box; }
+.ms-captions[data-style="card"] .biz { color:#c2551c; }
+.ms-captions[data-style="card"] .web { color:#555; font-weight:700; font-size:.6em; }

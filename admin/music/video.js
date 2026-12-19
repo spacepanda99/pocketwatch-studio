@@ -3,7 +3,8 @@
 // from wider clips, the phone-tap shot and three caption lines. This draws the same thing from the same shot list
 // (ads/manifest.json, copied from that player) on a 9:16 canvas, driven by the music page's clock, so play, pause,
 // seek and section loops move the picture and the music together. The clips stream from the public timelines bucket;
-// none of them are stored in this site. Captions are drawn in one plain style (the player's other styles are not copied).
+// none of them are stored in this site. Captions use the same clock as the shots.
+import { createCaptions } from './captions.js?v=1';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 const BIZ = { name: 'Capeway Plumbing & Heating', web: 'capewayplumbingandheating.com', phone: '(508) 888-3882' };
 const TAP_X = 0.62, WIPE = 0.8, TAP_DUR = 2.5;
@@ -22,7 +23,7 @@ function loadTapScript(base) {
   return tapScript;
 }
 
-export function makeAdVideo(canvas, spec, base, onState = () => {}) {
+export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
   const tapCanvas = document.createElement('canvas'); tapCanvas.width = 1376; tapCanvas.height = 768;
   let total = 0, tap = null, dead = false, tapFailed = false, state;
@@ -43,11 +44,13 @@ export function makeAdVideo(canvas, spec, base, onState = () => {}) {
       s.v.addEventListener(event, () => { if (!dead) draw(lastT); });
     }
   }
-  const cues = [
-    { text: spec.top, from: 0.25, to: spec.topUntil ? spec.topUntil - 0.2 : tapAt.start - 0.1, y: 0.1 },
-    { text: spec.mid, from: tapAt.start + tapAt.dur + 0.5, to: tapAt.start + tapAt.dur + 5, y: 0.5 },
-    { text: spec.end, from: last.start + 0.4, to: Infinity, y: 0.72, biz: true },
-  ];
+  const captions = createCaptions(canvas.parentElement.querySelector('.ms-captions'), [
+    { id:'top', label:'Opening', parts:[[spec.top]], from:.25, to:spec.topUntil ? spec.topUntil-.2 : tapAt.start-.1, y:.18 },
+    { id:'mid', label:'Middle', parts:[[spec.mid]], from:tapAt.start+tapAt.dur+.5, to:tapAt.start+tapAt.dur+5,
+      y:tapAt.start+tapAt.dur+5.2 > last.start+.4 ? .22 : .5 },
+    { id:'end', label:'Closing', parts:[[spec.end],[BIZ.name,'biz'],[BIZ.web,'web'],[BIZ.phone,'tel']],
+      from:last.start+.4, to:Infinity, y:.72 }
+  ], look, commit);
   function crop(img, iw, ih, x) {
     const sw = ih * W / H, sx = Math.max(0, Math.min(iw - sw, x * iw - sw / 2));
     g.drawImage(img, sx, 0, sw, ih, 0, 0, W, H);
@@ -59,26 +62,7 @@ export function makeAdVideo(canvas, spec, base, onState = () => {}) {
     if (v.readyState >= 2) crop(v, v.videoWidth, v.videoHeight, centre(s.x, local));
     else { g.fillStyle = '#111'; g.fillRect(0, 0, W, H); }
   }
-  function wrap(text, maxW) {
-    const words = text.split(' '), lines = []; let cur = '';
-    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
-    if (cur) lines.push(cur);
-    return lines;
-  }
-  function caption(c, t) {
-    const u = t - c.from, out = Math.max(0, Math.min(1, (t - c.to) / 0.2));
-    if (u < 0 || out >= 1) return;
-    const a = Math.min(1, u / 0.2) * (1 - out), fs = Math.round(W * 0.062), pad = fs * 0.45;
-    g.save(); g.globalAlpha = a; g.font = `800 ${fs}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const lines = wrap(c.text, W * 0.82);
-    if (c.biz) lines.push(BIZ.name, BIZ.web, BIZ.phone);
-    const lh = fs * 1.22, h = lines.length * lh + pad * 2, w = Math.min(W * 0.92, Math.max(...lines.map((l) => g.measureText(l).width)) + pad * 2.4);
-    const y0 = H * c.y - h / 2 + (1 - Math.min(1, u / 0.25)) * W * 0.02;
-    g.fillStyle = 'rgba(255,247,230,0.94)'; g.beginPath(); if (g.roundRect) g.roundRect((W - w) / 2, y0, w, h, fs * 0.5); else g.rect((W - w) / 2, y0, w, h); g.fill();
-    lines.forEach((l, i) => { g.fillStyle = c.biz && i >= lines.length - 3 ? '#b51417' : '#222'; g.fillText(l, W / 2, y0 + pad + lh * (i + 0.5)); });
-    g.restore();
-  }
-  let lastT = 0;
+  let lastT = 0, running = false;
   function draw(t) {
     lastT = t;
     let i = shots.length - 1; while (i > 0 && t < shots[i].start) i--;
@@ -91,13 +75,14 @@ export function makeAdVideo(canvas, spec, base, onState = () => {}) {
       const d = ease(local / WIPE) * (W + H);
       g.save(); g.beginPath(); g.moveTo(0, 0); g.lineTo(d, 0); g.lineTo(0, d); g.closePath(); g.clip(); paint(s, local); g.restore();
     } else paint(s, local);
-    for (const c of cues) caption(c, t);
+    captions.render(t, !running && status === 'ready');
     if (t > total) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); }
   }
   return {
-    length: total,
+    length: total, captions,
     show(t, playing) {
       if (dead) return;
+      running = playing;
       let i = shots.length - 1; while (i > 0 && t < shots[i].start) i--;
       const s = shots[i], local = Math.max(0, Math.min(s.dur, t - s.start));
       for (const x of shots) if (x.v && x !== s && !x.v.paused) x.v.pause();
@@ -111,7 +96,7 @@ export function makeAdVideo(canvas, spec, base, onState = () => {}) {
       if (s.wipe && i > 0 && local < WIPE && shots[i - 1].v) seekV(shots[i - 1].v, shots[i - 1].in + shots[i - 1].dur - 0.05, false);
       draw(t);
     },
-    pause() { for (const x of shots) if (x.v && !x.v.paused) x.v.pause(); },
-    destroy() { dead = true; for (const x of shots) if (x.v) { x.v.pause(); x.v.removeAttribute('src'); x.v.load(); } },
+    pause() { running = false; captions.render(lastT, state === 'ready'); for (const x of shots) if (x.v && !x.v.paused) x.v.pause(); },
+    destroy() { dead = true; captions.destroy(); for (const x of shots) if (x.v) { x.v.pause(); x.v.removeAttribute('src'); x.v.load(); } },
   };
 }
