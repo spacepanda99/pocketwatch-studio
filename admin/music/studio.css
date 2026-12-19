@@ -212,3 +212,15 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
 }
 .ms-scene[aria-current] strong { color: var(--red); }
 .ms-scene[aria-current] { box-shadow: -3px 0 var(--red); padding-left: 9px; margin-left: -9px; }
+.ms-scene-info .ms-cut { display:grid; grid-template-columns:minmax(0,1fr) 100px 86px; align-items:end; gap:6px; margin-top:8px; max-width:540px; }
+.ms-cut select, .ms-cut .btn { height:36px; padding:5px 6px; font-size:14px; }
+.ms-cut .btn[aria-pressed="true"] { background:var(--red); border-color:var(--red); color:white; }
+[data-scenes][aria-busy] .ms-cut { opacity:.65; pointer-events:none; }
+@container (max-width: 770px) {
+  .ms-scene { grid-template-columns:minmax(0,1fr); }
+  .ms-scene-info .ms-cut { max-width:none; }
+}
+@container (max-width: 425px) {
+  .ms-scene-info .ms-cut { grid-template-columns:minmax(0,1fr) 100px; }
+  .ms-cut .btn { grid-column:1/-1; }
+}
