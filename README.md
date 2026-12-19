@@ -141,6 +141,26 @@ and crossfade to pair it with the previous clip by start time. Draw MIDI
 on an audio lane to add notes to a shared melody. Tap a note to erase it.
 Export renders the mix locally with the preview instruments.
 
-For stem support, store each aligned stem under a separate library key
-and reuse the source ID, beat map and trims. Mute the full mix when using
-its stems to avoid doubling the signal. No stem separation runs here.
+## Stem separation
+
+Use Load stem pack once to import Pocket-Watch.pwstems into IndexedDB.
+Choose a Part to audition or add one stem. Split all clips replaces the
+session's Lyria mixes with editable orchestra, bass and percussion lanes.
+For a single clip, select its waveform and use Split this clip into stems.
+Restore original clip discards edits to that group after confirmation.
+Duplicates are independent. Track solo applies across the entire session.
+
+Separation happens offline for the two library songs. To prepare another
+source, install FFmpeg and Python demucs 4.1.0 with CPU PyTorch and torchaudio
+2.6.0. Run the following with the same master used to generate the mix.
+
+    python tools/split-music.py song.flac output --name lyria-C
+
+Register new songs and their beat maps in studio.js and update the pack
+duration checks. The stem pack is a JSON object keyed by lyria-A-bass,
+lyria-A-drums, lyria-B-bass and lyria-B-drums, each containing the
+base64-encoded MP3. Keep this pack outside the public hosting directory.
+The editor subtracts the two decoded stems from the mix for the orchestra
+lane so all three sum to the original. Separation is approximate. The
+model can put an instrument into more than one part. Local FLAC overrides
+must be the same performance with identical timing.

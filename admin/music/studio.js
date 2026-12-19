@@ -250,7 +250,10 @@ export async function mountStudio(root, opts = {}) {
       <span class="small" data-source-status></span>
     </div>
     <div class="ms-bar card" data-library>
-      <label class="ms-inl">Loop library<select data-section></select></label>
+      <label class="ms-inl">Loop library<select data-library-section></select></label>
+      <label class="ms-inl">Part<select data-stem><option value="mix">Full mix</option><option value="orchestra">Orchestra</option><option value="bass">Bass</option><option value="drums">Percussion</option></select></label>
+      <label class="btn ghost" data-pack-label>Load stem pack<input type="file" accept=".pwstems" hidden data-pack></label>
+      <button class="btn ghost" data-split-all title="Replace every full Lyria clip in this session with three editable tracks">Split all clips</button>
       <button class="btn ghost" data-listen>Audition</button>
       <button class="btn ghost" data-insert>Add at playhead</button>
       <label class="ms-inl">Fade (ms)<input type="number" min="0" max="2000" step="10" style="width:80px" data-fade value="90"></label>
@@ -391,6 +394,7 @@ export async function mountStudio(root, opts = {}) {
   async function ensureBuffer(l) {
     const k = fileKey(l);
     if (buffers.has(k)) return buffers.get(k);
+    if (l.stem && Object.hasOwn(stemNames,l.stem)) return stemBuffer(l);
     if (l.file.peaks) {   // a waveform picture with no sound of its own
       if (!jsonCache.has(l.file.peaks)) jsonCache.set(l.file.peaks, fetch(BASE + l.file.peaks).then((r) => r.json()));
       const c = (await jsonCache.get(l.file.peaks))[l.file.key];
@@ -930,6 +934,8 @@ export async function mountStudio(root, opts = {}) {
         ${field(`Pan <b data-panv>${panTxt(l.pan)}</b>`, `<input type="range" min="-100" max="100" step="5" data-f="pan" value="${l.pan || 0}">`)}
         ${field('Color', `<input type="color" data-f="color" value="${esc(l.color)}">`)}</div>
       <div class="row"><label class="check"><input type="checkbox" data-f="mute"${l.mute ? ' checked' : ''}> Mute</label><label class="check"><input type="checkbox" data-f="solo"${l.solo ? ' checked' : ''}> Solo</label></div>`}
+      ${canSplit(l) ? '<button class="btn ghost" data-split>Split this clip into stems</button>' : ''}
+      ${l.group ? '<button class="btn ghost" data-restore-mix>Restore original clip</button>' : ''}
       ${ctl}
       <div class="row ms-btns" style="margin-top:12px"><button class="btn ghost" data-dup>Duplicate</button><button class="btn ghost" data-up>Move up</button><button class="btn ghost" data-down>Move down</button><button class="btn ghost ms-del" data-del>Remove layer</button></div>`;
     wirePanel(box, l);
@@ -943,6 +949,9 @@ export async function mountStudio(root, opts = {}) {
     const hv = $(`[data-hvol="${l.id}"]`, gridEl); if (hv && document.activeElement !== hv) hv.value = l.vol;
   }
   function wirePanel(box, l) {
+    const split = $('[data-split]',box), restore = $('[data-restore-mix]',box);
+    if (split) split.onclick = () => splitClips([l],split);
+    if (restore) twoTap(restore,'Tap again to discard edits to these stems',() => restoreMix(l));
     for (const i of $$('[data-f]', box)) {
       const k = i.dataset.f, ev = i.type === 'range' || i.type === 'color' ? 'input' : 'change';
       i.addEventListener(ev, () => {
@@ -964,7 +973,7 @@ export async function mountStudio(root, opts = {}) {
     const unit = () => { const i = Math.max(0, grid.findIndex((g) => g.t > l.start) - 1); const a = grid[i], b = grid[i + 1]; const beat = b && a ? b.t - a.t : 0.5; return snap === 'off' ? 0.01 : snap === 'bar' ? beat * S.sig[0] : snap === 'eighth' ? beat / 2 : beat; };
     for (const b of $$('[data-nudge]', box)) b.onclick = () => { l.start = Math.max(0, +(l.start + unit() * +b.dataset.nudge).toFixed(4)); if (snap !== 'off') l.start = snapTo(S, l.start, snap, grid); changed({ layout: true }); panel(); };
     $('[data-toph]', box).onclick = () => { l.start = +pos.toFixed(4); changed({ layout: true }); panel(); };
-    $('[data-dup]', box).onclick = () => { const c = JSON.parse(JSON.stringify(l)); c.id = uid(); c.name = l.name + ' copy'; c.solo = false; const [, e] = layerSpan(l); c.start = +e.toFixed(4); S.layers.splice(S.layers.indexOf(l) + 1, 0, c); sel = { type: 'layer', id: c.id }; changed({ layout: true }); panel(); };
+    $('[data-dup]', box).onclick = () => { const c = JSON.parse(JSON.stringify(l)); delete c.group; delete c.original; c.id = uid(); c.name = l.name + ' copy'; c.solo = false; const [, e] = layerSpan(l); c.start = +e.toFixed(4); S.layers.splice(S.layers.indexOf(l) + 1, 0, c); sel = { type: 'layer', id: c.id }; changed({ layout: true }); panel(); };
     const mv = (d) => { const i = S.layers.indexOf(l), j = i + d; if (j < 0 || j >= S.layers.length) return; [S.layers[i], S.layers[j]] = [S.layers[j], S.layers[i]]; changed({ layout: true, replay: false }); };
     $('[data-up]', box).onclick = () => mv(-1); $('[data-down]', box).onclick = () => mv(1);
     twoTap($('[data-del]', box), 'Tap again to remove', async () => {
@@ -1039,7 +1048,7 @@ export async function mountStudio(root, opts = {}) {
     const parts = [`${+t[0].bpm.toFixed(1)} BPM`]; if (t.length > 2) parts.push(`slowing from ${fmt(t[1].sec)}`); parts.push(`${+t[t.length - 1].bpm.toFixed(1)} BPM from ${fmt(t[t.length - 1].sec)}`);
     return parts.join(', ');
   }
-  const library = $('[data-section]',root), listen = $('[data-listen]',root);
+  const library = $('[data-library-section]',root), listen = $('[data-listen]',root);
   const drawing = () => $('[data-pencil]',root).checked;
   let preview = null;
   function stopPreview() {
@@ -1066,6 +1075,9 @@ export async function mountStudio(root, opts = {}) {
         const key = 'lyria-'+song.id;
         await idb.putFile(key,{name:f.name,bytes});
         buffers.set(key,{buf,peaks:peaksOf(buf)});
+        buffers.delete(key+'-orchestra');
+        const residual = S.layers.find(l => fileKey(l) === key+'-orchestra');
+        if (residual) await ensureBuffer(residual);
         updateSources(); fit(); layout(); panel();
       } catch(err) { say('Could not import '+f.name+' — '+err.message,true); }
     }
@@ -1081,10 +1093,123 @@ export async function mountStudio(root, opts = {}) {
     library.value = song.id+'0';
     $('[data-hint]',root).textContent = drawing()
       ? 'Tap the waveform grid to write a note. Tap it again to erase. Snap sets timing. Length sets note duration.'
-      : 'Click the ruler to place a loop. Select a later clip to crossfade from the previous one. Loops keep their original tempo.';
+      : 'Load the stem pack once, then split clips to mix orchestra, bass and percussion separately. Select one clip for individual splitting or restoration. AI separation may leave some bleed.';
   }
+  // Two separated sources plus a residual. Subtract after decoding so that
+  // even locally overridden full mixes recombine at unity without doubling.
+  const stemNames = { orchestra:'Orchestra', bass:'Bass', drums:'Percussion' };
+  const stemColors = { orchestra:'#3366a7', bass:'#23765c', drums:'#b65521' };
+  const loading = new Map();
+  const packLabel = $('[data-pack-label]',root);
+  const packKey = 'lyria-stems-v1';
+  const packReady = () => { packLabel.firstChild.textContent = 'Stems ready · Replace pack'; };
+  let pack = null;
+  const storedPack = idb.getFile(packKey).then(data => {
+    if (data && !pack) { pack = data; packReady(); }
+  }).catch(() => {});
+  $('[data-pack]',root).onchange = async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      if (file.size > 20e6) throw Error('Stem pack is too large.');
+      packLabel.firstChild.textContent = 'Checking stems…';
+      const raw = JSON.parse(await file.text()), data = {};
+      for (const song of songs) for (const part of ['bass','drums']) {
+        const key = 'lyria-'+song.id+'-'+part;
+        const bytes = Uint8Array.from(atob(raw[key]),c => c.charCodeAt(0)).buffer;
+        const audio = await decodeCtx.decodeAudioData(bytes.slice(0));
+        const duration = song.id === 'A' ? 87.82 : 86.31;
+        if (audio.numberOfChannels !== 2 || Math.abs(audio.duration-duration) > .05) throw Error('Track length or channels do not match.');
+        data[key] = bytes;
+      }
+      await idb.putFile(packKey,data);
+      pack = data;
+      packReady();
+      stop();
+      for (const song of songs) for (const part of Object.keys(stemNames)) buffers.delete('lyria-'+song.id+'-'+part);
+      await loadBuffers(); layout(); panel();
+      say('Stem pack saved in this browser. Select Split all clips or pick a part to audition.');
+    } catch (err) {
+      packLabel.firstChild.textContent = 'Load stem pack';
+      if (pack) packReady();
+      say('Could not load the Pocket Watch stem pack. '+err.message,true);
+    }
+  };
+  function asStem(l,stem) {
+    if (stem === 'mix') return l;
+    return {...l, id:uid(), stem, name:stemNames[stem]+' · '+l.name,
+      color:stemColors[stem], role:stem === 'bass' ? 'Bass' : stem === 'drums' ? 'Drums' : 'Harmony',
+      overlay:[...(l.overlay || [])], file:{name:l.file.name+' · '+stemNames[stem],library:'lyria-'+l.sourceId+'-'+stem}};
+  }
+  async function stemBuffer(l) {
+    const key = fileKey(l);
+    if (loading.has(key)) return loading.get(key);
+    const request = buildStem(l);
+    loading.set(key,request);
+    try { return await request; } finally { loading.delete(key); }
+  }
+  async function buildStem(l) {
+    const key = fileKey(l);
+    let buf;
+    if (l.stem === 'orchestra') {
+      const mix = clip(songs.find(s => s.id === l.sourceId),0,0);
+      const [full,bass,drums] = await Promise.all([mix,asStem(mix,'bass'),asStem(mix,'drums')].map(ensureBuffer));
+      buf = decodeCtx.createBuffer(2,full.buf.length,SR);
+      for (let c=0;c<2;c++) {
+        const target = buf.getChannelData(c);
+        const original = full.buf.getChannelData(Math.min(c,full.buf.numberOfChannels-1));
+        const low = bass.buf.getChannelData(c), hits = drums.buf.getChannelData(c);
+        for (let i=0;i<target.length;i++) target[i] = original[i] - (low[i] ?? 0) - (hits[i] ?? 0);
+      }
+    } else {
+      await storedPack;
+      if (!pack?.[key]) throw Error('Use Load stem pack to choose Pocket-Watch.pwstems once in this browser.');
+      buf = await decodeCtx.decodeAudioData(pack[key].slice(0));
+    }
+    const result = {buf,peaks:peaksOf(buf)};
+    buffers.set(key,result);
+    return result;
+  }
+  const canSplit = l => l?.stem === 'mix' && songs.some(s => s.id === l.sourceId);
+  async function splitClips(clips,button) {
+    if (!clips.length) return say('No full Lyria clips to split in this session.');
+    const session = S, label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Loading stems…';
+    try {
+      await Promise.all(clips.map(l => ensureBuffer(asStem(l,'orchestra'))));
+      if (session !== S || clips.some(l => !S.layers.includes(l))) return;
+      const targets = new Set(clips);
+      let first;
+      S.layers = S.layers.flatMap(l => {
+        if (!targets.has(l)) return [l];
+        const group = uid();
+        const parts = Object.keys(stemNames).map(stem => ({...asStem(l,stem),group,original:l}));
+        first ||= parts[0];
+        return parts;
+      });
+      sel = {type:'layer',id:first.id};
+      changed({layout:true}); panel(); spanel();
+      say('Stems ready. Solo a lane to hear it on its own.');
+    } catch (e) { say(e.message,true); }
+    finally { button.disabled = false; button.textContent = label; }
+  }
+  function restoreMix(l) {
+    const i = S.layers.findIndex(x => x.group === l.group);
+    S.layers = S.layers.filter(x => x.group !== l.group);
+    for (const track of S.layers.filter(x => x.drawn)) {
+      if (!l.original.overlay.includes(track.id)) l.original.overlay.push(track.id);
+    }
+    S.layers.splice(i,0,l.original);
+    sel = {type:'layer',id:l.original.id};
+    changed({layout:true}); panel(); spanel();
+  }
+  $('[data-split-all]',root).onclick = e => splitClips(S.layers.filter(canSplit),e.currentTarget);
+  $('[data-stem]',root).onchange = stopPreview;
   function chosen() {
-    return clip(songs.find(s => s.id === library.value[0]), +library.value.slice(1), snapTo(S,pos,snap,grid));
+    const l = clip(songs.find(s => s.id === library.value[0]), +library.value.slice(1), snapTo(S,pos,snap,grid));
+    return asStem(l,$('[data-stem]',root).value);
   }
   library.onchange = stopPreview;
   listen.onclick = async () => {
@@ -1119,9 +1244,9 @@ export async function mountStudio(root, opts = {}) {
   $('[data-join]',root).onclick = () => {
     const b = sel && byId(sel.id);
     if (b?.kind !== 'audio' || b.ghost) return say('Select the incoming audio clip first.',true);
-    const a = S.layers.filter(l => l.kind === 'audio' && !l.ghost && l.start < b.start)
+    const a = S.layers.filter(l => l.kind === 'audio' && !l.ghost && l.start < b.start && (!b.stem || !l.stem || l.stem === b.stem))
       .sort((x,y) => y.start-x.start)[0];
-    if (!a) return say('Place another clip before this one first.',true);
+    if (!a) return say('Place a matching part before this clip first.',true);
     if (![a,b].every(l => buffers.has(fileKey(l)))) return say('Load both clips first.',true);
     const end = layerSpan(a)[1], span = layerSpan(b)[1]-b.start;
     const fade = clamp(num($('[data-fade]',root).value)/1000,0,
