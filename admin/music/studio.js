@@ -244,13 +244,14 @@ export async function mountStudio(root, opts = {}) {
     <div class="ms-head"><h1>Music</h1>
       <div class="ms-sess"><label class="ms-inl">Ad<select data-ad aria-label="Ad"></select></label>
         <label class="ms-inl">Music<select data-sess aria-label="Music option"></select></label>
-        <button class="btn ghost" data-new>New session</button></div></div>
+        <button class="btn ghost" data-new>New session</button>
+        <button class="btn red ms-play" data-top-play>Play</button></div></div>
     <div class="ms-vidwrap" data-vidwrap hidden><canvas data-vid width="360" height="640" aria-label="The ad's video"></canvas></div>
       <div class="ms-roll"><canvas data-roll aria-label="MIDI piano roll. Click to seek."></canvas><i data-roll-head></i></div>
     <div class="ms-wave-stack"><div data-overview></div><i data-wave-head></i></div>
     <div class="ms-bar card">
       <div class="ms-transport">
-        <button class="btn red ms-play" data-play aria-label="Play">Play</button>
+        <button class="btn red ms-play" data-play>Play</button>
         <button class="btn ghost" data-home aria-label="Back to start">⏮</button>
         <button class="ms-melsw" data-melsw hidden aria-pressed="true"></button>
         <span class="ms-time" data-time>0:00.00</span><span class="ms-bbt small soft" data-bbt></span>
@@ -933,7 +934,7 @@ export async function mountStudio(root, opts = {}) {
       if (ahead > cursor) { scheduleNotes(ctx, bus, cursor, ahead, startPos, ctxStart, true); cursor = ahead; }
     };
     tick(); timer = setInterval(tick, 50);
-    $('[data-play]', root).textContent = 'Pause';
+    for (const button of playButtons) button.textContent = 'Pause';
     const frame = () => {
       if (!playing || gone()) return;
       pos = Math.max(startPos, startPos + (ctx.currentTime - ctxStart));
@@ -950,7 +951,7 @@ export async function mountStudio(root, opts = {}) {
     for (const n of live) { try { n.stop && n.stop(); n.disconnect(); } catch {} }
     live = []; bus = new Map();
   }
-  function stop() { stopPreview(); playing = false; cancelAnimationFrame(raf); stopNodes(); if (vid) vid.pause(); const b = $('[data-play]', root); if (b) b.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
+  function stop() { stopPreview(); playing = false; cancelAnimationFrame(raf); stopNodes(); if (vid) vid.pause(); for (const button of playButtons) button.textContent = 'Play'; const m = $('[data-meter]', root); if (m) m.style.width = '0'; }
   const meterBuf = new Float32Array(1024);
   function meter() {
     analyser.getFloatTimeDomainData(meterBuf); let pk = 0; for (const x of meterBuf) pk = Math.max(pk, Math.abs(x));
@@ -963,7 +964,8 @@ export async function mountStudio(root, opts = {}) {
   }
 
   // ------------------------------------------------ toolbar
-  $('[data-play]', root).onclick = () => (playing ? (stop(), movePh()) : play(pos));
+  const playButtons = $$('[data-top-play], [data-play]', root);
+  for (const button of playButtons) button.onclick = () => (playing ? (stop(), movePh()) : play(pos));
   $('[data-home]', root).onclick = () => { scroll.scrollLeft = 0; seek(0); };
   $('[data-loop]', root).onchange = (e) => { loop = e.target.checked; };
   $('[data-metro]', root).onchange = (e) => { metro = e.target.checked; };
