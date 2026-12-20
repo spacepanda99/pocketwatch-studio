@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Pocket Watch · Horizontal preview</title>
+<!-- Production copy of ProfilePilot's /admin/timeline/ embed. Keep timelines and clips live.
+     The readout is outside the stage. Its 32px height is reserved by .vid-tl in admin.css. -->
+<style>
+  /* Plays the shots back to back: generated clips as <video>, the phone tap drawn live from its layers, fades and pauses as overlays.
+     Nothing is rendered or joined into one file. The list lives in timeline.json. */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #120e0b; color: #f3e9dc; font-family: system-ui, sans-serif; overflow-x: hidden; }
+  #stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+  #stage video, #stage canvas { position: absolute; top: 0; left: 0; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: none; }
+  #fade { position: absolute; top: 0; left: 0; inset: 0; width: 100%; height: 100%; background: #000; opacity: 0; pointer-events: none; }
+  /* older Safari (before 15) has no aspect-ratio: without this the picture would have no height at all */
+  @supports not (aspect-ratio: 1 / 1) { #player:not(.fs) #stage { height: 0; padding-top: 56.25%; } }
+  /* waiting for the picture to load (slow connection): the sound waits with it, so the two never drift apart */
+  #spin { display: none; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; z-index: 45; border-radius: 50%; border: 4px solid rgba(255,255,255,.25); border-top-color: #ffc233; animation: spin .8s linear infinite; pointer-events: none; }
+  body.buffering #spin { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 16px 6px; font: 14px system-ui, sans-serif; color: #cbbba8; }
+  #controls input[type=range] { flex: 1 1 200px; min-width: 0; accent-color: #ffc233; }
+  #controls button { font: inherit; font-size: 0.8rem; line-height: 1.25; padding: 1px 8px; min-width: 30px; border-radius: 4px; border: 1px solid #5a4636; background: #2a2019; color: #fff; cursor: pointer; }
+  #controls #playBtn { background: #ffc233; border-color: #ffc233; color: #2b1b12; font-weight: 600; min-width: 52px; }
+  #clock { font-family: ui-monospace, monospace; font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; color: #f3e9dc; }
+  /* FULL SCREEN: the picture takes the screen (letterboxed), the control bar stays underneath, thin and always there. The .fs class drives it, for the real Fullscreen API and for the fill-the-window fallback alike:
+     a rule that names :fullscreen is thrown out whole by browsers that do not know it (iOS before 16.4), fallback included (2026-12-03). */
+  #player { background: #000; }
+  #player.fs { position: fixed; top: 0; left: 0; right: 0; bottom: 0; inset: 0; z-index: 9999; width: 100vw; height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: #000; }
+  #player.fs #stage { flex: 1 1 auto; min-height: 0; width: 100%; aspect-ratio: auto; }
+  #player.fs #controls { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; padding: 0 8px; min-height: 34px; background: #14100c; border-top: 1px solid #3a2a1d; overflow: hidden; }
+  #player.fs #controls button { font-size: .78rem; padding: 3px 9px; min-height: 26px; white-space: nowrap; }
+  #player.fs #controls label { white-space: nowrap; font-size: .72rem !important; }
+  #player.fs #clock { font-size: .75rem; }
+  /* THE TIMELINE (the user, 2026-11-28): its own full-width row right under the picture, big enough to drag, with a mark where each shot starts. */
+  #controls #scrub { order: -1; flex: 1 0 100%; width: 100%; height: 28px; margin: 0; cursor: pointer; touch-action: none; -webkit-appearance: none; appearance: none; background: transparent; }
+  #scrub::-webkit-slider-runnable-track { height: 12px; border-radius: 6px; background: var(--marks, none), linear-gradient(90deg, #ffc233 var(--at, 0%), #4a3b2e var(--at, 0%)); }
+  #scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -5px; border-radius: 50%; background: #fff; border: 3px solid #ffc233; }
+  #scrub::-moz-range-track { height: 12px; border-radius: 6px; background: var(--marks, none), #4a3b2e; }
+  #scrub::-moz-range-progress { height: 12px; border-radius: 6px; background: #ffc233; }
+  #scrub::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid #ffc233; }
+  /* the picture never grows so tall that the timeline falls below the window */
+  #player:not(.fs) #stage { max-width: calc((100vh - 110px) * 16 / 9); min-width: min(100%, 320px); margin: 0 auto; }
+  #player.fs #controls { flex-wrap: wrap; }
+  #musicPanel { margin: 0 16px 10px; padding: 8px 12px; border: 1px solid #5a4636; border-radius: 8px; background: #1c1612; display: grid; gap: 6px; font-size: .85rem; }
+  #musicPanel[hidden] { display: none; }
+  #musicPanel label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; color: #cbbba8; line-height: 1.3; }
+  #musicPanel label small { display: block; color: #8d7b68; }
+  #musicPanel input:checked + span { color: #fff; }
+  #player.fs #musicBtn, #player.fs #adPick { display: none; }
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 14px; }
+  #chips button { font: inherit; font-size: 0.75rem; padding: 2px 9px; border-radius: 12px; border: 1px solid #5a4636; background: #1c1612; color: #cbbba8; cursor: pointer; }
+  #chips button.on { background: #3a2a1d; color: #fff; border-color: #ffc233; }
+  /* CUSTOMER MODE (?embed=1&c=<id>, 2026-11-28): what a client sees on their Pocket Watch page. No editing tools, no list of other clients. */
+  body.embed #startBtn, body.embed #backBtn, body.embed #fwdBtn, body.embed label:has(#fzBox), body.embed #adPick, body.embed #musicBtn, body.embed #musicPanel, body.embed #chips { display: none !important; }
+  body.embed #player:not(.fs) #stage { max-width: 100%; min-width: 0; }
+  #gone { padding: 40px 16px; text-align: center; color: #cbbba8; }
+  html:has(body.embed) { overflow: hidden; }
+  /* CLIENT PLAYER = THE STANDARD WEB VIDEO PLAYER (2026-12-05, the user; replaces 2026-12-04's "full screen first"). It looks and acts like the
+     player everyone knows: big play button in the middle before it starts; a control bar laid over the bottom of the picture on a dark fade, with
+     the progress bar across the top of it (red played part, grows and shows a dot and a time on hover, drag to seek), then play/pause, mute with a
+     volume slider that opens on hover, the time "0:05 / 0:30", and full screen at the far right. While playing the controls hide after 2.5 s
+     without the mouse moving (and the cursor too, in full screen); paused, they stay. Click the picture = play/pause, double-click = full screen;
+     on a phone the first tap shows the controls. Keys: space/K, F, M, arrows (5 s, volume), J/L (10 s), 0-9, Home/End. Leaving full screen keeps playing. */
+  #ui, #bigPlay, #flash { display: none; }
+  body.embed #controls { display: none !important; }
+  body.loopy #ui, body.loopy #bigPlay, body.loopy #flash { display: none !important; } body.loopy #stage { cursor: default; }
+  body.embed #stage { cursor: pointer; font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  body.embed #player.idle #stage { cursor: none; }
+  body.embed #ui { display: block; position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; transition: opacity .25s; }
+  body.embed #ui::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; max-height: 100%; background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,.32) 55%, rgba(0,0,0,0)); pointer-events: none; }
+  body.embed #player.idle #ui { opacity: 0; }
+  body.embed #player.idle #ui * { pointer-events: none; }
+  #bar { position: relative; padding: 0 12px; }
+  #prog { position: relative; height: 18px; margin-bottom: -2px; cursor: pointer; touch-action: none; outline: none; }
+  #pTrack { position: absolute; left: 0; right: 0; bottom: 6px; height: 3px; background: rgba(255,255,255,.25); transition: height .1s, bottom .1s; }
+  #pHover { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255,255,255,.4); display: none; }
+  #pPlayed { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #f00; }
+  #pThumb { position: absolute; bottom: 1.5px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #f00; transform: scale(0); transition: transform .1s; pointer-events: none; }
+  #prog:hover #pTrack, #player.seeking #pTrack, #prog:focus-visible #pTrack { height: 5px; bottom: 5px; }
+  #prog:hover #pThumb, #player.seeking #pThumb, #prog:focus-visible #pThumb { transform: scale(1); }
+  #prog:hover #pHover { display: block; }
+  #readout {
+    display:flex; align-items:center; justify-content:space-between; flex:none;
+    height:32px; padding:0 12px; background:#19191c; color:white;
+    font:600 13px/1.3 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+  body:not(.ready) #readout { visibility:hidden; }
+  #pTip { color:#c9c9cd; font-size:12px; display:none; }
+  @media (hover:hover) and (min-width:360px) {
+    #player:has(#prog:hover):not(.idle) #pTip { display:block; }
+  }
+  #btns { position: relative; display: flex; align-items: center; height: 48px; color: #fff; }
+  #btns button { appearance: none; -webkit-appearance: none; flex: none; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; opacity: .92; display: grid; place-items: center; }
+  #btns button:hover, #btns button:focus-visible { opacity: 1; }
+  #btns button:focus-visible, #prog:focus-visible { outline: 2px solid rgba(255,255,255,.85); outline-offset: -2px; border-radius: 4px; }
+  #btns svg { width: 36px; height: 36px; fill: currentColor; filter: drop-shadow(0 0 2px rgba(0,0,0,.35)); }
+  #uFs svg { width: 32px; height: 32px; }
+  #uVolWrap { display: flex; align-items: center; }
+  #uVol { width: 0; margin: 0; opacity: 0; cursor: pointer; transition: width .2s, opacity .2s, margin .2s; -webkit-appearance: none; appearance: none; height: 18px; background: transparent; }
+  #uVolWrap:hover #uVol, #uVolWrap:focus-within #uVol, #player.vol-drag #uVol { width: 60px; margin: 0 8px 0 2px; opacity: 1; }
+  #uVol::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(90deg, #fff var(--v, 100%), rgba(255,255,255,.3) var(--v, 100%)); }
+  #uVol::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4.5px; border-radius: 50%; background: #fff; }
+  #uVol::-moz-range-track { height: 3px; background: rgba(255,255,255,.3); }
+  #uVol::-moz-range-progress { height: 3px; background: #fff; }
+  #uVol::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
+  #btns .sp { flex: 1; }
+  @media (hover: none) { #uVol { display: none; } }   /* phones and tablets: the hardware buttons set the volume; the speaker button mutes */
+  /* the big play button in the middle: before the first play and at the end (replay) */
+  body.embed #bigPlay { display: grid; place-items: center; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40; width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 0; background: rgba(230,0,0,.88); box-shadow: 0 2px 10px rgba(0,0,0,.35); color: #fff; cursor: pointer; transition: background .15s, transform .15s; }   /* red, so it shows on the black first frame too */
+  body.embed #bigPlay svg { width: 44px; height: 44px; fill: currentColor; }
+  body.embed #bigPlay:hover, body.embed #bigPlay:focus-visible { background: #f00; outline: none; transform: translate(-50%, -50%) scale(1.06); }
+  body.embed.playing #bigPlay, body.embed.paused #bigPlay { display: none; }
+  body.embed #player.fs #bigPlay { width: 96px; height: 96px; } body.embed #player.fs #bigPlay svg { width: 58px; height: 58px; }
+  /* the round icon that pops and fades in the middle when a click plays or pauses */
+  body.embed #flash { display: grid; place-items: center; position: absolute; left: 50%; top: 50%; z-index: 41; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; opacity: 0; pointer-events: none; }
+  body.embed #flash svg { width: 32px; height: 32px; fill: currentColor; }
+  body.embed #flash.go { animation: flash .5s ease-out; }
+  @keyframes flash { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.8); } }
+  body.embed #spin { width: 56px; height: 56px; margin: -28px 0 0 -28px; border-color: rgba(255,255,255,.2); border-top-color: #fff; }
+  /* small frames (the cards on a phone): a slimmer bar, like the standard player on a phone */
+  @media (max-width: 520px) {
+    #bar { padding: 0 6px; }
+    #btns { height: 40px; } #btns button { width: 40px; height: 40px; } #btns svg { width: 28px; height: 28px; } #uFs svg { width: 26px; height: 26px; }
+    body.embed #bigPlay { width: 60px; height: 60px; } body.embed #bigPlay svg { width: 36px; height: 36px; }
+  }
+  /* LOADING (customer mode, 2026-12-06, the user): the Pocket Watch logo with turning hands in place of its play button; its right-hand arc fills white with what has loaded. The play button and bar
+     appear only when the whole ad is ready to play through (see "LOADING" in the script). */
+  #loader { display: none; }
+  body.embed #loader { display: flex; position: absolute; inset: 0; z-index: 60; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle at 50% 45%, #202024, #000 72%); color: #b9b9c0; font: 500 13px/1.2 Roboto, "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: .3px; pointer-events: none; transition: opacity .45s ease, visibility 0s linear .45s; }
+  body.embed.ready #loader { opacity: 0; visibility: hidden; }
+  #loader svg { width: min(16%, 80px); min-width: 44px; height: auto; overflow: visible; filter: drop-shadow(0 4px 14px rgba(0,0,0,.5)); }
+  #loader .lw-hand { transform-box: view-box; transform-origin: 200px 300px; animation: spin 1.6s linear infinite; }
+  #loader .lw-hour { animation-duration: 19.2s; animation-delay: -6.4s; }   /* starts at 4 o'clock, not hidden under the minute hand */
+  #loader #lArc { transition: stroke-dashoffset .35s ease-out; }   /* 163 = empty, 0 = full */
+  #loader p { margin: 0; }
+  #loader p span { display: inline-block; animation: ldot 1.2s infinite both; } #loader p span:nth-child(2) { animation-delay: .2s; } #loader p span:nth-child(3) { animation-delay: .4s; }
+  @keyframes ldot { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+  body.embed:not(.ready) #bigPlay, body.embed:not(.ready) #ui { visibility: hidden; }
+  body.embed.ready #bigPlay { animation: popIn .5s cubic-bezier(.2, 1.5, .4, 1) .2s backwards; }
+  @keyframes popIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.55); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+  @media (max-width: 360px) { #loader p { display: none; } }
+  @media (prefers-reduced-motion: reduce) { #ui, #pTrack, #pThumb, #uVol, body.embed #bigPlay { transition: none; } body.embed #flash.go, #loader .lw-hand, #loader p span, body.embed.ready #bigPlay { animation: none; } #loader .lw-hour { transform: rotate(120deg); } }
+</style>
+</head>
+<body>
+<script>if (/[?&]embed=1(&|$)/.test(location.search)) document.body.classList.add("embed");   // at once, so the loader is the first thing painted</script>
+<div id="player">
+<div id="stage"><div id="fade"></div><button id="bigPlay" type="button" aria-label="Play"></button><div id="flash" aria-hidden="true"></div><div id="spin" aria-hidden="true"></div>
+<div id="loader" role="status"><svg viewBox="0 0 400 495" aria-hidden="true">
+  <!-- the Pocket Watch Studio mark (assets/logo-mark.png) with its play button swapped for turning hands; its right-hand arc fills as the ad loads -->
+  <ellipse cx="188" cy="45" rx="48" ry="35" fill="none" stroke="#c0161a" stroke-width="22"/>
+  <rect x="152" y="54" width="76" height="40" rx="10" fill="#c0161a"/><rect x="166" y="88" width="48" height="40" fill="#c0161a"/>
+  <g transform="rotate(-35 80 140)"><rect x="48" y="124" width="64" height="26" rx="7" fill="#c0161a"/><rect x="68" y="146" width="24" height="30" fill="#c0161a"/></g>
+  <circle cx="200" cy="300" r="174" fill="none" stroke="#c0161a" stroke-width="44" pathLength="360" stroke-dasharray="188 360" transform="rotate(98 200 300)"/>
+  <circle cx="200" cy="300" r="174" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="44" pathLength="360" stroke-dasharray="163 360" transform="rotate(-71 200 300)"/>
+  <circle id="lArc" cx="200" cy="300" r="174" fill="none" stroke="#fff" stroke-width="44" pathLength="360" stroke-dasharray="163 1000" stroke-dashoffset="163" transform="rotate(-71 200 300)"/>
+  <circle cx="200" cy="300" r="126" fill="#c0161a"/>
+  <g stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".85"><line x1="200" y1="188" x2="200" y2="204"/><line x1="312" y1="300" x2="296" y2="300"/><line x1="200" y1="412" x2="200" y2="396"/><line x1="88" y1="300" x2="104" y2="300"/></g>
+  <line class="lw-hand lw-hour" x1="200" y1="300" x2="200" y2="238" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+  <line class="lw-hand" x1="200" y1="300" x2="200" y2="200" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="200" cy="300" r="15" fill="#fff"/>
+</svg><p>Loading<span>.</span><span>.</span><span>.</span></p></div>
+<div id="ui"><div id="bar">
+  <div id="prog" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div id="pTrack"><div id="pHover"></div><div id="pPlayed"></div></div><div id="pThumb"></div></div>
+  <div id="btns"><button id="uPlay" type="button" aria-label="Play (k)" title="Play (k)"></button><div id="uVolWrap"><button id="uMute" type="button" aria-label="Mute (m)" title="Mute (m)"></button><input id="uVol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></div><span class="sp"></span><button id="uFs" type="button" aria-label="Full screen (f)" title="Full screen (f)"></button></div>
+</div></div></div>
+<div id="readout"><span id="pClock"></span><span id="pTip"></span></div>
+<div id="controls">
+  <button id="startBtn" type="button" title="Back to start" aria-label="Back to start">&#9198;</button>
+  <button id="backBtn" type="button" title="Back one frame" aria-label="Back one frame">&#9664;&#xFE0E;</button>
+  <button id="playBtn" type="button">Play</button>
+  <button id="fwdBtn" type="button" title="Forward one frame" aria-label="Forward one frame">&#9654;&#xFE0E;</button>
+  <span id="clock">0.00s</span>
+  <label style="font-size:.8rem;display:flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="fzBox"> Face zones</label>
+  <label style="font-size:.8rem;display:flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="sndBox" checked> Sound</label>
+  <select id="adPick" title="Which ad" style="max-width:11rem;font-size:.8rem;background:#2a2019;color:#fff;border:1px solid #5a4636;border-radius:4px"></select>
+  <button id="musicBtn" type="button" title="Choose the music">&#9835; Music</button>
+  <input id="scrub" type="range" min="0" max="10" step="0.01" value="0" aria-label="Timeline">
+  <button id="fsBtn" type="button" title="Full screen" aria-label="Full screen">&#x26F6; Full screen</button>
+</div>
+</div>
+<div id="musicPanel" hidden></div>
+<div id="chips"></div>
+<script src="../music/phone-tap.js"></script>
+<script src="glow.js?v=20261207a"></script>
+<script src="namefx.js?v=20261207a"></script>
+<script>
+(async () => {
+    // ?c=<client id> = that client's own ad (made by client-timeline.mjs). With no ?c= the NEWEST client ad opens (timelines/index.json); ?c=template is the blank template.
+  let cid = new URLSearchParams(location.search).get("c"), adIndex = null;
+  const embed = new URLSearchParams(location.search).get("embed") === "1";   // customer mode: only the ad asked for, never the newest one or another client's
+  if (embed) document.body.classList.add("embed");
+  // LOOP (?loop=1, Pocket Watch admin > Motion Graphics live previews, 2026-12-07): silent, no controls, plays from ?from= to the end, holds 0.9 s, plays again.
+  // Clips that end before ?from= are never loaded, and it never pauses or is paused by the other players on the page.
+  const loopMode = embed && new URLSearchParams(location.search).get("loop") === "1";
+  if (loopMode) document.body.classList.add("loopy");
+  let isReady = !embed;   // customer mode: Play waits until the whole ad has loaded (see LOADING below)
+  const gone = () => { document.body.innerHTML = '<p id="gone">This preview is not available right now.</p>'; };
+  if (!embed || !/^lead-[a-z0-9-]+$/.test(cid || "")) return gone();
+  if (!embed) try { const r = await fetch("https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/index.json", { cache: "no-store" }); if (r.ok) adIndex = await r.json(); } catch (e) {}
+  if (cid === null && adIndex && adIndex.latest) cid = adIndex.latest;
+  if (cid === "template") cid = null;
+  const SB = "https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/";   // client timelines are published to Cloud Storage (fast, no site deploy)
+  // a dropped connection gets two more tries before the "not available" message (phones switching between Wi-Fi and data)
+  let tl; if (cid) { for (let k = 0; k < 3 && !tl; k++) { if (k) await new Promise((r) => setTimeout(r, 1500 * k)); try { const r = await fetch(SB + encodeURIComponent(cid) + "/timeline.json", { cache: "no-store" }); if (r.ok) tl = await r.json(); else if (r.status === 404) break; } catch (e) {} } if (!tl && embed) return gone(); if (!tl) tl = await (await fetch("c/" + encodeURIComponent(cid) + "/timeline.json", { cache: "no-cache" })).json(); } else tl = await (await fetch("timeline.json", { cache: "no-cache" })).json();
+  // SHARED SEGMENTS (the user, 2026-12-04): a shot with "ref" is read from that one shared file in our bucket (e.g. timelines/shared/plumber-endcard.json,
+  // the end card of Plumber 1-4), so changing that file changes every ad that points at it. The copy inside the timeline is only the fallback.
+  await Promise.all(tl.segments.map(async (s, i) => { if (!s.ref || !s.ref.startsWith(SB)) return; try { const r = await fetch(s.ref, { cache: "no-store" }); if (r.ok) { const x = await r.json(); if (x && x.type) { if (x.overlays) x.overlays = x.overlays.map((o) => { const mine = (s.overlays || []).find((m) => m.src === o.src); return mine && mine.fonts && !o.fonts ? { ...o, fonts: mine.fonts } : o; }); tl.segments[i] = { ...x, ref: s.ref }; } } } catch (e) {} }));
+  // The shot before the end card fades in the same website/number picture (its own "crisp.png"). If that copy is older than the shared card's, it flashed
+  // the old look (white stroke, no box) for a moment before the end card (the user, 2026-12-05). So any overlay elsewhere with the same fire timings as a
+  // shared card's overlay takes the shared card's picture and settings.
+  for (const sh of tl.segments) if (sh.ref) for (const so of sh.overlays || []) if (so.fire && so.fire.web != null)
+    for (const s of tl.segments) if (s !== sh) for (const o of s.overlays || []) if (o.fire && o.fire.web === so.fire.web && !!o.fire.dark === !!so.fire.dark) { o.src = so.src; o.fire = { ...so.fire }; }
+  // AD LOOK (the user, 2026-12-05): the choices made in Pocket Watch admin > Ads > Details are saved as timelines/<id>/look.json
+  // { digitFx, webFx, titleFont, music, musicVol, voiceVol, sfxVol }. titleFont picks the company name drawn in that font (overlay "fonts"). The same names work in the link to try one without saving
+  // (?digitfx= &webfx= &music= &mvol= &vvol= &svol=). Volumes are multipliers (1 = as made, 0 to 3).
+  // SHARED LOOK (the user, 2026-12-05): an ad whose end card is a shared one (timelines/shared/<key>-endcard.json, e.g. every plumber ad) takes the ONE look
+  // set for all of them in Pocket Watch admin > Ads (timelines/shared/<key>-look.json), in place of its own look.json.
+  // A client's copy of a sample ad (ads 2 and 3, hook/publish-client-plumber2.mjs) keeps its own end card but names the shared look in "sharedLook"
+  // (the user, 2026-12-05: Fraser Valley's ad 3 still had the old end card look).
+  const sharedKey = /^[a-z]+$/.test(tl.sharedLook || "") ? tl.sharedLook : (() => { for (const s of tl.segments) { const m = /\/shared\/([a-z]+)-endcard\.json$/.exec(s.ref || ""); if (m) return m[1]; } return ""; })();
+  const look = {}; if (cid) try { const r = await fetch(SB + (sharedKey ? "shared/" + sharedKey + "-look.json" : encodeURIComponent(cid) + "/look.json"), { cache: "no-store" }); if (r.ok) Object.assign(look, await r.json()); } catch (e) {}
+  { const q = new URLSearchParams(location.search); for (const [k, p] of [["digitFx", "digitfx"], ["webFx", "webfx"], ["nameFx", "namefx"], ["titleFont", "titlefont"], ["music", "music"], ["musicVol", "mvol"], ["voiceVol", "vvol"], ["sfxVol", "svol"]]) if (q.get(p) !== null) look[k] = q.get(p); }
+  if (look.music) tl.musicDefault = String(look.music);
+  { const vol = (x) => { const n = Number(x); return x != null && x !== "" && n >= 0 && n <= 3 ? n : 1; };
+    // every voice (narration, announcer line: "voice": true or a label starting Narration/Announcer/Voice) takes voiceVol, never sfxVol (the user, 2026-12-05:
+    // the shared plumber look's sfxVol 2 doubled Plumber 3's announcer, so it played 6 dB louder than the client's voice straight after it)
+    const isVoice = (a) => a.voice === true || /^(Narration|Announcer|Voice)/i.test(a.label || "");
+    for (const a of tl.audio || []) a.volume = (a.volume == null ? 1 : a.volume) * vol(a.music ? look.musicVol : isVoice(a) ? look.voiceVol : look.sfxVol);
+    // the font list is kept when a shared segment is swapped in (above). No titleFont = claymation, from its own file name (company-name-clay.png), so a
+    // phone that cached the old company-name-v4.png (same name, max-age 1 h) can't keep showing the old font (the user's phone, 2026-12-05).
+    for (const s of tl.segments) for (const o of s.overlays || []) if (o.fonts) { const k = Object.hasOwn(o.fonts, look.titleFont || "") ? look.titleFont : "clay"; if (Object.hasOwn(o.fonts, k)) o.src = o.fonts[k]; if (look.nameFx) o.nameFx = String(look.nameFx); }
+    for (const s of tl.segments) for (const o of s.overlays || []) if (o.fire) { if (look.digitFx) o.fire.digitFx = String(look.digitFx); if (look.webFx) o.fire.webFx = String(look.webFx); } }
+  const stage = document.getElementById("stage"), fade = document.getElementById("fade");
+  const segs = tl.segments; let total = 0;
+  // Low-bandwidth fallback clips live alongside the original ProfilePilot player.
+  for (const shot of segs) if (shot.src?.startsWith('clips/')) {
+    shot.src = new URL(shot.src, 'https://profilepilot-e9d73.web.app/admin/timeline/').href;
+  }
+  const edge = document.createElement("div"); edge.style.cssText = "position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25"; stage.appendChild(edge);   // the ad's fade from and to black: above the pictures, overlays and graphics
+  // GRAPHICS PACKAGE (the user, 2026-12-06): look.graphics "remotion-1" (or ?graphics=remotion-1) swaps the picture overlays of the end card (company name, phone number, website)
+  // for the animated Remotion end card (admin/timeline/remotion-gfx.js, source C:Mikes StuffRemotion-PWsrcgfxEndCardPkg1.tsx), drawn live and timed to the same spoken digits.
+  // The words come from timelines/<id>/remotion.json { name, phone, website } (made by video-editor/ad-factory/hook/publish-remotion-text.mjs); with no such file the original overlays stay.
+  let remo = null;
+  { const pack = new URLSearchParams(location.search).get("graphics") || look.graphics || "original";
+    if (pack === "remotion-1" && cid) try {
+      const r = await fetch(SB + encodeURIComponent(cid) + "/remotion.json", { cache: "no-store" });
+      const txt = r.ok ? await r.json() : null, first = segs.find((s) => (s.overlays || []).some((o) => o.fire)), fo = first && first.overlays.find((o) => o.fire).fire, nameSeg = segs.find((s) => (s.overlays || []).some((o) => o.fonts));
+      if (txt && txt.name && txt.phone && txt.website && fo && fo.digits && fo.web != null) {
+        remo = { txt, first, fo, nameSeg, nameFade: nameSeg ? nameSeg.overlays.find((o) => o.fonts).fadeInAt || 0 : 0 };
+        for (const s of segs) if (s.overlays) s.overlays = s.overlays.filter((o) => !(o.fire || o.fonts));
+      } } catch (e) {} }
+  const hasTap = segs.some((s) => s.type === "phone-tap");
+  const tap = hasTap ? await PhoneTap(segs.find((s) => s.type === "phone-tap").base, tl.version) : null;
+  for (const s of segs) {
+    if (s.type === "phone-tap") s.duration = tap.duration;
+    s.start = total; total += s.duration;
+    if (s.type === "video") { const v = document.createElement("video"); v.muted = true; v.defaultMuted = true; v.setAttribute("muted", ""); v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.disablePictureInPicture = true; v.disableRemotePlayback = true; v.setAttribute("disableremoteplayback", ""); v.preload = "auto"; const hdOk = (() => { const c = navigator.connection; return !(c && (c.saveData || /2g|3g/.test(c.effectiveType || ""))); })(); v.src = (s.hd && hdOk ? s.hd : s.src) + "?v=" + (s.version || tl.version); v.style.zIndex = 1;
+      // a clip that fails to load (a dropped connection) is asked for once more; if it fails again the ad goes on, sound and graphics included
+      v.addEventListener("error", () => { if (s.cut) return; if (s.hd && v.src.startsWith(s.hd)) { v.src = s.src + "?v=" + (s.version || tl.version); v.load(); return; } if (v.dataset.retried) { v.dataset.gaveUp = "1"; return; } v.dataset.retried = "1"; setTimeout(() => { v.src = s.src + "?v=" + (s.version || tl.version) + "&r=1"; v.load(); }, 800); });
+      stage.insertBefore(v, fade); s.el = v; }
+    // a plain colour card (e.g. the white start of the end card)
+    if (s.type === "still") { const d = document.createElement("div"); d.style.cssText = "position:absolute;inset:0;display:none;z-index:1;background:" + (s.color || "#fff"); stage.insertBefore(d, fade); s.el = d; }
+    // overlays sit ABOVE the fade, so a shot can fade to white while its overlay (the phone number) stays; each can fade in/out at its own times
+    if (s.overlays) s.ovEls = s.overlays.map((o) => { const im = new Image(); im.crossOrigin = "anonymous"; im.src = o.src + "?v=" + (s.version || tl.version); im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;pointer-events:none;z-index:10"; stage.appendChild(im); im.style.transition = "transform .25s ease-out";
+      im.onload = () => { try { const c = document.createElement("canvas"); c.width = 324; c.height = Math.round(324 * im.naturalHeight / im.naturalWidth); const g2 = c.getContext("2d"); g2.drawImage(im, 0, 0, c.width, c.height);
+        const d = g2.getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 >= 0 && !o.fixed) im.bbox = [x0 / c.width, y0 / c.height, (x1 + 1) / c.width, (y1 + 1) / c.height]; } catch (e) {} };
+      if (o.fire && window.BrightGlow) BrightGlow.attach(im, o, stage);
+      if (o.fonts && o.nameFx && o.nameFx !== "fade" && window.NameFx) NameFx.attach(im, o, stage, s.start + (o.fadeInAt || 0));   // BUSINESS NAME EFFECT (namefx.js)
+      return im; });
+    if (s.type === "phone-tap") { const c = document.createElement("canvas"); c.width = 1376; c.height = 768; c.style.zIndex = 1; stage.insertBefore(c, fade); s.el = c; s.g = c.getContext("2d"); }
+  }
+  if (remo) { const g0 = remo.first.start, rel = (x) => Math.round((x - g0) * 1000) / 1000, nameAt = remo.nameSeg ? remo.nameSeg.start + remo.nameFade - g0 : 1;
+    const props = { ...remo.txt, digits: remo.fo.digits.map(rel), web: rel(remo.fo.web), numAt: 0.15, nameAt };
+    const doc = "<!doctype html><html><head><meta charset=\"utf-8\"><style>@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=block');html,body,#root{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}</style><script>window.__GFX=" + JSON.stringify({ id: "end-card-1", props }).replace(/</g, "\u003c") + ";<\/script></head><body><div id=\"root\"></div><script src=\"" + new URL("remotion-gfx.js", location.href).href + "?v=" + tl.version + "\"><\/script></body></html>";
+    (tl.graphics = tl.graphics || []).push({ template: "remotion-end-card-1", start: g0, duration: total - g0 + 1, doc }); }
+  // GRAPHIC CONCEPTS (the user, 2026-12-07): Pocket Watch admin > Motion Graphics > Select saves lowerThirdFx / headlineFx / badgeFx / logoFx in the look.
+  // timelines/<id>/gfx-alt.json { template: { conceptId: { graphicIndex: doc } } } (video-editor/graphics/publish-concepts.mjs) holds each concept already
+  // filled with this ad's own words and theme; the chosen one replaces the original graphic. Also ?ltfx= &hlfx= &bdfx= &lgfx= to try one without saving.
+  { const q = new URLSearchParams(location.search); for (const [k, p] of [["lowerThirdFx", "ltfx"], ["headlineFx", "hlfx"], ["badgeFx", "bdfx"], ["logoFx", "lgfx"]]) if (q.get(p) !== null) look[k] = q.get(p);
+    const FX = { "lower-third": "lowerThirdFx", "contact-bug": "lowerThirdFx", headline: "headlineFx", badge: "badgeFx", "logo-bug": "logoFx" };
+    if (cid && (tl.graphics || []).some((g) => look[FX[g.template]] && look[FX[g.template]] !== "original")) try {
+      const r = await fetch(SB + encodeURIComponent(cid) + "/gfx-alt.json", { cache: "no-store" }); const alt = r.ok ? await r.json() : null;
+      if (alt) tl.graphics.forEach((g, i) => { const v = look[FX[g.template]], d = v && alt[g.template] && alt[g.template][v] && alt[g.template][v][i]; if (d) g.doc = d; });
+    } catch (e) {} }
+  // animated graphics (banners, badges, plates) from the ad factory: one iframe each, kept exactly 16:9 over the picture, clock = the timeline clock
+  const gfx = (tl.graphics || []).map((g) => { const f = document.createElement("iframe"); f.style.cssText = "position:absolute;border:0;background:transparent;z-index:12;pointer-events:none;display:none"; f.setAttribute("scrolling", "no"); const ld = new Promise((r) => { f.addEventListener("load", r, { once: true }); f.addEventListener("error", r, { once: true }); }); f.srcdoc = g.doc; stage.appendChild(f); return { ...g, f, ld }; });
+  let gfxBox = "";
+  function layoutGfx() { const r = stage.getBoundingClientRect(), w = Math.min(r.width, r.height * 16 / 9), h = w * 9 / 16, key = w.toFixed(0) + "x" + h.toFixed(0) + "x" + r.width.toFixed(0) + "x" + r.height.toFixed(0); if (key === gfxBox) return; gfxBox = key; for (const g of gfx) { g.f.style.width = w + "px"; g.f.style.height = h + "px"; g.f.style.left = (r.width - w) / 2 + "px"; g.f.style.top = (r.height - h) / 2 + "px"; } }
+  // sounds: start = the anchor shot's start + "at" seconds
+  const savedMusic = embed ? null : localStorage.getItem("tlMusic");   // a client always hears the default track
+  const chosen0 = savedMusic || tl.musicDefault;
+  // PLAYS ON EVERY DEVICE (2026-12-03 player review). The sound runs on a Web Audio clock and the pictures follow it. Known traps, each handled below:
+  //  - iPhone ringer switch on silent mutes Web Audio (not video): audioSession "playback", or a silent looping <audio> on older iOS, lifts that
+  //  - iOS Low Power Mode and strict autoplay rules only allow play() inside the tap itself: the tap starts the sound and the first clip at once, and blesses every clip
+  //  - a phone call or app switch leaves the sound "interrupted" on iOS: the ad pauses when the page is hidden, and the next tap makes a fresh audio context
+  //  - slow connections: when the picture runs out of data the sound waits with it (spinner), so the two never drift apart
+  const AC = window.AudioContext || window.webkitAudioContext; let ctx = null;
+  const onCtxState = () => { if (playing && aT0 && ctx && (ctx.state === "interrupted" || ctx.state === "suspended")) stop(); };   // the phone took the sound away (a call, Siri): pause instead of running on silent
+  const ensureCtx = () => { if (ctx || !AC) return ctx; try { ctx = new AC({ latencyHint: "playback" }); } catch (e) { ctx = new AC(); } ctx.onstatechange = onCtxState; return ctx; };
+  // every sound goes through one master gain: the client player's volume slider and mute button set it (2026-12-05)
+  let master = null, outGain = () => 1, onState = () => {}, onTime = () => {};
+  const outNode = () => { if (!master || master.context !== ctx) { master = ctx.createGain(); master.connect(ctx.destination); } master.gain.value = outGain(); return master; };
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; let dec = null;
+  const decoder = () => { if (dec) return dec; try { dec = new OAC(1, 1, 44100); } catch (e) { dec = ensureCtx(); } return dec; };   // decoding needs no live audio context, so none is made before the tap
+  const decode = (b) => new Promise((res, rej) => { try { const p = decoder().decodeAudioData(b, res, rej); if (p && p.then) p.then(res, rej); } catch (e) { rej(e); } });
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let silent = null;
+  const silentWav = () => { const n = 800, b = new Uint8Array(44 + n), d = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+    w(0, "RIFF"); d.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, "data"); d.setUint32(40, n, true); b.fill(128, 44);
+    let bin = ""; b.forEach((x) => (bin += String.fromCharCode(x))); return "data:audio/wav;base64," + btoa(bin); };
+  function unlockAudio() {   // runs inside the tap, before anything is awaited
+    let session = false; try { if (navigator.audioSession) { navigator.audioSession.type = "playback"; session = true; } } catch (e) {}
+    if (!session && isIOS) { try { if (!silent) { silent = new Audio(silentWav()); silent.loop = true; silent.setAttribute("x-webkit-airplay", "deny"); } const p = silent.play(); if (p) p.catch(() => {}); } catch (e) {} }
+    if (ctx && (ctx.state === "interrupted" || ctx.state === "closed")) { stopAudio(); try { ctx.close(); } catch (e) {} ctx = null; }
+    ensureCtx(); if (ctx && ctx.state !== "running") try { const p = ctx.resume(); if (p) p.catch(() => {}); } catch (e) {}
+  }
+  const audioEls = (tl.audio || []).map((a) => { const sg = segs.find((x) => x.label === a.anchor.shot); return { ...a, start: (sg ? sg.start : 0) + a.anchor.at, buf: null, loading: null, on: false, get duration() { return this.buf ? this.buf.duration : 0; } }; });
+  const getBuf = (a, k) => fetch(a.src + "?v=" + tl.version + (k ? "&r=" + k : "")).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(decode);
+  const loadBuf = (a) => a.loading || (a.loading = getBuf(a, 0).catch(() => new Promise((r) => setTimeout(r, 1000)).then(() => getBuf(a, 1))).then((buf) => (a.buf = buf)).catch(() => { a.loading = null; return null; }));
+  audioEls.forEach((a) => { if (!a.music || a.id === chosen0) loadBuf(a); });   // the music track that is not chosen is fetched only when it is chosen
+  const sndBox = document.getElementById("sndBox"); if (loopMode) sndBox.checked = false;
+  { const pick = document.getElementById("adPick"); const list = (adIndex && adIndex.ads) || []; pick.innerHTML = '<option value="template">Template (blank)</option>' + list.map((a) => '<option value="' + a.id + '">' + a.name + "</option>").join(""); pick.value = cid || "template"; pick.onchange = () => { location.search = "?c=" + encodeURIComponent(pick.value); }; if (!list.length) pick.style.display = "none"; }
+  const tracks = audioEls.filter((a) => a.music); let chosen = savedMusic; if (chosen !== "none" && !tracks.some((a) => a.id === chosen)) chosen = tl.musicDefault || (tracks[0] && tracks[0].id) || "none";
+  const panel = document.getElementById("musicPanel"), musicBtn = document.getElementById("musicBtn");
+  panel.innerHTML = tracks.concat([{ id: "none", label: "No music", note: "narrator and sounds only" }]).map((a) => '<label><input type="radio" name="mus" value="' + a.id + '"' + (a.id === chosen ? " checked" : "") + '><span>' + a.label + (a.note ? "<small>" + a.note + "</small>" : "") + "</span></label>").join("");
+  musicBtn.onclick = () => { panel.hidden = !panel.hidden; };
+  panel.onchange = (e) => { chosen = e.target.value; localStorage.setItem("tlMusic", chosen); show(t); if (playing) startAudio(t); };
+  window.__music = () => chosen;
+  // ---- the sound engine: everything is scheduled once, on the audio clock
+  let wa = [], aT0 = null, audioTok = 0;
+  function stopAudio() { for (const n of wa) { try { n.src.stop(); } catch (e) {} try { n.g.disconnect(); } catch (e) {} } wa = []; audioEls.forEach((a) => (a.on = false)); }
+  async function startAudio(v) {
+    const tok = ++audioTok; if (!ensureCtx()) return; try { await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+    const wanted = audioEls.filter((a) => sndBox.checked && (!a.music || a.id === chosen));
+    await Promise.all(wanted.map(loadBuf));
+    if (tok !== audioTok) return;   // paused or restarted meanwhile
+    stopAudio();
+    const t0 = ctx.currentTime + 0.06; aT0 = { c: t0, v };
+    for (const a of wanted) {
+      const buf = a.buf; if (!buf) continue;
+      const len = buf.duration - (a.in || 0), off = v - a.start; if (off >= len) continue;
+      const s0 = Math.max(0, off), when = off >= 0 ? t0 : t0 - off, at = (x) => when + (x - s0);   // at(x): the clock time of x seconds into the sound
+      const src = ctx.createBufferSource(); src.buffer = buf; const g = ctx.createGain(); src.connect(g); g.connect(outNode());
+      const f = (x) => { let k = 1; if (a.fadeIn) k = Math.min(k, x / a.fadeIn); if (a.fadeOut) k = Math.min(k, (len - x) / a.fadeOut); return a.volume * Math.max(0, Math.min(1, k)); };
+      g.gain.setValueAtTime(f(s0), when);
+      if (a.fadeIn && s0 < a.fadeIn) g.gain.linearRampToValueAtTime(f(a.fadeIn), at(a.fadeIn));
+      if (a.fadeOut) { const fo = len - a.fadeOut; if (fo > Math.max(s0, a.fadeIn || 0)) g.gain.setValueAtTime(a.volume, at(fo)); g.gain.linearRampToValueAtTime(0, at(len)); }
+      src.start(when, (a.in || 0) + s0); wa.push({ src, g }); a.on = true;
+    }
+  }
+  const audioClock = () => (aT0 && ctx && ctx.state === "running" ? aT0.v + Math.max(0, ctx.currentTime - aT0.c - Math.min(0.4, ctx.outputLatency || ctx.baseLatency || 0)) : null);
+  sndBox.onchange = () => { if (playing) startAudio(t); };
+  const fzc = document.createElement("canvas"); fzc.style.cssText = "position:absolute;inset:0;width:100%;height:100%;z-index:30;pointer-events:none;display:block;background:transparent"; stage.appendChild(fzc);   // display:block + transparent: the page styles stage canvases as hidden and black by default
+  const fzBox = document.getElementById("fzBox");
+  // the face zones at a moment of a shot (nearest sample; samples are 1/6 s apart and already held +-1/3 s)
+  const zonesAt = (s, local) => { const z = s.faceZones; if (!z || !z.length) return []; let best = z[0]; for (const e of z) if (Math.abs(e.t - local) < Math.abs(best.t - local)) best = e; return best.boxes; };
+  const hit = (a, b) => a[0] < b[0] + b[2] && a[2] > b[0] && a[1] < b[1] + b[3] && a[3] > b[1];
+  // move a sticker (bbox [x0,y0,x1,y1]) out of every face zone: the smallest move up, down, left or right that clears them all and stays on screen
+  function clearOf(bb, zones) {
+    const bad = (dx, dy) => { const b = [bb[0] + dx, bb[1] + dy, bb[2] + dx, bb[3] + dy]; return b[0] < 0 || b[1] < 0 || b[2] > 1 || b[3] > 1 || zones.some((z) => hit(b, z)); };
+    if (!zones.some((z) => hit(bb, z))) return [0, 0];
+    const tries = [[0, 0]];
+    for (const z of zones) tries.push([0, z[1] - bb[3] - 0.01], [0, z[1] + z[3] - bb[1] + 0.01], [z[0] - bb[2] - 0.01, 0], [z[0] + z[2] - bb[0] + 0.01, 0]);
+    let best = null; for (const [dx, dy] of tries) if (!bad(dx, dy) && (!best || Math.hypot(dx, dy) < Math.hypot(best[0], best[1]))) best = [dx, dy];
+    return best || [0, 0];
+  }
+  const scrub = document.getElementById("scrub"), play = document.getElementById("playBtn"), clock = document.getElementById("clock"), chips = document.getElementById("chips");
+  scrub.max = total;
+  { let at = 0; const marks = segs.slice(0, -1).map((s) => { at += s.duration || 2.5; const p = ((at / total) * 100).toFixed(2); return "linear-gradient(90deg, transparent calc(" + p + "% - 1px), #120e0b calc(" + p + "% - 1px), #120e0b calc(" + p + "% + 1px), transparent calc(" + p + "% + 1px))"; }); if (marks.length) scrub.style.setProperty("--marks", marks.join(",")); }
+  segs.forEach((s) => { const b = document.createElement("button"); b.textContent = (s.label || s.type) + " (" + s.start.toFixed(1) + "s)"; b.onclick = () => { stop(); set(s.start); }; chips.appendChild(b); s.chip = b; });
+  const step = 1 / 24; let t = 0, playing = false, last = 0, cur = -1;
+  const segAt = (v) => { for (let i = segs.length - 1; i >= 0; i--) if (v >= segs[i].start) return i; return 0; };
+  const seekTo = (el, x) => { try { el.currentTime = x; } catch (e) {} };   // old Safari throws when a clip is not loaded yet
+  function show(v) {
+    const i = segAt(v), s = segs[i], local = Math.min(s.duration, v - s.start);
+    if (i !== cur) {
+      for (const x of segs) { if (x.el) { x.el.style.display = "none"; if (x.type === "video" && x !== s) x.el.pause(); } (x.ovEls || []).forEach((im) => { im.style.display = "none"; if (im.fx) im.fx.cv.style.display = "none"; }); x.chip.classList.remove("on"); }
+      cur = i; s.chip.classList.add("on"); if (s.el) s.el.style.display = "block"; (s.ovEls || []).forEach((im) => (im.style.display = "block"));
+      if (s.type === "video") s.el.playbackRate = s.speed || 1;   // speed 1.25 = 25% faster
+      if (s.type === "video" && playing) s.el.play().catch(() => {});
+    }
+    if (s.type === "video") { const m = (s.in || 0) + local * (s.speed || 1);   // `in` = seconds trimmed off the start of the file (non-destructive)
+      const end = (s.el.duration || s.duration * (s.speed || 1) + (s.in || 0)) - 0.01;
+      if (!playing || Math.abs(s.el.currentTime - m) > 0.3) seekTo(s.el, Math.min(m, end));
+      if (playing && s.el.paused && !s.el.ended && m < end - 0.1) s.el.play().catch(() => {}); }   // the browser paused it (data saver, a hiccup): start it again
+    if (s.type === "phone-tap") tap.draw(s.g, 1376, 768, local);
+    // diagonal wipe into this shot (wipeIn seconds): the previous shot's last frame stays underneath, this shot is revealed from the top-left corner to the bottom-right
+    const prev = segs[i - 1], wiping = !!(s.wipeIn && prev && prev.el && local < s.wipeIn);
+    if (prev && prev.el) {
+      prev.el.style.display = wiping ? "block" : "none";
+      if (wiping) {
+        if (prev.type === "phone-tap") tap.draw(prev.g, 1376, 768, prev.duration);
+        else if (prev.type === "video" && !prev.frozen) { prev.el.pause(); seekTo(prev.el, Math.max(0, (prev.in || 0) + prev.duration * (prev.speed || 1) - 0.05)); prev.frozen = true; }   // freeze on the last frame of the trimmed shot
+      } else prev.frozen = false;
+    }
+    if (s.el) {
+      const p = wiping ? local / s.wipeIn : 1, e = p * p * (3 - 2 * p), x = (e * 100).toFixed(2);   // eased
+      const m = wiping ? `linear-gradient(${s.wipeDir === "br-tl" ? 315 : 135}deg, #000 ${x}%, transparent ${(+x + 0.4).toFixed(2)}%)` : "none";
+      s.el.style.webkitMaskImage = m; s.el.style.maskImage = m;
+    }
+    // crossfade into the next shot: it plays underneath (its media time runs from its in-point minus the overlap) while this shot fades out over it
+    const nx = segs[i + 1], xf = s.crossfadeOut && nx && nx.el ? s.crossfadeOut : 0, inX = xf && local > s.duration - xf;
+    if (nx && nx.el) {
+      nx.el.style.display = inX ? "block" : (cur === i + 1 ? "block" : "none");
+      if (inX) {
+        const nl = (nx.in || 0) + (v - nx.start);                        // negative offset from the next shot's start
+        if (nx.type === "video") { if (!playing || Math.abs(nx.el.currentTime - nl) > 0.3) seekTo(nx.el, Math.max(0, nl)); if (playing && nx.el.paused) nx.el.play().catch(() => {}); }
+      } else if (nx.type === "video" && cur !== i + 1) {
+        if (!nx.el.paused) nx.el.pause();
+        // park the next clip on its in-point ahead of the cut (2026-12-04): a trimmed clip (in > 0) otherwise shows its frame 0 at the cut, then jumps when it seeks
+        if (!nx.el.seeking && Math.abs(nx.el.currentTime - (nx.in || 0)) > 0.04) seekTo(nx.el, nx.in || 0);
+      }
+    }
+    if (s.el) { s.el.style.zIndex = inX ? 2 : 1; s.el.style.opacity = inX ? Math.max(0, 1 - (local - (s.duration - xf)) / xf) : 1; }
+    let o = s.type === "black" ? 1 : 0;                               // fades inside a clip
+    if (s.fadeIn && local < s.fadeIn) o = 1 - local / s.fadeIn;
+    if (s.fadeOut && local > s.duration - s.fadeOut) o = (local - (s.duration - s.fadeOut)) / s.fadeOut;
+    fade.style.opacity = Math.max(0, Math.min(1, o));
+    fade.style.background = s.fadeColor || "#000";                       // fadeColor "#fff" = fade to white
+    (s.overlays || []).forEach((ov, k) => {                               // overlay fadeInAt/fadeInDur, fadeOutAt/fadeOutDur (seconds into the shot)
+      let a = 1;
+      if (ov.fadeInAt != null) a = Math.min(a, Math.max(0, (local - ov.fadeInAt) / (ov.fadeInDur || 0.001)));
+      if (ov.fadeOutAt != null) a = Math.min(a, Math.max(0, 1 - (local - ov.fadeOutAt) / (ov.fadeOutDur || 0.001)));
+      s.ovEls[k].style.opacity = Math.min(1, a);
+    });
+    // face safe zones: no sticker may cover a face
+    const fz = zonesAt(s, local);
+    (s.ovEls || []).forEach((im) => { if (!im.bbox) return; const [dx, dy] = clearOf(im.bbox, fz); im.style.transform = (dx || dy) ? "translate(" + (dx * 100).toFixed(2) + "%," + (dy * 100).toFixed(2) + "%)" : "none"; });
+    (s.ovEls || []).forEach((im) => { if (!im.fx) return; im.fx.cv.style.transform = im.style.transform || "none"; im.fx.draw(v, parseFloat(im.style.opacity || 1)); });
+    if (gfx.length) { layoutGfx(); for (const g of gfx) { const on = v >= g.start && v < g.start + g.duration; if (on) { g.f.style.display = "block"; try { g.f.contentWindow.__setT(v - g.start); } catch (e) { try { g.f.contentWindow.postMessage({ __t: v - g.start }, "*"); } catch (e2) {} } } else if (g.f.style.display !== "none") g.f.style.display = "none"; } }
+    if (fzBox.checked) {
+      const r = stage.getBoundingClientRect(); fzc.width = r.width; fzc.height = r.height; const g3 = fzc.getContext("2d"); g3.clearRect(0, 0, r.width, r.height);
+      const asp = s.el && s.el.videoWidth ? s.el.videoWidth / s.el.videoHeight : 864 / 496, w = Math.min(r.width, r.height * asp), h = w / asp, ox = (r.width - w) / 2, oy = (r.height - h) / 2;
+      g3.lineWidth = 2; g3.strokeStyle = "#ffd400"; g3.fillStyle = "rgba(255,212,0,.18)";
+      for (const z of fz) { g3.fillRect(ox + z[0] * w, oy + z[1] * h, z[2] * w, z[3] * h); g3.strokeRect(ox + z[0] * w, oy + z[1] * h, z[2] * w, z[3] * h); }
+    } else if (fzc.width) { fzc.getContext("2d").clearRect(0, 0, fzc.width, fzc.height); }
+    const ef = tl.edgeFade; if (ef) edge.style.opacity = Math.max(0, Math.min(1, Math.max(ef.in ? 1 - v / ef.in : 0, ef.out ? (v - (total - ef.out)) / ef.out : 0)));   // black before Play too (the user, 2026-11-28)
+    clock.textContent = v.toFixed(2) + "s / " + total.toFixed(2) + "s"; scrub.value = v; scrub.style.setProperty("--at", (total ? (v / total) * 100 : 0).toFixed(2) + "%");
+    onTime(v);
+  }
+  const set = (v) => { t = Math.min(total, Math.max(0, v)); show(t); };
+  let holding = false, resuming = false, waitFrom = 0, lastCT = -1, primed = false;
+  const stop = () => { document.body.classList.remove("playing", "buffering"); playing = false; holding = resuming = false; waitFrom = 0; audioTok++; stopAudio(); aT0 = null; play.textContent = "Play"; segs.forEach((s) => s.type === "video" && s.el.pause()); if (silent) try { silent.pause(); } catch (e) {} onState(); };
+  // is the current clip out of data? (not just a slow frame: no data ahead AND its time not moving for 0.3 s). After 12 s the ad goes on without it.
+  function starved(s, now) {
+    const el = s.type === "video" ? s.el : null;
+    if (!el || el.error || el.ended || el.dataset.skip || el.readyState >= 3) { waitFrom = 0; return false; }
+    const ct = el.currentTime, d = ct - lastCT; lastCT = ct; if (d > 0 && d < 0.25) { waitFrom = 0; return false; }
+    const m = (s.in || 0) + (t - s.start) * (s.speed || 1); if (el.duration && m >= el.duration - 0.2) { waitFrom = 0; return false; }
+    if (!waitFrom) waitFrom = now;
+    if (now - waitFrom > 12000) { el.dataset.skip = "1"; waitFrom = 0; return false; }
+    return now - waitFrom > 300;
+  }
+  function tick(now) {
+    if (!playing) return;
+    const s = segs[segAt(t)];
+    if (!resuming && starved(s, now)) {   // hold: the sound stops and the clock waits for the picture
+      if (!holding) { holding = true; document.body.classList.add("buffering"); audioTok++; stopAudio(); aT0 = null; }
+      if (s.el.paused) s.el.play().catch(() => {});
+      last = now; requestAnimationFrame(tick); return;
+    }
+    if (holding) { holding = false; document.body.classList.remove("buffering"); const vt = s.start + (s.el.currentTime - (s.in || 0)) / (s.speed || 1); if (vt > t && vt < s.start + s.duration) t = vt;
+      resuming = true; startAudio(t).then(() => { resuming = false; last = performance.now(); }, () => { resuming = false; }); }
+    if (resuming) { last = now; requestAnimationFrame(tick); return; }
+    const ac = audioClock(); if (ac != null) t = ac; else t += (now - last) / 1000; last = now; if (t >= total) { t = total; show(t); stop(); return; } show(t); requestAnimationFrame(tick);
+  }
+  const inFrame = (() => { try { return window.parent !== window; } catch (e) { return true; } })();
+  const tellParent = (m) => { if (inFrame && !loopMode) try { parent.postMessage(m, "*"); } catch (e) {} };
+  play.onclick = () => {
+    if (playing) return stop();
+    if (!isReady) return;   // still loading: the loader is showing, the play button is not
+    if (t >= total) t = 0;
+    // inside the tap, before any await: browsers only allow sound and play() here (iOS Low Power Mode, Safari autoplay rules)
+    unlockAudio();
+    const s0 = segs[segAt(t)];
+    if (s0.type === "video") s0.el.play().catch(() => {});
+    if (!primed) { primed = true; for (const x of segs) if (x.type === "video" && x !== s0) { try { const p = x.el.play(); x.el.pause(); if (p) p.catch(() => {}); } catch (e) {} } }   // a clip once started by a tap may be started later without one
+    playing = true; play.textContent = "Pause"; cur = -1; document.body.classList.add("playing"); onState();
+    tellParent({ pwPlay: true });   // the page with several ads pauses the others
+    (async () => {
+      // a slow connection: wait (up to 4 s, spinner) for the first clip before the sound starts
+      if (s0.type === "video" && s0.el.readyState < 3) { document.body.classList.add("buffering"); const w0 = performance.now(); while (playing && s0.el.readyState < 3 && !s0.el.error && performance.now() - w0 < 4000) await new Promise((r) => setTimeout(r, 100)); document.body.classList.remove("buffering"); if (!playing) return; }
+      await startAudio(t); if (!playing) return;
+      last = performance.now(); show(t);
+      requestAnimationFrame(tick);
+    })();
+  };
+  // the page is hidden (app switch, lock screen, another tab, a call): pause, so nothing runs on unseen or comes back out of step
+  document.addEventListener("visibilitychange", () => { if (document.hidden && playing) stop(); });
+  window.addEventListener("pagehide", () => { if (playing) stop(); });
+  window.addEventListener("message", (e) => { if (e.data && e.data.pwPause && playing && !loopMode) stop(); });
+  document.getElementById("startBtn").onclick = () => { stop(); set(0); };
+  document.getElementById("backBtn").onclick = () => { stop(); set(t - step); };
+  document.getElementById("fwdBtn").onclick = () => { stop(); set(t + step); };
+  scrub.oninput = () => { stop(); set(+scrub.value); };
+  fzBox.onchange = () => show(t);
+  // full screen: the player box (picture + thin controls) goes full screen; on Android Chrome also turn to landscape. No Fullscreen API: fill the window.
+  const player = document.getElementById("player"), fsBtn = document.getElementById("fsBtn");
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  let faux = false;   // filling the window ourselves (iPhone has no Fullscreen API for anything but a <video>)
+  const isFs = () => fsEl() === player || faux;
+  const refresh = () => { fsBtn.innerHTML = isFs() ? "&#x2715; Exit" : "&#x26F6; Full screen"; show(t); onState(); };
+  fsBtn.onclick = async () => {
+    if (isFs()) { if (faux) { faux = false; player.classList.remove("fs"); tellParent({ pwFs: false }); } if (fsEl()) { try { await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); } catch (e) {} } try { screen.orientation.unlock(); } catch (e) {} refresh(); return; }
+    try { if (player.requestFullscreen) await player.requestFullscreen({ navigationUI: "hide" }); else if (player.webkitRequestFullscreen) { player.webkitRequestFullscreen(); await new Promise((r) => setTimeout(r, 300)); } } catch (e) {}
+    if (fsEl()) player.classList.add("fs"); else { faux = true; player.classList.add("fs"); tellParent({ pwFs: true }); }
+    try { await screen.orientation.lock("landscape"); } catch (e) {}   // only works inside full screen, and only on some browsers
+    refresh();
+  };
+  const onFsChange = () => { if (fsEl()) player.classList.add("fs"); else if (!faux) { player.classList.remove("fs"); try { screen.orientation.unlock(); } catch (e) {} } refresh(); };
+  document.addEventListener("fullscreenchange", onFsChange); document.addEventListener("webkitfullscreenchange", onFsChange);
+  window.addEventListener("resize", () => show(t));
+  // ---- THE CLIENT PLAYER'S CONTROLS (embed only, 2026-12-05): the standard web video player, see the CSS note above
+  if (embed) {
+    const el = (id) => document.getElementById(id);
+    const ui = el("ui"), prog = el("prog"), pPlayed = el("pPlayed"), pHover = el("pHover"), pThumb = el("pThumb"), pTip = el("pTip");
+    const uPlay = el("uPlay"), uMute = el("uMute"), uVol = el("uVol"), uFs = el("uFs"), big = el("bigPlay"), flash = el("flash");
+    const P = {   // Material icons (Apache 2.0)
+      play: "M8 5v14l11-7z", pause: "M6 19h4V5H6v14zm8-14v14h4V5h-4z",
+      replay: "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z",
+      volHi: "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z",
+      volLo: "M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z",
+      volOff: "M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z",
+      fs: "M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z",
+      fsExit: "M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z",
+    };
+    const icon = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[k] + '"/></svg>';
+    const mmss = (s) => { s = Math.max(0, Math.floor(s + 1e-6)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+    // PRECISE TIME (2026-12-18, the user): press T (or open with &pt=1) and the bar reads to the hundredth of a second, with the frame (30 fps) and the
+    // shot it is in, so a paused frame can be named exactly. Remembered in this browser. , and . step one frame.
+    const FPS = 30; let precise = true;   // always on (the user, 2026-12-18, on mobile): tenths of a second and the shot, shown all the time
+    const shotAt = (v) => { let at = 0; for (let i = 0; i < segs.length; i++) { at += segs[i].duration || 2.5; if (v < at - 1e-6) return i + 1; } return segs.length; };
+    const pre = (v) => { v = Math.max(0, v); const m = Math.floor(v / 60); return (m ? m + ":" : "") + (v - m * 60).toFixed(1).padStart(m ? 4 : 1, "0") + "s"; };
+    const stamp = (v) => precise ? pre(v) + " / " + pre(total) + "  \u00b7  shot " + shotAt(v) + "/" + segs.length : mmss(v) + " / " + mmss(total);
+    const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+    // volume: remembered between visits, like any player; the slider is linear, the ear hears it squared
+    let vol = Number(store.get("pwVol")); if (!(vol >= 0 && vol <= 1) || store.get("pwVol") === null) vol = 1;
+    let muted = store.get("pwMuted") === "1";
+    outGain = () => (muted ? 0 : vol * vol);
+    const applyVol = () => {
+      if (master && ctx) try { master.gain.setTargetAtTime(outGain(), ctx.currentTime, 0.015); } catch (e) { master.gain.value = outGain(); }
+      const shown = muted ? 0 : vol;
+      uVol.value = shown; uVol.style.setProperty("--v", (shown * 100).toFixed(0) + "%"); uVol.setAttribute("aria-valuetext", Math.round(shown * 100) + "%");
+      uMute.innerHTML = icon(shown === 0 ? "volOff" : shown < 0.5 ? "volLo" : "volHi");
+      const lab = shown === 0 ? "Unmute (m)" : "Mute (m)"; uMute.setAttribute("aria-label", lab); uMute.title = lab;
+      store.set("pwVol", String(vol)); store.set("pwMuted", muted ? "1" : "0");
+    };
+    const setVol = (v) => { v = Math.min(1, Math.max(0, v)); if (v > 0) { vol = v; muted = false; } else muted = true; applyVol(); };
+    uMute.onclick = () => { if (muted || vol === 0) { muted = false; if (vol === 0) vol = 0.5; } else muted = true; applyVol(); };
+    uVol.oninput = () => setVol(+uVol.value);
+    uVol.addEventListener("pointerdown", () => player.classList.add("vol-drag"));
+    const volEnd = () => { if (!player.classList.contains("vol-drag")) return; player.classList.remove("vol-drag"); showUI(); };
+    window.addEventListener("pointerup", volEnd); window.addEventListener("pointercancel", volEnd);
+
+    // play / pause / seek
+    let started = false;
+    const ended = () => !playing && t >= total - 0.01;
+    const toggle = () => { if (playing) stop(); else play.onclick(); };
+    const seekTo = (v) => { const was = playing; if (was) stop(); set(v); if (was && t < total) play.onclick(); else onState(); };
+    const pop = (k) => { flash.innerHTML = icon(k); flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go"); };
+
+    // auto-hide: shown while paused; while playing, hidden 2.5 s after the last mouse move or tap, or at once when the mouse leaves.
+    // A clicked or tapped button keeps the focus, so focus alone must not hold the bar up (it stuck there, the user, 2026-12-09): it holds only for someone
+    // moving through the bar with the Tab key.
+    let hideT = 0, dragging = false, tabbing = false;
+    document.addEventListener("keydown", (e) => { if (e.key === "Tab") tabbing = true; }, true);
+    document.addEventListener("pointerdown", () => { tabbing = false; }, true);
+    const held = () => dragging || player.classList.contains("vol-drag") || (tabbing && ui.contains(document.activeElement));
+    const showUI = () => { player.classList.remove("idle"); clearTimeout(hideT); if (playing) hideT = setTimeout(() => { if (playing && !held()) player.classList.add("idle"); }, 2500); };
+    const hideUI = () => { clearTimeout(hideT); if (playing && !held()) player.classList.add("idle"); };
+
+    onState = () => {
+      if (playing) started = true;
+      document.body.classList.toggle("paused", started && !playing && !ended());
+      const k = playing ? "pause" : ended() ? "replay" : "play", lab = playing ? "Pause (k)" : ended() ? "Replay" : "Play (k)";
+      uPlay.innerHTML = icon(k); uPlay.setAttribute("aria-label", lab); uPlay.title = lab;
+      big.innerHTML = icon(ended() ? "replay" : "play"); big.setAttribute("aria-label", ended() ? "Replay" : "Play");
+      const fsOn = isFs(), fl = fsOn ? "Exit full screen (f)" : "Full screen (f)";
+      uFs.innerHTML = icon(fsOn ? "fsExit" : "fs"); uFs.setAttribute("aria-label", fl); uFs.title = fl;
+      showUI();
+    };
+    let lastV = 0;
+    onTime = (v) => {
+      const p = total ? Math.min(100, (v / total) * 100) : 0;
+      pPlayed.style.width = p + "%"; pThumb.style.left = p + "%";
+      lastV = v; el("pClock").textContent = stamp(v);
+      prog.setAttribute("aria-valuemax", String(Math.round(total))); prog.setAttribute("aria-valuenow", String(Math.round(v))); prog.setAttribute("aria-valuetext", mmss(v) + " of " + mmss(total));
+    };
+
+    // the progress bar: hover shows where and when, drag seeks; a playing ad goes on playing from where it is let go
+    const frac = (e) => { const r = prog.getBoundingClientRect(); return r.width ? Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) : 0; };
+    const hoverAt = (f) => {
+      pHover.style.width = (f * 100) + "%";
+      pTip.textContent = "Seek to " + pre(f * total) + " · shot " + shotAt(f * total);
+    };
+    let wasPlaying = false;
+    prog.addEventListener("pointerdown", (e) => {
+      if (e.button) return; e.preventDefault(); e.stopPropagation();
+      dragging = true; wasPlaying = playing; if (playing) stop();
+      try { prog.setPointerCapture(e.pointerId); } catch (err) {}
+      player.classList.add("seeking"); const f = frac(e); hoverAt(f); set(f * total); showUI();
+    });
+    prog.addEventListener("pointermove", (e) => { const f = frac(e); hoverAt(f); if (dragging) set(f * total); });
+    const dragEnd = () => { if (!dragging) return; dragging = false; player.classList.remove("seeking"); if (wasPlaying && t < total) play.onclick(); else onState(); };
+    prog.addEventListener("pointerup", dragEnd); prog.addEventListener("pointercancel", dragEnd); prog.addEventListener("lostpointercapture", dragEnd);
+    prog.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); seekTo(t + (e.key === "ArrowLeft" ? -5 : 5)); showUI(); } });
+
+    uPlay.onclick = toggle;
+    uFs.onclick = () => fsBtn.onclick();
+    big.onclick = (e) => { e.stopPropagation(); play.onclick(); };
+    ui.addEventListener("click", (e) => e.stopPropagation());   // the bar's own clicks never reach the picture
+    ui.addEventListener("dblclick", (e) => e.stopPropagation());
+
+    // the picture: a mouse click plays/pauses, a double-click goes full screen; a tap on a phone first shows the controls
+    let ptype = "mouse";
+    stage.addEventListener("pointerdown", (e) => { ptype = e.pointerType || "mouse"; }, true);
+    stage.addEventListener("click", () => {
+      if (ptype !== "mouse" && playing && player.classList.contains("idle")) { showUI(); return; }
+      const wasOn = playing; toggle(); if (started) pop(wasOn ? "pause" : "play");
+    });
+    stage.addEventListener("dblclick", () => { if (ptype === "mouse") fsBtn.onclick(); });
+    let mx = null, my = null;   // only a real move wakes the bar: a mouse lying still can send "moves" too (a shaky mouse, the page changing under it)
+    player.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || (mx !== null && Math.abs(e.screenX - mx) + Math.abs(e.screenY - my) < 3)) return; mx = e.screenX; my = e.screenY; showUI(); });
+    player.addEventListener("mouseleave", hideUI);
+    ui.addEventListener("focusin", showUI);
+
+    // the usual keys
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key, onVol = e.target === uVol;
+      let used = true;
+      if (k === " " && e.target.tagName === "BUTTON") return;   // a focused button takes its own space press
+      if (k === "Escape" && faux) fsBtn.onclick();
+      else if (k === " " || k === "k" || k === "K") toggle();
+      else if (k === "f" || k === "F") fsBtn.onclick();
+      else if (k === "m" || k === "M") uMute.onclick();
+      else if ((k === "ArrowLeft" || k === "ArrowRight") && !onVol) seekTo(t + (k === "ArrowLeft" ? -5 : 5));
+      else if (k === "j" || k === "J" || k === "l" || k === "L") seekTo(t + (/j/i.test(k) ? -10 : 10));
+      else if ((k === "ArrowUp" || k === "ArrowDown") && !onVol) setVol((muted ? 0 : vol) + (k === "ArrowUp" ? 0.05 : -0.05));
+            else if (k === "," || k === ".") { if (playing) stop(); seekTo(Math.round(t * FPS) / FPS + (k === "," ? -1 : 1) / FPS); }
+      else if (k === "Home") seekTo(0);
+      else if (k === "End") seekTo(total);
+      else if (/^[0-9]$/.test(k)) seekTo(total * Number(k) / 10);
+      else used = false;
+      if (used) { e.preventDefault(); showUI(); }
+    });
+
+    applyVol(); onState(); onTime(t);
+  }
+  window.__audio = audioEls; window.__audioInfo = () => ({ state: ctx && ctx.state, ctxTime: ctx && ctx.currentTime, t, starts: audioTok, sources: wa.length }); window.__seek = set; window.__ready = true;
+  let fromAt = 0;
+  // ?from=fx (the user, 2026-12-07, Pocket Watch admin > Motion Graphics shows each end-card effect): the ad opens just before the phone number
+  // (the first overlay with "fire"), so Play goes straight to the number, website and business name. ?from=<seconds> opens at that time.
+  { const fr = new URLSearchParams(location.search).get("from"); if (fr) { const fs0 = segs.find((x) => (x.overlays || []).some((o) => o.fire)); const at = fr === "fx" ? (fs0 ? fs0.start - 0.3 : 0) : Number(fr); if (at > 0 && at < total) fromAt = at; } } window.__clearOf = clearOf;   // __clearOf exposed for testing the face-zone move   // for stills: window.__seek(5)
+  // stay current (2026-12-04, the user): a tab left open, or a page restored from the back/forward cache, reloads itself when the player or this ad
+  // changed since it loaded. Checked when the tab comes back into view, at most every 30 s, never while playing.
+  const pageTag = async () => { try { const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" }); return r.ok ? r.headers.get("etag") || r.headers.get("last-modified") : null; } catch (e) { return null; } };
+  const tlVer = async () => { if (!cid) return tl.version; try { const r = await fetch(SB + encodeURIComponent(cid) + "/timeline.json", { cache: "no-store" }); return r.ok ? (await r.json()).version : tl.version; } catch (e) { return tl.version; } };
+  let tag0 = null, lastCheck = Date.now(); pageTag().then((x) => (tag0 = x));
+  const checkFresh = async () => { if (playing || Date.now() - lastCheck < 30000) return; lastCheck = Date.now(); const [tag, ver] = await Promise.all([pageTag(), tlVer()]); if (!playing && ((tag0 && tag && tag !== tag0) || (ver && ver !== tl.version))) location.reload(); };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkFresh(); });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+  window.__checkFresh = () => { lastCheck = 0; return checkFresh(); };   // for testing
+  if (loopMode && fromAt > 0) for (const s of segs) if (s.type === "video" && s.start + s.duration < fromAt - 0.5) { s.cut = true; s.el.preload = "none"; s.el.removeAttribute("src"); try { s.el.load(); } catch (e) {} }
+  // ---- LOADING (customer mode, 2026-12-06, the user): the logo loader stays until the ad can play straight through from the first tap:
+  // every sound fetched and decoded, every picture and graphic loaded, the first clip buffered enough to play through and every other clip started.
+  // The logo's right-hand arc fills as each piece arrives. Capped at 15 s (a phone that won't fetch video before a tap, a very slow line): then Play shows
+  // anyway and the player's own buffering (spinner) covers the rest.
+  if (embed) {
+    const arc = document.getElementById("lArc"), jobs = []; let done = 0;
+    const t0 = performance.now(), when = (el, ok, evs) => new Promise((res) => { if (ok()) return res(); const f = () => { if (!ok()) return; evs.forEach((n) => el.removeEventListener(n, f)); res(); }; evs.forEach((n) => el.addEventListener(n, f)); });
+    const track = (p) => jobs.push(Promise.resolve(p).catch(() => {}).then(() => { done++; arc.style.strokeDashoffset = String(163 * (1 - done / jobs.length)); }));
+    audioEls.filter((a) => sndBox.checked && (!a.music || a.id === chosen)).forEach((a) => track(loadBuf(a)));
+    for (const s of segs) for (const im of s.ovEls || []) track(when(im, () => im.complete, ["load", "error"]));
+    for (const g of gfx) track(g.ld);
+    const first = segs.find((s) => s.type === "video" && !s.cut);
+    for (const s of segs) if (s.type === "video" && !s.cut) { const v = s.el, need = s === first ? 4 : 2; // an error counts as done only once the clip has given up: the 720p one failing first falls back to 496p, then one retry (2026-12-06 review)
+      // the first clip: buffered to play through, or after 6 s just playable (iPhones may not buffer ahead before a tap)
+      const ok = () => v.readyState >= need || !!v.dataset.gaveUp || (need === 4 && v.readyState >= 2 && performance.now() - t0 > 6000);
+      if (need === 4) track(Promise.race([when(v, ok, ["canplaythrough", "error"]), new Promise((r) => setTimeout(() => when(v, ok, ["loadeddata", "canplay", "canplaythrough", "error"]).then(r), 6000))]));
+      else track(when(v, ok, ["loadeddata", "error"])); }
+    const finish = () => { if (isReady) return; isReady = true; arc.style.strokeDashoffset = "0"; document.getElementById("loader").setAttribute("aria-label", "Ready to play"); setTimeout(() => { document.body.classList.add("ready"); onState(); }, 250); };
+    Promise.all(jobs).then(finish); setTimeout(finish, 15000);
+  }
+  set(fromAt);   // 0, or ?from= (above)
+  if (loopMode) { let hold = 0; setInterval(() => { if (playing || !isReady || document.hidden || hold) return;
+    if (t < total - 0.05) { play.onclick(); return; } hold = setTimeout(() => { hold = 0; set(fromAt); play.onclick(); }, 900); }, 250); }
+})();
+</script>
+</body>
+</html>

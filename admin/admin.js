@@ -312,11 +312,12 @@ const wireRows = (el) => {
 // Ads (the user, 2026-12-03): our first ad, shown with one client's real commercial in the same timeline player the
 // client pages use (watch/watch.js). The player frame asks this page to fill the screen where the phone can't (iPhone).
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
+const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 const AD_SAMPLE = 'lead-capewayplumbingandheating-com';
 const AD_SAMPLE2 = 'lead-plumber2';
 const AD_SAMPLES_TBD = ['lead-plumber3', 'lead-plumber4'];   // plumber 3 and 4 (the user, 2026-12-03): plumber 2 without its first voice line, names TBD   // Plumber 2 (the user, 2026-12-03): plumber 1 with a new opening line, blank until the bag shot
 window.addEventListener('message', (e) => {
-  if (e.origin !== new URL(TIMELINE_PLAYER).origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
+  if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
   const f = [...document.querySelectorAll('.vid-tl iframe')].find((x) => x.contentWindow === e.source);
   if (f) f.parentElement.classList.toggle('vid-tl-fs', !!e.data.pwFs);
 });
@@ -660,7 +661,7 @@ views.tools = async (el) => {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
 };
 const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">${esc(ad.quote ? `“${ad.quote}”` : 'TBD')}</p>
-        <div class="vid-tl"><iframe data-ad-frame="${esc(ad.id)}" src="${TIMELINE_PLAYER}?embed=1&c=${esc(ad.id)}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+        <div class="vid-tl"><iframe data-ad-frame="${esc(ad.id)}" src="${HORIZONTAL_PLAYER}?embed=1&c=${esc(ad.id)}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
         <details class="ad-det" data-ad="${esc(ad.id)}"><summary>Details</summary><div class="ad-det-body"><p class="small soft">Loading…</p></div></details></div>`;
 
 // AD DETAILS (the user, 2026-12-05): a "Details" section under each ad, closed until opened. It picks the phone-number
@@ -714,7 +715,7 @@ function wireLook(body, look, tl, saveId, reload, savedMsg) {
     save(); });
   $('[data-reset]', body).onclick = () => { for (const k of Object.keys(look)) delete look[k]; $('.ad-look', body).innerHTML = lookHtml(look, tl); save(); };
 }
-const reloadAd = (id) => { const fr = document.querySelector(`iframe[data-ad-frame="${CSS.escape(id)}"]`); if (fr) fr.src = `${TIMELINE_PLAYER}?embed=1&c=${encodeURIComponent(id)}&t=${Date.now()}`; };
+const reloadAd = (id) => { const fr = document.querySelector(`iframe[data-ad-frame="${CSS.escape(id)}"]`); if (fr) fr.src = `${HORIZONTAL_PLAYER}?embed=1&c=${encodeURIComponent(id)}&t=${Date.now()}`; };
 // the shared panel above the ads, one per industry in SHARED_LOOK that has ads in the list
 async function openSharedLook(holder, industry) {
   const { key, name } = SHARED_LOOK[industry], ads = AD_LIST.filter((ad) => ad.industry === industry);
