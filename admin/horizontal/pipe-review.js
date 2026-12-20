@@ -1,5 +1,5 @@
 // Review only. Reuse the player's audio clock and the same cue in every take.
-export function pipeReview(player, original, load, audition) {
+export function pipeReview(player, published, originalSrc, load, audition) {
   const options = [
     ['Original', ''],
     ['1 · Hammer', 'hammer'],
@@ -24,17 +24,18 @@ export function pipeReview(player, original, load, audition) {
   document.body.classList.add('review');
   const panel = document.createElement('section');
   panel.id = 'pipes';
-  panel.innerHTML = '<header><strong>Pipe sounds</strong><span>Preview only</span></header><div></div><small>Compare 4L with the softer eight hits in 4M.</small>';
+  panel.innerHTML = '<header><strong>Pipe sounds</strong><span>Preview only</span></header><div></div><small>4M is live. Other sounds are previews only.</small>';
   player.append(panel);
   const grid = panel.querySelector('div');
   for (const [label, key] of options) {
-    const clip = key ? { ...original, src: 'audio/pipes/' + key + '.wav', buf:null, loading:null, label } : original;
+    const src = key ? 'audio/pipes/' + key + '.wav' : originalSrc;
+    const clip = src === published.src ? published : { ...published, src, buf:null, loading:null, label };
     const button = document.createElement('button');
     if (key === 'copper-double') button.style.gridColumn = '1 / -1';
     button.type = 'button';
     button.textContent = label;
     button.disabled = true;
-    button.setAttribute('aria-pressed', String(!key));
+    button.setAttribute('aria-pressed', String(clip === published));
     grid.append(button);
     async function prepare() {
       button.disabled = true;

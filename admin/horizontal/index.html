@@ -358,6 +358,13 @@
     ensureCtx(); if (ctx && ctx.state !== "running") try { const p = ctx.resume(); if (p) p.catch(() => {}); } catch (e) {}
   }
   const audioEls = (tl.audio || []).map((a) => { const sg = segs.find((x) => x.label === a.anchor.shot); return { ...a, start: (sg ? sg.start : 0) + a.anchor.at, buf: null, loading: null, on: false, get duration() { return this.buf ? this.buf.duration : 0; } }; });
+  // Replace only the scare cue in horizontal plumber #2, retaining its timing and mix.
+  const pipeCue = cid === plumberAds[1] && audioEls.find(a => a.src.endsWith('/boom-clank-double-v1.mp3'));
+  const oldPipeSrc = pipeCue && pipeCue.src;
+  if (pipeCue) {
+    pipeCue.src = 'audio/pipes/copper-double.wav';
+    pipeCue.label = '4M · Soft stutter × 8';
+  }
   const getBuf = (a, k) => fetch(a.src + "?v=" + tl.version + (k ? "&r=" + k : "")).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(decode);
   const loadBuf = (a) => a.loading || (a.loading = getBuf(a, 0).catch(() => new Promise((r) => setTimeout(r, 1000)).then(() => getBuf(a, 1))).then((buf) => (a.buf = buf)).catch(() => { a.loading = null; return null; }));
   audioEls.forEach((a) => { if (!a.music || a.id === chosen0) loadBuf(a); });   // the music track that is not chosen is fetched only when it is chosen
@@ -695,21 +702,18 @@
 
     applyVol(); onState(); onTime(t);
   }
-  if (cid === plumberAds[1] && embed && !loopMode && new URLSearchParams(location.search).get('pipes') === '1') {
-    const index = audioEls.findIndex(a => a.src.endsWith('/boom-clank-double-v1.mp3'));
-    if (index >= 0) {
-      const original = audioEls[index];
-      const {pipeReview} = await import('./pipe-review.js?v=6');
-      pipeReview(player, original, loadBuf, clip => {
-        if (!isReady) return false;
-        stop();
-        audioEls[index] = clip;
-        set(Math.max(0, original.start - 1.5));
-        previewEnd = segs[2].start;
-        play.onclick();
-        return true;
-      });
-    }
+  if (pipeCue && embed && !loopMode && new URLSearchParams(location.search).get('pipes') === '1') {
+    const index = audioEls.indexOf(pipeCue);
+    const {pipeReview} = await import('./pipe-review.js?v=7');
+    pipeReview(player, pipeCue, oldPipeSrc, loadBuf, clip => {
+      if (!isReady) return false;
+      stop();
+      audioEls[index] = clip;
+      set(Math.max(0, pipeCue.start - 1.5));
+      previewEnd = segs[2].start;
+      play.onclick();
+      return true;
+    });
   }
   window.__audio = audioEls; window.__audioInfo = () => ({ state: ctx && ctx.state, ctxTime: ctx && ctx.currentTime, t, starts: audioTok, sources: wa.length }); window.__seek = set; window.__ready = true;
   let fromAt = 0;
