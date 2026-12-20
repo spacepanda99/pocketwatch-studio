@@ -141,7 +141,7 @@ const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
 const EXAMPLE_VERSION = 10;   // 7: the music page by ad (old test sessions are cleared)
 const EXAMPLES_GONE = /^ex-/;
-const MANIFEST_V = 11;
+const MANIFEST_V = 12;
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)

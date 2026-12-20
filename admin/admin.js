@@ -952,7 +952,7 @@ function setupRossMusic(box) {
     audio.hidden = !id;
     if (id) audio.src = 'ross/score-' + id + '.mp3';
     else audio.removeAttribute('src');
-    const url = id ? new URL('music/vertical.html?v=16&ad=1&score=' + id, document.baseURI).href : original;
+    const url = id ? new URL('music/vertical.html?v=17&ad=1&score=' + id, document.baseURI).href : original;
     if (frame.src !== url) frame.src = url;
     try {
       localStorage.setItem(storageKey, id);
@@ -970,7 +970,7 @@ function setupRossMusic(box) {
   apply();
 }
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
-  <div class="ad-vslot"><iframe src="music/vertical.html?v=16&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+  <div class="ad-vslot"><iframe src="music/vertical.html?v=17&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
   <div class="row" style="margin-top:8px"><span class="small soft">Rough draft</span>
     <button class="btn ghost" data-edit-vertical="${i + 1}">Edit video ${i + 1}</button></div>${i === 0 ? '<div data-ross-music></div>' : ''}${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
@@ -1054,7 +1054,7 @@ views.production = (el) => {
     editor.hidden = !show;
     if (show && !studio) {
       editor.innerHTML = '<p class="soft">Loading editor…</p>';
-      studio = import('./music/studio.js?v=57').then(({mountStudio}) =>
+      studio = import('./music/studio.js?v=58').then(({mountStudio}) =>
         mountStudio(editor, {toast, loaderIcons:LOADER_ICONS, verticalLook:verticalLook(VERTICAL_LOOK.plumbing.name)})
       ).catch(e => { editor.textContent = errText(e); });
     }

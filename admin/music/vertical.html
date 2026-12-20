@@ -28,7 +28,7 @@ import {VERTICAL_STYLES} from './captions.js?v=4';
 const q=new URLSearchParams(location.search), n=Number(q.get('ad'));
 const $=s=>document.querySelector(s), button=$('button'), slider=$('input'), notice=$('#notice');
 const [manifest,look]=await Promise.all([
-  fetch('ads/manifest.json?v=11').then(r=>r.json()),
+  fetch('ads/manifest.json?v=12').then(r=>r.json()),
   fetch('https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/shared/plumber-vertical-look.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>({}))
 ]);
 try { look.graphics=localStorage.getItem('pwVerticalStyle:plumber') || look.graphics; } catch {}
