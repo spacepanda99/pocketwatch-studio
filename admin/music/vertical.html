@@ -21,13 +21,14 @@ footer output{font-variant-numeric:tabular-nums}
 <script type="module">
 import {setupFullscreen} from './fullscreen.js?v=1';
 setupFullscreen(document.querySelector('main'));
-import {addFrameButtons,makeAdVideo} from './video.js?v=18';
+import {scheduleHiss} from './hiss.js';
+import {addFrameButtons,makeAdVideo} from './video.js?v=19';
 import {scheduleBells,audibleTime} from './chimes.js?v=6';
 import {VERTICAL_STYLES} from './captions.js?v=4';
 const q=new URLSearchParams(location.search), n=Number(q.get('ad'));
 const $=s=>document.querySelector(s), button=$('button'), slider=$('input'), notice=$('#notice');
 const [manifest,look]=await Promise.all([
-  fetch('ads/manifest.json?v=10').then(r=>r.json()),
+  fetch('ads/manifest.json?v=11').then(r=>r.json()),
   fetch('https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/shared/plumber-vertical-look.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>({}))
 ]);
 try { look.graphics=localStorage.getItem('pwVerticalStyle:plumber') || look.graphics; } catch {}
@@ -44,7 +45,8 @@ function status(s=state) {
   notice.hidden=s==='ready';
   notice.textContent=s==='loading'?'Loading…':s==='error'?'Clip unavailable':'';
 }
-const vid=makeAdVideo($('canvas'),manifest.ads.find(a=>a.n===n).video,'./',status,{style,positions:{}},null);
+const spec=manifest.ads.find(a=>a.n===n).video;
+const vid=makeAdVideo($('canvas'),spec,'./',status,{style,positions:{}},null);
 slider.max=vid.length;
 const updateFrames=addFrameButtons(button,time=>{
   resume=false;
@@ -91,6 +93,7 @@ function play() {
   gain.gain.value=music.volume;
   gain.connect(ctx.destination);
   nodes.push(gain);
+  scheduleHiss(spec.hissAt,ctx,gain,start,vid.length,when,nodes);
   scheduleBells(ctx,gain,vid.score,start,vid.length,when,nodes);
   tick();
 }

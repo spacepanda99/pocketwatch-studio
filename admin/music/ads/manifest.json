@@ -262,6 +262,7 @@
    ],
    "video": {
     "wakeMotion": true,
+    "hissAt": 1.92,
     "top": "Ross's toilet kept him up all night, so ...",
     "mid": "Capeway Plumbing & Heating put the problem to bed.",
     "end": "And now he's sleeping like a baby!",
