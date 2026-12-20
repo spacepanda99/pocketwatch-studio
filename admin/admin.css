@@ -333,4 +333,4 @@ html:has(.pw-expanded) {overflow:hidden}
 .sign-stage iframe { position:absolute; top:0; left:50%; width:290%; height:100%; transform:translateX(-85.5%); border:0; pointer-events:none; }
 .sign-caption { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; padding:12px; font-size:14px; }
 .sign-caption .btn { padding:8px 12px; font-size:13px; }
-.vid-tl.pipe-review:not(.vid-tl-fs)::before { padding-top:calc(56.25% + 260px); }
+.vid-tl.pipe-review:not(.vid-tl-fs)::before { padding-top:calc(56.25% + 306px); }

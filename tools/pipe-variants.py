@@ -124,3 +124,37 @@ copper_take('loose', [143,209,252,294,323,351,374,395,413,447,473,496,513,528,54
             [.8,1,.67,.91,.64,.48,.58,.35,.31,.4,.29,.22,.19,.14,.08], .94,.024,.48)
 copper_take('rolling', [125,169,208,245,278,307,331,353,373,392,409,428,455,485,513,537,560,580,598,614,630,644,657,670,682,693],
             [.64,.75,1,.85,.94,.72,.61,.57,.49,.61,.45,.36,.29,.46,.51,.44,.37,.4,.31,.26,.21,.18,.15,.12,.1,.06], .72,.033,.55)
+
+# Rattle-only auditions. Subtract Copper sample for sample to remove both
+# the initial impact and its ring. Overlap short windows of the loose metal
+# texture to build a continuous swell around the reaction cut (+400 ms).
+def swell(name, take, source_end, speed, spacing, rise, fall, level):
+    _, mix = wavfile.read(out/('copper-'+take+'.wav'))
+    texture = mix.astype(float) - copper.astype(float)
+    length = round(.9*rate)
+    y = np.zeros(length)
+    width = round(spacing*2.8*rate)
+    window = np.hanning(width)
+    start = 0
+    while start < length:
+        pos = noise.uniform(.108, source_end)*rate
+        step = speed*noise.uniform(.91,1.08)
+        grain = np.interp(pos + np.arange(width)*step, np.arange(len(texture)), texture)
+        grain /= np.sqrt(np.mean(grain**2))
+        n = min(width, length-start)
+        y[start:start+n] += grain[:n]*window[:n]*noise.uniform(.8,1.1)
+        start += round(rate*spacing*noise.uniform(.82,1.18))
+    y = band(y, 310, 6600)
+    # Tame individual transients before fading to and from true silence.
+    power = signal.fftconvolve(y*y, np.ones(3840)/3840, mode='same')
+    y = np.tanh(.38*y/np.sqrt(power+.12))
+    time = np.arange(length)/rate
+    ramp = np.minimum(time/rise, time[::-1]/fall)
+    env = np.sin(np.pi/2*np.clip(ramp, 0, 1))**2
+    y *= env*level
+    wavfile.write(out/('copper-'+name+'.wav'), rate, np.rint(y*32767).astype('<i2'))
+
+
+swell('soft', 'loose', .315, .94, .066, .42, .45, .45)
+swell('flutter', 'light', .205, .89, .034, .29, .39, .53)
+swell('low-roll', 'rolling', .395, .81, .088, .36, .46, .63)
