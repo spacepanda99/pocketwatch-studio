@@ -1,4 +1,4 @@
-"""Make 4G–4I directly from the published #4 Copper WAV."""
+"""Make 4G–4L directly from the published #4 Copper WAV."""
 from pathlib import Path
 import numpy as np
 from scipy import signal
@@ -46,3 +46,23 @@ for delay, level in [(.078,.65), (.156,.41), (.234,.25)]:
     n = round(delay*rate)
     mix[n:] += level*tone[:-n]
 save('echo', mix*rise(.105)[::-1])
+
+# Stack full Copper takes. The decreasing gaps suggest a vibrating pipe.
+# Offsets near whole cycles of both metallic partials keep them from cancelling.
+def stack(name, layers):
+    mix = np.zeros(round(.91*rate))
+    for delay_ms, gain in layers:
+        start = round(delay_ms*rate/1000)
+        # Keep a little body on the first hit but avoid piling up the bass.
+        layer = soften(.62 if not start else .87, .023 if not start else .009)
+        n = min(len(layer), len(mix)-start)
+        mix[start:start+n] += gain*layer[:n]
+    # Let the shared ring decay into silence before the first spoken word.
+    mix[-len(t):] *= rise(.115)[::-1]
+    mix *= .89/np.max(abs(mix))
+    save(name, mix)
+
+
+stack('tight', [(0,1), (34.10,.85), (65.13,.67)])
+stack('shake', [(0,.89), (63.60,1), (112.13,.84), (154.52,.63)])
+stack('stutter', [(0,.86), (92.46,1), (169,.89), (230.98,.7)])
