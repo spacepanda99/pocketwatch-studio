@@ -12,12 +12,15 @@ export function pipeReview(player, original, load, audition) {
     ['4C · Rolling', 'copper-rolling'],
     ['4D · Soft', 'copper-soft'],
     ['4E · Flutter', 'copper-flutter'],
-    ['4F · Low roll', 'copper-low-roll']
+    ['4F · Low roll', 'copper-low-roll'],
+    ['4G · Close', 'copper-close'],
+    ['4H · Chime', 'copper-chime'],
+    ['4I · Echo', 'copper-echo']
   ];
   document.body.classList.add('review');
   const panel = document.createElement('section');
   panel.id = 'pipes';
-  panel.innerHTML = '<header><strong>Pipe sounds</strong><span>Preview only</span></header><div></div><small>4D–4F fade in and out with no opening hit.</small>';
+  panel.innerHTML = '<header><strong>Pipe sounds</strong><span>Preview only</span></header><div></div><small>Compare 4G–4I with 4 · Copper.</small>';
   player.append(panel);
   const grid = panel.querySelector('div');
   for (const [label, key] of options) {
