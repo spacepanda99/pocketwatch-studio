@@ -292,3 +292,16 @@ button[data-fullscreen]:focus-visible {outline:2px solid currentColor;outline-of
 .pw-full canvas,.pw-full .ms-captions {border-radius:0}
 .pw-full .ms-playline,.pw-full footer {box-sizing:border-box;width:min(100%,850px);flex:none;margin:0;padding:4px 10px;height:52px}
 @media(max-width:400px){.ms-playline .ms-play{min-width:58px;padding-inline:8px}.ms-playline{gap:4px}.ms-playline .ms-time{font-size:11px}}
+
+.ms-caption-editor { margin-bottom:10px; }
+.ms-caption-editor summary { cursor:pointer; font-weight:700; }
+.ms-caption-editor [data-caption-fields] > div {
+  display:grid; grid-template-columns:10em minmax(0,1fr) auto;
+  align-items:center; gap:8px; margin-top:8px;
+}
+.ms-caption-editor label.check { margin:0; }
+.ms-caption-editor input[type=text] { min-width:0; width:100%; }
+@media (max-width:640px) {
+  .ms-caption-editor [data-caption-fields] > div { grid-template-columns:minmax(0,1fr) auto; }
+  .ms-caption-editor input[type=text] { grid-column:1/-1; grid-row:2; }
+}

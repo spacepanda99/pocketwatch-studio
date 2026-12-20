@@ -659,7 +659,7 @@ views.logos = async (el) => {
 };
 // MUSIC (the user, 2026-12-19): a music-production page for the ads' audio, see admin/music/studio.js. It runs in the
 // browser only (no pwAdmin calls); sessions and added files stay in this browser.
-views.production = async (el) => { const { mountStudio } = await import('./music/studio.js?v=45'); mountStudio(el, { toast, loaderIcons: LOADER_ICONS,
+views.production = async (el) => { const { mountStudio } = await import('./music/studio.js?v=46'); mountStudio(el, { toast, loaderIcons: LOADER_ICONS,
   verticalLook: verticalLook(VERTICAL_LOOK.plumbing.name) }); };   // not awaited: it measures itself once shown
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
@@ -913,7 +913,7 @@ async function verticalLook(name) {
   return look;
 }
 async function openVerticalLook(holder, industry) {
-  const { VERTICAL_STYLES } = await import('./music/captions.js?v=3');
+  const { VERTICAL_STYLES } = await import('./music/captions.js?v=4');
   const { id, name } = VERTICAL_LOOK[industry];
   const look = await verticalLook(name); delete look.at;
   const opts = (list, cur) => list.map(([v, t], i) => `<option value="${v}"${v === (cur || list[0][0]) ? ' selected' : ''}>${esc(t)}${i ? '' : ' · default'}</option>`).join('');

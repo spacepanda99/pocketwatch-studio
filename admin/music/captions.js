@@ -182,14 +182,14 @@ export function createCaptions(stage, cues, look, commit) {
     time = t;
     editable = paused;
     // Two blocks can coexist during the transition to the closing shot.
-    const visible = c => t > c.from && t < c.to + .2;
+    const visible = c => !c.disabled && t > c.from && t < c.to + .2;
     if (drag && (!paused || !visible(drag.cue))) finish();
     if (!active || !visible(active)) active = cues.findLast(visible);
     for (const cue of cues) {
       const canMove = paused && visible(cue);
       if (cue.el.tabIndex !== (canMove ? 0 : -1)) cue.el.tabIndex = canMove ? 0 : -1;
       if (cue.el.inert !== !canMove) cue.el.inert = !canMove;
-      drawCue(cue, t, look.style);
+      if (!cue.disabled) drawCue(cue, t, look.style);
     }
   }
 
@@ -198,7 +198,12 @@ export function createCaptions(stage, cues, look, commit) {
     stage.dataset.style = look.style;
     for (const cue of cues) {
       cue.el.replaceChildren();
-      Object.assign(cue,caption(cue.el,cue.parts));
+      const edit = look.captions?.[cue.id];
+      const [original,cls] = cue.parts[0];
+      const text = (edit?.text ?? original ?? '').trim();
+      cue.disabled = edit?.enabled === false || !text;
+      cue.el.style.visibility = cue.disabled ? 'hidden' : '';
+      Object.assign(cue,caption(cue.el,[[text,cls]]));
       if (cue.score) {
         const number=cue.units[0];
         cue.digits=Array.from(number.textContent,ch=>{
@@ -223,7 +228,7 @@ export function createCaptions(stage, cues, look, commit) {
     jumpTime(id) {
       const cue = cues.find(c => c.id === id);
       active=cue;
-      return cue.score ? cue.score[0].at+.04 : Math.min(cue.to - .1, cue.from + Math.min(1.8,cue.units.length * GAP + .55));
+      return cue.score?.length ? cue.score[0].at+.04 : Math.min(cue.to - .1, cue.from + Math.min(1.8,cue.units.length * GAP + .55));
     },
     reset() {
       if (!active || !editable) return;

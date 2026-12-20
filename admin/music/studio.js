@@ -8,10 +8,10 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { makeAdVideo, endScore } from './video.js?v=9';
+import { makeAdVideo, endScore } from './video.js?v=10';
 import { scheduleBells, audibleTime } from './chimes.js?v=4';
 import { flourishes, storySections } from './flourishes.js?v=4';
-import { VERTICAL_STYLES } from './captions.js?v=3';
+import { VERTICAL_STYLES } from './captions.js?v=4';
 
 const BASE = new URL('./', import.meta.url).href;
 const SR = 48000;
@@ -333,7 +333,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=18'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=19'; document.head.append(l); cssLoaded = true; }
   if (!document.querySelector('link[data-caption-fonts]')) {
     const fonts = document.createElement('link');
     fonts.rel = 'stylesheet';
@@ -391,6 +391,11 @@ export async function mountStudio(root, opts = {}) {
       <button type="button" class="btn ghost" data-preview-end>Play end tag</button>
       <span class="small soft">Pause and drag any contact line to move the group. Uncheck Group contact info to adjust one line.</span>
     </div>
+    <details class="card ms-caption-editor" data-caption-editor hidden>
+      <summary>Captions</summary>
+      <p class="small soft">Changes save in this browser. Switch a line off to hide it and keep its text.</p>
+      <div data-caption-fields></div>
+    </details>
     <section class="card ms-story" data-story hidden>
       <div class="ms-subhead"><h2>Section editor</h2>
         <label class="check"><input type="checkbox" data-fx-on checked> MIDI flourishes</label>
@@ -1724,6 +1729,7 @@ export async function mountStudio(root, opts = {}) {
     try {
       const stored = JSON.parse(localStorage.getItem('pwCaptionLook:'+ad));
       if (validStyle(stored?.style)) { look.style = stored.style; look.custom = true; }
+      look.captions=stored?.captions ?? {};
       look.bells=stored?.bells!==false;
       for (const key of ['top','mid','end','biz','web','tel']) {
         const point = stored?.positions?.[key];
@@ -1743,7 +1749,7 @@ export async function mountStudio(root, opts = {}) {
     }
     try {
       const {style,custom,positions} = currentLook;
-      localStorage.setItem('pwCaptionLook:'+S.ad, JSON.stringify({style:custom ? style : undefined, positions, split:true, bells:currentLook.bells!==false}));
+      localStorage.setItem('pwCaptionLook:'+S.ad, JSON.stringify({style:custom ? style : undefined, positions, captions:currentLook.captions, split:true, bells:currentLook.bells!==false}));
     } catch { say('Caption changes will last until this page closes. Browser storage is unavailable.',true); }
   }
   opts.verticalLook?.then(look => {
@@ -1762,11 +1768,53 @@ export async function mountStudio(root, opts = {}) {
     saveLook();
   };
   const groupContacts=$('[data-group-contacts]',root);
+  const captionEditor=$('[data-caption-editor]',root);
+  function buildCaptionEditor(spec) {
+    const edits=currentLook.captions ??= {};
+    const fields=$('[data-caption-fields]',captionEditor);
+    fields.replaceChildren();
+    for (const {id,label,original} of vid.captionChoices) {
+      const row=document.createElement('div');
+      row.innerHTML=`<label class="check"><input type="checkbox"> ${label}</label>
+        <input type="text" aria-label="${label} text" placeholder="Add text">
+        <button type="button" class="btn ghost" aria-label="Reset ${label} caption">Reset</button>`;
+      const [toggle,input]=row.querySelectorAll('input');
+      const reset=row.querySelector('button');
+      function read() {
+        input.value=edits[id]?.text ?? original;
+        toggle.checked=edits[id]?.enabled ?? !!original;
+        reset.disabled=!edits[id];
+      }
+      function apply() {
+        // Keep the digit animation and the scheduled chimes on the same clock.
+        if (id==='tel') score.splice(0,score.length,...endScore(spec,currentLook));
+        vid.captions.restyle();
+        resetCaption.disabled=!vid.captions.movable;
+        updateContacts();
+        saveLook();
+        if (id==='tel' && playing) play(pos);
+      }
+      input.oninput=toggle.onchange=()=>{
+        if (!original && !edits[id] && input.value) toggle.checked=true;
+        edits[id]={text:input.value,enabled:toggle.checked};
+        reset.disabled=false;
+        apply();
+      };
+      reset.onclick=()=>{ delete edits[id]; read(); apply(); };
+      read();
+      fields.append(row);
+    }
+  }
   function updateContacts() {
     if (!vid) return;
     const grouped=groupContacts.checked;
     vid.captions.groupContacts(grouped);
-    const choices=vid.captionChoices.filter(c=>!grouped || !c.contact || c.id==='tel');
+    const enabled=vid.captionChoices.filter(c=>{
+      const edit=currentLook.captions?.[c.id];
+      return edit?.enabled!==false && (edit?.text ?? c.original).trim();
+    });
+    const contact=enabled.find(c=>c.id==='tel') || enabled.find(c=>c.contact);
+    const choices=enabled.filter(c=>!grouped || !c.contact || c===contact);
     jump.replaceChildren(new Option('Jump to text…',''),
       ...choices.map(c=>new Option(grouped && c.contact ? 'Contact info' : c.label,c.id)));
   }
@@ -1809,13 +1857,16 @@ export async function mountStudio(root, opts = {}) {
       if (!currentLook.custom) currentLook.style=defaultStyle;
     }
     bells.checked=currentLook.bells!==false;
-    score=ad?.video ? endScore(ad.video) : [];
+    score=ad?.video ? endScore(ad.video,currentLook) : [];
     stylePicker.value = currentLook.style;
     $('[data-graphics]',root).hidden = wrap.hidden = !(ad && ad.video && showVid);
+    captionEditor.hidden = wrap.hidden;
     $('[data-fullscreen]',root).hidden = wrap.hidden;
     if (wrap.hidden) return;
     videoState("loading");
     vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE, videoState, currentLook, saveLook);
+    score=vid.score;
+    buildCaptionEditor(ad.video);
     updateContacts();
     vid.show(pos, playing);
   }
@@ -2260,7 +2311,7 @@ export async function mountStudio(root, opts = {}) {
       clearTimeout(saveT); saveT = 0; await idb.del(S.id); try { localStorage.removeItem('pwMusicSession'); } catch {} await openSession((optionsFor(curAd)[0] || OPTIONS[0]).id);
     });
     $('[data-plan]', box).onclick = () => {
-      const plan = { app: 'Pocket Watch music studio', version: 1, savedAt: new Date().toISOString(), ...JSON.parse(JSON.stringify(S)), graphics: {style:currentLook.style, positions:currentLook.positions, bells:currentLook.bells!==false, phoneCues:score} };
+      const plan = { app: 'Pocket Watch music studio', version: 1, savedAt: new Date().toISOString(), ...JSON.parse(JSON.stringify(S)), graphics: {style:currentLook.style, positions:currentLook.positions, captions:currentLook.captions, bells:currentLook.bells!==false, phoneCues:score} };
       delete plan._lastMidi;
       download(new Blob([JSON.stringify(plan, null, 1)], { type: 'application/json' }), (S.name || 'session').replace(/[^\w\- ()]+/g, '') + '.json');
     };

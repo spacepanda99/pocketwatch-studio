@@ -4,7 +4,7 @@
 // (ads/manifest.json, copied from that player) on a 9:16 canvas, driven by the music page's clock, so play, pause,
 // seek and section loops move the picture and the music together. The clips stream from the public timelines bucket;
 // none of them are stored in this site. Captions use the same clock as the shots.
-import { createCaptions } from './captions.js?v=3';
+import { createCaptions } from './captions.js?v=4';
 import { phoneScore } from './chimes.js?v=4';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 const BIZ = { name: 'Capeway Plumbing & Heating', web: 'capewayplumbingandheating.com', phone: '(508) 888-3882' };
@@ -24,9 +24,9 @@ function loadTapScript(base) {
   return tapScript;
 }
 
-export function endScore(spec) {
+export function endScore(spec, look) {
   const total=spec.shots.reduce((t,s)=>t+(s==='tap'?TAP_DUR:s[2]),0);
-  return phoneScore(total,total-spec.shots.at(-1)[2],BIZ.phone);
+  return phoneScore(total,total-spec.shots.at(-1)[2],look?.captions?.tel?.text ?? BIZ.phone);
 }
 export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
@@ -49,7 +49,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
       s.v.addEventListener(event, () => { if (!dead) draw(lastT); });
     }
   }
-  const score=endScore(spec);
+  const score=endScore(spec,look);
   const cues = [
     { id:'top', label:'Opening', parts:[[spec.top]], from:spec.topFrom ?? .25, to:spec.topUntil ? spec.topUntil-.2 : tapAt.start-.1, y:.18 },
     { id:'mid', label:'Middle', parts:[[spec.mid]], from:tapAt.start+tapAt.dur+.5, to:Math.min(last.start,tapAt.start+tapAt.dur+5),
@@ -58,7 +58,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     { id:'biz', label:'Business name', parts:[[BIZ.name,'biz']], from:last.start+.32, to:Infinity, y:.603 },
     { id:'web', label:'Website', parts:[[BIZ.web,'web']], from:last.start+.40, to:Infinity, y:.673 },
     { id:'tel', label:'Phone', parts:[[BIZ.phone,'tel']], from:last.start+.48, to:Infinity, y:.756, score }
-  ].filter(cue=>cue.parts[0][0]);
+  ];
   const captions=createCaptions(canvas.parentElement.querySelector('.ms-captions'),cues,look,commit);
   function crop(img, iw, ih, x) {
     const sw = ih * W / H, sx = Math.max(0, Math.min(iw - sw, x * iw - sw / 2));
@@ -88,7 +88,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     if (t > total) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); }
   }
   return {
-    length: total, captions, score, captionChoices:cues.map(({id,label,contact})=>({id,label,contact})),
+    length: total, captions, score, captionChoices:cues.map(({id,label,contact,parts})=>({id,label,contact,original:parts[0][0] ?? ''})),
     show(t, playing) {
       if (dead) return;
       running = playing;
