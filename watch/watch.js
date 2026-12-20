@@ -19,12 +19,17 @@ const STRIPE_KEY = 'pk_live_51U7g0q25dTAGrbc02SiAnZsrhQdT5MtBvNGjSqc8kuFYaMfkEh3
 const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
+function timelineUrl(id) {
+  const player = id === 'lead-capewayplumbingandheating-com'
+    ? new URL('../admin/horizontal/', document.baseURI).href : TIMELINE_PLAYER;
+  return player + '?embed=1&presentation=1&c=' + encodeURIComponent(id);
+}
 // the timeline player in its frame asks this page for two things (2026-12-03): pause the other ads when one starts, and
 // make its frame fill the screen where the phone has no full-screen mode for it (iPhone)
 window.addEventListener('message', (e) => {
-  if (e.origin !== new URL(TIMELINE_PLAYER).origin || !e.data || typeof e.data !== 'object') return;
+  if (!e.data || typeof e.data !== 'object') return;
   const frames = [...document.querySelectorAll('.vid-tl iframe')], f = frames.find((x) => x.contentWindow === e.source);
-  if (!f) return;
+  if (!f || e.origin !== new URL(f.src).origin) return;
   if (e.data.pwPlay) {
     for (const x of frames) if (x !== f) { try { x.contentWindow.postMessage({ pwPause: true }, '*'); } catch (err) {} }
     if (window.PWPlayer && PWPlayer.pauseAll) PWPlayer.pauseAll();
@@ -65,7 +70,7 @@ function card(v) {
   el.innerHTML = `
     ${v.timeline
       // a timeline ad plays in ProfilePilot's player (customer mode), so there is one player for it and the admin
-      ? `<div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${encodeURIComponent(v.timeline)}" title="${esc(v.title || 'Commercial')}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
+      ? `<div class="vid-tl"><iframe src="${timelineUrl(v.timeline)}" title="${esc(v.title || 'Commercial')}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
       : `<div class="vid-frame ${v.shape}">${v.composite ? '' : `<div class="vid-soon"><span>Preview coming soon</span></div>`}</div>`}
     <div class="vid-info">
       <h3>${esc(v.title || 'Commercial')}${v.lang ? ` <span>· ${esc(v.lang)}</span>` : ''}</h3>
@@ -92,7 +97,7 @@ function langToggle(el, tl) {
     wrap.classList.add('vid-tl-wait');
     const done = () => { wrap.classList.remove('vid-tl-wait'); f.removeEventListener('load', done); };
     f.addEventListener('load', done); setTimeout(done, 15000);
-    f.src = TIMELINE_PLAYER + '?embed=1&c=' + encodeURIComponent(tl + b.dataset.lang);
+    f.src = timelineUrl(tl + b.dataset.lang);
   });
 }
 

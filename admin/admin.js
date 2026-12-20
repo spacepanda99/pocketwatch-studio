@@ -313,7 +313,7 @@ const wireRows = (el) => {
 // client pages use (watch/watch.js). The player frame asks this page to fill the screen where the phone can't (iPhone).
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
-const AD_SAMPLE = 'lead-capewayplumbingandheating-com';
+import {plumberOne as AD_SAMPLE, editShots} from './horizontal/plumber-one.js?v=1';
 const AD_SAMPLE2 = 'lead-plumber2';
 const AD_SAMPLES_TBD = ['lead-plumber3', 'lead-plumber4'];   // plumber 3 and 4 (the user, 2026-12-03): plumber 2 without its first voice line, names TBD   // Plumber 2 (the user, 2026-12-03): plumber 1 with a new opening line, blank until the bag shot
 window.addEventListener('message', (e) => {
@@ -767,6 +767,7 @@ async function openAdDetails(box) {
   if (!tl) { body.innerHTML = '<p class="small soft">This ad has no timeline yet.</p>'; return; }
   const look = looks[id] = { ...(saved || {}) }; delete look.at;
   const shots = (shotsDoc && shotsDoc.shots) || [];
+  if (id === AD_SAMPLE) editShots(shots);
   const shotRow = (sh, n) => `<div class="ad-shot">
       ${sh.thumb ? `<img src="${esc(sh.thumb)}?v=${shotsDoc.version || 0}" alt="" loading="lazy">` : `<div class="ad-shot-none small soft">${sh.type === 'phone-tap' ? 'Phone tap: drawn live, not generated' : sh.type === 'black' ? 'Blank' : 'No picture'}</div>`}
       <div style="min-width:0"><p style="font-weight:600;margin:0 0 2px">${n + 1}. ${esc(sh.label)}</p>
@@ -774,12 +775,12 @@ async function openAdDetails(box) {
         ${shotCost(sh.cost)}
         ${sh.refs && sh.refs.length ? `<p class="small soft" style="margin:0 0 4px">Reference images</p><div class="ad-refs">${sh.refs.map((r) => typeof r === 'string' ? `<span class="small soft">${esc(r)}</span>` : r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.name)}"><img src="${esc(r.url)}?v=${shotsDoc.version || 0}" alt="${esc(r.name)}" loading="lazy"></a>` : `<span class="small soft">${esc(r.name)} (missing)</span>`).join('')}</div>` : ''}
         ${sh.prompt ? `<pre class="ad-prompt">${esc(sh.prompt)}</pre><button class="btn ghost" data-copy="${n}" style="padding:7px 12px;font-size:13px">Copy prompt</button>` : (sh.type === 'video' ? '<p class="small soft" style="margin:0">No saved prompt for this shot.</p>' : '')}</div></div>`;
-  body.innerHTML = (shared ? `<p class="small soft" style="margin:10px 0 4px">Look and sound are set above, for all the ${esc(shared.name)} ads. <a target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(id)}">Open the full editor player</a></p>`
+  body.innerHTML = (shared ? `<p class="small soft" style="margin:10px 0 4px">Look and sound are set above, for all the ${esc(shared.name)} ads. <a target="_blank" rel="noopener" href="${id === AD_SAMPLE ? HORIZONTAL_PLAYER + '?embed=1&c=' : TIMELINE_PLAYER + '?c='}${esc(id)}">Open the full editor player</a></p>`
     : `<h3 style="margin:10px 0 8px;font-size:15px">Look and sound</h3>
     <div class="ad-look">${lookHtml(look, tl)}</div>
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px"><span class="small soft grow" data-status>Changes save by themselves and the player above reloads with them.</span>
       <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ad as made</button>
-      <a class="btn ghost" style="padding:8px 14px" target="_blank" rel="noopener" href="${TIMELINE_PLAYER}?c=${esc(id)}">Open the full editor player</a></div>`) + `
+      <a class="btn ghost" style="padding:8px 14px" target="_blank" rel="noopener" href="${id === AD_SAMPLE ? HORIZONTAL_PLAYER + '?embed=1&c=' : TIMELINE_PLAYER + '?c='}${esc(id)}">Open the full editor player</a></div>`) + `
     <h3 style="margin:18px 0 8px;font-size:15px">Cost</h3>
     ${costHtml(costsNow || (shotsDoc && shotsDoc.costs))}
     <h3 style="margin:18px 0 8px;font-size:15px">Shots (${shots.length || (tl.segments || []).length})</h3>
@@ -1601,7 +1602,7 @@ async function paintProspect(id) {
   const token = (String(p.composite || '').match(/[?&]c=([A-Za-z0-9_-]+)/) || [])[1];
   if (token && String(p.composite).includes('/admin/timeline/')) {
     // the plumber commercial plays in ProfilePilot's player, the same one their page shows
-    $('#player', body).innerHTML = `<iframe src="https://profilepilot-e9d73.web.app/admin/timeline/?embed=1&c=${encodeURIComponent(token)}" title="Commercial" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+    $('#player', body).innerHTML = `<iframe src="${token === AD_SAMPLE ? HORIZONTAL_PLAYER : TIMELINE_PLAYER}?embed=1&presentation=1&c=${encodeURIComponent(token)}" title="Commercial" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   } else if (token) player = window.PWPlayer.mount($('#player', body), token);
   $('[data-close]', body).onclick = () => drawer.close();
   on(body, '[data-reload]', again);

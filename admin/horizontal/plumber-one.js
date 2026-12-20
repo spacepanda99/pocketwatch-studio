@@ -1,0 +1,42 @@
+// Only the English horizontal Capeway edit. The source timeline supplies the
+// client's live narration, end card, effects and music choices.
+export const plumberOne = 'lead-capewayplumbingandheating-com';
+
+export function editShots(shots) {
+  const [rag, peek, , , pete] = shots;
+  if (!rag?.label.includes('towel') || !peek?.label.includes('peeks in') ||
+      !pete?.label.includes('under the sink')) return 0;
+  shots.shift();
+  peek.label = 'Shot 1: Ross slowly opens the cupboard';
+  peek.speed = .8;
+  peek.duration /= peek.speed;
+  for (const zone of peek.faceZones || []) zone.t /= peek.speed;
+  // Return to the original timeline at the handshake, including all voice cues.
+  const saved = rag.duration + peek.duration * peek.speed - peek.duration;
+  pete.duration += saved;
+  if (pete.src) {
+    // 145 frames at 24 fps followed by frames 143..112 in reverse. Stop
+    // partway through the last frame to land exactly on the handshake.
+    pete.src = 'pete-sink.mp4';
+    delete pete.hd;
+    delete pete.hdKey;
+  }
+  return saved;
+}
+
+export function editTimeline(tl) {
+  const saved = editShots(tl.segments);
+  if (!saved) return;
+  for (const a of tl.audio) {
+    a.anchor.shot = tl.segments[0].label;
+    if (a.src === 'audio/door-squeak-short.wav') {
+      a.src = 'audio/cupboard-creak.wav';
+      a.label = 'Slow cupboard hinge';
+      a.anchor.at = .32;
+      a.volume = .27;
+    }
+  }
+  // Keep the title off the phone screen. Later graphics follow the voiceover.
+  const title = tl.graphics?.find(g => g.template === 'lower-third');
+  if (title) title.start -= saved;
+}

@@ -146,6 +146,8 @@
   @keyframes popIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.55); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
   @media (max-width: 360px) { #loader p { display: none; } }
   @media (prefers-reduced-motion: reduce) { #ui, #pTrack, #pThumb, #uVol, body.embed #bigPlay { transition: none; } body.embed #flash.go, #loader .lw-hand, #loader p span, body.embed.ready #bigPlay { animation: none; } #loader .lw-hour { transform: rotate(120deg); } }
+  body.presentation #readout { display:none; }
+  body.standalone #player:not(.fs) { max-width:calc((100dvh - 32px) * 16 / 9); margin:auto; }
 </style>
 </head>
 <body>
@@ -196,6 +198,8 @@
   let cid = new URLSearchParams(location.search).get("c"), adIndex = null;
   const embed = new URLSearchParams(location.search).get("embed") === "1";   // customer mode: only the ad asked for, never the newest one or another client's
   if (embed) document.body.classList.add("embed");
+  if (window===parent) document.body.classList.add("standalone");
+  else if (new URLSearchParams(location.search).has("presentation")) document.body.classList.add("presentation");
   // LOOP (?loop=1, Pocket Watch admin > Motion Graphics live previews, 2026-12-07): silent, no controls, plays from ?from= to the end, holds 0.9 s, plays again.
   // Clips that end before ?from= are never loaded, and it never pauses or is paused by the other players on the page.
   const loopMode = embed && new URLSearchParams(location.search).get("loop") === "1";
@@ -209,6 +213,10 @@
   const SB = "https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/";   // client timelines are published to Cloud Storage (fast, no site deploy)
   // a dropped connection gets two more tries before the "not available" message (phones switching between Wi-Fi and data)
   let tl; if (cid) { for (let k = 0; k < 3 && !tl; k++) { if (k) await new Promise((r) => setTimeout(r, 1500 * k)); try { const r = await fetch(SB + encodeURIComponent(cid) + "/timeline.json", { cache: "no-store" }); if (r.ok) tl = await r.json(); else if (r.status === 404) break; } catch (e) {} } if (!tl && embed) return gone(); if (!tl) tl = await (await fetch("c/" + encodeURIComponent(cid) + "/timeline.json", { cache: "no-cache" })).json(); } else tl = await (await fetch("timeline.json", { cache: "no-cache" })).json();
+  if (cid === 'lead-capewayplumbingandheating-com') {
+    const {editTimeline} = await import('./plumber-one.js?v=1');
+    editTimeline(tl);
+  }
   // SHARED SEGMENTS (the user, 2026-12-04): a shot with "ref" is read from that one shared file in our bucket (e.g. timelines/shared/plumber-endcard.json,
   // the end card of Plumber 1-4), so changing that file changes every ad that points at it. The copy inside the timeline is only the fallback.
   await Promise.all(tl.segments.map(async (s, i) => { if (!s.ref || !s.ref.startsWith(SB)) return; try { const r = await fetch(s.ref, { cache: "no-store" }); if (r.ok) { const x = await r.json(); if (x && x.type) { if (x.overlays) x.overlays = x.overlays.map((o) => { const mine = (s.overlays || []).find((m) => m.src === o.src); return mine && mine.fonts && !o.fonts ? { ...o, fonts: mine.fonts } : o; }); tl.segments[i] = { ...x, ref: s.ref }; } } } catch (e) {} }));
