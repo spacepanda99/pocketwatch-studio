@@ -8,7 +8,7 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { makeAdVideo, endScore } from './video.js?v=12';
+import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=13';
 import { scheduleBells, audibleTime } from './chimes.js?v=5';
 import { flourishes, storySections } from './flourishes.js?v=4';
 import { VERTICAL_STYLES } from './captions.js?v=4';
@@ -333,7 +333,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=19'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=20'; document.head.append(l); cssLoaded = true; }
   if (!document.querySelector('link[data-caption-fonts]')) {
     const fonts = document.createElement('link');
     fonts.rel = 'stylesheet';
@@ -1646,6 +1646,7 @@ export async function mountStudio(root, opts = {}) {
     }
     $('[data-roll-head]',root).style.left=100*pos/contentEnd()+'%';
     $('[data-wave-head]',root).style.left=100*pos/contentEnd()+'%';
+    updateFrames(pos,vid?.length);
     if (vid) vid.show(pos, playing);
     resetCaption.disabled = !vid?.captions.movable;
     ph.style.transform = `translateX(${headW() + pos * pps}px)`;
@@ -1860,11 +1861,13 @@ export async function mountStudio(root, opts = {}) {
     score=ad?.video ? endScore(ad.video,currentLook) : [];
     stylePicker.value = currentLook.style;
     $('[data-graphics]',root).hidden = wrap.hidden = !(ad && ad.video && showVid);
+    updateFrames(0,0);
     captionEditor.hidden = wrap.hidden;
     $('[data-fullscreen]',root).hidden = wrap.hidden;
     if (wrap.hidden) return;
     videoState("loading");
     vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE, videoState, currentLook, saveLook);
+    updateFrames(pos,vid.length);
     score=vid.score;
     buildCaptionEditor(ad.video);
     updateContacts();
@@ -2079,6 +2082,15 @@ export async function mountStudio(root, opts = {}) {
 
   // ------------------------------------------------ toolbar
   const playButton = $('[data-play]',root), progress = $('[data-progress]',root);
+  const updateFrames=addFrameButtons(playButton,t=>{
+    if (!vid || playButton.disabled) return;
+    stop();
+    scrubbing=false;
+    if (region && (t<region.a || t>=region.b)) pickSection('');
+    seek(t);
+    follow();
+  });
+  updateFrames(0,0);
   let scrubbing = false;
   progress.oninput = () => {
     scrubbing = true;

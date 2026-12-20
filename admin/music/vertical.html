@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vertical ad preview</title>
-<link rel="stylesheet" href="studio.css?v=18">
+<link rel="stylesheet" href="studio.css?v=20">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fredoka:wght@500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:black;color:white;font:14px system-ui}
@@ -13,13 +13,15 @@ canvas{display:block;width:100%}
 footer{display:flex;align-items:center;gap:6px;padding:0 6px;height:44px}
 input{min-width:0;flex:1;accent-color:#ffd467}
 button{color:white;background:#292929;border:none;border-radius:20px;width:60px;height:32px;cursor:pointer}
+footer output{font-variant-numeric:tabular-nums}
+@media(max-width:340px){footer{gap:2px;padding:0 2px}footer button{width:48px}footer input{margin:0}}
 </style>
 <main><div class="ad-picture"><div id="stage"><canvas width="720" height="1280"></canvas><div class="ms-captions"></div><div id="notice">Loading…</div></div></div>
 <footer><button disabled>Play</button><input type="range" min="0" step=".01" value="0" aria-label="Seek video"><output>0.0</output><button type="button" data-fullscreen></button></footer></main>
 <script type="module">
 import {setupFullscreen} from './fullscreen.js?v=1';
 setupFullscreen(document.querySelector('main'));
-import {makeAdVideo} from './video.js?v=12';
+import {addFrameButtons,makeAdVideo} from './video.js?v=13';
 import {scheduleBells,audibleTime} from './chimes.js?v=5';
 import {VERTICAL_STYLES} from './captions.js?v=4';
 const q=new URLSearchParams(location.search), n=Number(q.get('ad'));
@@ -39,14 +41,21 @@ function status(s=state) {
   state=s;
   button.disabled=s!=='ready' && !running;
   button.textContent=running?'Pause':'Play';
-  notice.hidden=s==='ready' && (running || t<=.001 || t>=vid.length-.001);
-  notice.textContent=s==='loading'?'Loading…':s==='error'?'Clip unavailable':'▶ Play';
+  notice.hidden=s==='ready';
+  notice.textContent=s==='loading'?'Loading…':s==='error'?'Clip unavailable':'';
 }
 const vid=makeAdVideo($('canvas'),manifest.ads.find(a=>a.n===n).video,'./',status,{style,positions:{}},null);
 slider.max=vid.length;
+const updateFrames=addFrameButtons(button,time=>{
+  resume=false;
+  pause();
+  t=time;
+  draw();
+});
 function draw() {
+  updateFrames(t,vid.length);
   slider.value=t;
-  $('output').value=t.toFixed(1)+'s';
+  $('output').value=t.toFixed(2)+'s';
   vid.show(t,running);
 }
 function pause() {

@@ -305,3 +305,18 @@ button[data-fullscreen]:focus-visible {outline:2px solid currentColor;outline-of
   .ms-caption-editor [data-caption-fields] > div { grid-template-columns:minmax(0,1fr) auto; }
   .ms-caption-editor input[type=text] { grid-column:1/-1; grid-row:2; }
 }
+
+button.pw-frame-step {
+  display:grid; place-items:center; flex:none; width:36px; height:36px; padding:0;
+  color:inherit; border:0; border-radius:8px; background:rgba(128,128,128,.14); cursor:pointer;
+}
+button.pw-frame-step[hidden] { display:none; }
+button.pw-frame-step:disabled { opacity:.35; cursor:default; }
+button.pw-frame-step:enabled:hover { background:rgba(128,128,128,.3); }
+@media(max-width:540px) {
+  .ms-playline { flex-wrap:wrap; justify-content:center; gap:4px; }
+  .ms-playline input[type=range] { order:-1; flex:0 0 100%; }
+  .ms-playline .ms-time { font-size:11px; }
+  .ms-playline .ms-play { min-width:56px; padding-inline:6px; }
+  .pw-full .ms-playline { height:auto; }
+}

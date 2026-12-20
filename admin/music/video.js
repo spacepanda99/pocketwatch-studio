@@ -24,6 +24,36 @@ function loadTapScript(base) {
   return tapScript;
 }
 
+const FPS=30;
+
+// Step on the composite timeline, including captions, transitions and the phone animation.
+export function addFrameButtons(play, seek) {
+  const buttons=[-1,1].map(direction=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='pw-frame-step';
+    button.title=direction<0 ? 'Previous frame' : 'Next frame';
+    button.setAttribute('aria-label',button.title);
+    button.innerHTML=`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+      <path transform="${direction<0 ? 'translate(18 0) scale(-1 1)' : ''}" d="M3 3v12l9-6zM13 3h2v12h-2z"/>
+    </svg>`;
+    play.insertAdjacentElement(direction<0 ? 'beforebegin' : 'afterend',button);
+    button.onclick=()=>{
+      const index=direction>0 ? Math.floor(time*FPS+1e-6)+1 : Math.ceil(time*FPS-1e-6)-1;
+      seek(Math.min(end,Math.max(0,index/FPS)));
+    };
+    return button;
+  });
+  let time=0,end=0;
+  return (position,duration)=>{
+    time=position;
+    end=duration;
+    for (const button of buttons) button.hidden=!end;
+    buttons[0].disabled=time<=0;
+    buttons[1].disabled=time>=end-1e-7;
+  };
+}
+
 export function endScore(spec, look) {
   const total=spec.shots.reduce((t,s)=>t+(s==='tap'?TAP_DUR:s[2]),0);
   return phoneScore(total,total-spec.shots.at(-1)[2],look?.captions?.tel?.text ?? BIZ.phone);
@@ -44,7 +74,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   const tapAt = shots.find((s) => s.tap), last = shots[shots.length - 1];
   loadTapScript(base).then(() => window.PhoneTap(url(spec.tap))).then((t) => { tap = t; if (!dead) draw(lastT); }).catch(() => { tapFailed = true; if (!dead) draw(lastT); });
   for (const s of shots) if (s.v) {
-    s.v.addEventListener('loadedmetadata', () => { if (!dead && !lastT) seekV(s.v,s.in,false); }, {once:true});
+    s.v.addEventListener('loadedmetadata', () => { if (!dead) seekV(s.v,s.in+Math.min(s.dur,Math.max(0,lastT-s.start)),running); }, {once:true});
     for (const event of ['loadeddata','seeked','canplay','waiting','error']) {
       s.v.addEventListener(event, () => { if (!dead) draw(lastT); });
     }
@@ -62,12 +92,20 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   const stage=canvas.parentElement.querySelector('.ms-captions');
   const captions=createCaptions(stage,cues,look,commit);
   // Two frames of fade at 30 fps. Reach black one frame before playback stops.
-  const frame=1/30, fade=2*frame;
+  const frame=1/FPS, fade=2*frame;
   function crop(img, iw, ih, x) {
     const sw = ih * W / H, sx = Math.max(0, Math.min(iw - sw, x * iw - sw / 2));
     g.drawImage(img, sx, 0, sw, ih, 0, 0, W, H);
   }
-  function seekV(v, m, playing) { if (!v.seeking && v.readyState && Math.abs(v.currentTime - m) > (playing ? 0.25 : 0.03)) v.currentTime = m; }
+  function seekV(v, m, playing) {
+    // Millisecond-rounded media timestamps can fall just after a frame boundary.
+    // Sample inside that frame and let rapid paused clicks replace a pending seek.
+    if (playing && v.seeking) return;
+    const target = playing ? m : m + .001;
+    if ((v.readyState || v.seeking) && Math.abs(v.currentTime-target) > (playing ? .25 : .0001)) {
+      v.currentTime = target;
+    }
+  }
   function paint(s, local) {
     if (s.tap) { if (tap) { tap.draw(tapCanvas.getContext('2d'), 1376, 768, Math.min(local, tap.duration - 0.01)); crop(tapCanvas, 1376, 768, s.x); } else { g.fillStyle = '#222'; g.fillRect(0, 0, W, H); } return; }
     const v = s.v;
