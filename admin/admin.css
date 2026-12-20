@@ -313,3 +313,14 @@ html[data-theme="dark"] .toast-undo { color: #1f5fbf; }
 /* Let embedded previews fill the window on browsers without element fullscreen. */
 .ad-vslot iframe.pw-expanded {position:fixed;inset:0;width:100%;height:100%;z-index:10000;background:#000}
 html:has(.pw-expanded) {overflow:hidden}
+
+.production-controls { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+.production-controls label { flex:1 1 130px; min-width:0; max-width:260px; }
+.production-controls select { width:100%; min-width:0; }
+.production-previews > summary { font-weight:600; }
+.production-previews .ad-vlist { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); max-width:none; align-items:start; }
+.production-previews .ad-vlist > .card { min-width:0; }
+.production-previews .ad-vlist .row { justify-content:space-between; }
+.production-previews #ad-vertical { margin-top:14px; }
+.production-previews .ad-look { grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); align-items:end; }
+.production-previews .ad-look > *, .production-previews select { min-width:0; max-width:100%; }

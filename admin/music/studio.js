@@ -494,9 +494,17 @@ export async function mountStudio(root, opts = {}) {
   const RULER = 46;
   // admin.js draws a view into a detached element and shows it afterwards: wait until it's on screen to measure
   let shown = false;
-  const whenShown = () => new Promise((res) => { const f = () => (root.isConnected && root.clientWidth ? (shown = true, res()) : requestAnimationFrame(f)); f(); });
+  const whenShown = () => new Promise(resolve => {
+    const observer = new ResizeObserver(() => {
+      if (!root.clientWidth) return;
+      observer.disconnect();
+      shown = true;
+      resolve();
+    });
+    observer.observe(root);
+  });
   // leaving the page (another tab of the admin) stops the sound
-  const gone = () => { if (shown && !root.isConnected) { stop(); vid?.destroy(); vid = null; removeEventListener('resize', onResize); removeEventListener('hashchange', onHash); return true; } return false; };
+  const gone = () => { if (!root.isConnected && (shown || root.hidden)) { stop(); vid?.destroy(); vid = null; removeEventListener('resize', onResize); removeEventListener('hashchange', onHash); return true; } return false; };
   const onHash = () => setTimeout(gone, 0);
   addEventListener('hashchange', onHash);
 
@@ -1666,7 +1674,12 @@ export async function mountStudio(root, opts = {}) {
   let rafScroll = 0;
   scroll.addEventListener('scroll', () => { cancelAnimationFrame(rafScroll); rafScroll = requestAnimationFrame(drawAll); }, { passive: true });
   addEventListener('resize', onResize);
-  function onResize() { if (gone() || !shown || !S) return; layout(); }
+  function onResize() { if (gone() || root.hidden || !shown || !S) return; layout(); }
+  root.addEventListener('productionpause', stop);
+  root.addEventListener('productionvisibility', () => {
+    if (root.hidden) stop();
+    else onResize();
+  });
   function timeAtX(clientX, canvas) { const r = canvas.getBoundingClientRect(); return (viewport().x0 + clientX - r.left) / pps; }
   function wireRows() {
     for (const el of $$('[data-lane],[data-pick]',gridEl)) wireReplace(el,byId(el.dataset.lane || el.dataset.pick));
@@ -1705,7 +1718,7 @@ export async function mountStudio(root, opts = {}) {
     option.title = label;
     stylePicker.add(option);
   }
-  // Start with the Ads page's shared look, but never write editor drafts
+  // Start with Production's shared look, but never write editor drafts
   // to that industry-wide setting. Older saves inherit their ad's draft.
   const looks = new Map();
   const bells=$('[data-bells]',root);
@@ -1753,15 +1766,18 @@ export async function mountStudio(root, opts = {}) {
       localStorage.setItem('pwCaptionLook:'+S.ad, JSON.stringify({style:custom ? style : undefined, positions, captions:currentLook.captions, split:true, bells:currentLook.bells!==false}));
     } catch { say('Caption changes will last until this page closes. Browser storage is unavailable.',true); }
   }
-  opts.verticalLook?.then(look => {
+  function applySharedLook(look) {
     if (!validStyle(look?.graphics)) return;
     defaultStyle = look.graphics;
     for (const draft of looks.values()) if (!draft.custom) draft.style = defaultStyle;
     if (currentLook && !currentLook.custom) {
+      currentLook.style = defaultStyle;
       stylePicker.value = defaultStyle;
       vid?.captions.restyle();
     }
-  });
+  }
+  opts.verticalLook?.then(applySharedLook);
+  root.addEventListener('productionstyle', e => applySharedLook({graphics:e.detail}));
   stylePicker.onchange = () => {
     currentLook.style = stylePicker.value;
     currentLook.custom = true;

@@ -65,7 +65,7 @@ const views = {};
 function route() {
   if (!auth.currentUser) return;
   view = (location.hash.slice(1) || 'today').split('/')[0];
-  if (view === 'music') view = 'production'; // Existing bookmarks
+  if (view === 'music' || view === 'ads') view = 'production'; // Existing bookmarks
   if (view === 'pages' || view === 'completed') view = 'factory'; // folded into Status (2026-12-08)
   if (!views[view]) view = 'today';
   // tab rows: main (level 0), sub rows (level 1), and Factory > Process's own row (level 2, the user, 2026-12-05).
@@ -464,9 +464,7 @@ const readyList = (which) => async (el) => {
   };
   paint();
 };
-// Ads (the user, 2026-12-03): the three plumber ads, their own tab under Creative (moved off Human work, then off Factory, 2026-12-05)
-// Each ad's industry (the user, 2026-12-03: all four are plumbing). One Industry pull-down at the top of the Ads tab
-// filters by it; the ads themselves have no pull-down. A new ad gets its industry here.
+// Horizontal ads in Production, grouped by industry.
 const AD_LIST = [
   { id: AD_SAMPLE, quote: 'Ignoring problems doesn\'t make them go away', tag: 'plumber1', industry: 'plumbing' },
   { id: AD_SAMPLE2, quote: 'Need saving from scary noises???', tag: 'scary noise', industry: 'plumbing' },
@@ -657,10 +655,6 @@ views.logos = async (el) => {
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-lgcol]'); if (b) showCol(b.dataset.lgcol); });
   showCol(cols.default);
 };
-// MUSIC (the user, 2026-12-19): a music-production page for the ads' audio, see admin/music/studio.js. It runs in the
-// browser only (no pwAdmin calls); sessions and added files stay in this browser.
-views.production = async (el) => { const { mountStudio } = await import('./music/studio.js?v=53'); mountStudio(el, { toast, loaderIcons: LOADER_ICONS,
-  verticalLook: verticalLook(VERTICAL_LOOK.plumbing.name) }); };   // not awaited: it measures itself once shown
 views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
@@ -793,13 +787,11 @@ async function openAdDetails(box) {
   body.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (!b) return; const sh = shots[Number(b.dataset.copy)];
     navigator.clipboard.writeText(sh.prompt).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy prompt'), 1500); }, () => { b.textContent = 'Copy failed'; }); });
 }
-// HORIZONTAL / VERTICAL (the user, 2026-12-10): a menu above the ads, both by default, remembered on this device. The vertical
-// ads under plumbing are rough drafts cut from
-// the four horizontal ads and played live (ProfilePilot admin/vertical/, ?ad=1..4).
-const AD_SHAPES = [['both', 'Both'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']];
+// Production remembers one format per browser. Older "both" preferences open the editor.
+const AD_SHAPES = [['horizontal', 'Horizontal'], ['vertical', 'Vertical']];
 const AD_VERTICAL_SLOTS = { plumbing: 4 };
 const VERTICAL_PLAYER = 'https://profilepilot-e9d73.web.app/admin/vertical/';
-const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') || ''; } catch { /* storage off */ } return AD_SHAPES.some(([k]) => k === v) ? v : 'both'; };
+const adShape = () => { let v = ''; try { v = localStorage.getItem('pwAdShape') || ''; } catch { /* storage off */ } return v === 'horizontal' ? v : 'vertical'; };
 // one column, each with its own Details laid out like the horizontal ads' (the user, 2026-12-10, phone first); the three parts
 // stay empty until a real vertical ad exists
 const VERTICAL_PARTS = [['Cost', 'What this video cost to make, every try included.'], ['Shots', 'Each shot with its picture, model, reference images and prompt.']];
@@ -900,7 +892,8 @@ function setupRossMusic(box) {
 }
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
   <div class="ad-vslot"><iframe src="music/vertical.html?v=13&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
-  <p class="small soft" style="margin:8px 0 0">Rough draft</p>${i === 0 ? '<div data-ross-music></div>' : ''}${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
+  <div class="row" style="margin-top:8px"><span class="small soft">Rough draft</span>
+    <button class="btn ghost" data-edit-vertical="${i + 1}">Edit video ${i + 1}</button></div>${i === 0 ? '<div data-ross-music></div>' : ''}${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
 // One look for all the vertical ads of an industry (the user, 2026-12-10): caption style, music, volume. The player
 // (admin/vertical/ on ProfilePilot) reads timelines/shared/<name>-vertical-look.json.
@@ -912,7 +905,7 @@ async function verticalLook(name) {
   try { look.graphics = localStorage.getItem('pwVerticalStyle:'+name) || look.graphics; } catch {}
   return look;
 }
-async function openVerticalLook(holder, industry) {
+async function openVerticalLook(holder, industry, onSaved) {
   const { VERTICAL_STYLES } = await import('./music/captions.js?v=4');
   const { id, name } = VERTICAL_LOOK[industry];
   const look = await verticalLook(name); delete look.at;
@@ -955,33 +948,97 @@ async function openVerticalLook(holder, industry) {
         catch { status.textContent = 'Unable to save graphics.'; return; }
         status.textContent = 'Graphics saved on this browser only. Shared settings could not be saved.';
       }
+      onSaved(look.graphics);
       $$(`iframe[data-vframe="${industry}"]`).forEach((fr) => { fr.src = fr.src.replace(/&t=\d+$/, '') + '&t=' + Date.now(); }); }, 700); };
   owns.forEach((o) => o.box.addEventListener('change', changed));
   holder.addEventListener('input', (e) => { if (e.target.dataset.k === 'musicVol') $('[data-out]', holder).textContent = e.target.value + '%'; });
   holder.addEventListener('change', changed);
 }
-const verticalHtml = (c) => `<h2 style="margin:18px 0 10px">${esc(tradeName(c))}: vertical</h2>${VERTICAL_LOOK[c] ? `<div data-vlook="${c}" style="max-width:420px"></div>` : ''}<div class="ad-vlist">${Array.from({ length: AD_VERTICAL_SLOTS[c] }, (_, i) => verticalCard(i)).join('')}</div>`;
-views.ads = async (el) => {
-  const cats = [...new Set(AD_LIST.map((ad) => ad.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
-  if (adFilter && !cats.includes(adFilter)) adFilter = '';
-  const count = (c) => AD_LIST.filter((ad) => ad.industry === c).length;
-  el.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px"><h1 class="grow" style="margin:0">Ads</h1>
-    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Industry</span><select id="ad-cat" aria-label="Industry"><option value="">Every industry (${AD_LIST.length})</option>${cats.map((c) => `<option value="${esc(c)}"${c === adFilter ? ' selected' : ''}>${esc(tradeName(c))} (${count(c)})</option>`).join('')}</select></label>
-    <label style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small soft">Shape</span><select id="ad-shape" aria-label="Shape">${AD_SHAPES.map(([k, t]) => `<option value="${k}"${k === adShape() ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div><div id="ad-shared"></div><div id="ad-list"></div><div id="ad-pager"></div><div id="ad-vertical"></div>`;
-  let shape = adShape();
-  // 4 ads a page (the user, 2026-12-04), Previous / Next under them
-  const paint = () => {
-    const list = shape === 'vertical' ? [] : AD_LIST.filter((ad) => !adFilter || ad.industry === adFilter);
-    $('#ad-vertical', el).innerHTML = shape === 'horizontal' ? '' : Object.keys(AD_VERTICAL_SLOTS).filter((c) => !adFilter || c === adFilter).map(verticalHtml).join('')
-      || (shape === 'vertical' ? '<p class="soft">No vertical ads for this industry yet.</p>' : '');
-    $$('[data-ross-music]', el).forEach(setupRossMusic);
-    $$('[data-vlook]', el).forEach((h) => openVerticalLook(h, h.dataset.vlook).catch((e) => { h.innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }));
+const verticalHtml = (c) => `${VERTICAL_LOOK[c] ? `<div data-vlook="${c}"></div>` : ''}<div class="ad-vlist">${Array.from({ length: AD_VERTICAL_SLOTS[c] }, (_, i) => verticalCard(i)).join('')}</div>`;
+views.production = (el) => {
+  let shape = location.hash === '#music' ? 'vertical' : adShape();
+  el.innerHTML = `<div class="production-controls">
+    <label>Format<select id="ad-shape">${AD_SHAPES.map(([k,t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+    <label>Industry<select id="ad-cat"></select></label>
+  </div>
+  <div id="ad-shared"></div><div id="ad-list"></div><div id="ad-pager"></div>
+  <details class="production-previews card" hidden>
+    <summary>Vertical previews and shared settings</summary>
+    <div id="ad-vertical"></div>
+  </details>
+  <div data-editor hidden></div>`;
+  const format = $('#ad-shape',el), industry = $('#ad-cat',el);
+  const previews = $('.production-previews',el), gallery = $('#ad-vertical',el), editor = $('[data-editor]',el);
+  format.value = shape;
+  let studio;
+  function showEditor(show) {
+    editor.hidden = !show;
+    if (show && !studio) {
+      editor.innerHTML = '<p class="soft">Loading editor…</p>';
+      studio = import('./music/studio.js?v=54').then(({mountStudio}) =>
+        mountStudio(editor, {toast, loaderIcons:LOADER_ICONS, verticalLook:verticalLook(VERTICAL_LOOK.plumbing.name)})
+      ).catch(e => { editor.textContent = errText(e); });
+    }
+    editor.dispatchEvent(new Event('productionvisibility'));
+  }
+  function clearPreviews() {
+    for (const audio of $$('audio',gallery)) audio.pause();
+    gallery.replaceChildren();
+  }
+  function showPreviews() {
+    clearPreviews();
+    if (!previews.open || previews.hidden) return;
+    editor.dispatchEvent(new Event('productionpause'));
+    gallery.innerHTML = Object.keys(AD_VERTICAL_SLOTS).filter(c=>!adFilter || c===adFilter).map(verticalHtml).join('');
+    $$('[data-ross-music]',gallery).forEach(setupRossMusic);
+    for (const h of $$('[data-vlook]',gallery)) {
+      openVerticalLook(h,h.dataset.vlook,graphics=>{
+        editor.dispatchEvent(new CustomEvent('productionstyle',{detail:graphics}));
+      }).catch(e=>{ h.textContent = errText(e); });
+    }
+  }
+  previews.ontoggle = showPreviews;
+  gallery.onclick = async e => {
+    const edit = e.target.closest('[data-edit-vertical]');
+    if (!edit) return;
+    await studio;
+    if (editor.hidden || !edit.isConnected) return;
+    const picker = $('[data-ad]',editor);
+    if (!picker || picker.disabled) return toast('Wait for the editor to finish loading.',true);
+    previews.open = false;
+    if (picker.value !== edit.dataset.editVertical) {
+      picker.value = edit.dataset.editVertical;
+      picker.dispatchEvent(new Event('change'));
+    }
+    picker.focus({preventScroll:true});
+    el.scrollIntoView({block:'start'});
+  };
+  function fillIndustries() {
+    const counts = shape === 'vertical' ? {...AD_VERTICAL_SLOTS} : {};
+    if (shape === 'horizontal') for (const {industry:c} of AD_LIST) counts[c]=(counts[c]||0)+1;
+    const cats=Object.keys(counts).sort((a,b)=>tradeName(a).localeCompare(tradeName(b)));
+    if (!cats.includes(adFilter)) adFilter='';
+    industry.replaceChildren(new Option(`Every industry (${Object.values(counts).reduce((n,v)=>n+v,0)})`,''),
+      ...cats.map(c=>new Option(`${tradeName(c)} (${counts[c]})`,c)));
+    industry.value=adFilter;
+  }
+  function paint() {
+    const vertical = shape==='vertical';
+    if (!vertical) previews.open=false;
+    previews.hidden=!vertical;
+    showEditor(vertical);
+    showPreviews();
+    const list = vertical ? [] : AD_LIST.filter(ad=>!adFilter || ad.industry===adFilter);
     const pages = Math.max(1, Math.ceil(list.length / AD_PAGE));
     if (adPage >= pages) adPage = pages - 1;
     const from = adPage * AD_PAGE, shown = list.slice(from, from + AD_PAGE);
     const sh = Object.keys(SHARED_LOOK).filter((c) => list.some((ad) => ad.industry === c)), holder = $('#ad-shared', el);
     if (holder.dataset.for !== sh.join()) { holder.dataset.for = sh.join(); holder.innerHTML = sh.map((c) => `<div data-shared="${esc(c)}"></div>`).join('');
-      for (const c of sh) openSharedLook($(`[data-shared="${CSS.escape(c)}"]`, holder), c).catch((e) => { $(`[data-shared="${CSS.escape(c)}"]`, holder).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); }
+      for (const c of sh) {
+        const target = $(`[data-shared="${CSS.escape(c)}"]`,holder);
+        openSharedLook(target,c).catch(e=>{ target.textContent=errText(e); });
+      }
+    }
     $('#ad-list', el).innerHTML = shown.map(adCard).join('') || (shape === 'vertical' ? '' : '<p class="soft">No ads for this industry yet.</p>');
     for (const d of el.querySelectorAll('#ad-list details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
     $('#ad-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adPage + 1} of ${pages}</span><button class="btn ghost" id="ad-prev"${adPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="ad-next"${adPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
@@ -989,8 +1046,15 @@ views.ads = async (el) => {
     if ($('#ad-prev', el)) $('#ad-prev', el).onclick = () => go(adPage - 1);
     if ($('#ad-next', el)) $('#ad-next', el).onclick = () => go(adPage + 1);
   };
-  $('#ad-cat', el).addEventListener('change', (e) => { adFilter = e.target.value; adPage = 0; paint(); });
-  $('#ad-shape', el).addEventListener('change', (e) => { shape = e.target.value; try { localStorage.setItem('pwAdShape', shape); } catch { /* storage off */ } adPage = 0; paint(); });
+  industry.onchange = () => { adFilter=industry.value; adPage=0; paint(); };
+  format.onchange = () => {
+    shape=format.value;
+    try { localStorage.setItem('pwAdShape',shape); } catch {}
+    adPage=0;
+    fillIndustries();
+    paint();
+  };
+  fillIndustries();
   paint();
 };
 views.ready = readyList('ready');
