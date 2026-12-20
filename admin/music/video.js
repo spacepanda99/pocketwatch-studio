@@ -56,6 +56,7 @@ export function addFrameButtons(play, seek) {
 }
 
 export function endScore(spec, look) {
+  if (spec.endCard===false) return [];
   const total=spec.shots.reduce((t,s)=>t+(s==='tap'?TAP_DUR:s[2]),0);
   return phoneScore(total,total-spec.shots.at(-1)[2],look?.captions?.tel?.text ?? BIZ.phone);
 }
@@ -64,7 +65,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   const tapCanvas = document.createElement('canvas'); tapCanvas.width = 1376; tapCanvas.height = 768;
   let total = 0, tap = null, dead = false, tapFailed = false, state;
   const shots = spec.shots.map((a) => {
-    const s = a === 'tap' ? { tap: true, dur: TAP_DUR, x: TAP_X, wipe: true } : { in: a[1], dur: a[2], x: a[3], wipe: a[4]===true, dissolve: a[4]?.dissolve };
+    const s = a === 'tap' ? { tap: true, dur: TAP_DUR, x: TAP_X, wipe: true } : { in: a[1], dur: a[2], x: a[3], wipe: a[4]===true, dissolve: a[4]?.dissolve, speed: a[4]?.speed ?? 1 };
     s.overlap = s.wipe ? WIPE : s.dissolve || 0;
     s.start = total; total += s.dur;
     if (!s.tap) {
@@ -83,7 +84,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
       if (dead) return;
       // Use the remaining footage for the overlap. A shot trimmed right to
       // its source end (Ross reaching for the phone) needs a slight slowdown.
-      s.rate=Math.min(1,(s.v.duration-s.in)/s.span);
+      s.rate=Math.min(s.speed,(s.v.duration-s.in)/s.span);
       s.v.playbackRate=s.rate;
       seekV(s.v,mediaTime(s,lastT),false);
     }, {once:true});
@@ -100,7 +101,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     { id:'biz', label:'Business name', parts:[[BIZ.name,'biz']], from:last.start+.32, to:Infinity, y:.603 },
     { id:'web', label:'Website', parts:[[BIZ.web,'web']], from:last.start+.40, to:Infinity, y:.673 },
     { id:'tel', label:'Phone', parts:[[BIZ.phone,'tel']], from:last.start+.48, to:Infinity, y:.756, score }
-  ];
+  ].filter(cue => spec.endCard!==false || !['biz','web','tel'].includes(cue.id));
   const stage=canvas.parentElement.querySelector('.ms-captions');
   const captions=createCaptions(stage,cues,look,commit);
   // Two frames of fade at 30 fps. Reach black one frame before playback stops.
@@ -195,7 +196,8 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
         if (!play && !x.v.paused) x.v.pause();
         if (visible) {
           seekV(x.v,mediaTime(x,t),play);
-          if (play && x.v.paused) x.v.play().catch(()=>{});
+          // A clip may finish a tick before the cut. Playing it again rewinds to frame zero.
+          if (play && x.v.paused && !x.v.ended) x.v.play().catch(()=>{});
         }
       }
       if (next?.v && next.start-t<1) seekV(next.v,next.in,false);

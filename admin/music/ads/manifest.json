@@ -4,42 +4,37 @@
   {
    "n": 1,
    "name": "Plumber vertical 1",
-   "length": 19.99,
+   "length": 20.0,
    "story": "Ross tried ignoring the leak. The leak didn't care.",
    "mood": "apprehensive",
    "markers": [
     [
      0.0,
-     "Leak under the sink",
+     "Cupboard opens",
      false
     ],
     [
-     2.6,
-     "Shot 2",
+     3.33,
+     "Ross sees the leak",
      false
     ],
     [
-     5.0,
-     "Shot 3",
-     false
-    ],
-    [
-     7.8,
+     5.605,
      "Phone tap",
      true
     ],
     [
-     10.3,
-     "Capeway arrives",
+     8.105,
+     "Pete under the sink",
      false
     ],
     [
-     14.1,
-     "Shot 6",
+     14.11,
+     "Handshake",
      false
     ],
     [
-     16.39,
+     16.4,
      "Relief",
      true
     ]
@@ -51,28 +46,28 @@
     "tap": "TL/lead-capewayplumbingandheating-com/phone/",
     "shots": [
      [
-      "TL/hd/b70d49026e3a6cf302a9b179fb8d9829.mp4",
-      0.05,
-      2.6,
-      0.41
-     ],
-     [
       "TL/hd/8fdc3d2071d5c82f4921d08023c28fd6.mp4",
       0.125,
-      2.4,
-      0.51
+      3.33,
+      0.51,
+      {
+       "speed": 0.8
+      }
      ],
      [
       "TL/hd/490da59808eb0b0d2f240ac4cae934ea.mp4",
       1.156,
-      2.8,
-      0.39
+      2.275,
+      0.39,
+      {
+       "speed": 1.25
+      }
      ],
      "tap",
      [
-      "TL/hd/63d2209f3b0e5739ae2489af7ef1a14d.mp4",
+      "/admin/horizontal/pete-sink.mp4",
       0,
-      3.8,
+      6.005,
       0.49,
       true
      ],
@@ -132,7 +127,8 @@
       ]
      ]
     ],
-    "musicIn": 0.75
+    "musicIn": 0.75,
+    "endCard": false
    }
   },
   {

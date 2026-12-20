@@ -8,7 +8,7 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=17';
+import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=18';
 import { scheduleBells, audibleTime } from './chimes.js?v=6';
 import { flourishes, storySections } from './flourishes.js?v=4';
 import { VERTICAL_STYLES } from './captions.js?v=4';
@@ -140,7 +140,7 @@ const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
 const EXAMPLE_VERSION = 10;   // 7: the music page by ad (old test sessions are cleared)
 const EXAMPLES_GONE = /^ex-/;
-const MANIFEST_V = 9;
+const MANIFEST_V = 10;
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -389,7 +389,7 @@ export async function mountStudio(root, opts = {}) {
       <button class="btn ghost" data-caption-reset disabled>Reset position</button>
       <label class="check"><input type="checkbox" data-bells checked> Phone bells · Westminster Chimes</label>
       <button type="button" class="btn ghost" data-preview-end>Play end tag</button>
-      <span class="small soft">Pause and drag any contact line to move the group. Uncheck Group contact info to adjust one line.</span>
+      <span class="small soft" data-contact-help>Pause and drag any contact line to move the group. Uncheck Group contact info to adjust one line.</span>
     </div>
     <details class="card ms-caption-editor" data-caption-editor hidden>
       <summary>Captions</summary>
@@ -1872,6 +1872,9 @@ export async function mountStudio(root, opts = {}) {
     else {
       currentLook=S.look ??= cloneSession(loadLook(S.ad));
       if (!currentLook.custom) currentLook.style=defaultStyle;
+    }
+    for (const control of [groupContacts.parentElement,bells.parentElement,$('[data-preview-end]',root),$('[data-contact-help]',root)]) {
+      control.hidden=ad?.video?.endCard===false;
     }
     bells.checked=currentLook.bells!==false;
     score=ad?.video ? endScore(ad.video,currentLook) : [];
