@@ -5,10 +5,10 @@
 // seek and section loops move the picture and the music together. The clips stream from the public timelines bucket;
 // none of them are stored in this site. Captions use the same clock as the shots.
 import { createCaptions } from './captions.js?v=4';
-import { phoneScore } from './chimes.js?v=5';
+import { phoneScore } from './chimes.js?v=6';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 const BIZ = { name: 'Capeway Plumbing & Heating', web: 'capewayplumbingandheating.com', phone: '(508) 888-3882' };
-const TAP_X = 0.62, WIPE = 0.8, TAP_DUR = 2.5;
+const TAP_X = 0.62, WIPE = 0.4, TAP_DUR = 2.5;
 const url = (u) => String(u).replace(/^TL\//, TL);
 const ease = (p) => p * p * (3 - 2 * p);
 function centre(x, t) {
@@ -73,8 +73,17 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   });
   const tapAt = shots.find((s) => s.tap), last = shots[shots.length - 1];
   loadTapScript(base).then(() => window.PhoneTap(url(spec.tap))).then((t) => { tap = t; if (!dead) draw(lastT); }).catch(() => { tapFailed = true; if (!dead) draw(lastT); });
-  for (const s of shots) if (s.v) {
-    s.v.addEventListener('loadedmetadata', () => { if (!dead) seekV(s.v,s.in+Math.min(s.dur,Math.max(0,lastT-s.start)),running); }, {once:true});
+  for (const [i,s] of shots.entries()) if (s.v) {
+    s.rate=1;
+    s.span=s.dur+(shots[i+1]?.wipe ? WIPE : 0);
+    s.v.addEventListener('loadedmetadata', () => {
+      if (dead) return;
+      // Use the remaining footage for the overlap. A shot trimmed right to
+      // its source end (Ross reaching for the phone) needs a slight slowdown.
+      s.rate=Math.min(1,(s.v.duration-s.in)/s.span);
+      s.v.playbackRate=s.rate;
+      seekV(s.v,mediaTime(s,lastT),false);
+    }, {once:true});
     for (const event of ['loadeddata','seeked','canplay','waiting','error']) {
       s.v.addEventListener(event, () => { if (!dead) draw(lastT); });
     }
@@ -106,25 +115,49 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
       v.currentTime = target;
     }
   }
-  function paint(s, local) {
-    if (s.tap) { if (tap) { tap.draw(tapCanvas.getContext('2d'), 1376, 768, Math.min(local, tap.duration - 0.01)); crop(tapCanvas, 1376, 768, s.x); } else { g.fillStyle = '#222'; g.fillRect(0, 0, W, H); } return; }
-    const v = s.v;
-    if (v.readyState >= 2) crop(v, v.videoWidth, v.videoHeight, centre(s.x, local));
-    else { g.fillStyle = '#111'; g.fillRect(0, 0, W, H); }
+  function mediaTime(s,t) {
+    return s.in+Math.max(0,Math.min(s.span,t-s.start))*s.rate;
   }
-  let lastT = 0, running = false;
+  function paint(s,t) {
+    const local=t-s.start;
+    if (s.tap) {
+      tap.draw(tapCanvas.getContext('2d'),1376,768,Math.min(local,tap.duration-.01));
+      crop(tapCanvas,1376,768,s.x);
+    } else crop(s.v,s.v.videoWidth,s.v.videoHeight,centre(s.x,local*s.rate));
+  }
+  function layers(t) {
+    const i=Math.max(0,shots.findLastIndex(s=>s.start<=t));
+    const s=shots[i];
+    return {s,prev:s.wipe && t-s.start<WIPE ? shots[i-1] : null,next:shots[i+1]};
+  }
+  function readiness(s) {
+    if (s.tap) return tap ? 'ready' : tapFailed ? 'error' : 'loading';
+    return s.v.error ? 'error' : s.v.readyState>=2 && !s.v.seeking ? 'ready' : 'loading';
+  }
+  let lastT = 0, running = false, loadingTimer;
+  function report(status) {
+    if (status===state) return;
+    clearTimeout(loadingTimer);
+    // Normal frame steps and short decoder seeks should not flash the loader.
+    if (status==='loading' && state==='ready') {
+      loadingTimer=setTimeout(()=>onState('loading'),180);
+    } else onState(status);
+    state=status;
+  }
   function draw(t) {
-    lastT = t;
-    let i = shots.length - 1; while (i > 0 && t < shots[i].start) i--;
-    const s = shots[i], local = Math.max(0, Math.min(s.dur, t - s.start)), wiping = s.wipe && i > 0 && local < WIPE, prev = wiping ? shots[i - 1] : null;
-    const status = s.tap ? (tap ? 'ready' : tapFailed ? 'error' : 'loading')
-      : s.v.error ? 'error' : s.v.readyState >= 2 ? 'ready' : 'loading';
-    if (status !== state) { state = status; onState(state); }
-    if (wiping) {
-      paint(prev, prev.dur);
-      const d = ease(local / WIPE) * (W + H);
-      g.save(); g.beginPath(); g.moveTo(0, 0); g.lineTo(d, 0); g.lineTo(0, d); g.closePath(); g.clip(); paint(s, local); g.restore();
-    } else paint(s, local);
+    lastT=t;
+    const {s,prev}=layers(t);
+    const status=prev && readiness(prev)!=='ready' ? readiness(prev) : readiness(s);
+    report(status);
+    // Keep the last complete composite while either decoder is seeking.
+    if (status!=='ready') return;
+    if (prev) {
+      paint(prev,t);
+      const d=(t-s.start)/WIPE*(W+H);
+      g.save();
+      g.beginPath(); g.moveTo(0,0); g.lineTo(d,0); g.lineTo(0,d); g.closePath();
+      g.clip(); paint(s,t); g.restore();
+    } else paint(s,t);
     captions.render(t, !!commit && !running && status === 'ready');
     const brightness=Math.max(0,Math.min(1,t/fade,(total-frame-t)/fade));
     stage.style.opacity=brightness;
@@ -138,20 +171,21 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     show(t, playing) {
       if (dead) return;
       running = playing;
-      let i = shots.length - 1; while (i > 0 && t < shots[i].start) i--;
-      const s = shots[i], local = Math.max(0, Math.min(s.dur, t - s.start));
-      for (const x of shots) if (x.v && x !== s && !x.v.paused) x.v.pause();
-      if (s.v) {
-        const m = s.in + local;
-        if (playing && t < total) { seekV(s.v, m, true); if (s.v.paused) { try { const pr = s.v.play(); if (pr && pr.catch) pr.catch(() => {}); } catch {} } }
-        else { if (!s.v.paused) s.v.pause(); seekV(s.v, m, false); }
+      const {s,prev,next}=layers(t);
+      for (const x of shots) {
+        if (!x.v) continue;
+        const visible=x===s || x===prev;
+        const play=visible && playing && t<total;
+        if (!play && !x.v.paused) x.v.pause();
+        if (visible) {
+          seekV(x.v,mediaTime(x,t),play);
+          if (play && x.v.paused) x.v.play().catch(()=>{});
+        }
       }
-      const next = shots[i + 1];
-      if (next && next.v && s.start + s.dur - t < 1) seekV(next.v, next.in, false);   // have the next shot's first frame ready
-      if (s.wipe && i > 0 && local < WIPE && shots[i - 1].v) seekV(shots[i - 1].v, shots[i - 1].in + shots[i - 1].dur - 0.05, false);
+      if (next?.v && next.start-t<1) seekV(next.v,next.in,false);
       draw(t);
     },
     pause() { running = false; captions.render(lastT, !!commit && state === 'ready'); for (const x of shots) if (x.v && !x.v.paused) x.v.pause(); },
-    destroy() { dead = true; captions.destroy(); for (const x of shots) if (x.v) { x.v.pause(); x.v.removeAttribute('src'); x.v.load(); } },
+    destroy() { dead = true; clearTimeout(loadingTimer); captions.destroy(); for (const x of shots) if (x.v) { x.v.pause(); x.v.removeAttribute('src'); x.v.load(); } },
   };
 }

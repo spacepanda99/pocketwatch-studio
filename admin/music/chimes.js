@@ -7,10 +7,13 @@ export function phoneScore(total,lastStart,phone) {
   const start=lastStart+.84;
   // Leave room for the last highlight, the bell decay and a quiet hold.
   const span=Math.max(0,total-start-1.12);
-  const rests=(digits.length>3 ? .24 : 0)+(digits.length>6 ? .24 : 0);
-  const step=Math.min(.28,span/Math.max(1,digits.length-1+rests));
+  // Leave a brief, audible space after the area code and exchange.
+  const groups=i=>Number(i>=3)+Number(i>=6);
+  const gap=Math.min(.12,span/8);
+  const rests=groups(digits.length-1)*gap;
+  const step=Math.min(.28,(span-rests)/Math.max(1,digits.length-1));
   return Array.from(digits,(digit,i)=>{
-    const at=start+step*(i+(i>=3?.24:0)+(i>=6?.24:0));
+    const at=start+step*i+groups(i)*gap;
     return {digit,at,off:at+step*.94,pitch:tune[i%tune.length]};
   });
 }
@@ -28,13 +31,16 @@ function bell(ctx) {
   return bells.get(ctx);
 }
 export function scheduleBells(ctx,dest,score,from,end,when,nodes) {
-  for (const {at,pitch} of score) {
+  for (const [i,{at,pitch}] of score.entries()) {
     if (at<from-1e-6 || at>=end) continue;
     const src=ctx.createBufferSource(), g=ctx.createGain();
     src.buffer=bell(ctx);
     const rate=440*2**((pitch-69)/12)/1088;
     src.playbackRate.value=rate;
-    const t=when+Math.max(0,at-from), len=Math.min(src.buffer.duration/rate,.55,end-at);
+    // Fade all overlapping strikes in a group before the next one starts.
+    const boundary=score[i<3 ? 3 : 6];
+    const release=i<6 && boundary ? boundary.at-.08 : end;
+    const t=when+Math.max(0,at-from), len=Math.min(src.buffer.duration/rate,.55,end-at,release-at);
     g.gain.setValueAtTime(1,t+Math.max(0,len-.08));
     g.gain.linearRampToValueAtTime(0,t+len);
     src.connect(g);
