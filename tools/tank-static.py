@@ -25,6 +25,9 @@ air /= np.sqrt(np.mean(air**2))
 power = signal.fftconvolve(np.mean(tank**2, axis=1), np.ones(2205)/2205, mode='same')
 level = np.sqrt(np.maximum(power, 0)) * .55 * ease(t/.055) * ease(t[::-1]/.12)
 level *= 1 - .42*ease((t-.38)/.2)
-mix = tank + (air*level)[:,None]
+# Rebalance the two layers independently while retaining the voiceover duck.
+water = tank * 10**(-10/20)
+hiss = air * level * 10**(4/20)
+mix = water + hiss[:, None]
 mix = np.sign(mix)*(np.minimum(abs(mix),.93)+.06*np.tanh(np.maximum(0,abs(mix)-.93)/.06))
 wavfile.write(folder/'tank-static.wav', rate, np.rint(mix*32767).astype('<i2'))
