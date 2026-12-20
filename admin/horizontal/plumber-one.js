@@ -3,19 +3,23 @@
 export const plumberOne = 'lead-capewayplumbingandheating-com';
 
 export function editShots(shots) {
-  const [rag, peek, , , pete] = shots;
+  const [rag, peek, ross, , pete] = shots;
   if (!rag?.label.includes('towel') || !peek?.label.includes('peeks in') ||
-      !pete?.label.includes('under the sink')) return 0;
+      !ross?.label.includes('the leak, the phone') || !pete?.label.includes('under the sink')) return 0;
   shots.shift();
   peek.label = 'Shot 1: Ross slowly opens the cupboard';
   peek.speed = .8;
   peek.duration /= peek.speed;
   for (const zone of peek.faceZones || []) zone.t /= peek.speed;
+  // End before source frame 96 (4 s at 24 fps), once Ross has raised the phone.
+  // At 1.25x with a 1.156 s in-point, this removes 0.83 s of the hold.
+  const trim = .83;
+  ross.duration -= trim;
   // Return to the original timeline at the handshake, including all voice cues.
-  const saved = rag.duration + peek.duration * peek.speed - peek.duration;
+  const saved = rag.duration + peek.duration * peek.speed - peek.duration + trim;
   pete.duration += saved;
   if (pete.src) {
-    // 145 frames at 24 fps followed by frames 143..112 in reverse. Stop
+    // 145 frames at 24 fps followed by frames 143..92 in reverse. Stop
     // partway through the last frame to land exactly on the handshake.
     pete.src = 'pete-sink.mp4';
     delete pete.hd;

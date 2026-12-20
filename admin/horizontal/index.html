@@ -231,7 +231,7 @@
   const {plumberAds} = await import('./plumber-ads.js');
   if (plumberAds.includes(cid)) tl.sharedLook = 'plumber';
   if (cid === plumberAds[0]) {
-    const {editTimeline} = await import('./plumber-one.js?v=3');
+    const {editTimeline} = await import('./plumber-one.js?v=4');
     editTimeline(tl);
   }
   // SHARED SEGMENTS (the user, 2026-12-04): a shot with "ref" is read from that one shared file in our bucket (e.g. timelines/shared/plumber-endcard.json,
