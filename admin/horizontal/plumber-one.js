@@ -30,7 +30,8 @@ export function editTimeline(tl) {
   for (const a of tl.audio) {
     a.anchor.shot = tl.segments[0].label;
     if (a.src === 'audio/door-squeak-short.wav') {
-      a.src = 'audio/cupboard-creak.wav';
+      // Door settles at source frame 43, or 2.083 s after trim and slowdown.
+      a.src = 'audio/cupboard-stop.wav';
       a.label = 'Slow cupboard hinge';
       a.anchor.at = .32;
       a.volume = .27;
