@@ -59,7 +59,10 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     { id:'web', label:'Website', parts:[[BIZ.web,'web']], from:last.start+.40, to:Infinity, y:.673 },
     { id:'tel', label:'Phone', parts:[[BIZ.phone,'tel']], from:last.start+.48, to:Infinity, y:.756, score }
   ];
-  const captions=createCaptions(canvas.parentElement.querySelector('.ms-captions'),cues,look,commit);
+  const stage=canvas.parentElement.querySelector('.ms-captions');
+  const captions=createCaptions(stage,cues,look,commit);
+  // Two frames of fade at 30 fps. Reach black one frame before playback stops.
+  const frame=1/30, fade=2*frame;
   function crop(img, iw, ih, x) {
     const sw = ih * W / H, sx = Math.max(0, Math.min(iw - sw, x * iw - sw / 2));
     g.drawImage(img, sx, 0, sw, ih, 0, 0, W, H);
@@ -85,7 +88,12 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
       g.save(); g.beginPath(); g.moveTo(0, 0); g.lineTo(d, 0); g.lineTo(0, d); g.closePath(); g.clip(); paint(s, local); g.restore();
     } else paint(s, local);
     captions.render(t, !!commit && !running && status === 'ready');
-    if (t > total) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); }
+    const brightness=Math.max(0,Math.min(1,t/fade,(total-frame-t)/fade));
+    stage.style.opacity=brightness;
+    if (brightness<1) {
+      g.fillStyle='rgba(0,0,0,'+(1-brightness)+')';
+      g.fillRect(0,0,W,H);
+    }
   }
   return {
     length: total, captions, score, captionChoices:cues.map(({id,label,contact,parts})=>({id,label,contact,original:parts[0][0] ?? ''})),

@@ -8,7 +8,7 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { makeAdVideo, endScore } from './video.js?v=11';
+import { makeAdVideo, endScore } from './video.js?v=12';
 import { scheduleBells, audibleTime } from './chimes.js?v=5';
 import { flourishes, storySections } from './flourishes.js?v=4';
 import { VERTICAL_STYLES } from './captions.js?v=4';
