@@ -6,12 +6,15 @@ export function pipeReview(player, original, load, audition) {
     ['2 · Loose strap', 'strap'],
     ['3 · In the wall', 'wall'],
     ['4 · Copper', 'copper'],
-    ['5 · Shudder', 'shudder']
+    ['5 · Shudder', 'shudder'],
+    ['4A · Light', 'copper-light'],
+    ['4B · Loose', 'copper-loose'],
+    ['4C · Rolling', 'copper-rolling']
   ];
   document.body.classList.add('review');
   const panel = document.createElement('section');
   panel.id = 'pipes';
-  panel.innerHTML = '<header><strong>Pipe sounds</strong><span>Preview only</span></header><div></div><small>Choose a sound to replay the scare with the picture.</small>';
+  panel.innerHTML = '<header><strong>Pipe sounds</strong><span>Preview only</span></header><div></div><small>4A–4C add more rattle to Copper. Tap to replay.</small>';
   player.append(panel);
   const grid = panel.querySelector('div');
   for (const [label, key] of options) {

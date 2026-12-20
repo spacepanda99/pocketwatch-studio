@@ -86,3 +86,41 @@ buzz = chatter([.045,.12,.185,.24,.285,.326,.363,.397,.427,.454,.478,.5,.52,.539
                [.3,.53,.71,.88,1,.88,.71,.58,.49,.37,.32,.26,.2,.16,.12,.08], 320)
 render('shudder', .82*body + .74*metal + .39*buzz
        + .45*ring(buzz, [(267,1),(539,.8),(955,.5)], .061), .81)
+
+# Copper alternates keep the rendered attack and ring intact. Add only
+# short, irregular metal contacts as the pipe vibrates against a fitting.
+_, copper = wavfile.read(out/'copper.wav')
+contacts = np.pad(band(hit, 1100, 8200), (0, rate//5))
+noise = np.random.default_rng(412)
+
+
+def copper_take(name, times, gains, pitch, sustain, peak):
+    rattle = np.zeros_like(copper, dtype=float)
+    for ms, weight in zip(times, gains, strict=True):
+        # Each contact excites a slightly different mix of pipe and bracket
+        # modes. No low-frequency boom or copy of the original clunk.
+        start = round(ms * rate/1000)
+        u = t[:min(len(rattle)-start, round(.17*rate))]
+        offset = noise.integers(200, 4900)
+        tick = contacts[offset:offset+len(u)] * np.exp(-u/.0038)
+        tick /= max(abs(tick))
+        vibration = np.zeros_like(u)
+        for hz, strength in [(615,.27), (1320,.54), (1571,.31), (2177,.34), (3920,.20)]:
+            f = hz*pitch*noise.uniform(.975,1.025)
+            decay = sustain * (1320/f)**.45
+            vibration += noise.uniform(.6,1.3)*strength*np.sin(2*np.pi*f*u)*np.exp(-u/decay)
+        contact = (.55*tick + vibration)*(1-np.exp(-u/.00028))
+        rattle[start:start+len(u)] += weight*contact/max(abs(contact))
+    rattle *= peak/max(abs(rattle))
+    rattle[-2400:] *= np.cos(np.linspace(0,np.pi/2,2400))**2
+    mix = copper.astype(float)/32767 + rattle
+    assert max(abs(mix)) < .96
+    wavfile.write(out/('copper-'+name+'.wav'), rate, np.rint(mix*32767).astype('<i2'))
+
+
+copper_take('light', [114,151,184,210,235,255,274,289,303,319,345,368,385],
+            [1,.72,.88,.64,.75,.53,.4,.37,.29,.22,.18,.13,.08], 1.16,.015,.31)
+copper_take('loose', [143,209,252,294,323,351,374,395,413,447,473,496,513,528,542],
+            [.8,1,.67,.91,.64,.48,.58,.35,.31,.4,.29,.22,.19,.14,.08], .94,.024,.48)
+copper_take('rolling', [125,169,208,245,278,307,331,353,373,392,409,428,455,485,513,537,560,580,598,614,630,644,657,670,682,693],
+            [.64,.75,1,.85,.94,.72,.61,.57,.49,.61,.45,.36,.29,.46,.51,.44,.37,.4,.31,.26,.21,.18,.15,.12,.1,.06], .72,.033,.55)
