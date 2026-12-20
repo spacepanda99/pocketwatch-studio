@@ -39,29 +39,3 @@ export function drawHiss(g,t,w,h) {
   });
   g.restore();
 }
-
-let recording;
-export function loadHiss() {
-  return recording ??= fetch(new URL('../horizontal/audio/sleep/tank-static.wav',import.meta.url))
-    .then(r=>r.arrayBuffer())
-    .then(data=>new OfflineAudioContext(2,1,44100).decodeAudioData(data))
-    .catch(err=>{ console.warn('Tank hiss unavailable',err); recording=null; return null; });
-}
-
-export async function scheduleHiss(at,ctx,out,from,end,when,nodes) {
-  if (at==null || end<=at || from>=at+2.55) return;
-  const gain=ctx.createGain();
-  gain.gain.value=.68;
-  gain.connect(out);
-  nodes?.push(gain);
-  const buffer=await loadHiss();
-  if (!buffer) return;
-  const start=Math.max(at,from+ctx.currentTime-when,from);
-  const duration=Math.min(end,at+buffer.duration)-start;
-  if (duration<=0) return;
-  const source=ctx.createBufferSource();
-  source.buffer=buffer;
-  source.connect(gain);
-  nodes?.push(source);
-  source.start(when+start-from,start-at,duration);
-}

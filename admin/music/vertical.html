@@ -21,8 +21,7 @@ footer output{font-variant-numeric:tabular-nums}
 <script type="module">
 import {setupFullscreen} from './fullscreen.js?v=1';
 setupFullscreen(document.querySelector('main'));
-import {scheduleHiss} from './hiss.js';
-import {addFrameButtons,makeAdVideo} from './video.js?v=19';
+import {addFrameButtons,makeAdVideo} from './video.js?v=20';
 import {scheduleBells,audibleTime} from './chimes.js?v=6';
 import {VERTICAL_STYLES} from './captions.js?v=4';
 const q=new URLSearchParams(location.search), n=Number(q.get('ad'));
@@ -93,7 +92,6 @@ function play() {
   gain.gain.value=music.volume;
   gain.connect(ctx.destination);
   nodes.push(gain);
-  scheduleHiss(spec.hissAt,ctx,gain,start,vid.length,when,nodes);
   scheduleBells(ctx,gain,vid.score,start,vid.length,when,nodes);
   tick();
 }

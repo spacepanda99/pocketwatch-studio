@@ -8,8 +8,7 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { scheduleHiss } from './hiss.js';
-import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=19';
+import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=20';
 import { scheduleBells, audibleTime } from './chimes.js?v=6';
 import { flourishes, storySections } from './flourishes.js?v=4';
 import { VERTICAL_STYLES } from './captions.js?v=4';
@@ -2049,7 +2048,6 @@ export async function mountStudio(root, opts = {}) {
       const nodes = [];
       scheduleAudio(ctx,bus,passFrom,passStart,nodes,end,region);
       phoneAudio(ctx,master,passFrom,end,passStart,nodes);
-      scheduleHiss(adOf(S.ad)?.video?.hissAt,ctx,master,passFrom,end,passStart,nodes);
       live.push({until:passStart+end-passFrom,nodes});
     };
     pass();
@@ -2188,7 +2186,6 @@ export async function mountStudio(root, opts = {}) {
       const len = (S.example || S.originalId?.startsWith('lyria-')) ? contentEnd() : contentEnd() + 0.3, c = new OfflineAudioContext(2, Math.ceil(len * SR), SR), m = c.createGain(); m.gain.value = dbToGain(S.master || 0); m.connect(c.destination);
       const b = makeBus(c, m); scheduleAudio(c, b, 0, 0); scheduleNotes(c, b, 0, len, 0, 0, false);
       phoneAudio(c,m,0,len,0);
-      await scheduleHiss(adOf(S.ad)?.video?.hissAt,c,m,0,len,0);
       // the offline render must follow mute and solo too
       for (const l of S.layers) if (!audible(l)) b.get(l.id).g.gain.value = 0;
       const out = await c.startRendering();

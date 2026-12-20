@@ -4,7 +4,7 @@
 // (ads/manifest.json, copied from that player) on a 9:16 canvas, driven by the music page's clock, so play, pause,
 // seek and section loops move the picture and the music together. The clips stream from the public timelines bucket;
 // none of them are stored in this site. Captions use the same clock as the shots.
-import { drawHiss, loadHiss } from './hiss.js';
+import { drawHiss } from './hiss.js?v=2';
 import { wakeMotion } from './wake-motion.js';
 import { createCaptions } from './captions.js?v=4';
 import { phoneScore } from './chimes.js?v=6';
@@ -75,7 +75,6 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     }
     return s;
   });
-  if (spec.hissAt!=null) loadHiss();
   const wake = spec.wakeMotion ? shots[1] : null;
   const tapAt = shots.find((s) => s.tap), last = shots[shots.length - 1];
   loadTapScript(base).then(() => window.PhoneTap(url(spec.tap))).then((t) => { tap = t; if (!dead) draw(lastT); }).catch(() => { tapFailed = true; if (!dead) draw(lastT); });
