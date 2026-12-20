@@ -660,8 +660,9 @@ views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
 };
+const previewUrl = id => HORIZONTAL_PLAYER + '?embed=1&c=' + encodeURIComponent(id) + (id === AD_SAMPLE2 ? '&pipes=1' : '');
 const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">${esc(ad.quote ? `“${ad.quote}”` : 'TBD')}</p>
-        <div class="vid-tl"><iframe data-ad-frame="${esc(ad.id)}" src="${HORIZONTAL_PLAYER}?embed=1&c=${esc(ad.id)}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+        <div class="vid-tl${ad.id === AD_SAMPLE2 ? ' pipe-review' : ''}"><iframe data-ad-frame="${esc(ad.id)}" src="${esc(previewUrl(ad.id))}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
         <details class="ad-det" data-ad="${esc(ad.id)}"><summary>Details</summary><div class="ad-det-body"><p class="small soft">Loading…</p></div></details></div>`;
 
 // AD DETAILS (the user, 2026-12-05): a "Details" section under each ad, closed until opened. It picks the phone-number
@@ -734,7 +735,7 @@ function wireLook(body, look, tl, saveId, reload, savedMsg) {
     save(); });
   $('[data-reset]', body).onclick = () => { for (const k of Object.keys(look)) delete look[k]; $('.ad-look', body).innerHTML = lookHtml(look, tl); save(); };
 }
-const reloadAd = (id) => { const fr = document.querySelector(`iframe[data-ad-frame="${CSS.escape(id)}"]`); if (fr) fr.src = `${HORIZONTAL_PLAYER}?embed=1&c=${encodeURIComponent(id)}&t=${Date.now()}`; };
+const reloadAd = (id) => { const fr = document.querySelector(`iframe[data-ad-frame="${CSS.escape(id)}"]`); if (fr) fr.src = `${previewUrl(id)}&t=${Date.now()}`; };
 // The four plumber cuts share the same hanging signs. Use the graphic's
 // published key as its ID so a missing sign never renumbers its neighbors.
 function mountSigns(panel, ad, timeline) {

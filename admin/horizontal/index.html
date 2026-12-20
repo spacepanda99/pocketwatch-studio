@@ -148,6 +148,19 @@
   @media (prefers-reduced-motion: reduce) { #ui, #pTrack, #pThumb, #uVol, body.embed #bigPlay { transition: none; } body.embed #flash.go, #loader .lw-hand, #loader p span, body.embed.ready #bigPlay { animation: none; } #loader .lw-hour { transform: rotate(120deg); } }
   body.presentation #readout { display:none; }
   body.standalone #player:not(.fs) { max-width:calc((100dvh - 32px) * 16 / 9); margin:auto; }
+  html:has(body.review) { overflow-y:auto }
+  body.review.standalone #player:not(.fs) { max-width:min(1024px,max(320px,calc((100dvh - 208px) * 16 / 9))) }
+  #player.fs #pipes, body:not(.ready) #pipes { display:none }
+  #pipes { box-sizing:border-box; background:#19191c; padding:8px 10px 12px; color:#fff; font:14px/1.3 system-ui,sans-serif }
+  #pipes header { display:flex; align-items:center; justify-content:space-between }
+  #pipes span,#pipes small { color:#cccdd3; font-size:12px }
+  .sound-off #pipes small { font-size:0 }
+  .sound-off #pipes small::after { content:"Unmute the player to hear the pipe sounds."; font-size:12px; color:#ffcf42 }
+  #pipes div { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0 }
+  #pipes button { background:#303036; border:1px solid #55555b; color:white; border-radius:8px; font:600 clamp(11px,3vw,14px)/1.2 system-ui; padding:4px 1px; min-height:40px; cursor:pointer }
+  #pipes button:hover { border-color:white }
+  #pipes button[aria-pressed=true] { background:#ffcf42; color:#221b10; border-color:#ffcf42 }
+  #pipes button:disabled { opacity:.5 }
 </style>
 </head>
 <body>
@@ -470,7 +483,8 @@
   }
   const set = (v) => { t = Math.min(total, Math.max(0, v)); show(t); };
   let holding = false, resuming = false, waitFrom = 0, lastCT = -1, primed = false;
-  const stop = () => { document.body.classList.remove("playing", "buffering"); playing = false; holding = resuming = false; waitFrom = 0; audioTok++; stopAudio(); aT0 = null; play.textContent = "Play"; segs.forEach((s) => s.type === "video" && s.el.pause()); if (silent) try { silent.pause(); } catch (e) {} onState(); };
+  let previewEnd = Infinity, tickId, playbackId = 0;
+  const stop = () => { playbackId++; previewEnd = Infinity; cancelAnimationFrame(tickId); document.body.classList.remove("playing", "buffering"); playing = false; holding = resuming = false; waitFrom = 0; audioTok++; stopAudio(); aT0 = null; play.textContent = "Play"; segs.forEach((s) => s.type === "video" && s.el.pause()); if (silent) try { silent.pause(); } catch (e) {} onState(); };
   // is the current clip out of data? (not just a slow frame: no data ahead AND its time not moving for 0.3 s). After 12 s the ad goes on without it.
   function starved(s, now) {
     const el = s.type === "video" ? s.el : null;
@@ -487,12 +501,12 @@
     if (!resuming && starved(s, now)) {   // hold: the sound stops and the clock waits for the picture
       if (!holding) { holding = true; document.body.classList.add("buffering"); audioTok++; stopAudio(); aT0 = null; }
       if (s.el.paused) s.el.play().catch(() => {});
-      last = now; requestAnimationFrame(tick); return;
+      last = now; tickId = requestAnimationFrame(tick); return;
     }
     if (holding) { holding = false; document.body.classList.remove("buffering"); const vt = s.start + (s.el.currentTime - (s.in || 0)) / (s.speed || 1); if (vt > t && vt < s.start + s.duration) t = vt;
       resuming = true; startAudio(t).then(() => { resuming = false; last = performance.now(); }, () => { resuming = false; }); }
-    if (resuming) { last = now; requestAnimationFrame(tick); return; }
-    const ac = audioClock(); if (ac != null) t = ac; else t += (now - last) / 1000; last = now; if (t >= total) { t = total; show(t); stop(); return; } show(t); requestAnimationFrame(tick);
+    if (resuming) { last = now; tickId = requestAnimationFrame(tick); return; }
+    const ac = audioClock(); if (ac != null) t = ac; else t += (now - last) / 1000; last = now; if (t >= Math.min(total, previewEnd)) { t = Math.min(total, previewEnd); show(t); stop(); return; } show(t); tickId = requestAnimationFrame(tick);
   }
   const inFrame = (() => { try { return window.parent !== window; } catch (e) { return true; } })();
   const tellParent = (m) => { if (inFrame && !loopMode) try { parent.postMessage(m, "*"); } catch (e) {} };
@@ -507,12 +521,15 @@
     if (!primed) { primed = true; for (const x of segs) if (x.type === "video" && x !== s0) { try { const p = x.el.play(); x.el.pause(); if (p) p.catch(() => {}); } catch (e) {} } }   // a clip once started by a tap may be started later without one
     playing = true; play.textContent = "Pause"; cur = -1; document.body.classList.add("playing"); onState();
     tellParent({ pwPlay: true });   // the page with several ads pauses the others
+    const opening = playbackId;
     (async () => {
       // a slow connection: wait (up to 4 s, spinner) for the first clip before the sound starts
       if (s0.type === "video" && s0.el.readyState < 3) { document.body.classList.add("buffering"); const w0 = performance.now(); while (playing && s0.el.readyState < 3 && !s0.el.error && performance.now() - w0 < 4000) await new Promise((r) => setTimeout(r, 100)); document.body.classList.remove("buffering"); if (!playing) return; }
-      await startAudio(t); if (!playing) return;
+      if (opening !== playbackId) return;
+      await startAudio(t);
+      if (!playing || opening !== playbackId) return;
       last = performance.now(); show(t);
-      requestAnimationFrame(tick);
+      tickId = requestAnimationFrame(tick);
     })();
   };
   // the page is hidden (app switch, lock screen, another tab, a call): pause, so nothing runs on unseen or comes back out of step
@@ -570,6 +587,7 @@
     const applyVol = () => {
       if (master && ctx) try { master.gain.setTargetAtTime(outGain(), ctx.currentTime, 0.015); } catch (e) { master.gain.value = outGain(); }
       const shown = muted ? 0 : vol;
+      document.body.classList.toggle('sound-off', shown === 0);
       uVol.value = shown; uVol.style.setProperty("--v", (shown * 100).toFixed(0) + "%"); uVol.setAttribute("aria-valuetext", Math.round(shown * 100) + "%");
       uMute.innerHTML = icon(shown === 0 ? "volOff" : shown < 0.5 ? "volLo" : "volHi");
       const lab = shown === 0 ? "Unmute (m)" : "Mute (m)"; uMute.setAttribute("aria-label", lab); uMute.title = lab;
@@ -676,6 +694,22 @@
     });
 
     applyVol(); onState(); onTime(t);
+  }
+  if (cid === plumberAds[1] && embed && !loopMode && new URLSearchParams(location.search).get('pipes') === '1') {
+    const index = audioEls.findIndex(a => a.src.endsWith('/boom-clank-double-v1.mp3'));
+    if (index >= 0) {
+      const original = audioEls[index];
+      const {pipeReview} = await import('./pipe-review.js');
+      pipeReview(player, original, loadBuf, clip => {
+        if (!isReady) return false;
+        stop();
+        audioEls[index] = clip;
+        set(Math.max(0, original.start - 1.5));
+        previewEnd = segs[2].start;
+        play.onclick();
+        return true;
+      });
+    }
   }
   window.__audio = audioEls; window.__audioInfo = () => ({ state: ctx && ctx.state, ctxTime: ctx && ctx.currentTime, t, starts: audioTok, sources: wa.length }); window.__seek = set; window.__ready = true;
   let fromAt = 0;

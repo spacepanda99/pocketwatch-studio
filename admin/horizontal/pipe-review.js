@@ -1,0 +1,38 @@
+// Review only. Reuse the player's audio clock and the same cue in every take.
+export function pipeReview(player, original, load, audition) {
+  const options = [
+    ['Original', ''],
+    ['1 · Hammer', 'hammer'],
+    ['2 · Loose strap', 'strap'],
+    ['3 · In the wall', 'wall'],
+    ['4 · Copper', 'copper'],
+    ['5 · Shudder', 'shudder']
+  ];
+  document.body.classList.add('review');
+  const panel = document.createElement('section');
+  panel.id = 'pipes';
+  panel.innerHTML = '<header><strong>Pipe sounds</strong><span>Preview only</span></header><div></div><small>Choose a sound to replay the scare with the picture.</small>';
+  player.append(panel);
+  const grid = panel.querySelector('div');
+  for (const [label, key] of options) {
+    const clip = key ? { ...original, src: 'audio/pipes/' + key + '.wav', buf:null, loading:null, label } : original;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.disabled = true;
+    button.setAttribute('aria-pressed', String(!key));
+    grid.append(button);
+    async function prepare() {
+      button.disabled = true;
+      const ready = await load(clip);
+      button.textContent = ready ? label : 'Retry ' + label;
+      button.disabled = false;
+    }
+    button.onclick = () => {
+      if (!clip.buf) return prepare();
+      if (!audition(clip)) return;
+      for (const el of grid.children) el.setAttribute('aria-pressed', String(el === button));
+    };
+    prepare();
+  }
+}
