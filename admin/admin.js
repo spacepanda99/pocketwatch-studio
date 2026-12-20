@@ -660,10 +660,12 @@ views.tools = async (el) => {
   el.innerHTML = `<h1>Tools</h1>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${AD_TOOLS.map(toolCard).join('')}</div>`;
 };
-const previewUrl = id => HORIZONTAL_PLAYER + '?embed=1&c=' + encodeURIComponent(id) + (id === AD_SAMPLE2 ? '&pipes=1' : '');
+const previewUrl = id => HORIZONTAL_PLAYER + '?embed=1&c=' + encodeURIComponent(id) + (id === AD_SAMPLE3 ? '&opening=1' : '');
 const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">${esc(ad.quote ? `“${ad.quote}”` : 'TBD')}</p>
-        <div class="vid-tl${ad.id === AD_SAMPLE2 ? ' pipe-review' : ''}"><iframe data-ad-frame="${esc(ad.id)}" src="${esc(previewUrl(ad.id))}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
-        <details class="ad-det" data-ad="${esc(ad.id)}"><summary>Details</summary><div class="ad-det-body"><p class="small soft">Loading…</p></div></details></div>`;
+        <div class="vid-tl${ad.id === AD_SAMPLE3 ? ' opening-review' : ''}"><iframe data-ad-frame="${esc(ad.id)}" src="${esc(previewUrl(ad.id))}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+        <details class="ad-det" data-ad="${esc(ad.id)}"><summary>Details</summary>
+          ${ad.id === AD_SAMPLE2 ? `<p><a class="btn ghost" target="_blank" rel="noopener" href="${HORIZONTAL_PLAYER}?embed=1&c=${AD_SAMPLE2}&pipes=1">Compare pipe sounds</a></p>` : ''}
+          <div class="ad-det-body"><p class="small soft">Loading…</p></div></details></div>`;
 
 // AD DETAILS (the user, 2026-12-05): a "Details" section under each ad, closed until opened. It picks the phone-number
 // effect, the website effect, the music and three volumes (saved by pwAdmin saveAdLook to timelines/<id>/look.json,
