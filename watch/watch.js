@@ -19,8 +19,9 @@ const STRIPE_KEY = 'pk_live_51U7g0q25dTAGrbc02SiAnZsrhQdT5MtBvNGjSqc8kuFYaMfkEh3
 const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
+import {plumberAds} from '../admin/horizontal/plumber-ads.js';
 function timelineUrl(id) {
-  const player = id === 'lead-capewayplumbingandheating-com'
+  const player = plumberAds.includes(id)
     ? new URL('../admin/horizontal/', document.baseURI).href : TIMELINE_PLAYER;
   return player + '?embed=1&presentation=1&c=' + encodeURIComponent(id);
 }

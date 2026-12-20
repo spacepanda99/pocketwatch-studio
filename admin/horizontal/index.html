@@ -213,7 +213,9 @@
   const SB = "https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/";   // client timelines are published to Cloud Storage (fast, no site deploy)
   // a dropped connection gets two more tries before the "not available" message (phones switching between Wi-Fi and data)
   let tl; if (cid) { for (let k = 0; k < 3 && !tl; k++) { if (k) await new Promise((r) => setTimeout(r, 1500 * k)); try { const r = await fetch(SB + encodeURIComponent(cid) + "/timeline.json", { cache: "no-store" }); if (r.ok) tl = await r.json(); else if (r.status === 404) break; } catch (e) {} } if (!tl && embed) return gone(); if (!tl) tl = await (await fetch("c/" + encodeURIComponent(cid) + "/timeline.json", { cache: "no-cache" })).json(); } else tl = await (await fetch("timeline.json", { cache: "no-cache" })).json();
-  if (cid === 'lead-capewayplumbingandheating-com') {
+  const {plumberAds} = await import('./plumber-ads.js');
+  if (plumberAds.includes(cid)) tl.sharedLook = 'plumber';
+  if (cid === plumberAds[0]) {
     const {editTimeline} = await import('./plumber-one.js?v=2');
     editTimeline(tl);
   }
@@ -233,7 +235,12 @@
   // A client's copy of a sample ad (ads 2 and 3, hook/publish-client-plumber2.mjs) keeps its own end card but names the shared look in "sharedLook"
   // (the user, 2026-12-05: Fraser Valley's ad 3 still had the old end card look).
   const sharedKey = /^[a-z]+$/.test(tl.sharedLook || "") ? tl.sharedLook : (() => { for (const s of tl.segments) { const m = /\/shared\/([a-z]+)-endcard\.json$/.exec(s.ref || ""); if (m) return m[1]; } return ""; })();
-  const look = {}; if (cid) try { const r = await fetch(SB + (sharedKey ? "shared/" + sharedKey + "-look.json" : encodeURIComponent(cid) + "/look.json"), { cache: "no-store" }); if (r.ok) Object.assign(look, await r.json()); } catch (e) {}
+  const look = {};
+  if (cid) try {
+    const path = sharedKey ? "shared/" + sharedKey + "-look.json" : encodeURIComponent(cid) + "/look.json";
+    const r = await fetch(SB + path + "?t=" + Date.now(), { cache: "no-store" });
+    if (r.ok) Object.assign(look, await r.json());
+  } catch (e) {}
   { const q = new URLSearchParams(location.search); for (const [k, p] of [["digitFx", "digitfx"], ["webFx", "webfx"], ["nameFx", "namefx"], ["titleFont", "titlefont"], ["music", "music"], ["musicVol", "mvol"], ["voiceVol", "vvol"], ["sfxVol", "svol"]]) if (q.get(p) !== null) look[k] = q.get(p); }
   if (look.music) tl.musicDefault = String(look.music);
   { const vol = (x) => { const n = Number(x); return x != null && x !== "" && n >= 0 && n <= 3 ? n : 1; };
@@ -304,7 +311,7 @@
   let gfxBox = "";
   function layoutGfx() { const r = stage.getBoundingClientRect(), w = Math.min(r.width, r.height * 16 / 9), h = w * 9 / 16, key = w.toFixed(0) + "x" + h.toFixed(0) + "x" + r.width.toFixed(0) + "x" + r.height.toFixed(0); if (key === gfxBox) return; gfxBox = key; for (const g of gfx) { g.f.style.width = w + "px"; g.f.style.height = h + "px"; g.f.style.left = (r.width - w) / 2 + "px"; g.f.style.top = (r.height - h) / 2 + "px"; } }
   // sounds: start = the anchor shot's start + "at" seconds
-  const savedMusic = embed ? null : localStorage.getItem("tlMusic");   // a client always hears the default track
+  const savedMusic = embed || sharedKey ? null : localStorage.getItem("tlMusic");   // a client always hears the default track
   const chosen0 = savedMusic || tl.musicDefault;
   // PLAYS ON EVERY DEVICE (2026-12-03 player review). The sound runs on a Web Audio clock and the pictures follow it. Known traps, each handled below:
   //  - iPhone ringer switch on silent mutes Web Audio (not video): audioSession "playback", or a silent looping <audio> on older iOS, lifts that

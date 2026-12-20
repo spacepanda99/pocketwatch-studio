@@ -313,9 +313,9 @@ const wireRows = (el) => {
 // client pages use (watch/watch.js). The player frame asks this page to fill the screen where the phone can't (iPhone).
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
-import {plumberOne as AD_SAMPLE, editShots} from './horizontal/plumber-one.js?v=1';
-const AD_SAMPLE2 = 'lead-plumber2';
-const AD_SAMPLES_TBD = ['lead-plumber3', 'lead-plumber4'];   // plumber 3 and 4 (the user, 2026-12-03): plumber 2 without its first voice line, names TBD   // Plumber 2 (the user, 2026-12-03): plumber 1 with a new opening line, blank until the bag shot
+import {plumberAds} from './horizontal/plumber-ads.js';
+import {editShots} from './horizontal/plumber-one.js?v=2';
+const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
   const f = [...document.querySelectorAll('.vid-tl iframe')].find((x) => x.contentWindow === e.source);
@@ -470,10 +470,9 @@ const AD_LIST = [
   { id: AD_SAMPLE, quote: 'Ignoring problems doesn\'t make them go away', tag: 'plumber1', industry: 'plumbing' },
   { id: AD_SAMPLE2, quote: 'Need saving from scary noises???', tag: 'scary noise', industry: 'plumbing' },
   // Plumber 3's title (the user, 2026-12-05)
-  { id: 'lead-plumber3', quote: 'Plumbing Problems Are Nothing to Lose Sleep Over', tag: 'plumber ad 3', industry: 'plumbing' },
+  { id: AD_SAMPLE3, quote: 'Plumbing Problems Are Nothing to Lose Sleep Over', tag: 'plumber ad 3', industry: 'plumbing' },
   // Plumber 4's title (the user, 2026-12-07)
-  { id: 'lead-plumber4', quote: 'Is your water heater giving you the cold shoulder?', tag: 'plumber ad 4', industry: 'plumbing' },
-  ...AD_SAMPLES_TBD.filter((id) => id !== 'lead-plumber3' && id !== 'lead-plumber4').map((id, i) => ({ id, quote: '', tag: `plumber ad ${i + 4}`, industry: 'plumbing' })),
+  { id: AD_SAMPLE4, quote: 'Is your water heater giving you the cold shoulder?', tag: 'plumber ad 4', industry: 'plumbing' },
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)
@@ -543,7 +542,7 @@ views.graphics = async (el) => {
       (groups[gfxPlace(c.template)] = groups[gfxPlace(c.template)] || []).push({ doc: c.doc, D: +c.duration || 3, name: c.name, about: c.about, meta: gfxKind(c.template) + ' · new', fx: [k, c.id] }); }
     const kinds = Object.keys(groups).sort((x, y) => GFX_PLACES.indexOf(x) - GFX_PLACES.indexOf(y));
     // the end card: the real player, looping from just before the phone number, with one choice changed per card
-    const ad0 = ads[0], base = ad0 ? `${TIMELINE_PLAYER}?embed=1&loop=1&from=fx&c=${encodeURIComponent(ad0.id)}` : '';
+    const ad0 = ads[0], base = ad0 ? `${HORIZONTAL_PLAYER}?embed=1&loop=1&from=fx&c=${encodeURIComponent(ad0.id)}` : '';
     const endSecs = !ad0 ? [] : []
       .concat(FX_GROUPS().map(([name, k, p, list, note]) => [name + ' effects', note, list.map(([v, t]) => { const [n, ...r] = String(t).split(' (');
         return { src: `${base}&graphics=original&${p}=${encodeURIComponent(v)}`, name: n, about: r.join(' (').replace(/\)$/, ''), meta: name, fx: [k, v] }; })]));
@@ -679,9 +678,8 @@ const VOLS = [['musicVol', 'Music volume'], ['voiceVol', 'Voice volume (narratio
 const getPublic = async (u) => { try { const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
 const looks = {};   // id -> the saved look, kept while the page is open
 // SHARED LOOK (the user, 2026-12-05: "One version of the look and sound details up above ... it will change it for all the plumber
-// videos, and then they can still have their own individual shots"). The ads of an industry listed here share one end card
-// (timelines/shared/<key>-endcard.json), so they share one look: the panel above the ads saves timelines/shared/<key>-look.json
-// (pwAdmin saveAdLook, id "shared-<key>"), which the player uses for every ad on that end card IN PLACE OF the ad's own look.json.
+// videos, and then they can still have their own individual shots"). The panel saves timelines/shared/<key>-look.json
+// (pwAdmin saveAdLook, id "shared-<key>"), which the player uses for every ad in the group IN PLACE OF the ad's own look.json.
 // Each ad's Details then shows only its own shots.
 const SHARED_LOOK = { plumbing: { key: 'plumber', name: 'plumber' } };
 const GFX_PACKS = [['original', 'Original (pictures with effects)'], ['remotion-1', 'Remotion package 1 (animated, drawn live)']];
@@ -703,10 +701,30 @@ const lookHtml = (look, tl) => {
 };
 // the look controls in "body" (its .ad-look, [data-status] and [data-reset]): every change saves to "saveId", then reload() refreshes the players
 function wireLook(body, look, tl, saveId, reload, savedMsg) {
-  const status = $('[data-status]', body); let timer = null;
-  const save = () => { clearTimeout(timer); status.textContent = 'Saving…'; timer = setTimeout(async () => {
-    try { const r = await api('saveAdLook', { id: saveId, look }); for (const k of Object.keys(look)) delete look[k]; Object.assign(look, r.look); status.textContent = savedMsg; reload(); }
-    catch (e) { status.textContent = 'Not saved: ' + (e.message || e); } }, 700); };
+  const status = $('[data-status]', body);
+  let timer, revision = 0, pending = Promise.resolve();
+  // Serialize writes so a slow response cannot overwrite a newer control change.
+  const save = () => {
+    clearTimeout(timer);
+    const rev = ++revision;
+    status.textContent = 'Saving…';
+    timer = setTimeout(() => {
+      pending = pending.then(async () => {
+        if (rev !== revision) return;
+        try {
+          const r = await api('saveAdLook', { id: saveId, look: { ...look } });
+          if (rev !== revision) return;
+          for (const k of Object.keys(look)) delete look[k];
+          Object.assign(look, r.look);
+          delete look.at;
+          status.textContent = savedMsg;
+          reload();
+        } catch (e) {
+          if (rev === revision) status.textContent = 'Not saved: ' + (e.message || e);
+        }
+      });
+    }, 700);
+  };
   body.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k || e.target.type !== 'range') return; $(`[data-out="${k}"]`, body).textContent = e.target.value + '%'; });
   body.addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return;
     if (e.target.type === 'range') { const n = Number(e.target.value) / 100; if (n === 1) delete look[k]; else look[k] = n; }
@@ -775,12 +793,12 @@ async function openAdDetails(box) {
         ${shotCost(sh.cost)}
         ${sh.refs && sh.refs.length ? `<p class="small soft" style="margin:0 0 4px">Reference images</p><div class="ad-refs">${sh.refs.map((r) => typeof r === 'string' ? `<span class="small soft">${esc(r)}</span>` : r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.name)}"><img src="${esc(r.url)}?v=${shotsDoc.version || 0}" alt="${esc(r.name)}" loading="lazy"></a>` : `<span class="small soft">${esc(r.name)} (missing)</span>`).join('')}</div>` : ''}
         ${sh.prompt ? `<pre class="ad-prompt">${esc(sh.prompt)}</pre><button class="btn ghost" data-copy="${n}" style="padding:7px 12px;font-size:13px">Copy prompt</button>` : (sh.type === 'video' ? '<p class="small soft" style="margin:0">No saved prompt for this shot.</p>' : '')}</div></div>`;
-  body.innerHTML = (shared ? `<p class="small soft" style="margin:10px 0 4px">Look and sound are set above, for all the ${esc(shared.name)} ads. <a target="_blank" rel="noopener" href="${id === AD_SAMPLE ? HORIZONTAL_PLAYER + '?embed=1&c=' : TIMELINE_PLAYER + '?c='}${esc(id)}">Open the full editor player</a></p>`
+  body.innerHTML = (shared ? `<p class="small soft" style="margin:10px 0 4px">Look and sound are set above, for all the ${esc(shared.name)} ads. <a target="_blank" rel="noopener" href="${plumberAds.includes(id) ? HORIZONTAL_PLAYER + '?embed=1&c=' : TIMELINE_PLAYER + '?c='}${esc(id)}">Open the full editor player</a></p>`
     : `<h3 style="margin:10px 0 8px;font-size:15px">Look and sound</h3>
     <div class="ad-look">${lookHtml(look, tl)}</div>
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px"><span class="small soft grow" data-status>Changes save by themselves and the player above reloads with them.</span>
       <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ad as made</button>
-      <a class="btn ghost" style="padding:8px 14px" target="_blank" rel="noopener" href="${id === AD_SAMPLE ? HORIZONTAL_PLAYER + '?embed=1&c=' : TIMELINE_PLAYER + '?c='}${esc(id)}">Open the full editor player</a></div>`) + `
+      <a class="btn ghost" style="padding:8px 14px" target="_blank" rel="noopener" href="${plumberAds.includes(id) ? HORIZONTAL_PLAYER + '?embed=1&c=' : TIMELINE_PLAYER + '?c='}${esc(id)}">Open the full editor player</a></div>`) + `
     <h3 style="margin:18px 0 8px;font-size:15px">Cost</h3>
     ${costHtml(costsNow || (shotsDoc && shotsDoc.costs))}
     <h3 style="margin:18px 0 8px;font-size:15px">Shots (${shots.length || (tl.segments || []).length})</h3>
@@ -1602,7 +1620,7 @@ async function paintProspect(id) {
   const token = (String(p.composite || '').match(/[?&]c=([A-Za-z0-9_-]+)/) || [])[1];
   if (token && String(p.composite).includes('/admin/timeline/')) {
     // the plumber commercial plays in ProfilePilot's player, the same one their page shows
-    $('#player', body).innerHTML = `<iframe src="${token === AD_SAMPLE ? HORIZONTAL_PLAYER : TIMELINE_PLAYER}?embed=1&presentation=1&c=${encodeURIComponent(token)}" title="Commercial" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+    $('#player', body).innerHTML = `<iframe src="${plumberAds.includes(token) ? HORIZONTAL_PLAYER : TIMELINE_PLAYER}?embed=1&presentation=1&c=${encodeURIComponent(token)}" title="Commercial" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   } else if (token) player = window.PWPlayer.mount($('#player', body), token);
   $('[data-close]', body).onclick = () => drawer.close();
   on(body, '[data-reload]', again);
