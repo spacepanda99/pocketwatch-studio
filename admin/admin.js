@@ -734,17 +734,72 @@ function wireLook(body, look, tl, saveId, reload, savedMsg) {
   $('[data-reset]', body).onclick = () => { for (const k of Object.keys(look)) delete look[k]; $('.ad-look', body).innerHTML = lookHtml(look, tl); save(); };
 }
 const reloadAd = (id) => { const fr = document.querySelector(`iframe[data-ad-frame="${CSS.escape(id)}"]`); if (fr) fr.src = `${HORIZONTAL_PLAYER}?embed=1&c=${encodeURIComponent(id)}&t=${Date.now()}`; };
+// The four plumber cuts share the same hanging signs. Use the graphic's
+// published key as its ID so a missing sign never renumbers its neighbors.
+function mountSigns(panel, ad, timeline) {
+  const body = $('[data-signs-body]', panel);
+  let loaded = false;
+  panel.ontoggle = async () => {
+    if (!panel.open || loaded) return;
+    loaded = true;
+    body.textContent = 'Loading signs…';
+    const pack = await getPublic(TL_BUCKET + ad.id + '/gfx-alt.json');
+    const signs = Object.entries(pack?.badge?.sign || {}).filter(([id, doc]) =>
+      /^\d+$/.test(id) && typeof doc === 'string' && doc && timeline.graphics?.[id]?.template === 'badge');
+    if (!signs.length) {
+      loaded = false;
+      body.textContent = 'Could not load the signs. Close and reopen Signs to retry.';
+      return;
+    }
+    body.innerHTML = '<p class="small soft">These hanging signs appear in all four horizontal plumber ads.</p><div class="sign-grid"></div>';
+    const grid = $('.sign-grid', body);
+    for (const [id, doc] of signs) {
+      const title = 'Plumber Sign #' + id;
+      const duration = timeline.graphics[id].duration;
+      const card = document.createElement('article');
+      card.innerHTML = `<div class="sign-stage"><iframe sandbox="allow-scripts" tabindex="-1" title="${title}"></iframe></div>
+        <div class="sign-caption"><strong>${title}</strong><button type="button" class="btn ghost" aria-label="Replay ${title}" disabled>Replay</button></div>`;
+      const frame = $('iframe', card), replay = $('button', card);
+      const seek = t => frame.contentWindow.postMessage({__t:t}, '*');
+      const hold = () => seek(duration - .55);
+      frame.onload = () => { hold(); replay.disabled = false; };
+      frame.srcdoc = doc;
+      grid.append(card);
+      replay.onclick = () => {
+        replay.disabled = true;
+        const start = performance.now();
+        function tick(now) {
+          if (!card.isConnected) return;
+          const t = (now - start) / 1000;
+          if (!panel.open || t >= duration) {
+            hold();
+            replay.disabled = false;
+            return;
+          }
+          seek(t);
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      };
+    }
+  };
+}
 // the shared panel above the ads, one per industry in SHARED_LOOK that has ads in the list
 async function openSharedLook(holder, industry) {
   const { key, name } = SHARED_LOOK[industry], ads = AD_LIST.filter((ad) => ad.industry === industry);
   const [tl, saved] = await Promise.all([getPublic(TL_BUCKET + ads[0].id + '/timeline.json'), getPublic(TL_BUCKET + 'shared/' + key + '-look.json')]);
   if (!tl) { holder.innerHTML = '<p class="small soft">Could not load the ' + esc(name) + ' ads.</p>'; return; }
   const look = { ...(saved || {}) }; delete look.at;
-  holder.innerHTML = `<div class="card" style="margin-bottom:14px"><details><summary style="cursor:pointer"><h3 style="display:inline;margin:0;font-size:16px">Look and sound: all ${ads.length} ${esc(name)} ads</h3></summary>
-    <p class="small soft" style="margin:0 0 10px">One setting for every ${esc(name)} ad. Each ad's own shots are under its Details.</p>
+  holder.innerHTML = `<div class="card" style="margin-bottom:14px"><details><summary style="cursor:pointer"><h3 style="display:inline;margin:0;font-size:16px">End Card</h3></summary>
+    <p class="small soft" style="margin:0 0 10px">These settings apply to all ${ads.length} ${esc(name)} ads. Each ad's own shots are under its Details.</p>
     <div class="ad-look">${lookHtml(look, tl)}</div>
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0"><span class="small soft grow" data-status>Changes save by themselves and every ${esc(name)} ad below reloads with them.</span>
-      <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ads as made</button></div></details></div>`;
+      <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ads as made</button></div></details></div>
+    <div class="card" style="margin-bottom:14px"><details data-signs>
+      <summary style="cursor:pointer"><h3 style="display:inline;margin:0;font-size:16px">Signs</h3></summary>
+      <div data-signs-body></div>
+    </details></div>`;
+  mountSigns($('[data-signs]', holder), ads[0], tl);
   wireLook(holder, look, tl, 'shared-' + key, () => ads.forEach((ad) => reloadAd(ad.id)), `Saved. Every ${name} ad has the new look.`);
 }
 // COST (the user, 2026-12-05: "log the cost for each video, including regenerations ... list it in the details of each video").
@@ -793,7 +848,7 @@ async function openAdDetails(box) {
         ${shotCost(sh.cost)}
         ${sh.refs && sh.refs.length ? `<p class="small soft" style="margin:0 0 4px">Reference images</p><div class="ad-refs">${sh.refs.map((r) => typeof r === 'string' ? `<span class="small soft">${esc(r)}</span>` : r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.name)}"><img src="${esc(r.url)}?v=${shotsDoc.version || 0}" alt="${esc(r.name)}" loading="lazy"></a>` : `<span class="small soft">${esc(r.name)} (missing)</span>`).join('')}</div>` : ''}
         ${sh.prompt ? `<pre class="ad-prompt">${esc(sh.prompt)}</pre><button class="btn ghost" data-copy="${n}" style="padding:7px 12px;font-size:13px">Copy prompt</button>` : (sh.type === 'video' ? '<p class="small soft" style="margin:0">No saved prompt for this shot.</p>' : '')}</div></div>`;
-  body.innerHTML = (shared ? `<p class="small soft" style="margin:10px 0 4px">Look and sound are set above, for all the ${esc(shared.name)} ads. <a target="_blank" rel="noopener" href="${plumberAds.includes(id) ? HORIZONTAL_PLAYER + '?embed=1&c=' : TIMELINE_PLAYER + '?c='}${esc(id)}">Open the full editor player</a></p>`
+  body.innerHTML = (shared ? `<p class="small soft" style="margin:10px 0 4px">End Card settings apply to all ${esc(shared.name)} ads. <a target="_blank" rel="noopener" href="${plumberAds.includes(id) ? HORIZONTAL_PLAYER + '?embed=1&c=' : TIMELINE_PLAYER + '?c='}${esc(id)}">Open the full editor player</a></p>`
     : `<h3 style="margin:10px 0 8px;font-size:15px">Look and sound</h3>
     <div class="ad-look">${lookHtml(look, tl)}</div>
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px"><span class="small soft grow" data-status>Changes save by themselves and the player above reloads with them.</span>
