@@ -18,17 +18,19 @@ export function pipeReview(player, original, load, audition) {
     ['4I · Echo', 'copper-echo'],
     ['4J · Tight', 'copper-tight'],
     ['4K · Shake', 'copper-shake'],
-    ['4L · Stutter', 'copper-stutter']
+    ['4L · Stutter', 'copper-stutter'],
+    ['4M · Soft stutter × 8', 'copper-double']
   ];
   document.body.classList.add('review');
   const panel = document.createElement('section');
   panel.id = 'pipes';
-  panel.innerHTML = '<header><strong>Pipe sounds</strong><span>Preview only</span></header><div></div><small>4J–4L layer staggered copies of 4 · Copper.</small>';
+  panel.innerHTML = '<header><strong>Pipe sounds</strong><span>Preview only</span></header><div></div><small>Compare 4L with the softer eight hits in 4M.</small>';
   player.append(panel);
   const grid = panel.querySelector('div');
   for (const [label, key] of options) {
     const clip = key ? { ...original, src: 'audio/pipes/' + key + '.wav', buf:null, loading:null, label } : original;
     const button = document.createElement('button');
+    if (key === 'copper-double') button.style.gridColumn = '1 / -1';
     button.type = 'button';
     button.textContent = label;
     button.disabled = true;
