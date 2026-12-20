@@ -305,7 +305,7 @@
     if (cid && (tl.graphics || []).some((g) => look[FX[g.template]] && look[FX[g.template]] !== "original")) try {
       const r = await fetch(SB + encodeURIComponent(cid) + "/gfx-alt.json", { cache: "no-store" }); const alt = r.ok ? await r.json() : null;
       const signs = plumberAds.includes(cid) && look.badgeFx === 'sign'
-        ? await import('./plumber-signs.js') : null;
+        ? await import('./plumber-signs.js?v=2') : null;
       if (alt) tl.graphics.forEach((g, i) => {
         const variant = look[FX[g.template]];
         const doc = alt[g.template]?.[variant]?.[i];
