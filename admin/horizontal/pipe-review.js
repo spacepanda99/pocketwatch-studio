@@ -38,7 +38,7 @@ export function openingReview(player, audio, load, audition) {
   const panel = document.createElement('section');
   panel.id = 'pipes';
   for (const [name, key, file] of rows) {
-    const index = audio.findIndex(a => a.src.endsWith(file));
+    const index = audio.findIndex(a => (a.originalSrc || a.src).endsWith(file));
     if (index < 0) continue;
     const cue = audio[index];
     const header = document.createElement('header');
@@ -49,10 +49,10 @@ export function openingReview(player, audio, load, audition) {
     panel.append(header, grid);
     const options = [['Original', ''], ['A · Subtle', key+'-a'], ['B · Clear', key+'-b'], ['C · High', key+'-c']];
     if (key === 'tank') options.push(['C + High static', 'tank-static']);
-    choices(grid, options, cue, cue.src, 'sleep', load, clip => audition(index, clip));
+    choices(grid, options, cue, cue.originalSrc || cue.src, 'sleep', load, clip => audition(index, clip));
   }
   const hint = document.createElement('small');
-  hint.textContent = 'Preview only. Pick a pitch for either sound to replay the opening.';
+  hint.textContent = 'Original music box and C + High static are live. Changes here are previews only.';
   panel.append(hint);
   player.append(panel);
 }
