@@ -93,7 +93,7 @@ function clip(song, section, start, skip = 0, duration = 0) {
 let MAN = { ads: [] };
 let OPTIONS = [];            // every option of every ad, plus a blank session for an ad with none
 const AD_KEY = 'pwMusicAd';
-function optionsFor(n) { return OPTIONS.filter(o=>o.ad===n && (n!==4 || o.ending)); }
+function optionsFor(n) { return OPTIONS.filter(o=>o.ad===n && o.ending); }
 
 // End on the natural release of the last chord, before encoder silence.
 // A and B are already hosted in full. C–E use continuous 20 s excerpts,
@@ -132,8 +132,8 @@ function makeOptions() {
   if (MAN.ads.some(ad=>ad.n===4)) OPTIONS.unshift({
     id:warmAgain,ad:4,song:songById('D'),name:'Ross · Warm Again'
   });
-  if (MAN.ads.some(ad=>ad.n===4)) OPTIONS.push(...songsFor(4).map(song=>({
-    id:'lyria-4-end-'+song.id, ad:4, song, ending:true, name:song.name
+  for (const {n} of MAN.ads) OPTIONS.push(...[...songs,...rossSongs].map(song=>({
+    id:'lyria-'+n+'-end-'+song.id, ad:n, song, ending:true, name:song.name
   })));
 }
 const adOf = (n) => MAN.ads.find((a) => a.n === n);
@@ -159,6 +159,10 @@ const idb = (() => {
     fork: (source,copy) => tx('sessions','readwrite',store=>{
       store.put(source);
       return store.add(copy);
+    }),
+    // Only add new records. A collision in another tab rolls back the batch.
+    addCopies: copies => tx('sessions','readwrite',store=>{
+      for (const copy of copies) store.add(copy);
     }),
     del: (id) => tx('sessions', 'readwrite', (s) => s.delete(id)),
     getFile: (id) => tx('files', 'readonly', (s) => s.get(id)),
@@ -457,6 +461,7 @@ export async function mountStudio(root, opts = {}) {
     </details>
     <details class="card ms-help"><summary>What you can control</summary><ul>
       <li><b>M and S on each track:</b> M mutes that track, S plays only the tracks with S on.</li>
+      <li><b>Load arrangement</b> opens a saved variation and its video. Saves stay in this browser on this device. The first Ross V3 variation from video 4 gives videos 1–3 independent starting copies.</li>
       <li><b>Ad and Track:</b> pick an ad, then choose its soundtrack. Each option has the ad's length and its cuts as markers.</li>
       <li><b>Music loop</b> fits each take to the selected section. Tempo choices fit whole beats. Loop repeats the section with its MIDI, and Exit loop returns to the full arrangement. The library below keeps the original recordings at their native tempos.</li>
       <li><b>Section editor</b> uses four timed music sections. Tap a marker to seek. Use the playhead to time a cue or type its start in seconds from the beginning. Hear cue plays it alone. Play here starts just before it in the mix.</li>
@@ -468,6 +473,8 @@ export async function mountStudio(root, opts = {}) {
       <li><b>Export mix (WAV):</b> saves what you hear as one file.</li>
     </ul></details>
     <div class="card ms-add">
+      <select data-arrangements aria-label="Saved arrangements by video" style="max-width:100%;min-width:0" disabled></select>
+      <button type="button" class="btn ghost" data-load-arrangement disabled>Load arrangement</button>
       <button type="button" class="btn red" data-save-arrangement disabled>Save arrangement</button>
       <span class="small soft" role="status" data-saved></span>
     </div>
@@ -491,23 +498,91 @@ export async function mountStudio(root, opts = {}) {
 
   // ------------------------------------------------ sessions
   let curAd = 4;
-  async function sessionsList(n) {
-    const saved = (await idb.all().catch(() => [])).filter((s) => !s.example || OPTIONS.some((o) => o.id === s.id));
-    const mine = saved.filter((s) => !s.example && (s.ad === n || s.ad == null) && (n!==4 || s.ending || s.newSession));
-    return [...optionsFor(n).map((o) => ({ id: o.id, name: o.name })), ...mine.map((s) => ({ id: s.id, name: s.name + ' (yours)', at: s.at }))];
+  const arrangements=$('[data-arrangements]',root), loadButton=$('[data-load-arrangement]',root);
+  const sessionKey = n => 'pwMusicSession:'+n;
+  const preferred = new Map();
+  function remember(session) {
+    preferred.set(session.ad,session.id);
+    try {
+      localStorage.setItem('pwMusicSession',session.id);
+      localStorage.setItem(sessionKey(session.ad),session.id);
+    } catch {}
   }
+  function defaultTrack(n) {
+    return preferred.get(n) || 'lyria-'+n+'-end-E';
+  }
+  const personal = saved => saved.filter(s=>!s.example).sort((a,b)=>(b.at||0)-(a.at||0));
+  const forAd = (saved,n) => personal(saved).filter(s=>s.ad===n || s.ad==null);
+  function trackOptions(n,saved) {
+    return [...optionsFor(n), ...forAd(saved,n).map(s=>({id:s.id,name:s.name+' (yours)'}))];
+  }
+  let refresh=0, opening=false;
   async function fillSessions() {
+    const request=++refresh, saved=await idb.all().catch(()=>[]);
+    if (request!==refresh) return;
     const ab = $('[data-ad]', root);
     ab.innerHTML = MAN.ads.map((a) => `<option value="${a.n}">${esc(a.name)}</option>`).join(''); ab.value = String(curAd);
-    const list = await sessionsList(curAd), box = $('[data-sess]', root);
-    box.innerHTML = list.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
-    const archive=$('[data-archive]',root);
-    const old=curAd===4 ? (await idb.all().catch(()=>[])).filter(s=>s.ad===4 && !s.ending && !s.newSession) : [];
-    $('[data-archive-label]',root).hidden=!old.length;
-    archive.innerHTML='<option value="">Open a saved arrangement…</option>'+old.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
-    archive.onchange=()=>{ if (archive.value) openSession(archive.value); };
+    const list=trackOptions(curAd,saved), box=$('[data-sess]',root);
+    box.replaceChildren(...list.map(item=>new Option(item.name,item.id)));
     if (S && !list.some(item=>item.id===S.id)) box.add(new Option(S.name,S.id));
-    if (S) box.value = S.id;
+    if (S) box.value=S.id;
+    // Keep the old loop editor and previously edited presets available.
+    const archive=$('[data-archive]',root);
+    const earlier=OPTIONS.filter(o=>o.ad===curAd && !o.ending);
+    $('[data-archive-label]',root).hidden=!earlier.length;
+    archive.replaceChildren(new Option('Open an earlier track…',''),...earlier.map(o=>new Option(o.name,o.id)));
+    archive.onchange=()=>{ if (archive.value) openSession(archive.value); };
+    const mine=personal(saved);
+    const chosen=arrangements.value;
+    arrangements.replaceChildren(new Option(mine.length?'Choose a saved arrangement…':'No arrangements saved in this browser',''));
+    for (const item of mine) {
+      const label=(item.ad ? 'Video '+item.ad+' · ' : '')+item.name+
+        (mine.some(other=>other.id!==item.id && other.name===item.name && other.ad===item.ad)
+          ? (item.ending ? ' · Full track' : ' · Earlier') : '');
+      arrangements.add(new Option(label,item.id));
+    }
+    arrangements.value=mine.some(s=>s.id===chosen) ? chosen : mine.some(s=>s.id===S?.id) ? S.id : '';
+    arrangements.disabled=!mine.length;
+    loadButton.disabled=opening || !arrangements.value;
+  }
+  arrangements.onchange=()=>{ loadButton.disabled=opening || !arrangements.value; };
+  loadButton.onclick=async()=>{
+    if (!arrangements.value) return;
+    await openSession(arrangements.value);
+    $('.ms-head',root).scrollIntoView({block:'start'});
+  };
+
+  // The original lives in IndexedDB on the device that saved it. Seed
+  // independent arrangements once, with each destination's own markers.
+  function isRossOne(s) {
+    return !s.example && s.ad===4 && /^rossv3variation(1|one)$/.test(
+      String(s.name).toLowerCase().replace(/[^a-z0-9]/g,''));
+  }
+  async function shareRoss(source,saved) {
+    if (!source) return;
+    const key='pwRossSetup:'+source.id;
+    try { if (localStorage.getItem(key)) return; } catch {}
+    const copies=[];
+    for (const ad of MAN.ads.filter(a=>a.n<4)) {
+      const id='s-ross-'+ad.n+'-'+source.id;
+      if (saved.some(s=>s.id===id)) continue;
+      const copy=cloneSession(source);
+      Object.assign(copy,{id,ad:ad.n,originalId:'lyria-'+ad.n+'-end-E',originalName:'Ross V3',
+        name:forAd(saved,ad.n).some(s=>s.name===source.name) ? source.name+' (from video 4)' : source.name,
+        look:cloneSession(source.look || loadLook(4)), copiedFrom:source.id,
+        markers:ad.markers.map(([t,name,hit])=>({id:uid(),t,name,hit:!!hit}))});
+      copies.push(copy);
+    }
+    if (copies.length) {
+      try { await idb.addCopies(copies); }
+      catch { say('Unable to copy Ross V3 to the other videos. The original is safe.',true); return; }
+      saved.push(...copies);
+      for (const copy of [source,...copies]) {
+        preferred.set(copy.ad,copy.id);
+        try { localStorage.setItem(sessionKey(copy.ad),copy.id); } catch {}
+      }
+    }
+    try { localStorage.setItem(key,'1'); } catch {}
   }
 
   const saveArrangement=$('[data-save-arrangement]',root), savedLabel=$('[data-saved]',root);
@@ -518,23 +593,27 @@ export async function mountStudio(root, opts = {}) {
     const source=S, baseline=opened;
     saveArrangement.disabled=true;
     try {
-      const list=await sessionsList(source.ad);
+      const saved=await idb.all(), list=trackOptions(source.ad,saved);
       if (S!==source) return;
       const originalId=source.originalId || source.id;
       const originalName=source.originalName || OPTIONS.find(o=>o.id===originalId && (o.beat || o.id===warmAgain))?.name || OPTIONS.find(o=>o.id===originalId)?.song.name || source.name;
       let index=1,name;
       do { name=originalName+' · Variation '+index++; }
       while (list.some(item=>item.name===name+' (yours)' || item.name===name));
-      const copy={...cloneSession(source),id:'s-'+uid(),name,originalName,originalId,example:false,at:Date.now()};
+      const copy={...cloneSession(source),look:cloneSession(currentLook),id:'s-'+uid(),name,originalName,originalId,example:false,at:Date.now()};
       clearTimeout(saveT); saveT=0;
       await idb.fork(baseline,copy);
       if (S!==source) return;
       // Keep playback, selection and the existing live mixer bindings.
       Object.assign(S,{id:copy.id,name,originalId,originalName,example:false,at:copy.at});
+      if (looks.get(S.ad)===currentLook) looks.set(S.ad,cloneSession(currentLook));
+      S.look=currentLook;
       opened=copy;
-      try { localStorage.setItem('pwMusicSession',S.id); } catch {}
+      remember(S);
+      if (isRossOne(copy)) await shareRoss(copy,saved);
+      arrangements.value='';
       spanel(); await fillSessions();
-      savedLabel.textContent='Saved '+name+' in this browser. Find it under Track.';
+      savedLabel.textContent='Saved '+name+' in this browser. Use Load arrangement to reopen it.';
       say('Saved '+name);
     } catch(err) {
       savedLabel.textContent='Could not save this variation. '+err.message;
@@ -548,7 +627,7 @@ export async function mountStudio(root, opts = {}) {
   // recording under the incoming one, using the same overlap on both sides.
   const overlaps = [.18,.32,.42];
   function smoothJoin(l) {
-    if (S.ad!==4 || l.slot==null || !l.cut || l.cut.pulse) return l;
+    if ((S.ad!==4 && !S.copiedFrom) || l.slot==null || !l.cut || l.cut.pulse) return l;
     const joins=S.warm ? phrases.map(p=>p.tail) : overlaps;
     const tail = joins[l.slot] ?? 0;
     l.cut = {...l.cut,tail};
@@ -627,14 +706,14 @@ export async function mountStudio(root, opts = {}) {
     const roots = new Map();
     for (const l of S.layers) {
       const mix = l.original || l;
-      if (mix.stem==='mix' && songsFor(S.ad).some(song=>song.id===mix.sourceId)) roots.set(mix.id,mix);
+      if (mix.stem==='mix' && songsFor(S.copiedFrom ? 4 : S.ad).some(song=>song.id===mix.sourceId)) roots.set(mix.id,mix);
     }
     const clips = [...roots.values()].sort((a,b)=>a.start-b.start);
     const upgrading = !!saved;
     list.forEach((slot,i)=>{
       const oldIndex = upgrading ? [0,-1,1,2][i] : i;
       const old = previousSlots ? clips.find(l=>l.slot===oldIndex) : clips[oldIndex];
-      const options = takes(songsFor(S.ad),i);
+      const options = takes(songsFor(S.copiedFrom ? 4 : S.ad),i);
       if (!old) {
         if (S.example && i===1) {
           const preferred = clips[0]?.sourceId || OPTIONS.find(o=>o.id===S.id)?.song.id;
@@ -659,7 +738,7 @@ export async function mountStudio(root, opts = {}) {
     if (fitting) { renderStory(sections()); return; }
     const session = S, list = sections(), parts = slotLayers(i);
     const previous = parts[0]?.original || parts[0], oldBeats = S.sectionBeats[i];
-    const take = takes(songsFor(S.ad),i).find(o=>o.key===key);
+    const take = takes(songsFor(S.copiedFrom ? 4 : S.ad),i).find(o=>o.key===key);
     const mix = take && sectionMix(list[i],i,beats,take,previous);
     const collapse=!!(parts[0]?.group && take && !hasStems(take.song.id));
     const next = !mix ? [] : parts.length && !collapse ? parts.map(l=>replacePart(l,mix)) :
@@ -726,8 +805,21 @@ export async function mountStudio(root, opts = {}) {
     });
   }
   async function openSession(id) {
+    if (opening) return;
+    opening=true;
+    const controls=$$('[data-ad],[data-sess],[data-archive],[data-new],[data-load-arrangement]',root);
+    for (const el of controls) el.disabled=true;
+    try { await loadSession(id); }
+    finally {
+      opening=false;
+      for (const el of controls) el.disabled=false;
+      loadButton.disabled=!arrangements.value;
+    }
+  }
+  async function loadSession(id) {
     stop();
     saveArrangement.disabled=true;
+    arrangements.value='';
     savedLabel.textContent='Save a numbered variation in this browser.';
     storyBox.hidden = true;
     playButton.disabled = progress.disabled = true;
@@ -762,7 +854,7 @@ export async function mountStudio(root, opts = {}) {
       S.credit='AI · '+ex.song.name+' melody & bass · Plumbing Pal opening percussion';
       S.layers=S.layers.flatMap(l=>l.slot==null ? [l] : beatGroup(l));
     }
-    if (story && S.ad===4 && !S.smoothJoins) {
+    if (story && (S.ad===4 || S.copiedFrom) && !S.smoothJoins) {
       for (const l of S.layers) {
         smoothJoin(l);
         if (l.original) smoothJoin(l.original);
@@ -783,7 +875,9 @@ export async function mountStudio(root, opts = {}) {
     if (S.ad) curAd = S.ad;
     try { localStorage.setItem(AD_KEY, String(curAd)); } catch {}
     sel = null; pos = 0; region = null; $('[data-loop]',root).checked = loop = false;
-    try { localStorage.setItem('pwMusicSession', S.id); } catch {}
+    remember(S);
+    if (!S.example) savedLabel.textContent='Loaded '+S.name+' · Video '+curAd;
+
     setVideo();
     clearCuts(); await loadBuffers(); await whenShown();
     for (const el of $$('[data-loop-only], [data-library], [data-hint]',root)) el.hidden=!!S.ending;
@@ -820,7 +914,7 @@ export async function mountStudio(root, opts = {}) {
   async function buildCut(l) {
     if (l.cut.pulse) return renderPulse(l);
     const base = {...l,cut:null};
-    const levelMatch = S.ad===4;
+    const levelMatch = S.ad===4 || !!S.copiedFrom;
     const input = await ensureBuffer(base);
     // Reuse the mix's alignment so the three separated parts still sum to it.
     const plan = l.stem==='mix' ? grainPlan(input.buf,l.cut) :
@@ -964,7 +1058,7 @@ export async function mountStudio(root, opts = {}) {
       $('.ms-points',row).innerHTML = S.markers.filter(m => m.t>=a && m.t<b)
         .map(m => `<button data-point="${m.t}">${fmt(m.t)} ${esc(m.name)}</button>`).join('');
       const choices = $('[data-take]',row), tempo = $('[data-beats]',row);
-      choices.innerHTML = '<option value="">No loop</option>' + takes(songsFor(S.ad),i)
+      choices.innerHTML = '<option value="">No loop</option>' + takes(songsFor(S.copiedFrom ? 4 : S.ad),i)
         .map(o=>'<option value="'+o.key+'">'+esc(o.label)+'</option>').join('');
       choices.value = takeKey(slotLayers(i)[0]);
       tempo.innerHTML = beatChoices(list[i]).map(n=>'<option value="'+n+'">'+bpmFor(list[i],n).toFixed(2)+'</option>').join('');
@@ -1607,7 +1701,7 @@ export async function mountStudio(root, opts = {}) {
     stylePicker.add(option);
   }
   // Start with the Ads page's shared look, but never write editor drafts
-  // to that industry-wide setting. All arrangements for one ad share a draft.
+  // to that industry-wide setting. Older saves inherit their ad's draft.
   const looks = new Map();
   const bells=$('[data-bells]',root);
   let score=[];
@@ -1643,6 +1737,11 @@ export async function mountStudio(root, opts = {}) {
     return look;
   }
   function saveLook() {
+    if (!S.example) {
+      S.look=currentLook;
+      save();
+      return;
+    }
     try {
       const {style,custom,positions} = currentLook;
       localStorage.setItem('pwCaptionLook:'+S.ad, JSON.stringify({style:custom ? style : undefined, positions, split:true, bells:currentLook.bells!==false}));
@@ -1695,7 +1794,11 @@ export async function mountStudio(root, opts = {}) {
     if (vid) { vid.destroy(); vid = null; }
     const ad = adOf(S && S.ad), wrap = $('[data-vidwrap]', root), box = $('[data-showvid]', root);
     box.parentElement.hidden = !(ad && ad.video); box.checked = showVid;
-    currentLook = loadLook(S.ad);
+    if (S.example) currentLook=loadLook(S.ad);
+    else {
+      currentLook=S.look ??= cloneSession(loadLook(S.ad));
+      if (!currentLook.custom) currentLook.style=defaultStyle;
+    }
     bells.checked=currentLook.bells!==false;
     score=ad?.video ? endScore(ad.video) : [];
     stylePicker.value = currentLook.style;
@@ -1941,7 +2044,7 @@ export async function mountStudio(root, opts = {}) {
   $('[data-fit]', root).onclick = () => { if (region) pickSection(''); else { fit(); layout(); } };
   $('[data-tall]', root).onclick = () => { laneScale = laneScale === 1 ? 1.6 : laneScale === 1.6 ? 0.75 : 1; layout(); };
   $('[data-sess]', root).onchange = (e) => openSession(e.target.value);
-  $('[data-ad]', root).onchange = (e) => { curAd = +e.target.value; try { localStorage.setItem(AD_KEY, String(curAd)); } catch {} openSession((optionsFor(curAd)[0] || OPTIONS[0]).id); };
+  $('[data-ad]', root).onchange = (e) => { curAd = +e.target.value; try { localStorage.setItem(AD_KEY, String(curAd)); } catch {} openSession(defaultTrack(curAd)); };
   $('[data-new]', root).onclick = async () => {
     const ad = adOf(curAd);
     const s = { id: 's-' + uid(), ad: curAd, newSession:true, name: 'New session ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), length: ad ? 20 : 15, bpm: 120, sig: [4, 4], key: '', master: 0,
@@ -2539,7 +2642,7 @@ export async function mountStudio(root, opts = {}) {
       list.replaceChildren();
       $('[data-current]',root).textContent=slot.name+' · '+(l.original||l).name;
       info.textContent='All choices fit '+fmt(slot.a)+' – '+fmt(slot.b)+' at '+bpmFor(slot,beats).toFixed(2)+' BPM.';
-      for (const o of takes(songsFor(S.ad),i).filter(o=>o.key!==takeKey(l))) {
+      for (const o of takes(songsFor(S.copiedFrom ? 4 : S.ad),i).filter(o=>o.key!==takeKey(l))) {
         const b=document.createElement('button');
         b.className='btn ghost'; b.textContent=o.label;
         b.onclick=()=>{ replaceBox.close(); changeSlot(i,o.key,beats); };
@@ -2617,12 +2720,16 @@ export async function mountStudio(root, opts = {}) {
   curAd = (() => { try { return +localStorage.getItem(AD_KEY) || 4; } catch { return 4; } })();
   if (!adOf(curAd)) curAd = (MAN.ads[MAN.ads.length - 1] || { n: 4 }).n;
   const last = (() => { try { return localStorage.getItem('pwMusicSession'); } catch { return null; } })();
-  const lastOk = last && (OPTIONS.some((o) => o.id === last) || /^s-/.test(last));
-  let initial=lastOk ? last : (optionsFor(curAd)[0] || OPTIONS[0]).id;
-  // Retire the previous presets without erasing any local edits.
-  if (curAd===4 && !OPTIONS.find(o=>o.id===initial)?.ending) {
-    const current=(await idb.all().catch(()=>[])).find(s=>s.id===initial);
-    if (!current?.ending && !current?.newSession) initial=optionsFor(4)[0].id;
+  const saved=await idb.all().catch(()=>[]);
+  for (const {n} of MAN.ads) {
+    let id;
+    try { id=localStorage.getItem(sessionKey(n)); } catch {}
+    const available=value=>optionsFor(n).some(o=>o.id===value) ||
+      saved.some(s=>s.id===value && s.ad===n && !s.example);
+    if (available(id) || OPTIONS.some(o=>o.id===id && o.ad===n)) preferred.set(n,id);
+    else if (n===curAd && available(last)) preferred.set(n,last);
   }
-  await openSession(initial);
+  const ross=personal(saved).filter(isRossOne);
+  await shareRoss(ross.find(s=>s.ending) || ross[0],saved);
+  await openSession(defaultTrack(curAd));
 }
