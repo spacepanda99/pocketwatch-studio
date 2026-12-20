@@ -304,7 +304,13 @@
     const FX = { "lower-third": "lowerThirdFx", "contact-bug": "lowerThirdFx", headline: "headlineFx", badge: "badgeFx", "logo-bug": "logoFx" };
     if (cid && (tl.graphics || []).some((g) => look[FX[g.template]] && look[FX[g.template]] !== "original")) try {
       const r = await fetch(SB + encodeURIComponent(cid) + "/gfx-alt.json", { cache: "no-store" }); const alt = r.ok ? await r.json() : null;
-      if (alt) tl.graphics.forEach((g, i) => { const v = look[FX[g.template]], d = v && alt[g.template] && alt[g.template][v] && alt[g.template][v][i]; if (d) g.doc = d; });
+      const signs = plumberAds.includes(cid) && look.badgeFx === 'sign'
+        ? await import('./plumber-signs.js') : null;
+      if (alt) tl.graphics.forEach((g, i) => {
+        const variant = look[FX[g.template]];
+        const doc = alt[g.template]?.[variant]?.[i];
+        if (doc) g.doc = signs && g.template === 'badge' ? signs.plumberSign(i, doc) : doc;
+      });
     } catch (e) {} }
   // animated graphics (banners, badges, plates) from the ad factory: one iframe each, kept exactly 16:9 over the picture, clock = the timeline clock
   const gfx = (tl.graphics || []).map((g) => { const f = document.createElement("iframe"); f.style.cssText = "position:absolute;border:0;background:transparent;z-index:12;pointer-events:none;display:none"; f.setAttribute("scrolling", "no"); const ld = new Promise((r) => { f.addEventListener("load", r, { once: true }); f.addEventListener("error", r, { once: true }); }); f.srcdoc = g.doc; stage.appendChild(f); return { ...g, f, ld }; });
