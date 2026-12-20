@@ -7,6 +7,7 @@
 // Self-contained: no keys, no server calls. mountStudio(el) draws into el (views.music in admin.js).
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
+import { setupFullscreen } from './fullscreen.js?v=1';
 import { makeAdVideo, endScore } from './video.js?v=5';
 import { scheduleBells, audibleTime } from './chimes.js?v=2';
 import { flourishes, storySections } from './flourishes.js?v=4';
@@ -328,7 +329,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=17'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=18'; document.head.append(l); cssLoaded = true; }
   if (!document.querySelector('link[data-caption-fonts]')) {
     const fonts = document.createElement('link');
     fonts.rel = 'stylesheet';
@@ -354,9 +355,10 @@ export async function mountStudio(root, opts = {}) {
         </div>
         <button class="btn ghost" data-new>New session</button>
       </div></div>
+    <div data-player>
     <div class="ms-vidwrap" data-vidwrap>
       <div class="ms-video-frame">
-        <canvas data-vid width="360" height="640" aria-label="Ad preview"></canvas>
+        <canvas data-vid width="720" height="1280" aria-label="Ad preview"></canvas>
         <div class="ms-captions"></div>
         <div class="lwait" data-loading>
           <div class="lorb"><div class="lring"></div><div class="licons"></div></div>
@@ -369,6 +371,8 @@ export async function mountStudio(root, opts = {}) {
       <button class="btn red ms-play" data-play disabled>Play</button>
       <input type="range" data-progress aria-label="Playback position" min="0" max="1" step="0.01" value="0" disabled>
       <span class="ms-time"><span data-time>0:00.00</span> / <span data-total>0:00.00</span></span>
+      <button type="button" data-fullscreen hidden></button>
+    </div>
     </div>
       <div class="ms-roll"><canvas data-roll aria-label="MIDI piano roll. Click to seek."></canvas><i data-roll-head></i></div>
     <div class="ms-wave-stack"><div data-overview></div><i data-wave-head></i></div>
@@ -470,6 +474,7 @@ export async function mountStudio(root, opts = {}) {
   </div>`;
   const scroll = $('[data-scroll]', root), gridEl = $('[data-grid]', root), ph = $('[data-ph]', root);
   const narrow = () => root.clientWidth < 640;
+  setupFullscreen($('[data-player]',root));
   const headW = () => (narrow() ? 136 : 168);
   const laneH = (l) => Math.round((l.kind === 'audio' ? (drawing() ? 196 : over && overParts(l).length ? (narrow() ? 124 : 132) : (narrow() ? 56 : 70)) : (narrow() ? 42 : 44)) * laneScale);
   // MIDI on top: an audio layer's overlay lists the MIDI parts drawn over its waveform (the toggle shows or hides them all)
@@ -1695,6 +1700,7 @@ export async function mountStudio(root, opts = {}) {
     score=ad?.video ? endScore(ad.video) : [];
     stylePicker.value = currentLook.style;
     $('[data-graphics]',root).hidden = wrap.hidden = !(ad && ad.video && showVid);
+    $('[data-fullscreen]',root).hidden = wrap.hidden;
     if (wrap.hidden) return;
     videoState("loading");
     vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE, videoState, currentLook, saveLook);

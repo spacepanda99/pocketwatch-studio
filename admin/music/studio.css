@@ -281,3 +281,14 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
 .ms-captions .digit {display:inline-block;width:.74em;text-align:center;font-variant-numeric:tabular-nums;border-radius:.16em}
 .ms-captions .punct {white-space:pre;opacity:.7;font-size:.78em}
 .ms-captions .digit.lit {background:var(--accent);color:var(--inkOnAccent);box-shadow:0 0 1.7cqw var(--accent),0 0 4cqw #ffffff55;z-index:1}
+
+button[data-fullscreen] {display:grid;place-items:center;background:transparent;color:inherit;width:40px;height:40px;flex:none;border:0;border-radius:50%;padding:0;cursor:pointer}
+button[data-fullscreen]:hover {background:#8883}
+button[data-fullscreen]:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+.pw-full {position:fixed;inset:0;z-index:10000;box-sizing:border-box;width:100%;height:100%;background:#000;color:white;display:flex;flex-direction:column;align-items:center;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.pw-full .ms-vidwrap,.pw-full .ad-picture {flex:1;min-height:0;width:100%;margin:0;display:grid;place-items:center;container-type:size}
+.pw-full .ms-video-frame,.pw-full #stage {width:min(100cqw,56.25cqh);aspect-ratio:9/16;margin:0}
+.pw-full .ms-video-frame canvas {width:100%}
+.pw-full canvas,.pw-full .ms-captions {border-radius:0}
+.pw-full .ms-playline,.pw-full footer {box-sizing:border-box;width:min(100%,850px);flex:none;margin:0;padding:4px 10px;height:52px}
+@media(max-width:400px){.ms-playline .ms-play{min-width:58px;padding-inline:8px}.ms-playline{gap:4px}.ms-playline .ms-time{font-size:11px}}
