@@ -2268,6 +2268,196 @@ views.inbox = async (el) => {
   on(el, '[data-done]', (b) => act(b, () => api('saveInquiry', { id: b.dataset.done, done: !b.dataset.now })).then(() => draw(false)));
 };
 
+// ---------------------------------------------------------------- email, contacts, pitches
+// Pocket Watch email (the user's request, 2026-12-20): Communication > Email, Contacts and Pitches, and the
+// Pocket Watch email card in Settings. All through the admin-only pwMail function (ProfilePilot functions/pw-mail.js):
+// it sends from the Pocket Watch address through the Workspace Gmail and copies in replies when you press
+// Check for new mail. Nothing sends or checks by itself.
+const mailFn = httpsCallable(getFunctions(app), 'pwMail', { timeout: 120000 });
+const mail = async (action, data = {}) => (await mailFn({ action, ...data })).data;
+let mailBox = 'inbox';
+const who = (name, addr) => (name ? `${esc(name)} <span class="small soft">${esc(addr)}</span>` : esc(addr));
+const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+const fillIn = (t, c) => String(t || '').replace(/\{(name|first_name|business)\}/g, (_, k) => (c ? (k === 'first_name' ? firstName(c.name) : c[k] || '') : '') || (k === 'business' ? 'your business' : 'there'));
+const contactTag = (c) => (c ? tag(c.kind === 'prospect' ? 'factory' : 'contact') : '');
+
+views.email = async (el) => {
+  const [{ mail: list, unread }, { settings: s }] = await Promise.all([mail('listMail', { box: mailBox }), mail('getMailSettings')]);
+  const warn = !s.fromAddress ? '<p class="warn">Add your Pocket Watch address under <a href="#settings">Settings</a>, Pocket Watch email, first.</p>'
+    : !s.sendingEnabled ? '<p class="warn">Sending is off. Send a test from <a href="#settings">Settings</a>, check for it here, then switch sending on.</p>' : '';
+  el.innerHTML = `<h1>Email</h1><p class="soft">Mail to and from ${esc(s.fromAddress || 'your Pocket Watch address')}. New mail is copied in from Gmail when you press Check for new mail.${s.lastSyncAt ? ` Last checked ${when(s.lastSyncAt)}.` : ''}</p>${warn}
+    <div class="row" style="margin-bottom:12px"><button class="btn red" data-new>New email</button><button class="btn ghost" data-sync>Check for new mail</button>
+      <span class="grow"></span><div class="chips" style="margin:0"><button class="chip${mailBox === 'inbox' ? ' on' : ''}" data-box="inbox">Inbox${unread ? ` (${unread})` : ''}</button><button class="chip${mailBox === 'sent' ? ' on' : ''}" data-box="sent">Sent</button></div></div>
+    <div class="card">${list.length ? `<div class="scroll"><table><tbody>${list.map((m) => `<tr class="click" data-thread="${esc(m.threadId)}">
+      <td style="width:30%">${m.read ? '' : '<b>● </b>'}${mailBox === 'sent' ? esc((m.to || []).join(', ')) : who(m.fromName, m.from)} ${contactTag(m.contact)}${m.count > 1 ? ` <span class="small soft">(${m.count})</span>` : ''}</td>
+      <td>${m.read ? esc(m.subject) : `<b>${esc(m.subject)}</b>`}${m.unsubscribe ? ' ' + tag('unsubscribed') : ''}${m.test ? ' ' + (m.deliveredBack ? tag('done') + ' <span class="small soft">test came back</span>' : tag('test')) : ''}<br><span class="small soft">${esc(m.snippet)}</span></td>
+      <td class="small" style="white-space:nowrap">${when(m.date)}</td></tr>`).join('')}</tbody></table></div>`
+      : `<p class="empty">${mailBox === 'sent' ? 'Nothing sent yet.' : 'No mail yet. Press Check for new mail.'}</p>`}</div>`;
+  on(el, '[data-box]', (b) => { mailBox = b.dataset.box; draw(false); });
+  on(el, '[data-new]', () => compose({}));
+  on(el, '[data-sync]', (b) => act(b, () => mail('syncInbox')).then((r) => {
+    if (!r) return;
+    toast(r.added ? `${r.added} new ${r.added === 1 ? 'email' : 'emails'}${r.more ? ', press again for more' : ''}.` : r.back ? 'Your test came back. Sending and receiving work.' : 'No new mail.');
+    draw(false);
+  }));
+  on(el, '[data-thread]', (tr) => openThread(tr.dataset.thread));
+};
+
+async function openThread(threadId) {
+  const body = $('#drawer-body');
+  body.innerHTML = '<p class="empty">Loading…</p>';
+  if (!drawer.open) drawer.showModal();
+  let msgs;
+  try { msgs = (await mail('getThread', { threadId })).messages; }
+  catch (e) { body.innerHTML = `<p>${esc(errText(e))}</p><button class="btn ghost" data-close>Close</button>`; on(body, '[data-close]', () => drawer.close()); return; }
+  const lastIn = [...msgs].reverse().find((m) => m.dir === 'in'), last = msgs[msgs.length - 1];
+  const them = lastIn ? lastIn.from : (last.to || [])[0];
+  const known = msgs.find((m) => m.contact)?.contact;
+  body.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost" data-close>Close</button><span class="grow"></span>
+      ${!known && lastIn ? '<button class="btn ghost" data-addc>Add to contacts</button>' : ''}<button class="btn red" data-reply>Reply</button></div>
+    <h2 style="margin-top:0">${esc(msgs[0].subject)}</h2>
+    ${msgs.map((m) => `<div class="card"><p class="small soft" style="margin:0 0 8px">${m.dir === 'in' ? `From ${who(m.fromName, m.from)}` : `You to ${esc((m.to || []).join(', '))}${(m.cc || []).length ? `, cc ${esc(m.cc.join(', '))}` : ''}`} · ${when(m.date)}${m.pitch ? ' · pitch' : ''}</p>
+      ${m.unsubscribe ? '<p class="warn">They asked to unsubscribe. They won\'t be emailed again from here.</p>' : ''}
+      <p style="white-space:pre-wrap;margin:0">${esc(m.text)}</p>
+      ${(m.attachments || []).length ? `<p class="small soft">Attached: ${m.attachments.map((a) => esc(a.name)).join(', ')} (open it in Gmail)</p>` : ''}</div>`).join('')}`;
+  on(body, '[data-close]', () => drawer.close());
+  on(body, '[data-reply]', () => {
+    const quote = (lastIn || last).text.split('\n').slice(0, 40).map((l) => '> ' + l).join('\n');
+    compose({ to: them, subject: /^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`, body: `\n\n${when((lastIn || last).date)}, ${(lastIn || last).fromName || (lastIn || last).from} wrote:\n${quote}`, replyToId: (lastIn || last).id, threadId });
+  });
+  on(body, '[data-addc]', () => editContact(null, { name: lastIn.fromName, email: lastIn.from }));
+}
+
+async function compose({ to = '', subject = '', body = '', replyToId = '', threadId = '', pitchId = '' }) {
+  const box = $('#drawer-body');
+  box.innerHTML = '<p class="empty">Loading…</p>';
+  if (!drawer.open) drawer.showModal();
+  const [{ contacts }, { pitches }] = await Promise.all([mail('listContacts').catch(() => ({ contacts: [] })), mail('listPitches').catch(() => ({ pitches: [] }))]);
+  const byEmail = (a) => contacts.find((c) => c.email === String(a).trim().toLowerCase());
+  box.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost" data-close>${replyToId ? 'Back' : 'Close'}</button><span class="grow"></span></div>
+    <h2 style="margin-top:0">${replyToId ? 'Reply' : 'New email'}</h2>
+    <form id="compose" class="grid" style="grid-template-columns:1fr">
+      <label>To<input name="to" list="pw-contacts" value="${esc(to)}" placeholder="name@business.com" autocomplete="off" required></label>
+      <datalist id="pw-contacts">${contacts.map((c) => `<option value="${esc(c.email)}">${esc([c.name, c.business].filter(Boolean).join(', '))}</option>`).join('')}</datalist>
+      <label>Cc (optional)<input name="cc" value=""></label>
+      ${pitches.length && !replyToId ? `<label>Start from a pitch<select name="pitch"><option value="">None</option>${pitches.map((p) => `<option value="${esc(p.id)}"${p.id === pitchId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
+      <label>Subject<input name="subject" value="${esc(subject)}" required></label>
+      <label>Message<textarea name="body" rows="12" required>${esc(body)}</textarea></label>
+      <label class="check"><input type="checkbox" name="isPitch"> This is a sales pitch (adds your mailing address and an unsubscribe line)</label>
+      <p class="small soft" style="margin:0">Your signature from Settings goes at the end.</p>
+      <div class="row"><button class="btn red">Send</button></div>
+    </form>`;
+  const f = $('#compose', box), x = f.elements;
+  const usePitch = () => {
+    const p = pitches.find((q) => q.id === x.pitch.value);
+    if (!p) return;
+    const c = byEmail(x.to.value);
+    x.subject.value = fillIn(p.subject, c); x.body.value = fillIn(p.body, c); x.isPitch.checked = true;
+  };
+  if (x.pitch) { x.pitch.onchange = usePitch; if (pitchId) usePitch(); }
+  on(box, '[data-close]', () => (replyToId ? openThread(threadId) : drawer.close()));
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const btn = $('button.red', f);
+    act(btn, () => mail('sendMail', { to: x.to.value, cc: x.cc.value, subject: x.subject.value, body: x.body.value, replyToId, pitch: x.isPitch.checked }), 'Sent.')
+      .then((r) => { if (!r) return; if (r.threadId) openThread(r.threadId); else drawer.close(); });
+  };
+}
+
+views.contacts = async (el) => {
+  const { contacts } = await mail('listContacts');
+  el.innerHTML = `<h1>Contacts</h1><p class="soft">People you email from Pocket Watch. Businesses in the factory stay under Outreach.</p>
+    <div class="row" style="margin-bottom:12px"><button class="btn red" data-new>New contact</button><input class="grow" data-q placeholder="Search names, businesses, emails" style="max-width:360px"></div>
+    <div class="card">${contacts.length ? `<div class="scroll"><table><thead><tr><th>Name</th><th>Business</th><th>Email</th><th>Phone</th></tr></thead><tbody>${contacts.map((c) => `<tr class="click" data-c="${esc(c.id)}" data-text="${esc([c.name, c.business, c.email].join(' ').toLowerCase())}">
+      <td><button class="link">${esc(c.name || '(no name)')}</button></td><td>${esc(c.business)}</td><td>${esc(c.email)}</td><td>${esc(c.phone)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="empty">No contacts yet.</p>'}</div>`;
+  on(el, '[data-new]', () => editContact(null, {}));
+  on(el, '[data-c]', (tr) => editContact(tr.dataset.c, contacts.find((c) => c.id === tr.dataset.c)));
+  const q = $('[data-q]', el);
+  if (q) q.oninput = () => { const t = q.value.trim().toLowerCase(); for (const tr of $$('[data-c]', el)) tr.hidden = t && !tr.dataset.text.includes(t); };
+};
+
+function editContact(id, c = {}) {
+  const box = $('#drawer-body');
+  if (!drawer.open) drawer.showModal();
+  box.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost" data-close>Close</button><span class="grow"></span>
+      ${id ? '<button class="btn ghost" data-del>Delete</button><button class="btn" data-mail>Email them</button>' : ''}</div>
+    <h2 style="margin-top:0">${id ? esc(c.name || c.email) : 'New contact'}</h2>
+    <form id="contact" class="grid">
+      <label>Name<input name="name" value="${esc(c.name)}"></label><label>Business<input name="business" value="${esc(c.business)}"></label>
+      <label>Email<input name="email" type="email" value="${esc(c.email)}" required></label><label>Phone<input name="phone" value="${esc(c.phone)}"></label>
+      <label style="grid-column:1/-1">Notes<textarea name="notes" rows="5">${esc(c.notes)}</textarea></label>
+      <div class="row"><button class="btn red">Save</button></div></form>`;
+  on(box, '[data-close]', () => drawer.close());
+  on(box, '[data-mail]', () => compose({ to: c.email }));
+  on(box, '[data-del]', (b) => confirm(`Delete ${c.name || c.email} from contacts?`) && act(b, () => mail('deleteContact', { id }), 'Deleted.').then((r) => r && drawer.close()));
+  $('#contact', box).onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    act($('button.red', e.target), () => mail('saveContact', { id, contact: { name: f.name.value, business: f.business.value, email: f.email.value, phone: f.phone.value, notes: f.notes.value } }), 'Saved.').then((r) => r && drawer.close());
+  };
+}
+
+views.pitches = async (el) => {
+  const { pitches } = await mail('listPitches');
+  el.innerHTML = `<h1>Pitches</h1><p class="soft">Saved emails to start from. You can use {name}, {first_name} and {business}; they're filled in from the contact you're writing to. The factory's four follow-up notes stay in Settings.</p>
+    <div class="row" style="margin-bottom:12px"><button class="btn red" data-new>New pitch</button></div>
+    ${pitches.length ? pitches.map((p) => `<div class="card"><div class="row"><div class="grow"><b>${esc(p.name)}</b><br><span class="small soft">${esc(p.subject)}</span></div>
+      <button class="btn ghost" data-edit="${esc(p.id)}">Edit</button><button class="btn" data-use="${esc(p.id)}">Use</button></div>
+      <p class="small" style="white-space:pre-wrap;margin:10px 0 0">${esc(p.body.length > 400 ? p.body.slice(0, 400) + '…' : p.body)}</p></div>`).join('') : '<div class="card"><p class="empty">No pitches yet.</p></div>'}`;
+  on(el, '[data-new]', () => editPitch(null, {}));
+  on(el, '[data-edit]', (b) => editPitch(b.dataset.edit, pitches.find((p) => p.id === b.dataset.edit)));
+  on(el, '[data-use]', (b) => compose({ pitchId: b.dataset.use }));
+};
+
+function editPitch(id, p = {}) {
+  const box = $('#drawer-body');
+  if (!drawer.open) drawer.showModal();
+  box.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost" data-close>Close</button><span class="grow"></span>${id ? '<button class="btn ghost" data-del>Delete</button>' : ''}</div>
+    <h2 style="margin-top:0">${id ? esc(p.name) : 'New pitch'}</h2>
+    <form id="pitch" class="grid" style="grid-template-columns:1fr">
+      <label>Name (only you see it)<input name="name" value="${esc(p.name)}" required></label>
+      <label>Subject<input name="subject" value="${esc(p.subject)}" required></label>
+      <label>Message<textarea name="body" rows="12" required>${esc(p.body)}</textarea></label>
+      <p class="small soft" style="margin:0">You can use {name}, {first_name} and {business}. Your signature is added when it's sent.</p>
+      <div class="row"><button class="btn red">Save</button></div></form>`;
+  on(box, '[data-close]', () => drawer.close());
+  on(box, '[data-del]', (b) => confirm(`Delete the pitch "${p.name}"?`) && act(b, () => mail('deletePitch', { id }), 'Deleted.').then((r) => r && drawer.close()));
+  $('#pitch', box).onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    act($('button.red', e.target), () => mail('savePitch', { id, pitch: { name: f.name.value, subject: f.subject.value, body: f.body.value } }), 'Saved.').then((r) => r && drawer.close());
+  };
+}
+
+// Settings > Pocket Watch email: its own card and Save, so the rest of Settings works even before pwMail is deployed
+async function mailSettingsCard(el) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  el.append(card);
+  let d;
+  try { d = await mail('getMailSettings'); }
+  catch (e) { card.innerHTML = `<h2>Pocket Watch email</h2><p class="small soft">Not available yet: ${esc(errText(e))}</p>`; return; }
+  const s = d.settings;
+  card.innerHTML = `<h2>Pocket Watch email</h2>
+    <p class="small soft">Mail goes out through your Workspace Gmail (${esc(d.mailbox)}) as the address below, and replies are read from that inbox. The address has to be an alternate email of that account and be listed in Gmail under Settings, Accounts, Send mail as, or Gmail sends it as ${esc(d.mailbox)} instead.</p>
+    <form id="mail-settings" class="grid">
+      <label>Pocket Watch address<input name="fromAddress" value="${esc(s.fromAddress)}" placeholder="mike@${esc(d.domain)}"></label>
+      <label>Sender name<input name="fromName" value="${esc(s.fromName)}"></label>
+      <label>Emails a day at most<input name="dailyCap" type="number" min="1" max="200" value="${esc(s.dailyCap)}"></label>
+      <label>Check mail from the last (days)<input name="syncDays" type="number" min="1" max="365" value="${esc(s.syncDays)}"></label>
+      <label style="grid-column:1/-1">Signature<textarea name="signature" rows="4">${esc(s.signature)}</textarea></label>
+      <label class="check" style="grid-column:1/-1"><input type="checkbox" name="sendingEnabled"${s.sendingEnabled ? ' checked' : ''}> Allow sending from Email (${d.sentToday} sent today)</label>
+      <div class="row" style="grid-column:1/-1"><button class="btn red">Save email settings</button><button class="btn ghost" type="button" data-test>Send a test to ${esc(s.fromAddress || 'the Pocket Watch address')}</button></div></form>`;
+  const f = $('#mail-settings', card);
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const x = f.elements;
+    act($('button.red', f), () => mail('saveMailSettings', { patch: { fromAddress: x.fromAddress.value, fromName: x.fromName.value, dailyCap: x.dailyCap.value, syncDays: x.syncDays.value, signature: x.signature.value, sendingEnabled: x.sendingEnabled.checked } }), 'Email settings saved.');
+  };
+  on(card, '[data-test]', (b) => act(b, () => mail('sendMail', { test: true }), 'Test sent. Open Communication, Email and press Check for new mail in a minute.'));
+}
+
 // ---------------------------------------------------------------- flagged names
 // Moved into Ready > Rejected (the user, 2026-12-02). Old #flagged links land on that tab.
 let flaggedTab = "pending";
@@ -2311,4 +2501,5 @@ views.settings = async (el) => {
     };
     act($('button', e.target), () => api('saveSettings', { patch }), 'Settings saved.');
   };
+  await mailSettingsCard(el);
 };

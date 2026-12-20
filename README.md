@@ -61,6 +61,18 @@ goes through the admin-only `pwAdmin` function. The factory itself runs on the P
 `video-editor/pw-worker.mjs` (Windows task "Pocket Watch Worker") takes the jobs the panel queues.
 Bump `?v=` on `admin.css` / `admin.js` when they change.
 
+## Admin: Communication › Email, Contacts, Pitches (2026-12-20)
+
+Sending and receiving as the Pocket Watch address, through ProfilePilot's `functions/pw-mail.js` (callable `pwMail`,
+branch `pw-email-system` until it is merged). It reuses the Workspace Gmail App Password (`GMAIL_USER`, `GMAIL_APP_PASSWORD`):
+mail goes out over Gmail SMTP with From set to the address in Settings › Pocket Watch email, and replies are copied in
+over IMAP when you press Check for new mail (only mail sent to pocketwatch.studio, never on a timer, Gmail left unread).
+The address must be an alternate email of that Workspace user AND be listed in Gmail › Settings › Accounts › Send mail as,
+or Gmail sends as the mailbox's own address. Send a test goes to the Pocket Watch address itself; when Check for new mail
+finds it, the Sent list marks it "test came back". Sending stays off until switched on there.
+Firestore: `pwContacts`, `pwPitches`, `pwMail` (one doc per message, id = hash of its Message-ID), `config/pocketwatchMail`.
+Pitches add the mailing address from Settings › Pitch email and an unsubscribe line; an "unsubscribe" reply goes into `pwSuppressed`.
+
 ## Adding sample videos
 
 In `index.html`, section `#work`: copy a `<figure class="sample">`, remove the `soon` class, and replace the
