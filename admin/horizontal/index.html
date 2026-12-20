@@ -149,14 +149,16 @@
   body.presentation #readout { display:none; }
   body.standalone #player:not(.fs) { max-width:calc((100dvh - 32px) * 16 / 9); margin:auto; }
   html:has(body.review) { overflow-y:auto }
-  body.review.standalone #player:not(.fs) { max-width:min(1024px,max(320px,calc((100dvh - 444px) * 16 / 9))) }
+  body.review.standalone #player:not(.fs) { max-width:min(1024px,max(320px,calc((100dvh - var(--review-height,444px)) * 16 / 9))) }
   #player.fs #pipes, body:not(.ready) #pipes { display:none }
   #pipes { box-sizing:border-box; background:#19191c; padding:8px 10px 12px; color:#fff; font:14px/1.3 system-ui,sans-serif }
   #pipes header { display:flex; align-items:center; justify-content:space-between }
   #pipes span,#pipes small { color:#cccdd3; font-size:12px }
   .sound-off #pipes small { font-size:0 }
-  .sound-off #pipes small::after { content:"Unmute the player to hear the pipe sounds."; font-size:12px; color:#ffcf42 }
+  .sound-off #pipes small::after { content:"Unmute the player to hear the sounds."; font-size:12px; color:#ffcf42 }
   #pipes div { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0 }
+  body.opening { --review-height:270px }
+  body.opening #pipes div { grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:14px }
   #pipes button { background:#303036; border:1px solid #55555b; color:white; border-radius:8px; font:600 clamp(11px,3vw,14px)/1.2 system-ui; padding:4px 1px; min-height:40px; cursor:pointer }
   #pipes button:hover { border-color:white }
   #pipes button[aria-pressed=true] { background:#ffcf42; color:#221b10; border-color:#ffcf42 }
@@ -702,18 +704,27 @@
 
     applyVol(); onState(); onTime(t);
   }
-  if (pipeCue && embed && !loopMode && new URLSearchParams(location.search).get('pipes') === '1') {
-    const index = audioEls.indexOf(pipeCue);
-    const {pipeReview} = await import('./pipe-review.js?v=7');
-    pipeReview(player, pipeCue, oldPipeSrc, loadBuf, clip => {
+  if (embed && !loopMode && !document.body.classList.contains('presentation')) {
+    const params = new URLSearchParams(location.search);
+    const audition = (index, clip, from, until) => {
       if (!isReady) return false;
       stop();
       audioEls[index] = clip;
-      set(Math.max(0, pipeCue.start - 1.5));
-      previewEnd = segs[2].start;
+      set(from);
+      previewEnd = until;
       play.onclick();
       return true;
-    });
+    };
+    if (pipeCue && params.get('pipes') === '1') {
+      const index = audioEls.indexOf(pipeCue);
+      const {pipeReview} = await import('./pipe-review.js?v=8');
+      pipeReview(player, pipeCue, oldPipeSrc, loadBuf, clip =>
+        audition(index, clip, Math.max(0, pipeCue.start - 1.5), segs[2].start));
+    } else if (cid === plumberAds[2] && params.get('opening') === '1') {
+      const {openingReview} = await import('./pipe-review.js?v=8');
+      openingReview(player, audioEls, loadBuf, (index, clip) =>
+        audition(index, clip, 0, segs[2].start));
+    }
   }
   window.__audio = audioEls; window.__audioInfo = () => ({ state: ctx && ctx.state, ctxTime: ctx && ctx.currentTime, t, starts: audioTok, sources: wa.length }); window.__seek = set; window.__ready = true;
   let fromAt = 0;
