@@ -63,7 +63,8 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   const tapCanvas = document.createElement('canvas'); tapCanvas.width = 1376; tapCanvas.height = 768;
   let total = 0, tap = null, dead = false, tapFailed = false, state;
   const shots = spec.shots.map((a) => {
-    const s = a === 'tap' ? { tap: true, dur: TAP_DUR, x: TAP_X, wipe: true } : { in: a[1], dur: a[2], x: a[3], wipe: !!a[4] };
+    const s = a === 'tap' ? { tap: true, dur: TAP_DUR, x: TAP_X, wipe: true } : { in: a[1], dur: a[2], x: a[3], wipe: a[4]===true, dissolve: a[4]?.dissolve };
+    s.overlap = s.wipe ? WIPE : s.dissolve || 0;
     s.start = total; total += s.dur;
     if (!s.tap) {
       const v = s.v = document.createElement('video');
@@ -75,7 +76,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   loadTapScript(base).then(() => window.PhoneTap(url(spec.tap))).then((t) => { tap = t; if (!dead) draw(lastT); }).catch(() => { tapFailed = true; if (!dead) draw(lastT); });
   for (const [i,s] of shots.entries()) if (s.v) {
     s.rate=1;
-    s.span=s.dur+(shots[i+1]?.wipe ? WIPE : 0);
+    s.span=s.dur+(shots[i+1]?.overlap || 0);
     s.v.addEventListener('loadedmetadata', () => {
       if (dead) return;
       // Use the remaining footage for the overlap. A shot trimmed right to
@@ -128,7 +129,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   function layers(t) {
     const i=Math.max(0,shots.findLastIndex(s=>s.start<=t));
     const s=shots[i];
-    return {s,prev:s.wipe && t-s.start<WIPE ? shots[i-1] : null,next:shots[i+1]};
+    return {s,prev:t-s.start<s.overlap ? shots[i-1] : null,next:shots[i+1]};
   }
   function readiness(s) {
     if (s.tap) return tap ? 'ready' : tapFailed ? 'error' : 'loading';
@@ -149,10 +150,18 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     if (status!=='ready') return;
     if (prev) {
       paint(prev,t);
-      const d=(t-s.start)/WIPE*(W+H);
+      const progress=(t-s.start)/s.overlap;
       g.save();
-      g.beginPath(); g.moveTo(0,0); g.lineTo(d,0); g.lineTo(0,d); g.closePath();
-      g.clip(); paint(s,t); g.restore();
+      if (s.dissolve) {
+        // Favor the outgoing motion until the two poses line up.
+        g.globalAlpha=ease(progress*progress);
+      } else {
+        const d=progress*(W+H);
+        g.beginPath(); g.moveTo(0,0); g.lineTo(d,0); g.lineTo(0,d); g.closePath();
+        g.clip();
+      }
+      paint(s,t);
+      g.restore();
     } else paint(s,t);
     displayedT=t;
     captions.render(t, !!commit && !running);
