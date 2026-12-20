@@ -48,6 +48,7 @@ export function openingReview(player, audio, load, audition) {
     grid.setAttribute('aria-label', name);
     panel.append(header, grid);
     const options = [['Original', ''], ['A · Subtle', key+'-a'], ['B · Clear', key+'-b'], ['C · High', key+'-c']];
+    if (key === 'tank') options.push(['C + High static', 'tank-static']);
     choices(grid, options, cue, cue.src, 'sleep', load, clip => audition(index, clip));
   }
   const hint = document.createElement('small');
@@ -61,7 +62,7 @@ function choices(grid, options, published, originalSrc, folder, load, audition) 
     const src = key ? 'audio/' + folder + '/' + key + '.wav' : originalSrc;
     const clip = src === published.src ? published : { ...published, src, buf:null, loading:null, label };
     const button = document.createElement('button');
-    if (key === 'copper-double') button.style.gridColumn = '1 / -1';
+    if (key === 'copper-double' || key === 'tank-static') button.style.gridColumn = '1 / -1';
     button.type = 'button';
     button.textContent = label;
     button.disabled = true;

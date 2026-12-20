@@ -157,7 +157,7 @@
   .sound-off #pipes small { font-size:0 }
   .sound-off #pipes small::after { content:"Unmute the player to hear the sounds."; font-size:12px; color:#ffcf42 }
   #pipes div { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0 }
-  body.opening { --review-height:270px }
+  body.opening { --review-height:316px }
   body.opening #pipes div { grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:14px }
   #pipes button { background:#303036; border:1px solid #55555b; color:white; border-radius:8px; font:600 clamp(11px,3vw,14px)/1.2 system-ui; padding:4px 1px; min-height:40px; cursor:pointer }
   #pipes button:hover { border-color:white }
@@ -717,11 +717,11 @@
     };
     if (pipeCue && params.get('pipes') === '1') {
       const index = audioEls.indexOf(pipeCue);
-      const {pipeReview} = await import('./pipe-review.js?v=8');
+      const {pipeReview} = await import('./pipe-review.js?v=9');
       pipeReview(player, pipeCue, oldPipeSrc, loadBuf, clip =>
         audition(index, clip, Math.max(0, pipeCue.start - 1.5), segs[2].start));
     } else if (cid === plumberAds[2] && params.get('opening') === '1') {
-      const {openingReview} = await import('./pipe-review.js?v=8');
+      const {openingReview} = await import('./pipe-review.js?v=9');
       openingReview(player, audioEls, loadBuf, (index, clip) =>
         audition(index, clip, 0, segs[2].start));
     }
