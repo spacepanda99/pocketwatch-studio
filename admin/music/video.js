@@ -4,7 +4,7 @@
 // (ads/manifest.json, copied from that player) on a 9:16 canvas, driven by the music page's clock, so play, pause,
 // seek and section loops move the picture and the music together. The clips stream from the public timelines bucket;
 // none of them are stored in this site. Captions use the same clock as the shots.
-import { createCaptions } from './captions.js?v=2';
+import { createCaptions } from './captions.js?v=3';
 import { phoneScore } from './chimes.js?v=4';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 const BIZ = { name: 'Capeway Plumbing & Heating', web: 'capewayplumbingandheating.com', phone: '(508) 888-3882' };
@@ -88,7 +88,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     if (t > total) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); }
   }
   return {
-    length: total, captions, score, captionChoices:cues.map(({id,label})=>({id,label})),
+    length: total, captions, score, captionChoices:cues.map(({id,label,contact})=>({id,label,contact})),
     show(t, playing) {
       if (dead) return;
       running = playing;

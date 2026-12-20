@@ -91,7 +91,10 @@ const bounded = (n, min, max) => Math.max(min, Math.min(n, max));
 // Measure the settled block, not a word that's mid-bounce when playback stops.
 export function createCaptions(stage, cues, look, commit) {
   let time = 0, editable = false, active = null, drag = null;
-  const observer = new ResizeObserver(() => cues.forEach(c => place(c)));
+  const observer = new ResizeObserver(() => {
+    if (drag) finish(true);
+    cues.forEach(c => place(c));
+  });
   observer.observe(stage);
 
   function place(cue, point = look.positions[cue.id]) {
@@ -108,14 +111,33 @@ export function createCaptions(stage, cues, look, commit) {
     return {x:x / w, y:y / h};
   }
 
+  let grouped = true;
+  const members = cue => grouped && cue.contact ? cues.filter(c=>c.contact) : [cue];
+
+  // Constrain the shared displacement once, so reaching an edge never
+  // compresses the gaps or changes the user's individual alignments.
+  function movement(cue) {
+    const w=stage.clientWidth, h=stage.clientHeight, pad=w*.025;
+    const parts=members(cue).map(c=>({cue:c, ...c.center}));
+    const left=Math.min(...parts.map(p=>p.x-p.cue.el.offsetWidth/2));
+    const right=Math.max(...parts.map(p=>p.x+p.cue.el.offsetWidth/2));
+    const top=Math.min(...parts.map(p=>p.y-p.cue.el.offsetHeight/2));
+    const bottom=Math.max(...parts.map(p=>p.y+p.cue.el.offsetHeight/2));
+    return {parts, move(dx,dy) {
+      dx=bounded(dx,pad-left,w-pad-right);
+      dy=bounded(dy,pad-top,h-pad-bottom);
+      return Object.fromEntries(parts.map(({cue,x,y})=>[cue.id,place(cue,{x:(x+dx)/w,y:(y+dy)/h})]));
+    }};
+  }
+
   function finish(cancel = false) {
     if (!drag) return;
-    const {cue, pointer, next} = drag;
+    const {cue, pointer, next, parts} = drag;
     drag = null;
-    delete cue.el.dataset.moving;
+    for (const part of parts) delete part.cue.el.dataset.moving;
     if (cue.el.hasPointerCapture(pointer)) cue.el.releasePointerCapture(pointer);
-    if (cancel || !next) { place(cue); return; }
-    look.positions[cue.id] = next;
+    if (cancel || !next) { for (const part of parts) place(part.cue); return; }
+    Object.assign(look.positions,next);
     commit();
   }
 
@@ -133,15 +155,12 @@ export function createCaptions(stage, cues, look, commit) {
       e.preventDefault();
       el.focus({preventScroll:true});
       el.setPointerCapture(e.pointerId);
-      drag = {cue, pointer:e.pointerId, x:e.clientX, y:e.clientY, start:cue.center};
-      el.dataset.moving = '';
+      drag = {cue, pointer:e.pointerId, x:e.clientX, y:e.clientY, ...movement(cue)};
+      for (const part of drag.parts) part.cue.el.dataset.moving = '';
     };
     el.onpointermove = e => {
       if (!drag || e.pointerId !== drag.pointer) return;
-      drag.next = place(cue, {
-        x:(drag.start.x + e.clientX - drag.x) / stage.clientWidth,
-        y:(drag.start.y + e.clientY - drag.y) / stage.clientHeight
-      });
+      drag.next = drag.move(e.clientX-drag.x,e.clientY-drag.y);
     };
     el.onpointerup = e => { if (e.pointerId === drag?.pointer) finish(); };
     el.onpointercancel = el.onlostpointercapture = e => { if (e.pointerId === drag?.pointer) finish(true); };
@@ -152,10 +171,7 @@ export function createCaptions(stage, cues, look, commit) {
       const vector = {ArrowLeft:[-step,0], ArrowRight:[step,0], ArrowUp:[0,-step], ArrowDown:[0,step]}[e.key];
       if (!vector || !editable || cue !== active || drag) return;
       e.preventDefault();
-      look.positions[cue.id] = place(cue, {
-        x:(cue.center.x + vector[0]) / stage.clientWidth,
-        y:(cue.center.y + vector[1]) / stage.clientHeight
-      });
+      Object.assign(look.positions,movement(cue).move(...vector));
       commit();
     };
     stage.append(el);
@@ -203,6 +219,7 @@ export function createCaptions(stage, cues, look, commit) {
   restyle();
   return {
     render, restyle,
+    groupContacts(value) { finish(); grouped=value; },
     jumpTime(id) {
       const cue = cues.find(c => c.id === id);
       active=cue;
@@ -210,8 +227,10 @@ export function createCaptions(stage, cues, look, commit) {
     },
     reset() {
       if (!active || !editable) return;
-      delete look.positions[active.id];
-      place(active);
+      for (const cue of members(active)) {
+        delete look.positions[cue.id];
+        place(cue);
+      }
       commit();
     },
     get movable() { return editable && !!active; },

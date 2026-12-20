@@ -8,10 +8,10 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { makeAdVideo, endScore } from './video.js?v=8';
+import { makeAdVideo, endScore } from './video.js?v=9';
 import { scheduleBells, audibleTime } from './chimes.js?v=4';
 import { flourishes, storySections } from './flourishes.js?v=4';
-import { VERTICAL_STYLES } from './captions.js?v=2';
+import { VERTICAL_STYLES } from './captions.js?v=3';
 
 const BASE = new URL('./', import.meta.url).href;
 const SR = 48000;
@@ -385,10 +385,11 @@ export async function mountStudio(root, opts = {}) {
       <select aria-label="Jump to caption" data-caption-jump>
         <option value="">Jump to text…</option>
       </select>
+      <label class="check"><input type="checkbox" data-group-contacts checked> Group contact info</label>
       <button class="btn ghost" data-caption-reset disabled>Reset position</button>
       <label class="check"><input type="checkbox" data-bells checked> Phone bells · Westminster Chimes</label>
       <button type="button" class="btn ghost" data-preview-end>Play end tag</button>
-      <span class="small soft">Pause and drag the text to move it. Changes stay with this ad in this browser.</span>
+      <span class="small soft">Pause and drag any contact line to move the group. Uncheck Group contact info to adjust one line.</span>
     </div>
     <section class="card ms-story" data-story hidden>
       <div class="ms-subhead"><h2>Section editor</h2>
@@ -1760,6 +1761,16 @@ export async function mountStudio(root, opts = {}) {
     vid?.captions.restyle();
     saveLook();
   };
+  const groupContacts=$('[data-group-contacts]',root);
+  function updateContacts() {
+    if (!vid) return;
+    const grouped=groupContacts.checked;
+    vid.captions.groupContacts(grouped);
+    const choices=vid.captionChoices.filter(c=>!grouped || !c.contact || c.id==='tel');
+    jump.replaceChildren(new Option('Jump to text…',''),
+      ...choices.map(c=>new Option(grouped && c.contact ? 'Contact info' : c.label,c.id)));
+  }
+  groupContacts.onchange=updateContacts;
   resetCaption.onclick = () => vid?.captions.reset();
   jump.onchange = () => {
     if (!jump.value || !vid) return;
@@ -1805,7 +1816,7 @@ export async function mountStudio(root, opts = {}) {
     if (wrap.hidden) return;
     videoState("loading");
     vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE, videoState, currentLook, saveLook);
-    jump.replaceChildren(new Option('Jump to text…',''), ...vid.captionChoices.map(c=>new Option(c.label,c.id)));
+    updateContacts();
     vid.show(pos, playing);
   }
   $('[data-showvid]', root).onchange = (e) => { showVid = e.target.checked; try { localStorage.setItem('pwMusicVideo', showVid ? '1' : '0'); } catch {} setVideo(); };
