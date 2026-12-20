@@ -134,22 +134,18 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     if (s.tap) return tap ? 'ready' : tapFailed ? 'error' : 'loading';
     return s.v.error ? 'error' : s.v.readyState>=2 && !s.v.seeking ? 'ready' : 'loading';
   }
-  let lastT = 0, running = false, loadingTimer;
-  function report(status) {
-    if (status===state) return;
-    clearTimeout(loadingTimer);
-    // Normal frame steps and short decoder seeks should not flash the loader.
-    if (status==='loading' && state==='ready') {
-      loadingTimer=setTimeout(()=>onState('loading'),180);
-    } else onState(status);
-    state=status;
-  }
+  let lastT = 0, displayedT = null, running = false;
   function draw(t) {
     lastT=t;
     const {s,prev}=layers(t);
     const status=prev && readiness(prev)!=='ready' ? readiness(prev) : readiness(s);
-    report(status);
-    // Keep the last complete composite while either decoder is seeking.
+    // Once a picture exists, keep it and its captions intact during seeks.
+    // The loading overlay is only for startup. Still surface real clip errors.
+    if (status==='loading' && displayedT!==null) return;
+    if (status!==state) {
+      state=status;
+      onState(status);
+    }
     if (status!=='ready') return;
     if (prev) {
       paint(prev,t);
@@ -158,7 +154,8 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
       g.beginPath(); g.moveTo(0,0); g.lineTo(d,0); g.lineTo(0,d); g.closePath();
       g.clip(); paint(s,t); g.restore();
     } else paint(s,t);
-    captions.render(t, !!commit && !running && status === 'ready');
+    displayedT=t;
+    captions.render(t, !!commit && !running);
     const brightness=Math.max(0,Math.min(1,t/fade,(total-frame-t)/fade));
     stage.style.opacity=brightness;
     if (brightness<1) {
@@ -185,7 +182,11 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
       if (next?.v && next.start-t<1) seekV(next.v,next.in,false);
       draw(t);
     },
-    pause() { running = false; captions.render(lastT, !!commit && state === 'ready'); for (const x of shots) if (x.v && !x.v.paused) x.v.pause(); },
-    destroy() { dead = true; clearTimeout(loadingTimer); captions.destroy(); for (const x of shots) if (x.v) { x.v.pause(); x.v.removeAttribute('src'); x.v.load(); } },
+    pause() {
+      running = false;
+      if (displayedT!==null) captions.render(displayedT, !!commit && state==='ready');
+      for (const x of shots) if (x.v && !x.v.paused) x.v.pause();
+    },
+    destroy() { dead = true; captions.destroy(); for (const x of shots) if (x.v) { x.v.pause(); x.v.removeAttribute('src'); x.v.load(); } },
   };
 }
