@@ -5,8 +5,10 @@ export function phoneScore(total,lastStart,phone) {
   // Westminster Quarters, phrases 1 and 2 in G major, then D–G to close.
   const tune=[95,91,93,86,91,93,95,91,86,91];
   const start=lastStart+.84;
-  const span=total-start-.48;
-  const step=span/(digits.length-1+.48);
+  // Leave room for the last highlight, the bell decay and a quiet hold.
+  const span=Math.max(0,total-start-1.12);
+  const rests=(digits.length>3 ? .24 : 0)+(digits.length>6 ? .24 : 0);
+  const step=Math.min(.28,span/Math.max(1,digits.length-1+rests));
   return Array.from(digits,(digit,i)=>{
     const at=start+step*(i+(i>=3?.24:0)+(i>=6?.24:0));
     return {digit,at,off:at+step*.94,pitch:tune[i%tune.length]};
@@ -32,7 +34,7 @@ export function scheduleBells(ctx,dest,score,from,end,when,nodes) {
     src.buffer=bell(ctx);
     const rate=440*2**((pitch-69)/12)/1088;
     src.playbackRate.value=rate;
-    const t=when+Math.max(0,at-from), len=Math.min(src.buffer.duration/rate,end-at);
+    const t=when+Math.max(0,at-from), len=Math.min(src.buffer.duration/rate,.55,end-at);
     g.gain.setValueAtTime(1,t+Math.max(0,len-.08));
     g.gain.linearRampToValueAtTime(0,t+len);
     src.connect(g);
