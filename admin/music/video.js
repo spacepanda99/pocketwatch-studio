@@ -5,7 +5,7 @@
 // seek and section loops move the picture and the music together. The clips stream from the public timelines bucket;
 // none of them are stored in this site. Captions use the same clock as the shots.
 import { createCaptions } from './captions.js?v=2';
-import { phoneScore } from './chimes.js?v=3';
+import { phoneScore } from './chimes.js?v=4';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 const BIZ = { name: 'Capeway Plumbing & Heating', web: 'capewayplumbingandheating.com', phone: '(508) 888-3882' };
 const TAP_X = 0.62, WIPE = 0.8, TAP_DUR = 2.5;

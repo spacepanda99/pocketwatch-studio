@@ -8,8 +8,8 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { makeAdVideo, endScore } from './video.js?v=6';
-import { scheduleBells, audibleTime } from './chimes.js?v=3';
+import { makeAdVideo, endScore } from './video.js?v=7';
+import { scheduleBells, audibleTime } from './chimes.js?v=4';
 import { flourishes, storySections } from './flourishes.js?v=4';
 import { VERTICAL_STYLES } from './captions.js?v=2';
 
@@ -384,7 +384,7 @@ export async function mountStudio(root, opts = {}) {
         <option value="biz">Business name</option><option value="web">Website</option><option value="tel">Phone</option>
       </select>
       <button class="btn ghost" data-caption-reset disabled>Reset position</button>
-      <label class="check"><input type="checkbox" data-bells checked> Phone bells · Ode to Joy</label>
+      <label class="check"><input type="checkbox" data-bells checked> Phone bells · Westminster Chimes</label>
       <button type="button" class="btn ghost" data-preview-end>Play end tag</button>
       <span class="small soft">Pause and drag the text to move it. Changes stay with this ad in this browser.</span>
     </div>
