@@ -214,7 +214,7 @@
   // a dropped connection gets two more tries before the "not available" message (phones switching between Wi-Fi and data)
   let tl; if (cid) { for (let k = 0; k < 3 && !tl; k++) { if (k) await new Promise((r) => setTimeout(r, 1500 * k)); try { const r = await fetch(SB + encodeURIComponent(cid) + "/timeline.json", { cache: "no-store" }); if (r.ok) tl = await r.json(); else if (r.status === 404) break; } catch (e) {} } if (!tl && embed) return gone(); if (!tl) tl = await (await fetch("c/" + encodeURIComponent(cid) + "/timeline.json", { cache: "no-cache" })).json(); } else tl = await (await fetch("timeline.json", { cache: "no-cache" })).json();
   if (cid === 'lead-capewayplumbingandheating-com') {
-    const {editTimeline} = await import('./plumber-one.js?v=1');
+    const {editTimeline} = await import('./plumber-one.js?v=2');
     editTimeline(tl);
   }
   // SHARED SEGMENTS (the user, 2026-12-04): a shot with "ref" is read from that one shared file in our bucket (e.g. timelines/shared/plumber-endcard.json,

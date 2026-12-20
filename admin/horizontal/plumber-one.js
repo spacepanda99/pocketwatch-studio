@@ -38,5 +38,13 @@ export function editTimeline(tl) {
   }
   // Keep the title off the phone screen. Later graphics follow the voiceover.
   const title = tl.graphics?.find(g => g.template === 'lower-third');
-  if (title) title.start -= saved;
+  if (title) {
+    title.start -= saved;
+    // Mirror the original margins and slide the opening plate in from the right.
+    title.doc += `<style>
+      .pl { left: auto; bottom: auto; right: 3.2vw; top: 2.6vw; }
+      @keyframes plIn { from { transform: translateX(14vw); opacity: 0 } to { transform: none; opacity: 1 } }
+      @keyframes plOut { to { transform: translateX(12vw); opacity: 0 } }
+    </style>`;
+  }
 }
