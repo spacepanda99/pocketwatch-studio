@@ -50,15 +50,16 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     }
   }
   const score=endScore(spec);
-  const captions = createCaptions(canvas.parentElement.querySelector('.ms-captions'), [
-    { id:'top', label:'Opening', parts:[[spec.top]], from:.25, to:spec.topUntil ? spec.topUntil-.2 : tapAt.start-.1, y:.18 },
+  const cues = [
+    { id:'top', label:'Opening', parts:[[spec.top]], from:spec.topFrom ?? .25, to:spec.topUntil ? spec.topUntil-.2 : tapAt.start-.1, y:.18 },
     { id:'mid', label:'Middle', parts:[[spec.mid]], from:tapAt.start+tapAt.dur+.5, to:Math.min(last.start,tapAt.start+tapAt.dur+5),
       y:tapAt.start+tapAt.dur+5.2 > last.start+.4 ? .22 : .5 },
     { id:'end', label:'Tagline', parts:[[spec.end]], from:last.start+.22, to:Infinity, y:.207 },
     { id:'biz', label:'Business name', parts:[[BIZ.name,'biz']], from:last.start+.32, to:Infinity, y:.603 },
     { id:'web', label:'Website', parts:[[BIZ.web,'web']], from:last.start+.40, to:Infinity, y:.673 },
     { id:'tel', label:'Phone', parts:[[BIZ.phone,'tel']], from:last.start+.48, to:Infinity, y:.756, score }
-  ], look, commit);
+  ].filter(cue=>cue.parts[0][0]);
+  const captions=createCaptions(canvas.parentElement.querySelector('.ms-captions'),cues,look,commit);
   function crop(img, iw, ih, x) {
     const sw = ih * W / H, sx = Math.max(0, Math.min(iw - sw, x * iw - sw / 2));
     g.drawImage(img, sx, 0, sw, ih, 0, 0, W, H);
@@ -87,7 +88,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     if (t > total) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); }
   }
   return {
-    length: total, captions, score,
+    length: total, captions, score, captionChoices:cues.map(({id,label})=>({id,label})),
     show(t, playing) {
       if (dead) return;
       running = playing;

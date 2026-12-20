@@ -8,7 +8,7 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { makeAdVideo, endScore } from './video.js?v=7';
+import { makeAdVideo, endScore } from './video.js?v=8';
 import { scheduleBells, audibleTime } from './chimes.js?v=4';
 import { flourishes, storySections } from './flourishes.js?v=4';
 import { VERTICAL_STYLES } from './captions.js?v=2';
@@ -140,7 +140,7 @@ const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
 const EXAMPLE_VERSION = 10;   // 7: the music page by ad (old test sessions are cleared)
 const EXAMPLES_GONE = /^ex-/;
-const MANIFEST_V = 5;   // 5: rebuild after MIDI lanes were renamed (a saved solo on a MIDI lane hid the real audio)   // bump to rebuild the examples that browsers saved (2: MIDI drawn on top of the audio)
+const MANIFEST_V = 6;   // Video 2 uses one question through the phone press.
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
@@ -384,8 +384,6 @@ export async function mountStudio(root, opts = {}) {
       <label class="ms-inl">Graphic style<select data-graphic-style></select></label>
       <select aria-label="Jump to caption" data-caption-jump>
         <option value="">Jump to text…</option>
-        <option value="top">Opening</option><option value="mid">Middle</option><option value="end">Tagline</option>
-        <option value="biz">Business name</option><option value="web">Website</option><option value="tel">Phone</option>
       </select>
       <button class="btn ghost" data-caption-reset disabled>Reset position</button>
       <label class="check"><input type="checkbox" data-bells checked> Phone bells · Westminster Chimes</label>
@@ -1807,6 +1805,7 @@ export async function mountStudio(root, opts = {}) {
     if (wrap.hidden) return;
     videoState("loading");
     vid = makeAdVideo($('[data-vid]', wrap), ad.video, BASE, videoState, currentLook, saveLook);
+    jump.replaceChildren(new Option('Jump to text…',''), ...vid.captionChoices.map(c=>new Option(c.label,c.id)));
     vid.show(pos, playing);
   }
   $('[data-showvid]', root).onchange = (e) => { showVid = e.target.checked; try { localStorage.setItem('pwMusicVideo', showVid ? '1' : '0'); } catch {} setVideo(); };

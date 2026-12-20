@@ -1,5 +1,5 @@
 {
- "version": 5,
+ "version": 6,
  "ads": [
   {
    "n": 1,
@@ -174,9 +174,9 @@
     ]
    ],
    "video": {
-    "top": "Ross heard scary noises in the night, so ...",
-    "mid": "Capeway Plumbing & Heating tracked down the monster in his water heater.",
-    "end": "And now the only thing making noise is Ross, laughing!",
+    "top": "Need saving from scary noises?",
+    "topFrom": 4.92,
+    "topUntil": 7.65,
     "tap": "TL/lead-plumber2/phone/",
     "shots": [
      [
