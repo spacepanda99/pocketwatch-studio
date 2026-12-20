@@ -63,15 +63,21 @@ Bump `?v=` on `admin.css` / `admin.js` when they change.
 
 ## Admin: Communication › Email, Contacts, Pitches (2026-12-20)
 
-Sending and receiving as the Pocket Watch address, through ProfilePilot's `functions/pw-mail.js` (callable `pwMail`,
-branch `pw-email-system` until it is merged). It reuses the Workspace Gmail App Password (`GMAIL_USER`, `GMAIL_APP_PASSWORD`):
-mail goes out over Gmail SMTP with From set to the address in Settings › Pocket Watch email, and replies are copied in
-over IMAP when you press Check for new mail (only mail sent to pocketwatch.studio, never on a timer, Gmail left unread).
-The address must be an alternate email of that Workspace user AND be listed in Gmail › Settings › Accounts › Send mail as,
-or Gmail sends as the mailbox's own address. Send a test goes to the Pocket Watch address itself; when Check for new mail
-finds it, the Sent list marks it "test came back". Sending stays off until switched on there.
-Firestore: `pwContacts`, `pwPitches`, `pwMail` (one doc per message, id = hash of its Message-ID), `config/pocketwatchMail`.
-Pitches add the mailing address from Settings › Pitch email and an unsubscribe line; an "unsubscribe" reply goes into `pwSuppressed`.
+Email is the Workspace Gmail mailbox itself, read live through Google's Gmail API by ProfilePilot's `functions/pw-mail.js`
+(callable `pwMail`): search, folders, labels, stars, archive, trash, attachments, reply, reply all, forward and attachments
+on new mail. "Only Pocket Watch mail" (on by default) limits it to mail to, from or cc pocketwatch.studio. Nothing is
+copied into Firestore. It replaced an IMAP version the same day (that one sent fine but showed no incoming mail).
+Access: domain-wide delegation with no key file. The functions' runtime account (672662248930-compute@) signs a JWT for the
+service account `pw-gmail@skillsprouts-f2787.iam.gserviceaccount.com`, which Google Admin allows to act as the mailbox with
+the one scope `https://www.googleapis.com/auth/gmail.modify`. One-time setup (the user's): Gmail API and IAM Service Account
+Credentials API on; create pw-gmail; grant the runtime account Service Account Token Creator on it; add its Unique ID in
+Google Admin › Security › API controls › Domain-wide delegation with that scope. Settings › Pocket Watch email lists these
+with the values and has Check the Gmail connection.
+Sending goes through the Gmail API as the Pocket Watch address (a Gmail Send mail as alias), so it stays in the Gmail
+conversation; until the API is set up it falls back to Gmail SMTP with the App Password. Send a test goes to the Pocket
+Watch address itself. Sending to others stays off until switched on in Settings.
+Firestore: `pwContacts`, `pwPitches`, `config/pocketwatchMail`. Pitches add the mailing address from Settings › Pitch email
+and an unsubscribe line; an "unsubscribe" reply, once opened, goes into `pwSuppressed`.
 
 ## Adding sample videos
 

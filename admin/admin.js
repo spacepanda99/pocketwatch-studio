@@ -2269,80 +2269,160 @@ views.inbox = async (el) => {
 };
 
 // ---------------------------------------------------------------- email, contacts, pitches
-// Pocket Watch email (the user's request, 2026-12-20): Communication > Email, Contacts and Pitches, and the
-// Pocket Watch email card in Settings. All through the admin-only pwMail function (ProfilePilot functions/pw-mail.js):
-// it sends from the Pocket Watch address through the Workspace Gmail and copies in replies when you press
-// Check for new mail. Nothing sends or checks by itself.
+// Pocket Watch email (the user's request, 2026-12-20): Communication > Email, Contacts and Pitches, and the Pocket Watch
+// email card in Settings, all through the admin-only pwMail function (ProfilePilot functions/pw-mail.js). Email is the
+// Workspace Gmail mailbox itself, read live through Google's Gmail API: search, folders, labels, stars, archive, trash,
+// attachments, reply, reply all and forward. "Only Pocket Watch mail" (on by default) hides the mailbox's other mail.
 const mailFn = httpsCallable(getFunctions(app), 'pwMail', { timeout: 120000 });
 const mail = async (action, data = {}) => (await mailFn({ action, ...data })).data;
-let mailBox = 'inbox';
+const MAIL_FOLDERS = [['INBOX', 'Inbox'], ['STARRED', 'Starred'], ['SENT', 'Sent'], ['ALL', 'All mail'], ['SPAM', 'Spam'], ['TRASH', 'Trash']];
+const mailView = { folder: 'INBOX', q: '', everything: false, tokens: [''], page: 0 };
+let mailLabels = null, mailCfg = null;
 const who = (name, addr) => (name ? `${esc(name)} <span class="small soft">${esc(addr)}</span>` : esc(addr));
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 const fillIn = (t, c) => String(t || '').replace(/\{(name|first_name|business)\}/g, (_, k) => (c ? (k === 'first_name' ? firstName(c.name) : c[k] || '') : '') || (k === 'business' ? 'your business' : 'there'));
-const contactTag = (c) => (c ? tag(c.kind === 'prospect' ? 'factory' : 'contact') : '');
+const shortWhen = (ms) => { if (!ms) return ''; const d = new Date(ms); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+const STAR = (on) => `<span aria-hidden="true" style="color:${on ? '#e0a100' : 'var(--line)'};font-size:18px">★</span>`;
+const mailSetupCard = (e) => `<div class="card"><h2>Gmail isn't connected yet</h2><p>${esc(errText(e))}</p><p class="small soft">The steps, with every value to paste, are in <a href="#settings">Settings</a> under Pocket Watch email.</p></div>`;
 
 views.email = async (el) => {
-  const [{ mail: list, unread }, { settings: s }] = await Promise.all([mail('listMail', { box: mailBox }), mail('getMailSettings')]);
-  const warn = !s.fromAddress ? '<p class="warn">Add your Pocket Watch address under <a href="#settings">Settings</a>, Pocket Watch email, first.</p>'
-    : !s.sendingEnabled ? '<p class="warn">Sending is off. Send a test from <a href="#settings">Settings</a>, check for it here, then switch sending on.</p>' : '';
-  el.innerHTML = `<h1>Email</h1><p class="soft">Mail to and from ${esc(s.fromAddress || 'your Pocket Watch address')}. New mail is copied in from Gmail when you press Check for new mail.${s.lastSyncAt ? ` Last checked ${when(s.lastSyncAt)}.` : ''}</p>${warn}
-    <div class="row" style="margin-bottom:12px"><button class="btn red" data-new>New email</button><button class="btn ghost" data-sync>Check for new mail</button>
-      <span class="grow"></span><div class="chips" style="margin:0"><button class="chip${mailBox === 'inbox' ? ' on' : ''}" data-box="inbox">Inbox${unread ? ` (${unread})` : ''}</button><button class="chip${mailBox === 'sent' ? ' on' : ''}" data-box="sent">Sent</button></div></div>
-    <div class="card">${list.length ? `<div class="scroll"><table><tbody>${list.map((m) => `<tr class="click" data-thread="${esc(m.threadId)}">
-      <td style="width:30%">${m.read ? '' : '<b>● </b>'}${mailBox === 'sent' ? esc((m.to || []).join(', ')) : who(m.fromName, m.from)} ${contactTag(m.contact)}${m.count > 1 ? ` <span class="small soft">(${m.count})</span>` : ''}</td>
-      <td>${m.read ? esc(m.subject) : `<b>${esc(m.subject)}</b>`}${m.unsubscribe ? ' ' + tag('unsubscribed') : ''}${m.test ? ' ' + (m.deliveredBack ? tag('done') + ' <span class="small soft">test came back</span>' : tag('test')) : ''}<br><span class="small soft">${esc(m.snippet)}</span></td>
-      <td class="small" style="white-space:nowrap">${when(m.date)}</td></tr>`).join('')}</tbody></table></div>`
-      : `<p class="empty">${mailBox === 'sent' ? 'Nothing sent yet.' : 'No mail yet. Press Check for new mail.'}</p>`}</div>`;
-  on(el, '[data-box]', (b) => { mailBox = b.dataset.box; draw(false); });
+  const v = mailView;
+  if (!mailCfg) mailCfg = await mail('getMailSettings').catch(() => null);
+  let page;
+  try {
+    [page] = await Promise.all([
+      mail('listThreads', { folder: v.folder, q: v.q, everything: v.everything, pageToken: v.tokens[v.page] }),
+      mailLabels ? null : mail('listLabels').then((r) => { mailLabels = r.labels; }).catch(() => { mailLabels = []; })
+    ]);
+  } catch (e) { el.innerHTML = `<h1>Email</h1>${mailSetupCard(e)}`; return; }
+  if (page.nextPageToken) v.tokens[v.page + 1] = page.nextPageToken;
+  const s = mailCfg && mailCfg.settings;
+  const warn = s && !s.sendingEnabled ? '<p class="warn">Sending to other people is off. Send a test from <a href="#settings">Settings</a>, then switch it on there.</p>' : '';
+  el.innerHTML = `<h1>Email</h1><p class="soft">Your Gmail, live${s && s.fromAddress ? `, sending as ${esc(s.fromAddress)}` : ''}.</p>${warn}
+    <div class="row" style="margin-bottom:10px"><button class="btn red" data-new>New email</button>
+      <form data-search class="row grow" style="flex-wrap:wrap"><input name="q" class="grow" value="${esc(v.q)}" placeholder="Search mail, like the Gmail search box"><button class="btn ghost">Search</button>${v.q ? '<button class="btn ghost" type="button" data-clear>Clear</button>' : ''}</form></div>
+    <div class="row" style="margin-bottom:10px"><div class="chips" style="margin:0">${MAIL_FOLDERS.map(([id, name]) => `<button class="chip${v.folder === id ? ' on' : ''}" data-folder="${id}">${name}</button>`).join('')}</div>
+      ${(mailLabels || []).length ? `<select data-label style="width:auto"><option value="">Labels…</option>${mailLabels.map((l) => `<option value="${esc(l.id)}"${v.folder === l.id ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select>` : ''}
+      <label class="check"><input type="checkbox" data-scope${v.everything ? '' : ' checked'}> Only Pocket Watch mail</label>
+      <span class="grow"></span><button class="btn ghost" data-refresh>Refresh</button></div>
+    <div class="card">${page.threads.length ? `<div class="scroll"><table><tbody>${page.threads.map((t) => `<tr class="click" data-thread="${esc(t.id)}">
+      <td style="width:28px"><button class="link" data-star="${esc(t.id)}" data-on="${t.starred ? 1 : ''}" title="${t.starred ? 'Unstar' : 'Star'}">${STAR(t.starred)}</button></td>
+      <td style="width:26%">${t.unread ? '<b>' : ''}${esc(t.people.join(', '))}${t.unread ? '</b>' : ''}${t.count > 1 ? ` <span class="small soft">${t.count}</span>` : ''}</td>
+      <td>${t.unread ? `<b>${esc(t.subject)}</b>` : esc(t.subject)} <span class="small soft">${esc(t.snippet)}</span></td>
+      <td class="small" style="white-space:nowrap;text-align:right">${shortWhen(t.date)}</td></tr>`).join('')}</tbody></table></div>`
+      : `<p class="empty">${v.q ? 'Nothing matches that search.' : v.everything ? 'Nothing here.' : 'No Pocket Watch mail here. Untick Only Pocket Watch mail to see the whole mailbox.'}</p>`}
+      <div class="row"><span class="grow"></span><button class="btn ghost" data-newer${v.page ? '' : ' disabled'}>Newer</button><button class="btn ghost" data-older${page.nextPageToken ? '' : ' disabled'}>Older</button></div></div>`;
+  const go = (patch) => { Object.assign(v, patch, { tokens: [''], page: 0 }); draw(false); };
   on(el, '[data-new]', () => compose({}));
-  on(el, '[data-sync]', (b) => act(b, () => mail('syncInbox')).then((r) => {
-    if (!r) return;
-    toast(r.added ? `${r.added} new ${r.added === 1 ? 'email' : 'emails'}${r.more ? ', press again for more' : ''}.` : r.back ? 'Your test came back. Sending and receiving work.' : 'No new mail.');
-    draw(false);
-  }));
-  on(el, '[data-thread]', (tr) => openThread(tr.dataset.thread));
+  on(el, '[data-folder]', (b) => go({ folder: b.dataset.folder }));
+  const lab = $('[data-label]', el); if (lab) lab.onchange = () => lab.value && go({ folder: lab.value });
+  $('[data-scope]', el).onchange = (e) => go({ everything: !e.target.checked });
+  $('[data-search]', el).onsubmit = (e) => { e.preventDefault(); go({ q: e.target.elements.q.value.trim() }); };
+  on(el, '[data-clear]', () => go({ q: '' }));
+  on(el, '[data-refresh]', () => draw(false));
+  on(el, '[data-newer]', () => { v.page = Math.max(0, v.page - 1); draw(false); });
+  on(el, '[data-older]', () => { v.page += 1; draw(false); });
+  on(el, '[data-star]', (b, e) => { e.stopPropagation(); act(b, () => mail('modifyThread', { id: b.dataset.star, [b.dataset.on ? 'remove' : 'add']: ['STARRED'] })).then((r) => r && draw(false)); });
+  on(el, '[data-thread]', (tr, e) => { if (!e.target.closest('[data-star]')) openThread(tr.dataset.thread); });
 };
 
+// one conversation in the side panel
 async function openThread(threadId) {
   const body = $('#drawer-body');
   body.innerHTML = '<p class="empty">Loading…</p>';
   if (!drawer.open) drawer.showModal();
-  let msgs;
-  try { msgs = (await mail('getThread', { threadId })).messages; }
+  let th;
+  try { th = await mail('getThread', { id: threadId }); }
   catch (e) { body.innerHTML = `<p>${esc(errText(e))}</p><button class="btn ghost" data-close>Close</button>`; on(body, '[data-close]', () => drawer.close()); return; }
-  const lastIn = [...msgs].reverse().find((m) => m.dir === 'in'), last = msgs[msgs.length - 1];
-  const them = lastIn ? lastIn.from : (last.to || [])[0];
-  const known = msgs.find((m) => m.contact)?.contact;
+  const msgs = th.messages, last = msgs[msgs.length - 1], lastIn = [...msgs].reverse().find((m) => !m.sent) || last;
+  const labels = [...new Set(msgs.flatMap((m) => m.labels))];
+  const inInbox = labels.includes('INBOX'), starred = labels.includes('STARRED'), inTrash = labels.includes('TRASH');
+  const userLabels = (mailLabels || []).filter((l) => labels.includes(l.id));
   body.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost" data-close>Close</button><span class="grow"></span>
-      ${!known && lastIn ? '<button class="btn ghost" data-addc>Add to contacts</button>' : ''}<button class="btn red" data-reply>Reply</button></div>
-    <h2 style="margin-top:0">${esc(msgs[0].subject)}</h2>
-    ${msgs.map((m) => `<div class="card"><p class="small soft" style="margin:0 0 8px">${m.dir === 'in' ? `From ${who(m.fromName, m.from)}` : `You to ${esc((m.to || []).join(', '))}${(m.cc || []).length ? `, cc ${esc(m.cc.join(', '))}` : ''}`} · ${when(m.date)}${m.pitch ? ' · pitch' : ''}</p>
-      ${m.unsubscribe ? '<p class="warn">They asked to unsubscribe. They won\'t be emailed again from here.</p>' : ''}
-      <p style="white-space:pre-wrap;margin:0">${esc(m.text)}</p>
-      ${(m.attachments || []).length ? `<p class="small soft">Attached: ${m.attachments.map((a) => esc(a.name)).join(', ')} (open it in Gmail)</p>` : ''}</div>`).join('')}`;
+      <button class="btn ghost" data-mod="${inInbox ? 'archive' : 'inbox'}">${inInbox ? 'Archive' : 'Move to Inbox'}</button>
+      <button class="btn ghost" data-mod="unread">Mark unread</button><button class="btn ghost" data-mod="star">${starred ? 'Unstar' : 'Star'}</button>
+      <button class="btn ghost" data-trash>${inTrash ? 'Take out of Trash' : 'Trash'}</button>
+      ${(mailLabels || []).length ? `<select data-addlabel style="width:auto"><option value="">Add label…</option>${mailLabels.filter((l) => !labels.includes(l.id)).map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select>` : ''}</div>
+    <h2 style="margin-top:0">${esc(msgs[0].subject || '(no subject)')}</h2>
+    ${userLabels.length ? `<p>${userLabels.map((l) => `<span class="tag">${esc(l.name)} <button class="link" data-unlabel="${esc(l.id)}" title="Remove label">×</button></span>`).join(' ')}</p>` : ''}
+    ${th.contact ? `<p class="small soft">${th.contact.kind === 'prospect' ? 'A business in the factory' : 'In your contacts'}: ${esc(th.contact.name)}</p>` : ''}
+    ${msgs.map((m, i) => `<div class="card">
+      <div class="row"><div class="grow"><b>${esc(m.from.name || m.from.address)}</b> <span class="small soft">${esc(m.from.address)}</span><br>
+        <span class="small soft">to ${esc(m.to)}${m.cc ? `, cc ${esc(m.cc)}` : ''} · ${when(m.date)}</span></div>
+        ${m.html ? `<button class="btn ghost" data-plain="${i}">Plain text</button>` : ''}</div>
+      ${m.unsubscribe ? '<p class="warn">They asked to unsubscribe, so this admin won\'t email them again.</p>' : ''}
+      <div data-body="${i}" style="margin-top:10px"></div>
+      ${m.attachments.length ? `<div class="row" style="margin-top:10px">${m.attachments.map((a, k) => `<button class="btn ghost" data-att="${i}:${k}">📎 ${esc(a.name)} <span class="small soft">${Math.max(1, Math.round(a.size / 1024))} KB</span></button>`).join('')}</div>` : ''}</div>`).join('')}
+    <div class="row"><button class="btn red" data-reply>Reply</button><button class="btn ghost" data-replyall>Reply all</button><button class="btn ghost" data-fwd>Forward</button>
+      <span class="grow"></span>${!th.contact && !lastIn.sent ? '<button class="btn ghost" data-addc>Add to contacts</button>' : ''}</div>`;
+  // HTML mail shows in a locked-down frame: no scripts, no access to this page; links open in a new tab
+  const showBody = (i, plain) => {
+    const m = msgs[i], box = $(`[data-body="${i}"]`, body);
+    if (!m.html || plain) { box.innerHTML = `<p style="white-space:pre-wrap;margin:0">${esc(m.text)}</p>`; return; }
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+    f.setAttribute('referrerpolicy', 'no-referrer');
+    f.style.cssText = 'width:100%;height:420px;border:1px solid var(--line);border-radius:8px;background:#fff;resize:vertical';
+    f.srcdoc = `<base target="_blank"><meta name="referrer" content="no-referrer"><style>body{font:15px/1.45 system-ui,Arial,sans-serif;margin:12px;color:#19191c}img{max-width:100%;height:auto}</style>${m.html}`;
+    box.replaceChildren(f);
+  };
+  msgs.forEach((_, i) => showBody(i, false));
+  on(body, '[data-plain]', (b) => { const p = !b.dataset.on; b.dataset.on = p ? '1' : ''; b.textContent = p ? 'Formatted' : 'Plain text'; showBody(+b.dataset.plain, p); });
   on(body, '[data-close]', () => drawer.close());
-  on(body, '[data-reply]', () => {
-    const quote = (lastIn || last).text.split('\n').slice(0, 40).map((l) => '> ' + l).join('\n');
-    compose({ to: them, subject: /^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`, body: `\n\n${when((lastIn || last).date)}, ${(lastIn || last).fromName || (lastIn || last).from} wrote:\n${quote}`, replyToId: (lastIn || last).id, threadId });
+  const mod = (b, add, remove, msg) => act(b, () => mail('modifyThread', { id: th.id, add, remove }), msg).then((r) => r && openThread(th.id));
+  on(body, '[data-mod]', (b) => {
+    const k = b.dataset.mod;
+    if (k === 'archive') return act(b, () => mail('modifyThread', { id: th.id, remove: ['INBOX'] }), 'Archived.').then((r) => r && drawer.close());
+    if (k === 'inbox') return mod(b, ['INBOX'], [], 'Moved to Inbox.');
+    if (k === 'unread') return act(b, () => mail('modifyThread', { id: th.id, add: ['UNREAD'] }), 'Marked unread.').then((r) => r && drawer.close());
+    return mod(b, starred ? [] : ['STARRED'], starred ? ['STARRED'] : []);
   });
-  on(body, '[data-addc]', () => editContact(null, { name: lastIn.fromName, email: lastIn.from }));
+  on(body, '[data-trash]', (b) => act(b, () => mail('trashThread', { id: th.id, undo: inTrash }), inTrash ? 'Taken out of Trash.' : 'Moved to Trash.').then((r) => r && drawer.close()));
+  const al = $('[data-addlabel]', body); if (al) al.onchange = () => al.value && mod(al, [al.value], [], 'Label added.');
+  on(body, '[data-unlabel]', (b) => mod(b, [], [b.dataset.unlabel], 'Label removed.'));
+  on(body, '[data-att]', (b) => {
+    const [i, k] = b.dataset.att.split(':').map(Number), m = msgs[i], a = m.attachments[k];
+    act(b, () => mail('getAttachment', { messageId: m.id, attachmentId: a.attachmentId, name: a.name })).then((r) => {
+      if (!r) return;
+      const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: a.type || 'application/octet-stream' }));
+      const link = Object.assign(document.createElement('a'), { href: url, download: a.name }); document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    });
+  });
+  const mine = new Set([mailCfg && mailCfg.settings && mailCfg.settings.fromAddress, mailCfg && mailCfg.mailbox].filter(Boolean));
+  const addrs = (s) => String(s || '').split(',').map((x) => (x.match(/<([^>]+)>/) || [, x])[1].trim().toLowerCase()).filter((x) => x && !mine.has(x));
+  const quote = (m) => `\n\n${when(m.date)}, ${m.from.name || m.from.address} wrote:\n${m.text.split('\n').slice(0, 60).map((l) => '> ' + l).join('\n')}`;
+  const re = (s) => (/^re:/i.test(s) ? s : `Re: ${s}`);
+  const replyBase = { subject: re(last.subject || ''), body: quote(lastIn), threadId: th.id, inReplyTo: lastIn.messageId, references: [lastIn.references, lastIn.messageId].filter(Boolean).join(' ') };
+  const replyTo = lastIn.sent ? addrs(lastIn.to)[0] : (addrs(lastIn.replyTo)[0] || lastIn.from.address);
+  on(body, '[data-reply]', () => compose({ ...replyBase, to: replyTo }));
+  on(body, '[data-replyall]', () => {
+    const everyone = [...new Set([replyTo, ...addrs(lastIn.to), ...addrs(lastIn.cc)])].filter(Boolean);
+    compose({ ...replyBase, to: everyone[0] || '', cc: everyone.slice(1).join(', ') });
+  });
+  on(body, '[data-fwd]', () => compose({ subject: /^fwd?:/i.test(last.subject) ? last.subject : `Fwd: ${last.subject || ''}`,
+    body: `\n\n---------- Forwarded message ----------\nFrom: ${lastIn.from.name ? `${lastIn.from.name} <${lastIn.from.address}>` : lastIn.from.address}\nDate: ${when(lastIn.date)}\nSubject: ${lastIn.subject}\nTo: ${lastIn.to}\n\n${lastIn.text}`,
+    note: lastIn.attachments.length ? 'Attachments in the original aren\'t forwarded. Add them again below if you need them.' : '' }));
+  on(body, '[data-addc]', () => editContact(null, { name: lastIn.from.name, email: lastIn.from.address }));
 }
 
-async function compose({ to = '', subject = '', body = '', replyToId = '', threadId = '', pitchId = '' }) {
+async function compose({ to = '', cc = '', subject = '', body = '', threadId = '', inReplyTo = '', references = '', pitchId = '', note = '' }) {
   const box = $('#drawer-body');
   box.innerHTML = '<p class="empty">Loading…</p>';
   if (!drawer.open) drawer.showModal();
   const [{ contacts }, { pitches }] = await Promise.all([mail('listContacts').catch(() => ({ contacts: [] })), mail('listPitches').catch(() => ({ pitches: [] }))]);
   const byEmail = (a) => contacts.find((c) => c.email === String(a).trim().toLowerCase());
-  box.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost" data-close>${replyToId ? 'Back' : 'Close'}</button><span class="grow"></span></div>
-    <h2 style="margin-top:0">${replyToId ? 'Reply' : 'New email'}</h2>
+  box.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost" data-close>${threadId ? 'Back' : 'Close'}</button><span class="grow"></span></div>
+    <h2 style="margin-top:0">${threadId ? 'Reply' : 'New email'}</h2>${note ? `<p class="small soft">${esc(note)}</p>` : ''}
     <form id="compose" class="grid" style="grid-template-columns:1fr">
       <label>To<input name="to" list="pw-contacts" value="${esc(to)}" placeholder="name@business.com" autocomplete="off" required></label>
       <datalist id="pw-contacts">${contacts.map((c) => `<option value="${esc(c.email)}">${esc([c.name, c.business].filter(Boolean).join(', '))}</option>`).join('')}</datalist>
-      <label>Cc (optional)<input name="cc" value=""></label>
-      ${pitches.length && !replyToId ? `<label>Start from a pitch<select name="pitch"><option value="">None</option>${pitches.map((p) => `<option value="${esc(p.id)}"${p.id === pitchId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
+      <label>Cc (optional)<input name="cc" value="${esc(cc)}"></label>
+      ${pitches.length && !threadId ? `<label>Start from a pitch<select name="pitch"><option value="">None</option>${pitches.map((p) => `<option value="${esc(p.id)}"${p.id === pitchId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
       <label>Subject<input name="subject" value="${esc(subject)}" required></label>
       <label>Message<textarea name="body" rows="12" required>${esc(body)}</textarea></label>
+      <label>Attach files (7 MB in all at most)<input name="files" type="file" multiple></label>
       <label class="check"><input type="checkbox" name="isPitch"> This is a sales pitch (adds your mailing address and an unsubscribe line)</label>
       <p class="small soft" style="margin:0">Your signature from Settings goes at the end.</p>
       <div class="row"><button class="btn red">Send</button></div>
@@ -2355,12 +2435,17 @@ async function compose({ to = '', subject = '', body = '', replyToId = '', threa
     x.subject.value = fillIn(p.subject, c); x.body.value = fillIn(p.body, c); x.isPitch.checked = true;
   };
   if (x.pitch) { x.pitch.onchange = usePitch; if (pitchId) usePitch(); }
-  on(box, '[data-close]', () => (replyToId ? openThread(threadId) : drawer.close()));
+  on(box, '[data-close]', () => (threadId ? openThread(threadId) : drawer.close()));
+  const readFile = (file) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: file.name, type: file.type, data: String(r.result).split(',')[1] || '' }); r.onerror = no; r.readAsDataURL(file); });
   f.onsubmit = (e) => {
     e.preventDefault();
     const btn = $('button.red', f);
-    act(btn, () => mail('sendMail', { to: x.to.value, cc: x.cc.value, subject: x.subject.value, body: x.body.value, replyToId, pitch: x.isPitch.checked }), 'Sent.')
-      .then((r) => { if (!r) return; if (r.threadId) openThread(r.threadId); else drawer.close(); });
+    act(btn, async () => {
+      const files = [...(x.files.files || [])];
+      if (files.reduce((n, file) => n + file.size, 0) > 7 * 1024 * 1024) throw new Error('Attachments can add up to 7 MB at most.');
+      const attachments = await Promise.all(files.map(readFile));
+      return mail('sendMail', { to: x.to.value, cc: x.cc.value, subject: x.subject.value, body: x.body.value, threadId, inReplyTo, references, pitch: x.isPitch.checked, attachments });
+    }, 'Sent.').then((r) => { if (!r) return; if (r.threadId && r.via === 'gmail') openThread(r.threadId); else drawer.close(); });
   };
 }
 
@@ -2430,32 +2515,42 @@ function editPitch(id, p = {}) {
   };
 }
 
-// Settings > Pocket Watch email: its own card and Save, so the rest of Settings works even before pwMail is deployed
+// Settings > Pocket Watch email: its own card and Save, so the rest of Settings works even if pwMail is down
 async function mailSettingsCard(el) {
   const card = document.createElement('div');
   card.className = 'card';
   el.append(card);
   let d;
-  try { d = await mail('getMailSettings'); }
+  try { d = mailCfg = await mail('getMailSettings'); }
   catch (e) { card.innerHTML = `<h2>Pocket Watch email</h2><p class="small soft">Not available yet: ${esc(errText(e))}</p>`; return; }
-  const s = d.settings;
+  const s = d.settings, code = (t) => `<code style="user-select:all;word-break:break-all">${esc(t)}</code>`;
   card.innerHTML = `<h2>Pocket Watch email</h2>
-    <p class="small soft">Mail goes out through your Workspace Gmail (${esc(d.mailbox)}) as the address below, and replies are read from that inbox. The address has to be an alternate email of that account and be listed in Gmail under Settings, Accounts, Send mail as, or Gmail sends it as ${esc(d.mailbox)} instead.</p>
+    <p class="small soft">Email shows your Workspace mailbox (${esc(d.mailbox)}) live through Google's Gmail API, and sends as the address below. It has to be listed in Gmail under Settings, Accounts, Send mail as.</p>
+    <div class="row" style="margin:0 0 12px"><button class="btn ghost" type="button" data-gcheck>Check the Gmail connection</button><span class="small" data-gstatus></span></div>
+    <details style="margin:0 0 14px"><summary style="cursor:pointer;font-weight:600">One-time Gmail setup (about 10 minutes)</summary>
+      <ol class="small" style="line-height:1.6;padding-left:20px">
+        <li>In Google Cloud console, project ${code(d.project)}: APIs &amp; Services, Library. Turn on <b>Gmail API</b>, then <b>IAM Service Account Credentials API</b>.</li>
+        <li>IAM &amp; Admin, Service Accounts, Create service account. Name it ${code(d.serviceAccount.split('@')[0])} and skip the role steps. Open it and copy its <b>Unique ID</b> (a long number).</li>
+        <li>On that service account's <b>Permissions</b> tab, Grant access: principal ${code('672662248930-compute@developer.gserviceaccount.com')} with the role <b>Service Account Token Creator</b>. No key file is needed.</li>
+        <li>In Google Admin (admin.google.com): Security, Access and data control, API controls, Manage Domain Wide Delegation, Add new. Client ID: the Unique ID from step 2. Scope: ${code(d.scope)}</li>
+        <li>Wait a few minutes, then press Check the Gmail connection above.</li>
+      </ol></details>
     <form id="mail-settings" class="grid">
       <label>Pocket Watch address<input name="fromAddress" value="${esc(s.fromAddress)}" placeholder="mike@${esc(d.domain)}"></label>
       <label>Sender name<input name="fromName" value="${esc(s.fromName)}"></label>
       <label>Emails a day at most<input name="dailyCap" type="number" min="1" max="200" value="${esc(s.dailyCap)}"></label>
-      <label>Check mail from the last (days)<input name="syncDays" type="number" min="1" max="365" value="${esc(s.syncDays)}"></label>
       <label style="grid-column:1/-1">Signature<textarea name="signature" rows="4">${esc(s.signature)}</textarea></label>
-      <label class="check" style="grid-column:1/-1"><input type="checkbox" name="sendingEnabled"${s.sendingEnabled ? ' checked' : ''}> Allow sending from Email (${d.sentToday} sent today)</label>
+      <label class="check" style="grid-column:1/-1"><input type="checkbox" name="sendingEnabled"${s.sendingEnabled ? ' checked' : ''}> Allow sending to other people from Email (${d.sentToday} sent today)</label>
       <div class="row" style="grid-column:1/-1"><button class="btn red">Save email settings</button><button class="btn ghost" type="button" data-test>Send a test to ${esc(s.fromAddress || 'the Pocket Watch address')}</button></div></form>`;
-  const f = $('#mail-settings', card);
+  const f = $('#mail-settings', card), st = $('[data-gstatus]', card);
   f.onsubmit = (e) => {
     e.preventDefault();
     const x = f.elements;
-    act($('button.red', f), () => mail('saveMailSettings', { patch: { fromAddress: x.fromAddress.value, fromName: x.fromName.value, dailyCap: x.dailyCap.value, syncDays: x.syncDays.value, signature: x.signature.value, sendingEnabled: x.sendingEnabled.checked } }), 'Email settings saved.');
+    act($('button.red', f), () => mail('saveMailSettings', { patch: { fromAddress: x.fromAddress.value, fromName: x.fromName.value, dailyCap: x.dailyCap.value, signature: x.signature.value, sendingEnabled: x.sendingEnabled.checked } }), 'Email settings saved.')
+      .then((r) => { if (r) mailCfg = null; });
   };
-  on(card, '[data-test]', (b) => act(b, () => mail('sendMail', { test: true }), 'Test sent. Open Communication, Email and press Check for new mail in a minute.'));
+  on(card, '[data-gcheck]', (b) => { st.textContent = 'Checking…'; act(b, () => mail('gmailStatus')).then((r) => { st.textContent = r ? `Connected to ${r.emailAddress}.` : 'Not connected yet. The message above says which step is missing.'; }); });
+  on(card, '[data-test]', (b) => act(b, () => mail('sendMail', { test: true }), 'Test sent. It shows in Communication, Email, Inbox in a minute.'));
 }
 
 // ---------------------------------------------------------------- flagged names
