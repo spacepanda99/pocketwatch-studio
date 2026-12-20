@@ -4,6 +4,7 @@
 // (ads/manifest.json, copied from that player) on a 9:16 canvas, driven by the music page's clock, so play, pause,
 // seek and section loops move the picture and the music together. The clips stream from the public timelines bucket;
 // none of them are stored in this site. Captions use the same clock as the shots.
+import { wakeMotion } from './wake-motion.js';
 import { createCaptions } from './captions.js?v=4';
 import { phoneScore } from './chimes.js?v=6';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
@@ -72,6 +73,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     }
     return s;
   });
+  const wake = spec.wakeMotion ? shots[1] : null;
   const tapAt = shots.find((s) => s.tap), last = shots[shots.length - 1];
   loadTapScript(base).then(() => window.PhoneTap(url(spec.tap))).then((t) => { tap = t; if (!dead) draw(lastT); }).catch(() => { tapFailed = true; if (!dead) draw(lastT); });
   for (const [i,s] of shots.entries()) if (s.v) {
@@ -148,6 +150,13 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
       onState(status);
     }
     if (status!=='ready') return;
+    // Apply one camera move to both sides of the dissolve, leaving captions fixed.
+    const moving = wake && t >= wake.start - .36 && t < wake.start + 1.84;
+    if (moving) {
+      const {scale,x,y} = wakeMotion(t-wake.start, true);
+      g.save();
+      g.setTransform(scale,0,0,scale,W*((1-scale)/2+x),H*((1-scale)/2+y));
+    }
     if (prev) {
       paint(prev,t);
       const progress=(t-s.start)/s.overlap;
@@ -163,6 +172,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
       paint(s,t);
       g.restore();
     } else paint(s,t);
+    if (moving) g.restore();
     displayedT=t;
     captions.render(t, !!commit && !running);
     const brightness=Math.max(0,Math.min(1,t/fade,(total-frame-t)/fade));

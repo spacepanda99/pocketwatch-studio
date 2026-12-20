@@ -230,6 +230,7 @@
   let tl; if (cid) { for (let k = 0; k < 3 && !tl; k++) { if (k) await new Promise((r) => setTimeout(r, 1500 * k)); try { const r = await fetch(SB + encodeURIComponent(cid) + "/timeline.json", { cache: "no-store" }); if (r.ok) tl = await r.json(); else if (r.status === 404) break; } catch (e) {} } if (!tl && embed) return gone(); if (!tl) tl = await (await fetch("c/" + encodeURIComponent(cid) + "/timeline.json", { cache: "no-cache" })).json(); } else tl = await (await fetch("timeline.json", { cache: "no-cache" })).json();
   const {plumberAds} = await import('./plumber-ads.js');
   if (plumberAds.includes(cid)) tl.sharedLook = 'plumber';
+  const wakeMotion = cid === plumberAds[2] && (await import('../music/wake-motion.js')).wakeMotion;
   if (cid === plumberAds[0]) {
     const {editTimeline} = await import('./plumber-one.js?v=4');
     editTimeline(tl);
@@ -434,6 +435,10 @@
   const seekTo = (el, x) => { try { el.currentTime = x; } catch (e) {} };   // old Safari throws when a clip is not loaded yet
   function show(v) {
     const i = segAt(v), s = segs[i], local = Math.min(s.duration, v - s.start);
+    if (wakeMotion && i < 2 && s.type === 'video') {
+      const {scale,x,y} = wakeMotion(v - segs[1].start, false);
+      s.el.style.transform = scale === 1 ? 'none' : `translate(${100*x}%,${100*y}%) scale(${scale})`;
+    }
     if (i !== cur) {
       for (const x of segs) { if (x.el) { x.el.style.display = "none"; if (x.type === "video" && x !== s) x.el.pause(); } (x.ovEls || []).forEach((im) => { im.style.display = "none"; if (im.fx) im.fx.cv.style.display = "none"; }); x.chip.classList.remove("on"); }
       cur = i; s.chip.classList.add("on"); if (s.el) s.el.style.display = "block"; (s.ovEls || []).forEach((im) => (im.style.display = "block"));
