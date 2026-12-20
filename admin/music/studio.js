@@ -140,7 +140,7 @@ const adOf = (n) => MAN.ads.find((a) => a.n === n);
 
 const EXAMPLE_VERSION = 10;   // 7: the music page by ad (old test sessions are cleared)
 const EXAMPLES_GONE = /^ex-/;
-const MANIFEST_V = 6;   // Video 2 uses one question through the phone press.
+const MANIFEST_V = 7;   // Video 3 holds on Ross during the phone reach.
 const LOOP_COLORS = ['#c0702f', '#2f6f8f', '#5e6b7a', '#c9a227', '#7a4ec2', '#3f9a6a', '#b8577a', '#9a6200'];
 
 // ---------------------------------------------------------------- storage (this browser only)
