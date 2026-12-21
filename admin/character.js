@@ -88,19 +88,20 @@ export function characterPanel() {
     <div class="pw-skill-info" aria-live="polite"></div>
   </section>
   <section class="pw-items" aria-label="Treasures">
-    <div class="pw-line"><h2>Treasures</h2><span></span></div>
-    <div class="pw-item-grid">
+    <div class="pw-items-head"><h2>Treasures</h2><span class="pw-item-info" aria-live="polite"></span><b></b></div>
+    <div class="pw-item-row">
       ${townItems.map(({ key }) => `<button type="button" class="pw-item" data-item="${key}" aria-pressed="false">
-        <img src="./items/${key}.webp?v=1" width="96" height="96" alt="" loading="lazy" decoding="async"><span></span>
+        <img src="./items/${key}.webp?v=1" width="96" height="96" alt="" decoding="async">
       </button>`).join('')}
+      <i class="pw-shelf" aria-hidden="true"></i>
     </div>
-    <div class="pw-item-info" aria-live="polite"></div>
   </section>`;
 }
 
 const day = text => {
+  if (!/^\d{4}-\d\d-\d\d$/.test(text)) return '';
   const [y, m, d] = text.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
 // One treasure per village reached. Locked ones stay dark until the mage gets there.
@@ -111,18 +112,18 @@ function bindItems(el, userId) {
   let state, emails = 0, phase, selected = -1;
   function describe(index) {
     const item = townItems[index], date = state.found[item.key];
-    if (date) return `<b>${item.name}</b><span>Found in ${item.town} · ${day(date)}</span>`;
+    if (date) return `<em>${item.name}</em> · ${item.town}, ${day(date)}`;
     const away = item.spells - emails;
-    return `<b>Reach ${item.town}</b><span>${phase === 'Ended' ? 'Not reached this campaign'
-      : away.toLocaleString('en-US') + (away === 1 ? ' spell away' : ' spells away')}</span>`;
+    return `<em>Reach ${item.town}</em> · ${phase === 'Ended' ? 'not reached'
+      : away.toLocaleString('en-US') + (away === 1 ? ' spell' : ' spells')}`;
   }
   function choose(index) {
     selected = index;
     tiles.forEach((tile, i) => tile.setAttribute('aria-pressed', String(i === index)));
     if (index >= 0) { info.innerHTML = describe(index); return; }
     const next = townItems.find(item => !state.found[item.key]);
-    info.innerHTML = next ? `<b>Next treasure</b><span>Reach ${next.town} · ${(next.spells - emails).toLocaleString('en-US')} spells away</span>`
-      : '<b>Every treasure found</b><span>All 10 villages reached</span>';
+    info.innerHTML = !next ? '<em>Every treasure found</em>' : phase === 'Ended' ? 'Campaign ended'
+      : `Next <em>${next.town}</em> · ${(next.spells - emails).toLocaleString('en-US')} spells`;
   }
   tiles.forEach((tile, i) => tile.onclick = () => choose(selected === i ? -1 : i));
   return stats => {
@@ -130,13 +131,13 @@ function bindItems(el, userId) {
     phase = stats.phase;
     state = collect(userId, emails);
     const count = Object.keys(state.found).length;
-    box.querySelector('.pw-line span').textContent = count + ' / ' + townItems.length;
+    box.querySelector('.pw-items-head b').textContent = count + '/' + townItems.length;
+    box.style.setProperty('--found', count / townItems.length);
     tiles.forEach((tile, i) => {
       const { key, name, town } = townItems[i];
       const found = Boolean(state.found[key]);
       tile.classList.toggle('found', found);
       tile.classList.toggle('new', state.fresh.has(key));
-      tile.querySelector('span').textContent = found ? name : town;
       tile.setAttribute('aria-label', found ? `${name}, found in ${town}` : `Locked, reach ${town}`);
     });
     choose(selected);
