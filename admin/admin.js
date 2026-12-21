@@ -1229,7 +1229,7 @@ views.production = (el) => {
     editor.hidden = !show;
     if (show && !studio) {
       editor.innerHTML = panelLoader('editor');
-      studio = import('./music/studio.js?v=60').then(({mountStudio}) =>
+      studio = import('./music/studio.js?v=61').then(({mountStudio}) =>
         mountStudio(editor, {toast, loaderIcons:LOADER_ICONS, verticalLook:verticalLook(VERTICAL_LOOK.plumbing.name)})
       ).catch(e => { editor.textContent = errText(e); });
     }
