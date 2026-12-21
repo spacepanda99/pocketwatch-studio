@@ -516,3 +516,8 @@
 .caul-fold[open]>summary::before {content:'▾'}
 .caul-fold>summary em {font-style:normal;margin-left:auto;padding:1px 7px;background:#0d1016;color:#ffcf73}
 .caul-fold>.card {margin-top:8px}
+
+.caul-legend {margin-top:10px;padding:8px 10px;border-top:1px solid #47484c;display:grid;gap:3px;font:12px monospace;color:#b8bdc6}
+.caul-legend b:first-child {color:#ffcf73;text-transform:uppercase;letter-spacing:.5px}
+.caul-legend span b {color:#8cdec5}
+.caul-legend .soft {color:#8a909a;font:11px Arial,sans-serif}

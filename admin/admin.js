@@ -2587,14 +2587,17 @@ const procCard = (list, empty) => `<div class="card">${list.length ? list.map((x
 // Batch queue (the user, 2026-12-07): approved businesses wait here, one queue per commercial, and go to the factory together so their scripts are
 // written at half price. A queue starts by itself when it reaches the batch size; "Process now" starts it early.
 const commercialName = (k) => (k === 'plumber' ? 'Plumber' : String(k || 'other').replace(/[-:]+/g, ' ').replace(/^./, (c) => c.toUpperCase())) + ' commercial';
-const batchCard = ({ size, writer, groups }) => `<div class="caul" id="batch-card"><div class="caul-head"><span class="caul-title">Spell queue</span>
+const claudeLegend = (tokens) => { const by = (tokens && tokens.by) || {}, f = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
+  const rows = Object.entries(by).map(([m, v]) => `<span><b>${esc(m)}</b> ${v.calls} calls · ${f(v.in + v.out)} tokens · avg ${f(Math.round((v.in + v.out) / Math.max(1, v.calls)))} per call</span>`).join('');
+  return `<div class="caul-legend"><b>Claude tokens</b>${rows || '<span>No Claude script calls logged yet.</span>'}<span class="soft">A script is about 3 calls (write + checks). Compare the plan meter before and after a batch to turn tokens into a share of the weekly allowance.</span></div>`; };
+const batchCard = ({ size, writer, groups, tokens }) => `<div class="caul" id="batch-card"><div class="caul-head"><span class="caul-title">Spell queue</span>
     <label class="caul-writer" title="Who writes the scripts">Scripts <select id="script-writer">${[['gemini', 'Gemini'], ['sonnet', 'Claude Sonnet'], ['opus', 'Claude Opus']].map(([v, t]) => `<option value="${v}"${(writer || 'gemini') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
   ${groups.length ? groups.map((g) => { const n = g.items.length, ready = n >= size; return `<div class="caul-row${ready ? ' ready' : ''}">
     <div class="caul-top"><strong>${esc(commercialName(g.commercial).replace(' commercial', ''))}</strong>
       <span class="caul-count">${ready ? 'READY' : 'Waiting for ' + size} · ${Math.min(n, 99)}/${size}</span></div>
     <div class="caul-runes" aria-hidden="true">${Array.from({ length: size }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
     <button class="caul-go" data-release="${esc(g.commercial)}" ${ready ? '' : 'disabled title="Needs ' + size + '"'}>Abracadabra</button>
-    <div class="caul-chips">${g.items.map((i) => `<span>${esc(i.business)}<button data-unbatch="${esc(i.id)}" title="Take out of the queue" aria-label="Remove ${esc(i.business)}">×</button></span>`).join('')}</div></div>`; }).join('') : `<p class="caul-empty">The cauldron is empty. Cast Spell on a business to add it.</p>`}</div>`;
+    <div class="caul-chips">${g.items.map((i) => `<span>${esc(i.business)}<button data-unbatch="${esc(i.id)}" title="Take out of the queue" aria-label="Remove ${esc(i.business)}">×</button></span>`).join('')}</div></div>`; }).join('') : `<p class="caul-empty">The cauldron is empty. Cast Spell on a business to add it.</p>`}${claudeLegend(tokens)}</div>`;
 // Logos (the user, 2026-12-08): Redo logo keeps going on the factory PC after the panel is closed, so every drawing shows here with its state.
 // Done ones wait until you use or dismiss them.
 const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? list.map((x) => `<div class="proc"><div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px">
