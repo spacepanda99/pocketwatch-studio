@@ -275,3 +275,43 @@
 @keyframes feed-cards {0%,38%{transform:translateX(0)}100%{transform:translateX(78px)}}
 @keyframes feed-belt {0%,38%{background-position:0 0}100%{background-position:78px 0}}
 @keyframes read-card {0%,40%,100%{transform:scaleY(.25);opacity:.25}12%,28%{transform:scaleY(1);opacity:1}}
+
+/* Brief waits finish before the instrument appears. No delay on the data. */
+#app:has(#view > .tab-loader) {min-height:100dvh;background:var(--weave)}
+.tab-loader,.panel-loader {
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font:600 14px/1.25 Arial,sans-serif;animation:pw-grace .14s step-end
+}
+.tab-loader {
+  gap:7%;margin:clamp(22px,7vh,68px) auto 0;width:min(100%,360px);padding:18px 12px;
+  border:1px solid transparent;clip-path:var(--cut);
+  background:radial-gradient(ellipse at 26% 55%,#173744,transparent 55%) padding-box,
+    repeating-linear-gradient(0deg,#93f5ff08 0 1px,transparent 1px 4px) padding-box,
+    linear-gradient(119deg,#192028,#0a0e14) padding-box,var(--trim) border-box;
+  box-shadow:inset 0 2px 2px #fff2,inset 0 0 0 6px #212328,inset 0 0 0 7px #4e4339,inset 0 0 26px black
+}
+.tab-dial {width:34%;max-width:106px;overflow:visible}
+.tab-caption {width:49%}
+.tab-caption span {font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#89ebfc}
+.tab-caption strong {display:block;font-size:clamp(18px,5vw,21px);margin:4px 0 12px}
+.panel-loader {width:fit-content;max-width:100%;gap:12px;margin:12px auto;padding:8px 16px;
+  background:linear-gradient(125deg,#243442,#11161d);border:1px solid #947151;border-radius:7px}
+.panel-loader .gears {width:39px;flex:none}
+@media(prefers-reduced-motion:no-preference) {
+ .tab-loader .pw-racer {animation:carbon-spin 1.6s linear infinite}
+ .tab-inner {animation:carbon-spin 5s linear infinite reverse}
+ :is(.tab-loader,.panel-loader) .cog {animation:carbon-spin 3.2s linear infinite}
+ :is(.tab-loader,.panel-loader) g+g .cog {animation:carbon-spin 2.4s linear infinite reverse}
+}
+@media(prefers-reduced-motion:reduce) {
+ .tab-loader,.panel-loader {animation:none}
+}
+
+.cue-control,#cue-volume {min-height:44px;accent-color:#ec842a}
+.review-count {display:block;margin-top:6px;font:600 13px/1.4 monospace;font-variant-numeric:tabular-nums}
+.review-count::before {content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#efac53;box-shadow:0 0 6px #efac5399}
+.review-count.approve::before {background:#54df94;box-shadow:0 0 7px #54df94}
+@media(prefers-reduced-motion:no-preference) {
+  .review-count.approve::before {animation:review-light .45s ease-out}
+}
+@keyframes review-light {from {box-shadow:0 0 14px 4px #54df94}}

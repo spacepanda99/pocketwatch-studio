@@ -23,6 +23,46 @@ const pageUrl = (slug) => `${SITE}/watch/?id=${encodeURIComponent(slug)}&preview
 const EDITOR = 'https://profilepilot-e9d73.web.app/admin/editor?project=';
 const STAGES = ['picked', 'scripted', 'ready', 'contacted', 'replied', 'won', 'lost', 'skip'];
 
+// Audio is optional. Start decoding during the gesture, never await it in a client action.
+let cueContext, cueGain, cueVolume = 60, cueMuted = false;
+const clips = new Map();
+try {
+  const volume = Number(localStorage.getItem('pwCueVolume') ?? 60);
+  if (volume >= 0 && volume <= 100) cueVolume = volume;
+  cueMuted = localStorage.getItem('pwCueMuted') === 'true';
+} catch {}
+function updateGain() {
+  if (cueGain) cueGain.gain.value = cueMuted ? 0 : cueVolume / 100;
+}
+function unlockCues() {
+  if (cueMuted || !cueVolume) return;
+  try {
+    if (!cueContext) {
+      cueContext = new AudioContext();
+      cueGain = cueContext.createGain();
+      cueGain.connect(cueContext.destination);
+      updateGain();
+    }
+    if (cueContext.state !== 'running') cueContext.resume().catch(() => {});
+    for (const name of ['approve', 'reject', 'next']) {
+      if (clips.has(name)) continue;
+      clips.set(name, null);
+      fetch('sounds/' + name + '.wav').then(r => r.arrayBuffer())
+        .then(bytes => cueContext.decodeAudioData(bytes))
+        .then(buffer => clips.set(name, buffer)).catch(() => clips.delete(name));
+    }
+  } catch {}
+}
+function playCue(name) {
+  if (document.hidden || !clips.get(name) || cueContext?.state !== 'running') return;
+  try {
+    const source = cueContext.createBufferSource();
+    source.buffer = clips.get(name);
+    source.connect(cueGain);
+    source.start();
+  } catch {}
+}
+
 let toastTimer;
 function toast(msg, bad, undo) {
   const t = $('#toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
@@ -87,10 +127,42 @@ function route() {
   clearTimeout(timer);
   draw(true);
 }
+// Use the selected tab's own name, including nested tabs like Database.
+const dialSymbols = {
+  analysis: 'M-12 -11V11H13M-8 6V2M0 6V-4M8 6V-10',
+  production: 'M-13 -9H13V9H-13ZM-5 -5L4 0L-5 5ZM-10 -5V-4M-10 0V1M-10 5V6M10 -5V-4M10 0V1M10 5V6',
+  inbox: 'M-13 -9H13V9H-13ZM-13 -8L0 2L13 -8M-12 8L-5 0M12 8L5 0',
+  costs: 'M0 -13V13M7 -6C7 -11 -7 -11 -7 -5S7 -1 7 5S-7 11 -7 6',
+  orders: 'M0 -13L12 -7V7L0 13L-12 7V-7ZM-12 -7L0 -1L12 -7M0 -1V13M-6 -10L6 -4V1',
+  ready: 'M-13 10V-9H-8V-1L1 -7V-1L12 -7V10ZM-7 5V3M0 5V3M7 5V3'
+};
+function tabLoader() {
+  const active = $$('.tabs a.on');
+  const label = active.at(-1)?.textContent.trim() || ({notready:'Not ready', rejected:'Rejected'})[view] || 'Factory';
+  const path = dialSymbols[active[0]?.hash.slice(1) || 'ready'];
+  return `<div class="tab-loader" role="status">
+    <svg class="tab-dial" viewBox="-52 -52 104 104" aria-hidden="true" fill="none">
+      <circle r="46" fill="#151a21" stroke="#927355" stroke-width="2"/>
+      <circle r="41" stroke="#f7ce92" stroke-width="5" pathLength="48" stroke-dasharray=".25 .75"/>
+      <circle r="35" stroke="#577a84" stroke-width="2" fill="#08151e"/>
+      <circle r="31" stroke="#5de4ff" stroke-width="1.5" pathLength="60" stroke-dasharray="13 7" class="tab-inner"/>
+      ${path ? `<path d="${path}" transform="scale(1.42)" stroke="#b0f5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<g transform="translate(-24 -15) scale(.64)">${gearPair}</g>`}
+      <g class="pw-racer"><path d="M-47 0A47 47 0 0 1 0 -47" stroke="#ff9a26" stroke-width="3"/><circle cy="-47" r="3" fill="#fff0b3"/></g>
+    </svg>
+    <div class="tab-caption"><span>Loading</span> <strong>${esc(label)}</strong>
+      <div class="pw-rail" aria-hidden="true"></div>
+    </div>
+  </div>`;
+}
+function panelLoader(label) {
+  return `<div class="panel-loader" role="status">${gears}<span>Loading ${esc(label)}…</span></div>`;
+}
+
 // each section draws into its own element; a slow answer for a section you've left is thrown away
 async function draw(fresh) {
   const mine = ++turn, box = document.createElement('div');
-  if (fresh) $('#view').innerHTML = view === 'ready' ? loadingProcess() : '<p class="empty">Loading…</p>';
+  if (fresh) $('#view').innerHTML = view === 'ready' ? loadingProcess() : tabLoader();
   const loading = $('.queue-loader', $('#view'));
   try { await views[view](box, loading); }
   catch (e) { box.innerHTML = `<div class="card"><p>${esc(errText(e))}</p></div>`; }
@@ -586,11 +658,11 @@ views.graphics = async (el) => {
   const inds = [...new Set(AD_LIST.map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (!inds.includes(gfxIndustry)) gfxIndustry = inds[0];
   el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px"><label style="min-width:220px">Industry<select id="gfx-ind">${inds.map((i) => `<option value="${esc(i)}"${i === gfxIndustry ? ' selected' : ''}>${esc(tradeName(i))}</option>`).join('')}</select></label></div>
-    <div id="gfx-body"><p class="empty">Loading…</p></div>`;
+    <div id="gfx-body"></div>`;
   const body = $('#gfx-body', el);
   $('#gfx-ind', el).onchange = (e) => { gfxIndustry = e.target.value; fill(); };
   async function fill() {
-    body.innerHTML = '<p class="empty">Loading…</p>';
+    body.innerHTML = panelLoader('motion graphics');
     const ads = AD_LIST.filter((a) => a.industry === gfxIndustry), sh = SHARED_LOOK[gfxIndustry];
     const [got, gal, savedLook] = await Promise.all([Promise.all(ads.map(async (a) => [a, await gfxOf(a.id)])),
       sh ? getPublic(TL_BUCKET + 'shared/' + sh.key + '-gfx-concepts.json') : null, sh ? getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json') : null]);
@@ -706,7 +778,7 @@ views.logos = async (el) => {
   const showCol = async (k) => {
     const C = cols.collections[k], box = $('#lg-col', el); want = k;
     el.querySelectorAll('[data-lgcol]').forEach((b) => b.classList.toggle('ghost', b.dataset.lgcol !== k));
-    box.innerHTML = '<p class="small soft">Loading…</p>';
+    box.innerHTML = panelLoader('logo collection');
     const [prompt, res] = await Promise.all([fetch(`logos/${C.prompt}?v=${Date.now()}`).then((r) => r.text()), api('listLogoDesigns', { collection: k }).catch((e) => ({ error: errText(e) }))]);
     if (want !== k) return;
     const items = res.items || [];
@@ -727,7 +799,7 @@ const adCard = (ad) => `<div class="card"><p style="font-size:1.15rem;font-weigh
         <div class="vid-tl${ad.id === AD_SAMPLE3 ? ' opening-review' : ''}"><iframe data-ad-frame="${esc(ad.id)}" src="${esc(previewUrl(ad.id))}" title="${esc(ad.quote || ad.tag)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
         <details class="ad-det" data-ad="${esc(ad.id)}"><summary>Details</summary>
           ${ad.id === AD_SAMPLE2 ? `<p><a class="btn ghost" target="_blank" rel="noopener" href="${HORIZONTAL_PLAYER}?embed=1&c=${AD_SAMPLE2}&pipes=1">Compare pipe sounds</a></p>` : ''}
-          <div class="ad-det-body"><p class="small soft">Loading…</p></div></details></div>`;
+          <div class="ad-det-body"></div></details></div>`;
 
 // AD DETAILS (the user, 2026-12-05): a "Details" section under each ad, closed until opened. It picks the phone-number
 // effect, the website effect, the music and three volumes (saved by pwAdmin saveAdLook to timelines/<id>/look.json,
@@ -808,7 +880,7 @@ function mountSigns(panel, ad, timeline) {
   panel.ontoggle = async () => {
     if (!panel.open || loaded) return;
     loaded = true;
-    body.textContent = 'Loading signs…';
+    body.innerHTML = panelLoader('signs');
     const pack = await getPublic(TL_BUCKET + ad.id + '/gfx-alt.json');
     const signs = Object.entries(pack?.badge?.sign || {}).filter(([id, doc]) =>
       /^\d+$/.test(id) && typeof doc === 'string' && doc && timeline.graphics?.[id]?.template === 'badge');
@@ -902,6 +974,7 @@ function shotCost(sc) {
 }
 async function openAdDetails(box) {
   const id = box.dataset.ad, body = $('.ad-det-body', box), ad = AD_LIST.find((x) => x.id === id) || {}, shared = SHARED_LOOK[ad.industry];
+  body.innerHTML = panelLoader('ad details');
   const [tl, shotsDoc, saved, costsNow] = await Promise.all([getPublic(TL_BUCKET + id + '/timeline.json'), getPublic(TL_BUCKET + id + '/shots.json'), shared ? null : getPublic(TL_BUCKET + id + '/look.json'), getPublic(TL_BUCKET + id + '/costs.json')]);
   if (!tl) { body.innerHTML = '<p class="small soft">This ad has no timeline yet.</p>'; return; }
   const look = looks[id] = { ...(saved || {}) }; delete look.at;
@@ -1115,7 +1188,7 @@ views.production = (el) => {
   function showEditor(show) {
     editor.hidden = !show;
     if (show && !studio) {
-      editor.innerHTML = '<p class="soft">Loading editor…</p>';
+      editor.innerHTML = panelLoader('editor');
       studio = import('./music/studio.js?v=59').then(({mountStudio}) =>
         mountStudio(editor, {toast, loaderIcons:LOADER_ICONS, verticalLook:verticalLook(VERTICAL_LOOK.plumbing.name)})
       ).catch(e => { editor.textContent = errText(e); });
@@ -1679,7 +1752,8 @@ addEventListener('keydown', (e) => {
 });
 async function openProspect(id) {
   if (!auth.currentUser || clientSession || drawer.open) return;
-  clientSession = { order, review, scroll: window.scrollY, opener: document.activeElement };
+  unlockCues();
+  clientSession = { order, review, reviewed: new Set(), scroll: window.scrollY, opener: document.activeElement };
   // One entry for the entire queue. Android Back returns to the originating tab.
   if (!location.hash.endsWith('/client')) {
     history.pushState(null, '', '#' + view + '/client');
@@ -1978,7 +2052,22 @@ async function paintProspect(id, retainDraft = false) {
   $('#details', body).onsubmit = (e) => { e.preventDefault(); act($('button', e.target), () => api('saveProspect', { id, patch: details() }), 'Saved.').then((r) => r && again()); };
   on(body, '[data-remove]', (b) => confirm(`Remove ${p.business} from the factory?`) && act(b, () => api('removeProspect', { id }), 'Removed.').then((r) => r && current() && closeClient()));
   const goNext = () => { if (nextId && current()) paintProspect(nextId); };
-  on(body, '[data-next]', goNext);
+  on(body, '[data-next]', async () => {
+    if (!nextId || !current()) return;
+    unlockCues();
+    await paintProspect(nextId);
+    if (session === clientSession && panel.firstElementChild?.dataset.id === nextId) playCue('next');
+  });
+  function decision(name, result) {
+    if (!current() || result?.error || result?.ok === false || result?.success === false) return;
+    playCue(name);
+    if (!rv) return;
+    session.reviewed.add(id);
+    const count = document.createElement('span');
+    count.className = 'review-count ' + name;
+    count.textContent = session.reviewed.size + ' reviewed this session';
+    $('#toast').append(count);
+  }
   const pick = $('#brand-color', body);
   const markColor = () => {
     for (const b of $$('[data-swatch]', body)) b.setAttribute('aria-pressed', String(b.dataset.swatch.toLowerCase() === pick.value));
@@ -2029,45 +2118,64 @@ async function paintProspect(id, retainDraft = false) {
       toast('There is no picture on the clipboard. Copy the logo first.', true);
     } catch { toast('The browser would not read the clipboard. Click the panel and press Ctrl+V instead.', true); }
   });
-  on(body, '[data-rv-approve]', (b) => act(b, async () => {
-    if (!p.canMake && !pastedPng) throw new Error('Paste a logo first: the factory has no usable logo for this business.');
-    const patch = { ...details(), ...special() }; if (['skip', 'review', 'gone'].includes(p.stage)) patch.stage = 'picked';
-    await api('saveProspect', { id, patch });
-    const say = await saveSay();
-    const pasted = !!pastedPng;
-    if (pasted) { await api('pasteLogo', { id, png: pastedPng }); pastedPng = null; }
-    const r = await api('queueBatch', {
-      id, paid: true, confirmPaid: true,
-      redo: p.composite ? ['voice', 'music', ...(pasted ? ['video'] : [])] : say ? ['voice', 'music'] : [],
-      forceName: rvMode === 'names' || !!$('#force', body)?.checked,
-      skipManager: !!$('#skip-manager', body)?.checked
+  on(body, '[data-rv-approve]', (b) => {
+    unlockCues();
+    return act(b, async () => {
+      if (!p.canMake && !pastedPng) throw new Error('Paste a logo first: the factory has no usable logo for this business.');
+      const patch = { ...details(), ...special() }; if (['skip', 'review', 'gone'].includes(p.stage)) patch.stage = 'picked';
+      await api('saveProspect', { id, patch });
+      const say = await saveSay();
+      const pasted = !!pastedPng;
+      if (pasted) { await api('pasteLogo', { id, png: pastedPng }); pastedPng = null; }
+      const r = await api('queueBatch', {
+        id, paid: true, confirmPaid: true,
+        redo: p.composite ? ['voice', 'music', ...(pasted ? ['video'] : [])] : say ? ['voice', 'music'] : [],
+        forceName: rvMode === 'names' || !!$('#force', body)?.checked,
+        skipManager: !!$('#skip-manager', body)?.checked
+      });
+      // off the to-decide list, now and after a reload (the pool keeps listing it until it next rebuilds)
+      item.status = 'approved'; rejectDone[id] = 'kept';
+      await api('markRejectDone', { ids: [id], tab: 'kept' }).catch(() => {});
+      return r;
+    }, 'Approved. It is in the batch queue; the count is under Status.').then((r) => {
+      if (!r) return;
+      decision('approve', r);
+      nextId ? goNext() : again();
     });
-    // off the to-decide list, now and after a reload (the pool keeps listing it until it next rebuilds)
-    item.status = 'approved'; rejectDone[id] = 'kept';
-    await api('markRejectDone', { ids: [id], tab: 'kept' }).catch(() => {});
-    return r;
-  }, 'Approved. It is in the batch queue; the count is under Status.').then((r) => r && (nextId ? goNext() : again())));
+  });
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
-  on(body, '[data-rv-reject]', (b) => act(b, async () => {
-    const was = { stage: p.stage, status: item.status, flagged: rvMode === 'names' && item.flagged };
-    if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'rejected', say: cleanSay($('#say', body).value) });
-    // names from the pool that aren't on the Flagged list (other trades) are remembered here like logos
-    if (!was.flagged) { await api('markRejectDone', { ids: [id], tab: rvMode }); rejectDone[id] = rvMode; }
-    item.status = 'rejected';
-    if (p.stage !== 'gone') await api('saveProspect', { id, patch: { stage: 'gone' } });
-    return was;
-  }).then((was) => {
-    if (!was) return;
-    toast(`Rejected ${p.business}.`, false, () => act(null, async () => {
-      if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'pending', say: item.say || '' });
-      if (!was.flagged) { await api('unmarkRejectDone', { id }); delete rejectDone[id]; }
-      await api('saveProspect', { id, patch: { stage: was.stage || 'review' } });
-      item.status = was.status;
-      if (session === clientSession) paintProspect(id);
-    }, 'Put back.'));
-    nextId ? goNext() : again();
-  }));
-  on(body, '[data-reject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'skip' } }), 'Rejected.').then((r) => r && (nextId ? goNext() : again())));
+  on(body, '[data-rv-reject]', (b) => {
+    unlockCues();
+    return act(b, async () => {
+      const was = { stage: p.stage, status: item.status, flagged: rvMode === 'names' && item.flagged };
+      if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'rejected', say: cleanSay($('#say', body).value) });
+      // names from the pool that aren't on the Flagged list (other trades) are remembered here like logos
+      if (!was.flagged) { await api('markRejectDone', { ids: [id], tab: rvMode }); rejectDone[id] = rvMode; }
+      item.status = 'rejected';
+      if (p.stage !== 'gone') await api('saveProspect', { id, patch: { stage: 'gone' } });
+      return was;
+    }).then((was) => {
+      if (!was) return;
+      toast(`Rejected ${p.business}.`, false, () => act(null, async () => {
+        if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'pending', say: item.say || '' });
+        if (!was.flagged) { await api('unmarkRejectDone', { id }); delete rejectDone[id]; }
+        await api('saveProspect', { id, patch: { stage: was.stage || 'review' } });
+        item.status = was.status;
+        session.reviewed.delete(id);
+        if (session === clientSession) paintProspect(id);
+      }, 'Put back.'));
+      decision('reject');
+      nextId ? goNext() : again();
+    });
+  });
+  on(body, '[data-reject]', (b) => {
+    unlockCues();
+    return act(b, () => api('saveProspect', { id, patch: { stage: 'skip' } }), 'Rejected.').then((r) => {
+      if (!r) return;
+      decision('reject', r);
+      nextId ? goNext() : again();
+    });
+  });
   on(body, '[data-unreject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'picked' } }), 'Put back.').then((r) => r && again()));
   // the factory PC uploads the logo seconds after the business is picked (pw-worker.mjs watchLogos); look again a few times
   if (p.logoWanted && !p.logoUrl) {
@@ -2479,7 +2587,7 @@ async function completedSection(el) {
 }
 async function openPage(slug) {
   const body = $('#drawer-body');
-  body.innerHTML = '<p class="empty">Loading…</p>';
+  body.innerHTML = panelLoader('client page');
   if (!drawer.open) drawer.showModal();
   let d;
   try { d = await api('getPage', { slug }); }
@@ -2607,7 +2715,7 @@ views.email = async (el) => {
 // one conversation in the side panel
 async function openThread(threadId) {
   const body = $('#drawer-body');
-  body.innerHTML = '<p class="empty">Loading…</p>';
+  body.innerHTML = panelLoader('conversation');
   if (!drawer.open) drawer.showModal();
   let th;
   try { th = await mail('getThread', { id: threadId }); }
@@ -2687,7 +2795,7 @@ async function openThread(threadId) {
 
 async function compose({ to = '', cc = '', subject = '', body = '', threadId = '', inReplyTo = '', references = '', pitchId = '', note = '' }) {
   const box = $('#drawer-body');
-  box.innerHTML = '<p class="empty">Loading…</p>';
+  box.innerHTML = panelLoader('email editor');
   if (!drawer.open) drawer.showModal();
   const [{ contacts }, { pitches }] = await Promise.all([mail('listContacts').catch(() => ({ contacts: [] })), mail('listPitches').catch(() => ({ pitches: [] }))]);
   const byEmail = (a) => contacts.find((c) => c.email === String(a).trim().toLowerCase());
@@ -2842,7 +2950,9 @@ views.settings = async (el) => {
   const check = (k, label) => `<label class="check"><input type="checkbox" name="${k}"${s[k] ? ' checked' : ''}> ${label}</label>`;
   const num = (name, label, v, step = 1) => `<label>${label}<input type="number" name="${name}" value="${v}" min="0" step="${step}"></label>`;
   el.innerHTML = `<h1>Settings</h1>
-    <div class="card"><h2>Appearance</h2><label class="switch"><input type="checkbox" id="dark-mode"${document.documentElement.dataset.theme === 'dark' ? ' checked' : ''}><span class="track"></span> Dark mode</label><p class="small soft" style="margin:8px 0 0">Applies to this admin only, and is remembered on this device.</p></div>
+    <div class="card"><h2>Appearance</h2><label class="switch"><input type="checkbox" id="dark-mode"${document.documentElement.dataset.theme === 'dark' ? ' checked' : ''}><span class="track"></span> Dark mode</label><p class="small soft" style="margin:8px 0 0">Applies to this admin only, and is remembered on this device.</p>
+      <label class="switch cue-control"><input type="checkbox" id="cue-muted"${cueMuted ? ' checked' : ''}><span class="track"></span> Mute review sounds</label>
+      <label>Review volume <input type="range" id="cue-volume" min="0" max="100" value="${cueVolume}"></label></div>
     <form id="settings">
     <div class="card"><h2>Factory</h2>${check('paused', 'Pause the factory')}${check('paidAllowed', 'Allow paid steps (each one still asks you first)')}
       <div class="grid" style="margin-top:10px">${num('dailyJobCap', 'Jobs a day at most', s.dailyJobCap)}${num('dailyPaidCap', 'Paid jobs a day at most', s.dailyPaidCap)}</div></div>
@@ -2857,6 +2967,16 @@ views.settings = async (el) => {
     <div class="card"><h2>The four notes</h2><p class="small soft">You can use {business}, {city}, {link} and {offer_end}. Day 0, 3, 7 and 13.</p>
       ${s.templates.map((t, i) => `<label style="margin-top:10px">Note ${i + 1} subject<input data-subject="${i}" value="${esc(t.subject)}"></label><label style="margin-top:6px">Note ${i + 1} message<textarea data-body="${i}" rows="6">${esc(t.body)}</textarea></label>`).join('')}</div>
     <button class="btn red">Save settings</button></form>`;
+  $('#cue-muted', el).onchange = e => {
+    cueMuted = e.target.checked;
+    updateGain();
+    try { localStorage.setItem('pwCueMuted', cueMuted); } catch {}
+  };
+  $('#cue-volume', el).oninput = e => {
+    cueVolume = e.target.valueAsNumber;
+    updateGain();
+    try { localStorage.setItem('pwCueVolume', cueVolume); } catch {}
+  };
   $('#dark-mode', el).onchange = (e) => {
     const on = e.target.checked;
     if (on) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
