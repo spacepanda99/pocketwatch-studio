@@ -18,8 +18,23 @@ then open http://localhost:8080.
 ## Hosting
 
 Firebase Hosting since 2026-12-02 (site `pocketwatch-studio` in ProfilePilot's project `skillsprouts-f2787`), because GitHub Pages
-took up to ~12 minutes to show a change (build + a 10-minute cache). Deploy from this folder: `firebase deploy --only hosting`.
-Changes show within seconds: html/js/css are served `no-cache` (see firebase.json). Still commit and push to GitHub as the backup.
+took up to ~12 minutes to show a change (build + a 10-minute cache). After the one-time IAM setup below, pushing site changes to `main` publishes the committed site via
+[Publish Pocket Watch Hosting](https://github.com/spacepanda99/pocketwatch-studio/actions/workflows/pocketwatch-hosting.yml).
+Verify that run before considering a release live. Changes limited to tools, workflow files or this README skip deployment.
+A deployment publishes the full tracked site. Keep production files in Git. Do not publish uncommitted local folders.
+HTML, JS and CSS are served with `no-cache` (see firebase.json).
+
+### One-time authorization and verification
+
+A project administrator can run `bash tools/enable-pocketwatch-hosting.sh` from a reviewed checkout in Google Cloud Shell.
+This creates a dedicated Workload Identity Federation provider and service account, with no service account key.
+The provider accepts only this repository, owner and main-branch workflow on push or manual runs.
+The account receives Firebase Hosting Admin and API Keys Viewer at project scope. The workflow checks the site before deploying.
+After IAM propagation, run the workflow manually on `main` and verify the live site. If authorization fails, inspect the
+Actions log before retrying. Never paste credentials into issues or commit them.
+To pause automatic deployment, disable the workflow under Actions. To roll back, revert the offending change on main
+or restore the previous release in Firebase Hosting and reconcile main before re-enabling deployments.
+
 Test address: https://pocketwatch-studio.web.app. Domain https://pocketwatch.studio/ (Namecheap) points at Firebase once its DNS
 is switched (custom domain added under Firebase console, Hosting, pocketwatch-studio). Readable client pages (/<business>) work
 the same way as before: Firebase serves 404.html for them.
