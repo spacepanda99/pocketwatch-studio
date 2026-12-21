@@ -187,7 +187,7 @@ function workerState(w) {
 
 // Home only loads when requested. Keep its reads separate from the active Process session.
 views.home = async (el) => {
-  const { mountHome } = await import('./home.js?v=5');
+  const { mountHome } = await import('./home.js?v=6');
   await mountHome(el, { api, audioBus, userId: auth.currentUser?.uid, retry: () => draw(true) });
 };
 
@@ -338,7 +338,7 @@ views.find = async (el) => {
 };
 
 // ---------------------------------------------------------------- pipeline
-let catFilter = '';   // a base trade ("plumbing"), never "winter:..."
+let catFilter = 'plumbing';   // a base trade ("plumbing"), never "winter:..."
 // Factory floor Process buttons take only businesses with a real email, never a form alone (the user, 2026-12-03);
 // the rest of the rejected names and logos are listed on Not ready instead
 const procContact = 'email';
@@ -421,7 +421,7 @@ const rejNoEmail = (rej, kind) => rejectToDo(rej.lists, kind, catFilter).filter(
 // Drive the three lamps from the requests, not a timer. The belt loops for
 // as long as data is pending, with no minimum delay for a fast response.
 function loadingProcess() {
-  return `<section class="queue-loader" role="status" aria-label="Loading Process">
+  return `<section class="queue-loader" role="status" aria-label="Loading Quest">
     <div class="line-window" aria-hidden="true">
       <div class="line-rail"></div>
       <div class="line-cards">${Array.from({ length: 7 }, () => `<div class="line-card">
@@ -436,6 +436,40 @@ function loadingProcess() {
     <h1>Loading queues</h1>
     <div class="line-status"><span data-load="approved">Approved</span><span data-load="review">Review</span><span data-load="forms">Forms</span></div>
   </section>`;
+}
+
+// Fixed levels keep difficulty independent of queue size and which queues are visible.
+// Each portrait is a 16x14 pixel silhouette with cutouts and a highlight.
+const encounters = {
+  'pipe-start': [1, 'Moss Slime',
+    'M6 3h4v1h2v2h1v2h1v2h1v3H1v-3h1V8h1V6h1V4h2z M5 7h2v3H5z M10 7h2v3h-2z', 'M4 6h2v1H4zM6 5h2v1H6z'],
+  names: [2, 'Whisper Imp',
+    'M2 0h2v2h2v2h4V2h2V0h2v5h-1v2h1V6h2v3h-2v1h-2v2h-2v2H6v-2H4v-2H2V9H0V6h2v1h1V5H2z M4 6h2v1h1v2H5V8H4z M12 6h-2v1H9v2h2V8h1z', 'M6 11h1v2H6zM9 11h1v2H9z'],
+  logo: [3, 'Crest Mimic',
+    'M2 2h12v1h1v5H1V3h1z M3 4h2v1h2v2H4V6H3z M13 4h-2v1H9v2h3V6h1z M1 11h14v3H1z', 'M2 8h2v2H2zM6 8h1v1H6zM9 8h1v1H9zM12 8h2v2h-2zM5 10h1v1H5zM10 10h1v1h-1z'],
+  'pipe-forms': [4, 'Ink Goblin',
+    'M5 3h2V1h4v1h-1v1h1v1h1v2h1V5h2V4h1v4h-2v2h-2v2h-2v2H6v-2H4v-2H2V8H0V4h1v1h2v1h1V4h1z M4 6h2v1h1v2H4z M12 6h-2v1H9v2h3z M6 11h4v1H6z', 'M5 10h1v2H5zM10 10h1v2h-1z'],
+  'pipe-prob': [5, 'Bog Troll',
+    'M4 2h2V1h4v1h2v2h2v4h2v5h-4v-2h-1v3H5v-3H4v2H0V8h2V4h2z M4 5h3v2H5V6H4z M12 5H9v2h2V6h1z M5 9h6v2H5z', 'M5 8h1v3H5zM10 8h1v3h-1z'],
+  'pipe-notready': [6, 'Stone Golem',
+    'M4 1h8v1h1v7h-2v2H5V9H3V2h1z M5 4h6v3H5z M0 6h2v5h2v3H0z M16 6h-2v5h-2v3h4z M5 12h6v2H5z', 'M7 5h2v1H7zM4 2h4v1H4z'],
+  several: [7, 'Forked Hydra',
+    'M5 1h6v5H9v6h2V8h-1V6h2V4h4v5h-3v4h-2v1H5v-1H3V9H0V4h4v2h2v2H5v4h2V6H5z M6 3h1v1H6z M9 3h1v1H9z M2 6h1v1H2z M13 6h1v1h-1z', 'M5 0h1v2H5zM10 0h1v2h-1zM0 3h1v2H0zM15 3h1v2h-1z'],
+  specialist: [8, 'Rune Wraith',
+    'M7 0h5v1h-2v1h2v2h1v3h1v4h2v2h-4v-2h-2v3H6v-3H4v2H0v-2h2V7h1V4h2V2h2z M5 5h6v4H9v1H7V9H5z', 'M6 6h1v2H6zM9 6h1v2H9z'],
+  website: [9, 'Web Widow',
+    'M6 3h4v1h1v2h2V3h-1V1h2v2h1v4h-4v1h5v4h-2V9h-3v1h2v4h-2v-3h-1v2H6v-2H5v3H3v-4h2V9H2v3H0V8h5V7H1V3h1V1h2v2H3v3h2V4h1z M6 8h1v2H6zM9 8h1v2H9z', 'M7 4h2v2H7z'],
+  other: [10, 'Frost Dragon',
+    'M0 0h2v2h2v1h2V1h1v2h2V1h1v2h2V2h2V0h2v4h-2v2h2v2h-2v2h-2V9h-1v4h-1v1H6v-1H5V9H4v1H2V8H0V6h2V4H0z M3 5h2v1h2v2H5V7H3z M13 5h-2v1H9v2h2V7h2z M6 10h1v1H6z M9 10h1v1H9z', 'M5 12h1v2H5zM10 12h1v2h-1z']
+};
+
+function encounterLabel(target, title) {
+  const [level, name, shape, detail] = encounters[target];
+  return `<span class="monster">
+    <svg aria-hidden="true" viewBox="0 0 16 14" shape-rendering="crispEdges">
+      <path fill="currentColor" fill-rule="evenodd" d="${shape}"/><path fill="white" d="${detail}"/>
+    </svg>Lv ${level}</span>
+    <span class="queue-title">${name}<small>${title}</small></span>`;
 }
 
 const readyList = (which) => async (el, loading) => {
@@ -461,6 +495,7 @@ const readyList = (which) => async (el, loading) => {
   ]);
   if (turn !== requestTurn) return;
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => baseCat(p.category)).filter(Boolean))].sort();
+  if (catFilter && !cats.includes(catFilter)) cats = [...cats, catFilter].sort();
   // Not ready's industry menu counts both groups per trade (in the factory + turned down with no email), and lists every
   // trade that has any, so the trades add up to the total (the user, 2026-12-03: 16,000 here but only 2,000 plumbers)
   const extraByCat = {};
@@ -539,8 +574,8 @@ const readyList = (which) => async (el, loading) => {
     // the same business can qualify for more than one review queue.
     const queue = (target, title, count, symbols, type = '') => {
       const attr = target.startsWith('pipe-') ? `id="${target}"` : `data-process="${target}"`;
-      return `<button type="button" class="btn pbtn ${type}" ${attr} ${!count ? 'disabled' : ''}>
-        ${symbols}<span class="queue-title">${title}</span>
+      return `<button type="button" class="btn pbtn ${type} ${notready ? '' : 'encounter'}" ${attr} ${!count ? 'disabled' : ''}>
+        ${notready ? `${symbols}<span class="queue-title">${title}</span>` : encounterLabel(target, title) + symbols}
         <b class="queue-count">${count.toLocaleString()}</b>
         <span class="queue-arrow" aria-hidden="true">›</span></button>`;
     };
@@ -560,15 +595,15 @@ const readyList = (which) => async (el, loading) => {
       }
     }
     el.className = 'process-console';
-    el.innerHTML = `<div class="process-top"><h1>${notready ? 'Rejected' : 'Process'}</h1>
+    el.innerHTML = `<div class="process-top"><h1>${notready ? 'Rejected' : 'Quest'}</h1>
       <select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select></div>
-      ${all.length ? queue('pipe-start', notready ? 'Process not ready' : 'Process approved', shown(), notready ? icons('logo?', 'name?') : icons('logo', 'name', 'email'), 'primary') : '<p class="soft">No clients in this queue.</p>'}
-      ${queues.length ? `<h2 class="queue-heading">Review queues</h2><div class="queues">${queues.join('')}</div>` : ''}
+      ${(!notready || all.length) ? queue('pipe-start', notready ? 'Process not ready' : 'Approved', all.length ? shown() : 0, notready ? icons('logo?', 'name?') : icons('logo', 'name', 'email'), 'primary') : '<p class="soft">No clients in this queue.</p>'}
+      ${queues.length ? `<h2 class="queue-heading">Review encounters</h2><div class="queues">${queues.join('')}</div>` : ''}
       ${!notready && (!rej || !forms) ? '<p class="queue-warning">Some queues could not load. <button class="link" data-retry-queues>Retry</button></p>' : ''}
       ${notready ? '' : listHtml()}
-      ${notready ? '' : `<details class="queue-help"><summary>What the icons mean</summary><div class="pi-key">${['logo', 'name', 'email', 'form'].map((k) => `<span>${icons(k)} ${PI_LABEL[k]}</span>`).join('')}<span>${icons('name?')} Needs your review</span></div></details>`}
+      ${notready ? '' : `<details class="queue-help"><summary>Levels and icons</summary><p>Levels show difficulty. Each count shows clients in that queue. Logged plumbing emails move you along the map.</p><div class="pi-key">${['logo', 'name', 'email', 'form'].map((k) => `<span>${icons(k)} ${PI_LABEL[k]}</span>`).join('')}<span>${icons('name?')} Needs your review</span></div></details>`}
       <p class="soft">${notready
-        ? `${res.total.toLocaleString()} are in the factory but missing something: add an email and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}). The other ${extraN().toLocaleString()} were turned down on their name or logo before reaching the factory, and have no email.`
+        ? `${res.total.toLocaleString()} are in the factory but missing something: add an email and it moves to <a href="#ready">Quest</a> (${res.readyN.toLocaleString()}). The other ${extraN().toLocaleString()} were turned down on their name or logo before reaching the factory, and have no email.`
         : `Approved clients have a usable logo and email. ${res.notReadyN.toLocaleString()} more are not ready.`}</p>
       ${notready ? `<div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${chip('')}</div>
         <p class="small soft" style="margin:0 0 4px"><b>In the factory, missing something</b> · ${res.total.toLocaleString()}</p>
@@ -606,7 +641,7 @@ const readyList = (which) => async (el, loading) => {
     });
     if ($('#pipe-prob', el)) $('#pipe-prob', el).onclick = () => startReview(el, 'logo', probList());
     if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openProspect(order[0]); else toast('Nothing to process in that list.', true); };
-    if ($('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0]); };
+    if (all.length && $('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0]); };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
     if ($('#pipe-next', el)) $('#pipe-next', el).onclick = () => goPage(pipePage + 1);
@@ -1716,7 +1751,7 @@ async function openFromLink(raw) {
   for (const id of tries) {
     try { await api('getProspect', { id }); if (started !== turn || clientSession || !auth.currentUser) return; review = null; order = [id]; return openProspect(id); } catch {}
   }
-  toast(`${host || 'That website'} is not in the factory yet. Find it under Process first.`, true);
+  toast(`${host || 'That website'} is not in the factory yet. Find it under Factory → Quest first.`, true);
 }
 function restoreSession() {
   const link = new URLSearchParams(location.search).get('open');
