@@ -1,18 +1,19 @@
 import { goal, distance, perStone, mageRank, mageRanks } from './mission.js?v=3';
 
-// Coordinates refer to the original 1024 × 1536 map. Each stretch represents
-// exactly 1,000 emails, regardless of its drawn length.
+// The painted road is 2,419 map units long. Split its Bézier curves at equal
+// arc lengths. The two numbers beside each name place the tap target near
+// the road. The pin's foot, mage, wagon and fog use the same path endpoint.
 const towns = [
-  ['Dawnport', 269, 1134, 'M110 1149 Q120 1139 124 1108'],
-  ['Millbrook', 211, 946, 'M124 1108 C146 1011 290 1049 314 995'],
-  ['Thornwood', 504, 813, 'M314 995 Q284 918 420 932 Q488 942 555 916'],
-  ['Seawatch', 833, 829, 'M555 916 C629 908 670 906 641 866 S654 821 711 799'],
-  ['Highbridge', 506, 646, 'M711 799 Q738 749 641 736 L503 720'],
-  ['Silverlake', 165, 602, 'M503 720 L358 713 C312 708 249 732 231 692'],
-  ['Ember Keep', 323, 477, 'M231 692 C240 655 389 667 364 629 S430 584 486 568'],
-  ['Frostgate', 416, 344, 'M486 568 C559 516 326 506 486 463'],
-  ['Skyreach', 669, 259, 'M486 463 Q580 440 554 418 C511 379 699 383 655 350 Q677 316 710 309'],
-  ['Crownspire', 784, 110, 'M710 309 C817 297 702 257 812 211 L881 172']
+  ['Millbrook', 204, 938, 'M110 1149 Q120 1139 124 1108 C142 1030 237 1039 287 1018'],
+  ['Thornwood', 476, 1011, 'M287 1018 C300 1013 309 1006 314 995 Q284 918 420 932 Q444 936 468 935'],
+  ['Seawatch', 775, 875, 'M468 935 Q512 933 555 916 C629 908 670 906 641 866 C635 857 632 850 632 844'],
+  ['Highbridge', 710, 659, 'M632 844 C631 823 666 816 711 799 Q738 749 641 736 L611 732'],
+  ['Stoneford', 365, 805, 'M611 732 L503 720 L369 714'],
+  ['Silverlake', 199, 604, 'M369 714 L358 713 C312 708 249 732 231 692 C236 672 280 667 316 660'],
+  ['Ember Keep', 509, 630, 'M316 660 C349 654 376 647 364 629 C339 591 430 584 486 568 C494 562 498 557 500 552'],
+  ['Frostgate', 435, 392, 'M500 552 C513 513 343 501 486 463 Q543 449 556 435'],
+  ['Skyreach', 597, 261, 'M556 435 Q564 427 554 418 C511 379 699 383 655 350 Q676 317 708 310'],
+  ['Crownspire', 763, 106, 'M708 310 Q709 309 710 309 C817 297 702 257 812 211 L881 172']
 ];
 const number = value => value.toLocaleString('en-US');
 const wagon = `<svg class="mq-cart" viewBox="0 0 70 54" aria-hidden="true">
@@ -25,9 +26,8 @@ const wagon = `<svg class="mq-cart" viewBox="0 0 70 54" aria-hidden="true">
   </g></svg>`;
 
 const symbols = {
-  mail: `<path d="M5 10h22v14H5z" fill="#0e8cac" stroke="#baffff" stroke-width="1.4"/>
-    <path d="M5 10l11 9 11-9M5 24l8-8m14 8-8-8" stroke="#caffff" stroke-width="1.5" fill="none"/>
-    <path d="M5 10h22l-11 8z" fill="#88eeff"/>`,
+  spell: `<path fill="#82edff" d="M13 3l3 10 9 3-9 3-3 10-3-10-9-3 9-3z"/>
+    <path fill="white" d="M13 9l1.5 6 5 1-5 1.5L13 23l-1.5-5.5L7 16l4.5-1zM24 1l1.6 5L30 7.5l-4.4 1.6L24 14l-1.6-5L18 7.5 22.4 6zM24 20l1 3.5 3.5 1L25 26l-1 3-1-3-3.5-1.5 3.5-1z"/>`,
   gem: `<path d="M16 2l11 9-3 12-8 7-8-7-3-12z" fill="#f98217" stroke="#ffe596"/>
     <path d="M16 2l-5 11-6-2zm0 0 11 9-6 2z" fill="#ffeb99"/>
     <path d="M11 13l5-11 5 11-5 12z" fill="#ffca38"/>
@@ -48,11 +48,12 @@ function meter(icon, label, value, max, target) {
 
 export function valley({ score, emails, camp, gap, due, lit }) {
   const rank = mageRank(score);
-  const pace = lit ? 'Crownspire saved' : !emails && !score ? '1 sale per 200 emails'
+  const pace = lit ? 'Crownspire saved' : !emails && !score ? '1 stone per 200 spells'
     : !gap ? 'On pace' : Math.abs(gap) + (Math.abs(gap) === 1 ? ' stone ' : ' stones ') + (gap < 0 ? 'behind pace' : 'ahead of pace');
   return `<div class="pw-valley${lit ? ' mq-lit' : ''}">
     <img class="mq-paper" src="./quest.webp?v=1" width="1024" height="1536"
       alt="The Mage’s Quest — The Plumber’s Sunstones. A road climbs from Dawnport to frozen Crownspire.">
+    <pw-tide aria-hidden="true"></pw-tide>
     <svg viewBox="0 0 1024 1536" class="mq-road" aria-hidden="true">
       ${towns.map(([, , , d], i) => {
         const pct = Math.min(100, (emails - i*1000)/10);
@@ -78,13 +79,18 @@ export function valley({ score, emails, camp, gap, due, lit }) {
         <tspan x="200" y="69" font-size="29" letter-spacing="3">SUNSTONES</tspan>
       </text>
     </svg>
+    <svg class="mq-posts" viewBox="0 0 1024 1536" aria-hidden="true">
+      <path d="M110 1149H262"/>
+      ${towns.map((_,i) => `<g${emails >= (i+1)*1000 ? ' class="earned"' : ''}><path/><circle r="10"/></g>`).join('')}
+    </svg>
+    <span class="mq-start">Start</span>
     <i class="pw-beacon" aria-hidden="true"></i>
     ${towns.map(([name,x,y],i) => `<button type="button" class="pw-pin${emails >= (i+1)*1000 ? ' earned' : ''}"
       style="left:${100*x/1024}%;top:${100*y/1536}%" aria-pressed="false" aria-controls="pw-landmark"
-      aria-label="${name}, ${i+1},000 emails"><b>${i+1}K</b></button>`).join('')}
+      aria-label="${name}, ${i+1},000 spells"><b>${i+1}K</b></button>`).join('')}
     ${wagon}<img class="mq-mage" src="./mage.webp?v=1" alt="Mage">
     <div class="mq-ledger">
-      ${meter('mail', 'Emails sent', emails, distance)}
+      ${meter('spell', 'Spells cast', emails, distance)}
       ${meter('gem', 'Sunstones', score, goal, due)}
       <div class="mq-pace" data-state="${gap < 0 && !lit ? 'behind' : 'ok'}">
         <span>${pace}</span><strong>${camp}</strong>
@@ -104,8 +110,8 @@ export function valley({ score, emails, camp, gap, due, lit }) {
         <span>Lv ${i+1}</span><b>${name}</b><span>${target} ${target === 1 ? 'stone' : 'stones'}</span>
       </li>`).join('')}
     </ol>
-    <p>Each village is 1,000 emails away. Each Sunstone moves the wagon 200 emails. The white mark on the gold bar shows how many stones you need to stay on pace.</p>
-    <p>January 2027 plumbing emails count, including follow-ups and hand-logged emails. Calls and forms don’t move the mage. A paid or delivered order counts once, even with several videos. Dates follow your device’s time zone.</p>
+    <p>You start at Dawnport. Each village is 1,000 spells farther along the road. Each Sunstone moves the wagon 200 spells. The white mark on the gold bar shows how many stones you need to stay on pace.</p>
+    <p>Each plumbing email sent in January 2027 casts one spell, including follow-ups and manually logged emails. Calls and forms don’t move the mage. A paid or delivered order counts once, even with several videos. Dates follow your device’s time zone.</p>
   </details>`;
 
 }
@@ -180,6 +186,9 @@ function veil(fog, paths, emails) {
     ctx.fillStyle = gradient;
     ctx.fillRect(x-r,y-r,2*r,2*r);
   };
+  // Keep the bay in view through the mist without clearing the coastal road.
+  clear(965,1030,254);
+  clear(737,1195,239);
   clear(128,135,335); // the title stays legible
   for (let n=0; n<emails; n+=100) {
     const {x,y} = point(paths,n);
@@ -197,7 +206,7 @@ export function bindMap(el, stats, play) {
   function select(index, tapped) {
     const target = (index+1)*1000;
     const remaining = target-emails;
-    const hint = remaining <= 0 ? 'Reached' : phase === 'Ended' ? 'Closed' : number(remaining)+' emails away';
+    const hint = remaining <= 0 ? 'Reached' : phase === 'Ended' ? 'Closed' : number(remaining) + (remaining === 1 ? ' spell away' : ' spells away');
     pins.forEach((pin, i) => pin.setAttribute('aria-pressed', String(index === i)));
     detail.innerHTML = `<div><small>${remaining > 0 && !tapped ? 'Next stop' : 'Village ' + (index+1)}</small>
       <h2>${towns[index][0]}</h2></div><div><b>${hint}</b><span>${target/perStone} Sunstones on pace</span></div>`;
@@ -212,11 +221,19 @@ export function bindMap(el, stats, play) {
   return () => {
     if (ready) return;
     const paths = [...el.querySelectorAll('.mq-track')];
+    el.querySelectorAll('.mq-posts g').forEach((post, i) => {
+      const { x, y } = point(paths, (i + 1) * 1000);
+      post.querySelector('circle').setAttribute('cx', x);
+      post.querySelector('circle').setAttribute('cy', y);
+      post.querySelector('path').setAttribute('d', `M${towns[i][1]} ${towns[i][2]}L${x} ${y}`);
+    });
     const mage = point(paths, emails), cart = point(paths, score*perStone);
     const close = Math.hypot(mage.x-cart.x,mage.y-cart.y) < 112;
     position(el.querySelector('.mq-mage'), mage, close ? 4 : 0);
     position(el.querySelector('.mq-cart'), cart, close ? -3 : 0);
     ready = true;
+    // The painted map works on its own if the optional animation fails.
+    import('./tide.js?v=1').catch(() => {});
     veil(el.querySelector('.mq-fog'), paths, emails);
   };
 }

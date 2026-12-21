@@ -88,3 +88,25 @@ test('rank panel highlights the current mage and presents the Sunstone quest', (
   assert.match(valley(journey(200,50)), /Lv 6 · Solar Archmage/);
   assert.equal(start.match(/aria-current="step"/g).length, 1);
 });
+
+test('Dawnport starts at zero and Millbrook is one full stretch up the road', () => {
+  const start = valley(journey(0,0));
+  assert.match(start, /class="mq-start">Start/);
+  assert.match(start, /aria-label="Spells cast"/);
+  assert.doesNotMatch(start, /Emails sent/);
+  assert.match(start, /aria-label="Millbrook, 1,000 spells"/);
+  assert.match(start, /aria-label="Crownspire, 10,000 spells"/);
+  const roads = [...start.matchAll(/class="mq-track" d="([^"]+)"/g)].map(m => m[1]);
+  let last = '110 1149';
+  for (const road of roads) {
+    assert.ok(road.startsWith('M' + last + ' '));
+    last = road.match(/\d+ \d+$/)[0];
+  }
+  assert.equal(last, '881 172');
+  assert.match(valley(journey(999,0)), /stroke-dasharray="99.9 101"/);
+  for (let k = 1; k <= 10; k++) {
+    const map = valley(journey(k*1000,0));
+    assert.equal(map.match(/stroke-dasharray="100 101"/g).length,k);
+    assert.equal(map.match(/class="pw-pin earned"/g).length,k);
+  }
+});

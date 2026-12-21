@@ -1,6 +1,6 @@
 import { goal, rewards, missionStats, replyChoices, initialActivity, mageRank } from './mission.js?v=3';
 import { characterPanel, bindCharacter } from './character.js?v=5';
-import { valley, bindMap } from './atlas.js?v=5';
+import { valley, bindMap } from './atlas.js?v=6';
 import { soundtrack } from './atlas-audio.js?v=4';
 
 const number = n => n.toLocaleString('en-US');
