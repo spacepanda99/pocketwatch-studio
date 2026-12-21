@@ -41,7 +41,10 @@ export function soundtrack(el, audioBus) {
       if (!bus || document.hidden) return;
       const { context, output } = bus;
       const buffer = await load(context);
-      if (!buffer || id !== latest || performance.now() - time > 300 || document.hidden) return;
+      // First navigation can coincide with both audio decoding and map painting.
+      // Allow one extra beat for that tap, still dropping stale or superseded cues.
+      const deadline = destination || name === 'quest' || name === 'character' ? 650 : 300;
+      if (!buffer || id !== latest || performance.now() - time > deadline || document.hidden) return;
       // A shortcut can replace Home while Android finishes decoding its first tap.
       if ((!el.isConnected || !el.getClientRects().length) &&
           !(destination && location.hash === destination)) return;

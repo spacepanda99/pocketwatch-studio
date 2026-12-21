@@ -1,7 +1,7 @@
 import { goal, rewards, missionStats, replyChoices } from './mission.js?v=2';
 import { characterPanel, bindCharacter } from './character.js?v=4';
 import { valley, bindMap } from './atlas.js?v=4';
-import { soundtrack } from './atlas-audio.js?v=3';
+import { soundtrack } from './atlas-audio.js?v=4';
 
 const number = n => n.toLocaleString('en-US');
 let currentPanel = 'character';
@@ -151,6 +151,8 @@ function interestPicker(el, data, key, play, updateCharacter) {
 }
 
 export async function mountHome(el, { api, audioBus, userId, retry }) {
+  // Fetch the audio alongside the mission records. Playback still needs a gesture.
+  const play = soundtrack(el, audioBus);
   let stats, data;
   const key = 'pwInterested:' + userId;
   let marked = new Set();
@@ -167,9 +169,9 @@ export async function mountHome(el, { api, audioBus, userId, retry }) {
   } catch {
     el.innerHTML = '<div class="card"><h1>Mission stats unavailable</h1><p>Couldn’t load all records. Your work is safe.</p><button class="btn">Try again</button> <a href="#ready">Continue Quest</a></div>';
     el.querySelector('button').onclick = retry;
+    el.querySelector('a').onclick = () => play('resume', false, '#ready');
     return;
   }
-  const play = soundtrack(el, audioBus);
   const updateCharacter = dashboard(el, stats, play);
   if (userId) interestPicker(el, data, key, play, updateCharacter);
 }
