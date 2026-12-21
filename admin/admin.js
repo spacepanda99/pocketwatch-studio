@@ -1892,7 +1892,7 @@ function castSpell(action) {
   return `<svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M15 1l1.9 6.1L23 9l-6.1 1.9L15 17l-1.9-6.1L7 9l6.1-1.9ZM5 1l1 2.8L9 5 6 6 5 9 4 6 1 5l3-1.2ZM20 15l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>
     <path d="m2 22 8.6-8.6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-  </svg><span>Cast Spell<small>${action} · 2 cents</small></span>`;
+  </svg><span>Cast Spell</span>`; // no cost line (the user, 2026-12-21: the old 2 cents was wrong)
 }
 
 async function paintProspect(id, retainDraft = false) {
