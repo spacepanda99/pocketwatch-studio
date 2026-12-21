@@ -98,11 +98,6 @@ export function characterPanel() {
   </section>`;
 }
 
-const day = text => {
-  if (!/^\d{4}-\d\d-\d\d$/.test(text)) return '';
-  const [y, m, d] = text.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-};
 
 // One treasure per village reached. Locked ones stay dark until the mage gets there.
 function bindItems(el, userId) {
@@ -112,7 +107,7 @@ function bindItems(el, userId) {
   let state, emails = 0, phase, selected = -1;
   function describe(index) {
     const item = townItems[index], date = state.found[item.key];
-    if (date) return `<em>${item.name}</em> · ${item.town}, ${day(date)}`;
+    if (date) return `<em>${item.name}</em> · ${item.town}`;
     const away = item.spells - emails;
     return `<em>Reach ${item.town}</em> · ${phase === 'Ended' ? 'not reached'
       : away.toLocaleString('en-US') + (away === 1 ? ' spell' : ' spells')}`;

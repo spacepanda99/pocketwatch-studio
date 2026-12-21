@@ -1,5 +1,5 @@
 import { goal, rewards, missionStats, replyChoices, initialActivity, mageRank } from './mission.js?v=3';
-import { characterPanel, bindCharacter } from './character.js?v=7';
+import { characterPanel, bindCharacter } from './character.js?v=8';
 import { valley, bindMap } from './atlas.js?v=7';
 import { soundtrack } from './atlas-audio.js?v=4';
 
