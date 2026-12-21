@@ -390,9 +390,9 @@ function prospectTable(list, namesOnly, why) {
       <td class="small">${p.nextTouchAt ? (p.nextTouchAt <= Date.now() ? '<b>due now</b>' : when(p.nextTouchAt)) : ''}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
-const wireRows = (el) => {
+const wireRows = (el, encounter = null) => {
   order = $$('[data-open]', el).map((tr) => tr.dataset.open); review = null;
-  on(el, '[data-open]', (tr, e) => { if (!e.target.matches('input,a')) openProspect(tr.dataset.open); });
+  on(el, '[data-open]', (tr, e) => { if (!e.target.matches('input,a')) openProspect(tr.dataset.open, encounter); });
 };
 
 // Ready / Not ready (the user, 2026-12-02): Ready = the factory can make it AND it has a real email address. Everything
@@ -543,10 +543,14 @@ const readyList = (which) => async (el, loading) => {
   const nameOf = (p) => String(p.business || p.name || '').trim();
   const sortedAll = () => [...all, ...listExtras()].sort((a, c) => nameOf(a).localeCompare(nameOf(c)));
   const letterOf = (p) => { const ch = nameOf(p).charAt(0).toUpperCase(); return ch >= 'A' && ch <= 'Z' ? ch : '#'; };
+  let listEncounters;
   const listHtml = () => {
     const rows = sortedAll(), pgs = Math.max(1, Math.ceil(rows.length / LIST_PAGE));
     if (listPage >= pgs) listPage = pgs - 1;
     const part = rows.slice(listPage * LIST_PAGE, (listPage + 1) * LIST_PAGE);
+    // The alphabetical list can change opponents between clients.
+    listEncounters = Object.fromEntries(part.map(p => [p.id, p.rejected ||
+      (forms?.prospects.includes(p) ? 'pipe-forms' : 'pipe-start')]));
     const have = new Set(rows.map(letterOf));
     const cur = part.length ? letterOf(part[0]) : '';
     const abc = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'].map((l) => `<button class="chip${l === cur ? ' on' : ''}" data-letter="${l}"${have.has(l) ? '' : ' disabled style="opacity:.35;cursor:default"'}>${l}</button>`).join('');
@@ -605,7 +609,7 @@ const readyList = (which) => async (el, loading) => {
     $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; listPage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
-    wireRows(el);
+    wireRows(el, notready ? 'pipe-notready' : listEncounters);
     if (!notready) {
       const box = $('#pipe-list-box', el); if (box) box.ontoggle = () => { listOpen = box.open; };
       const goList = (n) => { listPage = n; listOpen = true; paint(); $('#pipe-list-box', el)?.scrollIntoView?.({ block: 'start' }); };
@@ -625,11 +629,11 @@ const readyList = (which) => async (el, loading) => {
       if (!list.length) { toast('Nothing to process in that list.', true); return; }
       for (const p of list) known.set(p.id, p);
       const rr = list.filter((p) => p.rejected); review = rr.length ? { mode: 'names', items: new Map(rr.map((x) => [x.domain, x])) } : null;
-      order = list.map((p) => p.id); openProspect(order[0]);
+      order = list.map((p) => p.id); openProspect(order[0], 'pipe-notready');
     });
-    if ($('#pipe-prob', el)) $('#pipe-prob', el).onclick = () => startReview(el, 'logo', probList());
-    if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openProspect(order[0]); else toast('Nothing to process in that list.', true); };
-    if (all.length && $('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0]); };
+    if ($('#pipe-prob', el)) $('#pipe-prob', el).onclick = () => startReview(el, 'logo', probList(), 'pipe-prob');
+    if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openProspect(order[0], 'pipe-forms'); else toast('Nothing to process in that list.', true); };
+    if (all.length && $('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0], notready ? 'pipe-notready' : 'pipe-start'); };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
     if ($('#pipe-next', el)) $('#pipe-next', el).onclick = () => goPage(pipePage + 1);
@@ -1366,12 +1370,12 @@ async function buildRejected() {
 }
 // what a Process button walks through, A to Z, in one industry (or all)
 const rejectToDo = (lists, kind, cat, contact = '') => lists[kind].filter((x) => (!cat || baseCat(x.category) === baseCat(cat)) && x.status === 'pending' && x.domain && (!contact || (contact === 'form' ? ['form', 'page'].includes(contactOf(x.src || {})) : contactOf(x.src || {}) === contact))).sort((a, c) => String(a.name).localeCompare(String(c.name)));
-function startReview(el, kind, list) {
+function startReview(el, kind, list, encounter = kind) {
   if (!list.length) { toast('Nothing to process in that list.', true); return; }
   wireRows(el);
   review = { mode: kind, items: new Map(list.map((x) => [x.domain, x])) };
   order = list.map((x) => x.domain);
-  openProspect(order[0]);
+  openProspect(order[0], encounter);
 }
 views.rejected = async (el) => {
   const { lists } = await buildRejected();
@@ -1718,8 +1722,8 @@ drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(
 // localStorage while the panel is open, put back after sign-in, and forgotten when the panel is closed on purpose (12 hours at most).
 const KEEP = 'pwKeepPlace';
 function keepSession(id) {
-  const { order, review } = clientSession;
-  const put = (r) => localStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), hash: location.hash, id, order, review: r }));
+  const { order, review, encounter } = clientSession;
+  const put = (r) => localStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), hash: location.hash, id, order, encounter, review: r }));
   try {
     const all = review ? { mode: review.mode, items: [...review.items.entries()] } : null;
     try { put(all); } catch { put(review && review.items.get(id) ? { mode: review.mode, items: [[id, review.items.get(id)]] } : null); }
@@ -1734,7 +1738,7 @@ async function openFromLink(raw) {
   let s; try { s = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch {}
   for (const id of tries) {
     const inList = s && s.review && s.review.items.find(([d]) => d === id);
-    if (inList) { order = Array.isArray(s.order) ? s.order : [id]; review = { mode: s.review.mode, items: new Map(s.review.items) }; return openProspect(id); }
+    if (inList) { order = Array.isArray(s.order) ? s.order : [id]; review = { mode: s.review.mode, items: new Map(s.review.items) }; return openProspect(id, s.encounter); }
   }
   for (const id of tries) {
     try { await api('getProspect', { id }); if (started !== turn || clientSession || !auth.currentUser) return; review = null; order = [id]; return openProspect(id); } catch {}
@@ -1752,7 +1756,7 @@ function restoreSession() {
     history.replaceState(null, '', s.hash);
     route();
   }
-  openProspect(s.id);
+  openProspect(s.id, s.encounter);
 }
 
 // The client page shares the real navigation, never the message/campaign dialog.
@@ -1786,10 +1790,10 @@ function closeClient() {
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && clientSession && !drawer.open && !e.defaultPrevented) closeClient();
 });
-async function openProspect(id) {
+async function openProspect(id, encounter = null) {
   if (!auth.currentUser || clientSession || drawer.open) return;
   unlockCues();
-  clientSession = { order, review, reviewed: new Set(), scroll: window.scrollY, opener: document.activeElement };
+  clientSession = { order, review, encounter, reviewed: new Set(), scroll: window.scrollY, opener: document.activeElement };
   // One entry for the entire queue. Android Back returns to the originating tab.
   if (!location.hash.endsWith('/client')) {
     history.pushState(null, '', '#' + view + '/client');
@@ -1865,10 +1869,35 @@ function slideLogo(previous, body) {
   setTimeout(() => { old.remove(); bay.classList.remove('switching'); }, 650);
 }
 
+// Keep the opponent local to the queue. The same client can appear in different battles.
+function clientIdentity(p, encounter) {
+  const [level, name, portrait] = typeof encounter === 'string' && Object.hasOwn(encounters, encounter)
+    ? encounters[encounter] : [];
+  const city = [p.city, p.state].filter(Boolean).join(', ');
+  return `<div class="client-identity">
+    ${portrait ? `<span class="client-crest"><img src="./monsters/${portrait}.webp" width="44" height="44" alt=""></span>` : ''}
+    <div class="client-name">
+      ${portrait ? `<div class="client-rank">Lv ${level} <i></i> ${name}</div>` : ''}
+      <h1>${esc(p.business || p.domain)}</h1>
+    </div>
+  </div>
+  <div class="client-address">
+    ${city ? `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>${esc(city)}</span>` : ''}
+    ${p.domain ? `<a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>${esc(p.domain)}</a>` : ''}
+  </div>`;
+}
+
+function castSpell(action) {
+  return `<svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M15 1l1.9 6.1L23 9l-6.1 1.9L15 17l-1.9-6.1L7 9l6.1-1.9ZM5 1l1 2.8L9 5 6 6 5 9 4 6 1 5l3-1.2ZM20 15l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>
+    <path d="m2 22 8.6-8.6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+  </svg><span>Cast Spell<small>${action} · 2 cents</small></span>`;
+}
+
 async function paintProspect(id, retainDraft = false) {
   const session = clientSession;
   if (!session) return;
-  const { order, review } = session;
+  const { order, review, encounter } = session;
   const previous = panel.firstElementChild;
   if (previous.inert) return;
   const request = session.request = Symbol();
@@ -1934,8 +1963,9 @@ async function paintProspect(id, retainDraft = false) {
         <p class="small soft lwhy"></p>
         <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:center"><button type="button" class="btn ghost" data-ldraw hidden>Draw another</button><button type="button" class="btn" data-luse hidden>Use this logo</button></div>
       </details></div>
-      <div class="dtitle"><h1>${esc(p.business)}</h1><a class="dsite" href="https://${esc(p.domain)}" target="_blank" rel="noopener noreferrer">${esc(p.domain)}</a>
-      <span class="small soft" style="flex-basis:100%">${esc([p.city, p.state].filter(Boolean).join(', '))}</span>${rv ? `<span class="small" style="flex-basis:100%;color:var(--red);font-weight:600">${rvMode === 'names' ? 'Turned down: name' : rvMode === 'logo' ? 'Turned down: logo' : 'Stopped earlier'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}<span class="row" style="flex-basis:100%;gap:6px 10px;flex-wrap:wrap;align-items:center;margin-top:4px"><span class="small" data-email-status></span><button type="button" class="btn ghost" data-paste-email style="padding:3px 10px;font-size:12px">Paste email</button></span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
+      <div class="dtitle">
+        ${clientIdentity(p, typeof encounter === 'string' ? encounter : encounter?.[id])}
+        ${rv ? `<span class="small client-warning">${rvMode === 'names' ? 'Turned down: name' : rvMode === 'logo' ? 'Turned down: logo' : 'Stopped earlier'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}<span class="row client-email"><span class="small" data-email-status></span><button type="button" class="btn ghost" data-paste-email style="padding:3px 10px;font-size:12px">Paste email</button></span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
       <div class="say-wrap"><input id="say" value="${esc(p.say || sayStart)}" placeholder="How to say it, in your own words (Claude writes the respelling)" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
@@ -1956,13 +1986,13 @@ async function paintProspect(id, retainDraft = false) {
         ${!busy ? factoryMeter(null, last, p) : ''}
         <div class="row" style="flex-wrap:wrap;gap:8px">
           <button class="btn red" data-rv-reject style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Reject</button>
-          <button class="btn green" data-rv-approve style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Approve (2 cents)</button></div></div>`
+          <button class="btn green" data-rv-approve${busy ? ' disabled' : ''}>${castSpell(p.composite ? 'Approve remake' : 'Approve')}</button></div></div>`
       : rejected ? '<p class="soft">Rejected. <button class="link" data-unreject>Put it back</button></p>' : `
         ${specialBox}
         ${!busy ? factoryMeter(null, last, p) : ''}
         <div class="row" style="flex-wrap:wrap;margin-top:12px">
           <button class="btn red" data-reject${busy ? ' disabled' : ''}>Reject</button>
-          ${p.canMake ? `<button class="btn green" data-advance${busy ? ' disabled' : ''}>${p.composite ? 'Advance again: remake it (2 cents)' : 'Advance (2 cents)'}</button>` : ''}</div>
+          ${p.canMake ? `<button class="btn green" data-advance${busy ? ' disabled' : ''}>${castSpell(p.composite ? 'Remake ad' : 'Make ad')}</button>` : ''}</div>
         ${p.canMake ? '' : '<p class="small soft">The factory can\'t make one for this business: no usable logo on file.</p>'}`}
     </div>
 
@@ -1984,7 +2014,7 @@ async function paintProspect(id, retainDraft = false) {
         </div>
         <label style="margin-top:10px">Notes<textarea name="notes" rows="3">${esc(p.notes)}</textarea></label>
         <div class="row" style="margin-top:10px"><button class="btn">Save</button>${(p.touches || []).length ? '' : '<button type="button" class="link" data-remove>Remove from the factory</button>'}</div>
-        <p class="small soft">Name, phone and colour take effect the next time the commercial is made. Advance saves them first.</p>
+        <p class="small soft">Name, phone and colour take effect the next time the commercial is made. Cast Spell saves them first.</p>
       </form>
     </div>
 
@@ -2110,7 +2140,7 @@ async function paintProspect(id, retainDraft = false) {
   };
   markColor();
   pick.addEventListener('input', () => { pick.dataset.touched = '1'; markColor(); });
-  on(body, '[data-swatch]', (b) => { pick.value = b.dataset.swatch; markColor(); pick.dataset.touched = '1'; toast('Colour picked. Advance or Save keeps it.'); });
+  on(body, '[data-swatch]', (b) => { pick.value = b.dataset.swatch; markColor(); pick.dataset.touched = '1'; toast('Colour picked. Cast Spell or Save keeps it.'); });
   // Special instructions (the user, 2026-12-08): typed above Reject / Approve, kept on the business, read by the factory's script writer and manager
   const special = () => { const s = $('#special', body); return s ? { specialInstructions: s.value.trim() } : {}; };
   on(body, '#special', (s) => { if (s.value.trim() !== (p.specialInstructions || '')) act(null, () => api('saveProspect', { id, patch: special() }), 'Instructions saved.').then((r) => r && (p.specialInstructions = s.value.trim())); }, 'change');
@@ -2577,7 +2607,7 @@ const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? lis
 async function pagesSection(el) {
   const [{ items: all }, batch, { items: logos }] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws')]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
   failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
-  el.innerHTML = `<h2 style="margin-top:24px">Processing</h2>${batchCard(batch)}<h3 style="margin-top:16px">Logos</h3>${logoCard(logos)}<h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
+  el.innerHTML = `<h2 style="margin-top:24px">Processing</h2>${batchCard(batch)}<h3 style="margin-top:16px">Logos</h3>${logoCard(logos)}<h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you use Cast Spell.')}`;
   // Render immediately, even while the logo drawing library is offline.
   const waits = $$('[data-lwait]', el);
   if (waits.length) {

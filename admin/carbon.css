@@ -47,10 +47,36 @@
 #client-panel .dcolours :is(.swatch,input) {flex:0 1 34px;min-width:26px;height:32px;border-radius:6px;border:1px solid #aaa;box-shadow:inset 0 2px #ffffff36,inset 0 -3px #0003}
 #client-panel [aria-pressed="true"]::after {content:"";display:block;width:10px;height:5px;border-left:3px solid white;border-bottom:3px solid white;transform:translateY(-2px) rotate(-45deg);margin:auto;filter:drop-shadow(0 1px 2px black)}
 #client-panel .redo-wrap:has(.redo-logo[hidden]){display:none}
-#client-panel .dtitle {margin:5px 0;gap:3px 10px}
-#client-panel .dtitle h1 {font-size:20px;-webkit-text-stroke:0;flex-basis:100%}
-#client-panel .dsite {color:#86d5ff;flex-basis:auto;max-width:100%}
-#client-panel .dsite + span {flex-basis:auto!important}
+/* Client nameplate below the logo bay */
+#client-panel .dtitle {display:block;margin:10px 0 0;line-height:1.35}
+#client-panel .client-identity {display:flex;align-items:center;gap:11px}
+#client-panel .client-crest {
+ display:grid;place-items:center;flex:none;width:48px;height:48px;border:1px solid transparent;border-radius:50%;
+ background:radial-gradient(circle,#555145,#111419 68%) padding-box,var(--trim) border-box;
+ box-shadow:0 2px 5px #0009,inset 0 0 0 2px #08090b
+}
+#client-panel .client-crest img {display:block;filter:drop-shadow(0 2px 2px #000a)}
+#client-panel .client-name {flex:1;min-width:0}
+#client-panel .client-rank {
+ display:flex;align-items:center;gap:8px;margin-bottom:3px;
+ font:bold 10.5px/1.2 Arial,sans-serif;text-transform:uppercase;letter-spacing:1.4px;color:#ffc674
+}
+#client-panel .client-rank i {width:5px;height:5px;background:currentColor;transform:rotate(45deg)}
+#client-panel .client-rank::after {content:"";flex:1;height:1px;background:linear-gradient(90deg,#dfa45699,transparent)}
+#client-panel .dtitle h1 {
+ font:bold clamp(21px,5.7vw,26px)/1.12 Georgia,serif;color:#fff1d8;letter-spacing:-.35px;
+ -webkit-text-stroke:0;text-shadow:0 2px 2px #0008;text-wrap:balance
+}
+#client-panel .client-address {
+ display:flex;align-items:center;gap:0 16px;flex-wrap:wrap;margin-top:5px;
+ border-bottom:1px solid #ffffff20;color:#dfd8cd;font-size:14px
+}
+#client-panel .client-address > * {display:flex;align-items:center;gap:6px;min-height:34px;min-width:0}
+#client-panel .client-address svg {flex:none;width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none}
+#client-panel .client-address span svg {color:#f6ba6e}
+#client-panel .dsite {color:#91dfff;overflow:visible;white-space:normal;font-size:14px;flex-basis:auto;text-underline-offset:3px}
+#client-panel .client-email {gap:6px 10px;flex-wrap:wrap;align-items:center;margin-top:5px}
+#client-panel .client-warning {display:block;color:var(--red);font-weight:600;margin-top:6px}
 #client-panel [data-email-status] {flex:auto;min-width:0}
 #client-panel [data-email-status] .warn {display:inline-block;padding:4px;margin:0}
 #client-panel :is(input:not([type=color],[type=checkbox]),select,textarea) {background:#101215;color:var(--ink);border-color:#5e626a;font-size:16px;padding-block:7px}
@@ -62,7 +88,10 @@
 #client-panel .say-help:hover,#client-panel .say-help[aria-expanded=true]{color:#121316}
 #client-panel .row:has([data-advance],[data-rv-approve]) .btn {min-height:46px;padding-inline:10px;font-size:15px}
 #client-panel [data-reject] {flex:1}
-#client-panel [data-advance] {flex:2}
+#client-panel :is([data-advance],[data-rv-approve]) {flex:2;display:flex;align-items:center;justify-content:center;gap:8px;padding-block:6px}
+#client-panel .btn.green svg {color:#ffedaf;filter:drop-shadow(0 1px 3px #032)}
+#client-panel .btn.green span {font:700 16px/1.15 Arial,sans-serif}
+#client-panel .btn.green small {display:block;font:600 11px/1.25 Arial,sans-serif;color:#d6ffeb;margin-top:2px}
 #client-panel .btn.green{--line-metal:linear-gradient(135deg,#c4ffce,#19904d,#81ebb1);--top:#2c9157;--mid:#10623f;--low:#003421;box-shadow:inset 0 2px 4px #fff3,inset 0 -2px #00cb7e,inset 0 -3px #aaffc6,inset 0 -6px 6px #04e57d82}
 #client-panel .btn.red{--line-metal:linear-gradient(135deg,#ffc99d,#ba3324,#ff5533);--top:#be3c36;--mid:#841c1b;--low:#3b1213;box-shadow:inset 0 2px 4px #fff3,inset 0 -2px #cd300e,inset 0 -3px #ffa78c,inset 0 -6px 6px #fa31166e}
 @media(max-width:370px){
