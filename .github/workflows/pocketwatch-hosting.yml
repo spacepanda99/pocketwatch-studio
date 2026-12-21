@@ -1,0 +1,76 @@
+name: Publish Pocket Watch Hosting
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '.github/**'
+      - 'tools/**'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: pocketwatch-studio-live
+  cancel-in-progress: false
+
+jobs:
+  hosting:
+    if: github.repository_id == '1468620587' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Auth writes its ephemeral credentials in GITHUB_WORKSPACE. Keep the
+      # whole published site one level below that file, even on a failed run.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: website
+          persist-credentials: false
+          lfs: true
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Check site and admin before publishing
+        working-directory: website
+        run: |
+          set -eu
+          test -s index.html
+          test -s 404.html
+          test -s admin/index.html
+          test -s admin/carbon.css
+          test -s watch/player.js
+          node --input-type=module --check < admin/admin.js
+          node <<'JS'
+          const { hosting } = require('./firebase.json');
+          if (hosting?.site !== 'pocketwatch-studio' || hosting.public !== '.' ||
+              hosting.target || hosting.predeploy || hosting.postdeploy) {
+            throw new Error('Unexpected Hosting destination or deploy hook');
+          }
+          JS
+          npm install --prefix "$RUNNER_TEMP/firebase" --no-audit --no-fund --ignore-scripts firebase-tools@16.0.1
+
+      - name: Confirm this commit is still main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+
+      - name: Get short-lived Google credentials
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: skillsprouts-f2787
+          workload_identity_provider: projects/672662248930/locations/global/workloadIdentityPools/pw-hosting/providers/github-main
+          service_account: pw-hosting-deploy@skillsprouts-f2787.iam.gserviceaccount.com
+
+      - name: Publish only Pocket Watch Hosting
+        working-directory: website
+        run: |
+          "$RUNNER_TEMP/firebase/node_modules/.bin/firebase" deploy \
+            --only hosting --project skillsprouts-f2787 --non-interactive \
+            --message "Pocket Watch $GITHUB_SHA"
