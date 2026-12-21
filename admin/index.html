@@ -8,6 +8,7 @@
   <link rel="icon" href="../assets/favicon.png?v=2" type="image/png">
   <script>try{if(localStorage.getItem("pwAdminTheme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
   <link rel="stylesheet" href="admin.css?v=50">
+  <link rel="stylesheet" href="carbon.css?v=1">
 </head>
 <body>
   <main id="login" hidden>
@@ -38,11 +39,12 @@
       <nav class="tabs sub" data-for="inbox" aria-label="Communication" hidden><a href="#inbox">Messages</a><a href="#email">Email</a><a href="#contacts">Contacts</a><a href="#pitches">Pitches</a><a href="#outreach">Outreach</a><a href="#campaigns">Ad Campaigns</a></nav>
     </div>
     <main id="view"></main>
+    <main id="client-panel" aria-label="Client" hidden></main>
   </div>
 
   <dialog id="drawer"><div id="drawer-body"></div></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="../watch/player.js?v=1"></script>
-  <script type="module" src="admin.js?v=192-gmail"></script>
+  <script type="module" src="admin.js?v=193-carbon"></script>
 </body>
 </html>
