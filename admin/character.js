@@ -140,21 +140,16 @@ if (globalThis.customElements && !customElements.get('pw-mage')) {
   customElements.define('pw-mage', class extends HTMLElement {
     connectedCallback() {
       const video = this.querySelector('video');
-      const toggle = this.querySelector('.pw-motion');
+      const playButton = this.querySelector('.pw-motion');
       if (!video.canPlayType('video/webm; codecs="vp9"') || !window.IntersectionObserver) return;
       video.muted = true;
       const reduced = matchMedia('(prefers-reduced-motion: reduce)');
       let visible = false, enabled = !reduced.matches && !navigator.connection?.saveData;
-      const setButton = playing => {
-        toggle.hidden = false;
-        toggle.setAttribute('aria-label', playing ? 'Pause mage animation' : 'Play mage animation');
-        toggle.classList.toggle('playing', playing);
-      };
       const fallback = () => {
         enabled = false;
         video.pause();
         this.classList.remove('has-loop');
-        toggle.hidden = true;
+        playButton.hidden = true;
       };
       const sync = () => {
         if (!enabled || !visible || document.hidden) {
@@ -165,7 +160,7 @@ if (globalThis.customElements && !customElements.get('pw-mage')) {
         video.play().catch(error => {
           if (error.name === 'AbortError') return;
           fallback();
-          if (error.name === 'NotAllowedError') setButton(false);
+          if (error.name === 'NotAllowedError') playButton.hidden = false;
         });
       };
       video.onerror = fallback;
@@ -181,22 +176,21 @@ if (globalThis.customElements && !customElements.get('pw-mage')) {
           } catch { return fallback(); }
           this.classList.add('has-loop');
         }
-        setButton(true);
+        playButton.hidden = true;
       };
-      toggle.onclick = () => {
-        enabled = !enabled;
-        setButton(false);
+      // Offer manual playback only when autoplay is unavailable or turned off.
+      playButton.onclick = () => {
+        enabled = true;
+        playButton.hidden = true;
         sync();
       };
       const preferenceChanged = () => {
         enabled = !reduced.matches && !navigator.connection?.saveData;
-        if (!enabled) {
-          this.classList.remove('has-loop');
-          setButton(false);
-        }
+        if (!enabled) this.classList.remove('has-loop');
+        playButton.hidden = enabled;
         sync();
       };
-      if (!enabled) setButton(false);
+      playButton.hidden = enabled;
       const observer = new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
         sync();

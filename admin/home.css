@@ -26,11 +26,15 @@
 .pw-records > div :is(span+span,b) {text-align:right}
 .pw-records > div b {color:var(--mint)}
 .pw-records p {font-size:13px;color:var(--light);margin:10px 0 0;line-height:1.5}
-.pw-actions {display:grid;grid-template-columns:1.24fr 1fr .89fr;gap:6px}
+.pw-actions {display:grid;grid-template-columns:1.42fr 1fr .96fr;gap:6px}
 .pw-actions a,.pw-links a {display:flex;align-items:center;justify-content:center;min-height:46px}
 .pw-actions a {text-decoration:none;font:bold 14px Arial;box-shadow:inset 0 2px #fff2,inset 0 -3px #0005}
 .pw-actions a:first-child {background:linear-gradient(#ffd275,#ff8c25) padding-box,var(--trim) border-box;color:#251609}
 .pw-actions span {margin-right:6px;font-size:12px}
+@container (max-width:345px) {
+  .pw-actions {grid-template-columns:1fr 1fr}
+  .pw-actions a:first-child {grid-column:1 / -1}
+}
 .pw-actions a:active,.pw-pin:active {filter:brightness(1.25)}
 .pw-links {padding:0 5px}
 @media (prefers-reduced-motion:no-preference) {
@@ -96,7 +100,7 @@
   width:25px;height:25px;display:grid;place-items:center;background:#0d1627e6
 }
 .pw-motion:after {content:'';position:absolute;border:6px solid transparent;border-left:9px solid currentColor;transform:translateX(4px)}
-.pw-motion.playing:after {border:0;border-inline:3px solid currentColor;width:4px;height:11px;transform:none}
+.pw-motion[hidden] {display:none}
 .pw-crystal {
   position:absolute;left:16.4%;top:7.4%;width:1px;height:1px;pointer-events:none;
   color:var(--spell);box-shadow:0 0 18px 8px currentColor
@@ -178,8 +182,12 @@
 .mq-track {stroke:#501c12;stroke-width:9;stroke-dasharray:2 17}
 .mq-travel {stroke:#49fff3;stroke-width:10;filter:drop-shadow(0 0 7px teal)}
 .mq-fog {overflow:hidden;mask-size:100% 100%;clip-path:inset(1.1% 1.6%)}
-.mq-fog i {position:absolute;inset:-20%;background:var(--mist) center/100% 100%;transform:translate(-8%,3%)}
-.mq-fog i+i {transform:rotate(180deg) translate(6%,-5%);opacity:.83}
+/* Move two copies of the same tile under the fixed exploration mask. */
+.mq-fog i {
+  position:absolute;inset:-6% auto -6% 0;width:200%;
+  background:var(--mist) left center/50% 100% repeat-x
+}
+.mq-fog i+i {scale:1 -1;opacity:.8;background-position:65% center}
 .mq-mage,.mq-cart {
   position:absolute;pointer-events:none;transform:translate(-50%,-92%);width:8.7%;height:auto;
   filter:drop-shadow(0 0 2px #a5ffff) drop-shadow(0 1px 2px #130805)
@@ -211,8 +219,11 @@
 .mq-legend summary {padding:14px 0;color:#ffdb9d}
 .mq-legend[open] {padding-bottom:14px}
 @media(prefers-reduced-motion:no-preference) {
-  .mq-fog i {animation:mq-west 96s ease-in-out infinite alternate}
-  .mq-fog i+i {animation:mq-east 131s ease-in-out infinite alternate}
+  .mq-fog i {animation:mq-drift 28s linear infinite}
+  .mq-fog i+i {animation-duration:53s}
 }
-@keyframes mq-west {to{transform:translate(11%,-4%)}}
-@keyframes mq-east {to{transform:rotate(180deg) translate(-12%,3%)}}
+@keyframes mq-drift {
+  from {transform:translate(-50%,2%)}
+  50% {transform:translate(-25%,-2%)}
+  to {transform:translate(0,2%)}
+}

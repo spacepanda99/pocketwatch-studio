@@ -87,6 +87,8 @@ function texture() {
   for (let size = 64; size >= 2; size /= 2) {
     const stride = 256/size + 1;
     const values = Array.from({length: stride*(384/size+1)}, () => random() - .5);
+    // Wrap each octave horizontally so the two moving tiles meet seamlessly.
+    for (let row = 0; row < values.length; row += stride) values[row + stride - 1] = values[row];
     const weight = Math.sqrt(size/64);
     const smooth = v => v*v*(3-2*v);
     for (let y = 0; y < 384; y++) {
@@ -100,7 +102,7 @@ function texture() {
     }
   }
   noise.forEach((n,i) => {
-    pixels.data.set([207+n*44,222+n*35,239+n*24,Math.min(220,116+n*190)], 4*i);
+    pixels.data.set([207+n*44,222+n*35,239+n*24,Math.min(226,112+n*230)], 4*i);
   });
   ctx.putImageData(pixels,0,0);
   mist = canvas.toDataURL();

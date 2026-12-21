@@ -1,6 +1,6 @@
 import { goal, rewards, missionStats, replyChoices } from './mission.js?v=2';
-import { characterPanel, bindCharacter } from './character.js?v=3';
-import { valley, bindMap } from './atlas.js?v=2';
+import { characterPanel, bindCharacter } from './character.js?v=4';
+import { valley, bindMap } from './atlas.js?v=3';
 import { soundtrack } from './atlas-audio.js?v=1';
 
 const number = n => n.toLocaleString('en-US');
@@ -44,7 +44,9 @@ function dashboard(el, stats, play) {
       </div>
     </details>
     <nav class="pw-actions" aria-label="Mission shortcuts">
-      <a href="#ready"><span aria-hidden="true">▶</span> Factory Quest</a><a href="#outreach">Outreach</a><a href="#orders">Orders</a>
+      <a href="#ready"><span aria-hidden="true">▶</span>Continue Quest</a>
+      <a href="#outreach">Spellbound</a>
+      <a href="#orders">Sunstones</a>
     </nav>
     <div class="pw-links"><a href="#today">Today’s overview</a><a href="#settings">Sound settings</a></div>
   </section>`;
@@ -148,7 +150,7 @@ export async function mountHome(el, { api, audioBus, userId, retry }) {
     data = { orders, prospects, done, names, marked };
     stats = missionStats(data);
   } catch {
-    el.innerHTML = '<div class="card"><h1>Mission stats unavailable</h1><p>Couldn’t load all records. Your work is safe.</p><button class="btn">Try again</button> <a href="#ready">Open Factory Quest</a></div>';
+    el.innerHTML = '<div class="card"><h1>Mission stats unavailable</h1><p>Couldn’t load all records. Your work is safe.</p><button class="btn">Try again</button> <a href="#ready">Continue Quest</a></div>';
     el.querySelector('button').onclick = retry;
     return;
   }
