@@ -57,6 +57,7 @@ onAuthStateChanged(auth, async (user) => {
   $('#login').hidden = !!admin; $('#app').hidden = !admin;
   if (user && !admin) { $('#login-msg').textContent = 'That account isn\'t an admin.'; await signOut(auth); }
   if (admin) { route(); restoreSession(); }
+  else if (clientSession) leaveClient();
 });
 
 // ---------------------------------------------------------------- routing
@@ -64,6 +65,7 @@ let view = '', timer = null, turn = 0;
 const views = {};
 function route() {
   if (!auth.currentUser) return;
+  if (clientSession) leaveClient();
   view = (location.hash.slice(1) || 'today').split('/')[0];
   if (view === 'music' || view === 'ads') view = 'production'; // Existing bookmarks
   if (view === 'pages' || view === 'completed') view = 'factory'; // folded into Status (2026-12-08)
@@ -98,7 +100,7 @@ addEventListener('hashchange', route);
 function workerState(w) {
   const dot = $('#worker-dot');
   const up = w && Date.now() - (w.at || 0) < 5 * 60000;
-  dot.className = 'dot-label' + (up ? (w.current ? ' busy' : ' on') : '');
+  dot.className = 'dot-label' + (up ? (w.paused ? '' : w.current ? ' busy' : ' on') : '');
   dot.textContent = !up ? 'Factory PC offline' : w.paused ? 'Factory paused' : w.current ? 'Factory working' : 'Factory ready';
   return up;
 }
@@ -263,7 +265,7 @@ let order = [];
 // Logos ahead (2026-12-02): whenever a business opens, the next AHEAD in the list get their logos ready, so Next client
 // doesn't wait. Logos already uploaded are downloaded into the browser; missing ones are asked of the factory PC.
 const AHEAD = 15, known = new Map(), warmed = new Set(), logoImgs = [];
-function warmAhead(id) {
+function warmAhead(id, order, review) {
   const at = order.indexOf(id);
   if (at < 0) return;
   const ask = [];
@@ -1381,7 +1383,7 @@ function wireRedoLogo(body, id, p) {
   const box = $('.redo-logo', body); if (!box) return;
   const view = $('.lview', box), why = $('.lwhy', box), again = $('[data-ldraw]', box), use = $('[data-luse]', box);
   let spec = (p.logoDraw || {}).status === 'done' ? p.logoDraw.spec : null, polling = 0;
-  const alive = () => drawer.open && body.dataset.id === id && box.isConnected;
+  const alive = () => box.isConnected && !body.inert;
   const waiting = async () => {
     const P = await logoKit(), c = { main: '#1b2f6b', accent: '#d62828', accent2: '#7cc6f2', ink: '#0d1736', light: '#ffffff' };
     view.innerHTML = `<div class="lwait"><div class="lorb"><div class="lring"></div><div class="licons">${LOADER_ICONS.map((k, i) => `<span style="--i:${i}">${P.iconSvg(k, c, 64)}</span>`).join('')}</div></div>
@@ -1457,18 +1459,19 @@ function wireRedoLogo(body, id, p) {
   $('[data-ldraw-go]', body)?.addEventListener('click', () => { box.hidden = false; box.open = true; start(); });
   use.addEventListener('click', () => act(use, async () => {
     const png = await svgToPng(await logoKit(), specSvg(await logoKit(), spec));
+    if (!alive()) return;
     if (onPasteImage) return onPasteImage(png);   // a turned-down business: Approve uses it, like a pasted logo
     const { b64 } = await toPng(png);
     await api('pasteLogo', { id, png: b64, made: true });
     api('dismissLogo', { id }).catch(() => {});   // it leaves the Logos list on Status once used
-    paintProspect(id);
+    if (alive()) paintProspect(id);
   }, onPasteImage ? null : 'Saved as their logo. The next ad uses it.'));
 }
 
 // Ctrl+V of a picture while a review panel is open goes to its Paste logo
 let onPasteImage = null;
 document.addEventListener('paste', (e) => {
-  if (!onPasteImage || !drawer.open) return;
+  if (!onPasteImage || !clientSession || panel.firstElementChild?.inert) return;
   const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
   if (f) { e.preventDefault(); onPasteImage(f); }
 });
@@ -1488,13 +1491,14 @@ views.outreach = async (el) => {
 // ---------------------------------------------------------------- one business
 const drawer = $('#drawer');
 let player = null;
-drawer.addEventListener('close', () => { try { localStorage.removeItem(KEEP); } catch {} $('#drawer-body').classList.remove('has-logo'); player?.pause(); document.body.appendChild($('#toast')); draw(false); });
+drawer.addEventListener('close', () => { document.body.appendChild($('#toast')); draw(false); });
 drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(); });
 // Keep my place (the user, 2026-12-08): going off to look at a business's website must not lose the review. A background tab can be discarded and
 // reloaded by the browser, which used to drop the open panel and the whole Process list. The place (open business, the list, its order) is kept in
 // localStorage while the panel is open, put back after sign-in, and forgotten when the panel is closed on purpose (12 hours at most).
 const KEEP = 'pwKeepPlace';
 function keepSession(id) {
+  const { order, review } = clientSession;
   const put = (r) => localStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), hash: location.hash, id, order, review: r }));
   try {
     const all = review ? { mode: review.mode, items: [...review.items.entries()] } : null;
@@ -1504,6 +1508,7 @@ function keepSession(id) {
 // Open in Ad Factory (the user, 2026-12-08): the phone app "Open in Ad Factory" (form-filler-android, OpenInFactoryActivity) opens
 // /admin/?open=<website> in Chrome. That business's panel opens; if it is on the saved Process list, the list comes back with it.
 async function openFromLink(raw) {
+  const started = turn;
   const host = String(raw).toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].replace(/:\d+$/, '');
   const tries = [...new Set([host, host.replace(/^www\.?/, '')])].filter((h) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h));
   let s; try { s = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch {}
@@ -1512,7 +1517,7 @@ async function openFromLink(raw) {
     if (inList) { order = Array.isArray(s.order) ? s.order : [id]; review = { mode: s.review.mode, items: new Map(s.review.items) }; return openProspect(id); }
   }
   for (const id of tries) {
-    try { await api('getProspect', { id }); review = null; order = [id]; return openProspect(id); } catch {}
+    try { await api('getProspect', { id }); if (started !== turn || clientSession || !auth.currentUser) return; review = null; order = [id]; return openProspect(id); } catch {}
   }
   toast(`${host || 'That website'} is not in the factory yet. Find it under Process first.`, true);
 }
@@ -1523,14 +1528,61 @@ function restoreSession() {
   if (!s || !s.id || Date.now() - s.at > 12 * 3600e3 || drawer.open) return;
   order = Array.isArray(s.order) ? s.order : [s.id];
   review = s.review ? { mode: s.review.mode, items: new Map(s.review.items) } : null;
-  if (s.hash && location.hash !== s.hash) location.hash = s.hash;
+  if (s.hash && location.hash !== s.hash && /^#[a-z]+(\/client)?$/.test(s.hash)) {
+    history.replaceState(null, '', s.hash);
+    route();
+  }
   openProspect(s.id);
 }
+
+// The client page shares the real navigation, never the message/campaign dialog.
+// Keep its ordered review list independent of any background list refresh.
+const panel = $('#client-panel');
+let clientSession = null;
+function leaveClient() {
+  clientSession = null;
+  onPasteImage = null;
+  player?.pause(); player = null;
+  panel.removeAttribute('aria-busy');
+  panel.replaceChildren();
+  panel.hidden = true;
+  $('#view').hidden = false;
+  $('#app').classList.remove('with-client');
+  try { localStorage.removeItem(KEEP); } catch {}
+}
+function closeClient() {
+  if (!clientSession) return;
+  const { scroll, opener, pushed } = clientSession;
+  leaveClient();
+  if (pushed) {
+    history.back();
+    return;
+  }
+  history.replaceState(null, '', '#' + view);
+  opener?.focus({ preventScroll: true });
+  window.scrollTo(0, scroll);
+  draw(false);
+}
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && clientSession && !drawer.open && !e.defaultPrevented) closeClient();
+});
 async function openProspect(id) {
-  $('#drawer-body').innerHTML = '<p class="empty">Loading…</p>';
-  if (!drawer.open) drawer.showModal();
+  if (!auth.currentUser || clientSession || drawer.open) return;
+  clientSession = { order, review, scroll: window.scrollY, opener: document.activeElement };
+  // One entry for the entire queue. Android Back returns to the originating tab.
+  if (!location.hash.endsWith('/client')) {
+    history.pushState(null, '', '#' + view + '/client');
+    clientSession.pushed = true;
+  }
+  $('#view').hidden = true;
+  $('#app').classList.add('with-client');
+  panel.hidden = false;
+  panel.innerHTML = '<div><button class="btn" data-close>Close</button><p class="empty">Loading…</p></div>';
+  $('[data-close]', panel).onclick = closeClient;
+  window.scrollTo(0, 0);
   await paintProspect(id);
 }
+
 // the running job's log, newest line last; the worker saves it every few seconds
 const liveLog = (j) => (j.log || (j.status === 'queued' ? 'Waiting for the factory PC to pick it up...' : 'Starting...')).split(String.fromCharCode(10)).slice(-25).join(String.fromCharCode(10));
 
@@ -1546,31 +1598,98 @@ function managerNotes(m) {
   }).join('');
 }
 
-async function paintProspect(id) {
-  const body = $('#drawer-body');
-  let d;
+// Twelve and nine teeth, with opposite pitch speeds. Only running jobs turn the gears.
+function gear(teeth, radius, phase, color) {
+  const points = [];
+  for (let i = 0; i < teeth; i++) {
+    for (const [offset, depth] of [[-.38, -2], [-.21, 2], [.21, 2], [.38, -2]]) {
+      const angle = (i + offset) * 2 * Math.PI / teeth + phase;
+      points.push([(radius + depth) * Math.cos(angle), (radius + depth) * Math.sin(angle)].map(n => n.toFixed(2)).join(','));
+    }
+  }
+  return `<g class="cog" fill="${color}">
+    <polygon points="${points.join(' ')}" stroke="#ffffff80" stroke-width=".8" stroke-linejoin="round"/>
+    <circle r="${radius - 5}" fill="#191a1d"/>
+    ${[0, 60, 120].map(a => `<path transform="rotate(${a})" d="M0 ${4-radius}V${radius-4}" stroke="${color}" stroke-width="3"/>`).join('')}
+    <circle r="6"/><circle r="3" fill="#141312"/>
+  </g>`;
+}
+const mesh = Math.asin(-12 / 35);
+const gears = `<svg viewBox="0 0 76 51" aria-hidden="true" class="gears">
+  <g transform="translate(23 28)">${gear(12, 20, mesh, '#ffbd57')}</g>
+  <g transform="translate(55.88 16)">${gear(9, 15, mesh + Math.PI + Math.PI / 9, '#ced4db')}</g>
+</svg>`;
+// Reuse the same mechanism in the header, driven by the existing worker heartbeat.
+$('#worker-dot').insertAdjacentHTML('afterend', gears);
+function factoryMeter(busy, last, p) {
+  const status = busy?.status || last?.status || (p.stage === 'skip' ? 'rejected' : 'idle');
+  const label = { queued: 'Queued', running: 'Processing', done: 'Completed', failed: 'Failed', rejected: 'Rejected' }[status];
+  const text = label ? label + (busy?.type ? ' · ' + busy.type : '') :
+    last ? 'Last job · ' + status : p.canMake ? 'Ready to process' : 'Needs review';
+  return `<div role="status" class="factory-meter" data-status="${esc(status)}">${gears}
+    <div>${esc(text)}<div class="segments" aria-hidden="true"></div></div></div>`;
+}
+
+// Keep one live form. Only the outgoing logo is copied for the short transition.
+function slideLogo(previous, body) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const plate = $('.logo-plate', previous);
+  if (!plate) return;
+  const bay = $('.logo-bay', body);
+  const old = plate.cloneNode(true);
+  old.setAttribute('aria-hidden', 'true');
+  old.classList.add('outgoing');
+  $('.logo-slot', bay).append(old);
+  bay.classList.add('switching');
+  setTimeout(() => { old.remove(); bay.classList.remove('switching'); }, 650);
+}
+
+async function paintProspect(id, retainDraft = false) {
+  const session = clientSession;
+  if (!session) return;
+  const { order, review } = session;
+  const previous = panel.firstElementChild;
+  if (previous.inert) return;
+  const request = session.request = Symbol();
+  const switching = previous.dataset.id && previous.dataset.id !== id;
+  // A fresh node keeps delayed saves, log polls and clipboard reads bound to their original client.
+  const body = document.createElement('div');
+  const current = () => session === clientSession && body.isConnected && !body.inert;
+  // Keep Close available even if the initial request is slow.
+  if (previous.dataset.id && !retainDraft) previous.inert = true;
+  panel.setAttribute('aria-busy', 'true');
   player?.pause();
-  warmAhead(id);
-  keepSession(id);
+  warmAhead(id, order, review);
   const rv = review && review.items.get(id) ? review : null, item = rv ? rv.items.get(id) : null;
-  // a Not ready list mixes rejected names and logos, so each item can carry its own mode
+  // A Not ready list can mix rejected names and logos.
   const rvMode = rv ? (item.mode || rv.mode) : null;
-  if (item && !item.added) {
-    try {
+  let d;
+  try {
+    if (item && !item.added) {
       await api('addProspects', { items: [{ ...addItem(item), domain: id }] });
       item.added = true;
-    } catch (e) { body.innerHTML = `<p>${esc(errText(e))}</p><button class="btn ghost" data-close>Close</button>`; on(body, '[data-close]', () => drawer.close()); return; }
+    }
+    if (session !== clientSession || request !== session.request) return;
+    d = await api('getProspect', { id });
+    if (!d?.prospect || !Array.isArray(d.jobs)) throw new Error('Could not load the client. Try again.');
+  } catch (e) {
+    if (session !== clientSession || request !== session.request) return;
+    panel.removeAttribute('aria-busy');
+    previous.inert = false;
+    if (previous.dataset.id) { toast(errText(e), true); return; }
+    previous.innerHTML = `<p>${esc(errText(e))}</p><button class="btn ghost" data-close>Close</button>`;
+    $('[data-close]', previous).onclick = closeClient;
+    return;
   }
-  try { d = await api('getProspect', { id }); }
-  catch (e) { body.innerHTML = `<p>${esc(errText(e))}</p>`; return; }
+  if (session !== clientSession || request !== session.request) return;
+  keepSession(id);
   const p = d.prospect, o = d.offer, mail = d.nextEmail, busy = d.jobs.find((j) => j.status === 'queued' || j.status === 'running'), last = d.jobs[0];
   const stopped = ['replied', 'won', 'lost', 'skip'].includes(p.stage) || p.unsubscribed;
   const field = (name, label, value, type = 'text') => `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}"></label>`;
   const at = order.indexOf(id), nextId = at >= 0 ? order[at + 1] : null;
-  // the logo runs across the top of the panel; colours centred above it, the name under it (the user's ask, 2026-12-02)
-  if (web(p.logoUrl)) { body.style.setProperty('--logo', `url("${String(p.logoUrl).replace(/["\\\n]/g, encodeURIComponent)}")`); body.classList.add('has-logo'); }
-  else { body.style.removeProperty('--logo'); body.classList.remove('has-logo'); }
-  const logo = web(p.logoUrl) ? '' : p.logoWanted ? '<span class="small soft dlogo-wait">Getting the logo…</span>' : '';
+  // The logo runs across the top of the panel; colours centred above it, the name under it (the user's ask, 2026-12-02)
+  const logo = web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="Client logo">` :
+    p.logoWanted ? '<span class="dlogo-wait">Getting the logo…</span>' : '<span>No logo on file</span>';
   const rejected = p.stage === 'skip';
   // the words the name check flagged, written as "Word = " so the user only types how it sounds (the user, 2026-12-08)
   const riskyWords = ((rv && rvMode === 'names' && item.reason ? String(item.reason).split(' — ')[0] : '') || ((((d.jobs || []).find((j) => j.status === 'failed') || {}).error || '').match(/pronounced right[^(]*(([^)]*))/) || [])[1] || '').split(',').map((w) => w.trim()).filter((w) => w && w.length < 40);
@@ -1578,7 +1697,9 @@ async function paintProspect(id) {
   const specialBox = `<label class="small" for="special" style="display:block;margin:0 0 4px"><b>Special instructions</b> <span class="soft">for the factory (the script writer and the manager read this)</span></label><textarea id="special" rows="3" maxlength="1000" placeholder="e.g. Say they are family owned. Ignore the 24/7 claim, the website backs it up." style="width:100%;margin:0 0 8px">${esc(p.specialInstructions || '')}</textarea>`;
   body.innerHTML = `
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
-      ${web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="">` : logo}
+      <div class="logo-bay"><div class="logo-slot"><div class="logo-plate">${logo}</div></div>
+        <i class="ram"></i><i class="ram right"></i><i class="clamp"></i><i class="clamp right"></i><i class="clamp bottom"></i><i class="clamp right bottom"></i>
+      </div>
       <div class="row logo-tools" style="justify-content:center;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:6px 0 0">${rv && (rvMode === 'logo' || !p.canMake) ? '<button class="btn ghost" data-paste style="padding:3px 10px;font-size:12px">Paste logo</button>' : ''}
 <button type="button" class="btn ghost" data-redo-opts style="padding:3px 10px;font-size:12px">Redo logo</button></div>
       <div class="redo-opts row" hidden style="justify-content:center;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:6px 0 0"><label class="small" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Collection <select data-lcol>${LOGO_COLLECTIONS.map(([k, n]) => `<option value="${k}"${k === ((p.logoDraw || {}).collection || LOGO_COLLECTIONS[0][0]) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -1600,7 +1721,8 @@ async function paintProspect(id) {
         <p>You can still write it yourself: <code>Zachow = Zack-cow, Gerrit = Jerr-it</code>. That is used exactly as typed.</p>
       </div>
       <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><label for="say" style="white-space:nowrap;margin:0">Pronunciation note</label><button type="button" class="btn ghost" data-say style="white-space:nowrap">Save note</button></div>
-      ${busy ? `<p class="warn">Working on it: ${esc(busy.status)}. <button class="link" data-reload>Check again</button></p>
+      ${busy || (rejected && !rv) ? factoryMeter(busy, last, p) : ''}
+      ${busy ? `<button class="link small" data-reload>Check again</button>
         <details open><summary class="small">What the factory is doing now (updates by itself)</summary><pre id="live">${esc(liveLog(busy))}</pre></details>` : ''}
       ${!busy && last && last.status === 'failed' ? `<p class="warn">Last try failed: ${esc(last.error)}${/pronounce|SKIPPED/i.test(last.error || '') ? '<br><label class="check"><input type="checkbox" id="force"> Make it anyway despite the name check</label>' : ''}</p>` : ''}
       ${!busy && last && last.status === 'failed' && /manager stopped/i.test(last.error || '') ? '<label class="check"><input type="checkbox" id="skip-manager"> Make it anyway despite the manager</label>' : ''}
@@ -1608,11 +1730,13 @@ async function paintProspect(id) {
       ${rv ? `<div class="review-box" style="margin-top:12px">
         ${rvMode !== 'names' ? `<p class="small" style="margin:0 0 8px"><b>${rvMode === 'logo' ? 'Logo problem' : 'Why it stopped'}:</b> ${esc(item.reason || 'rejected')}</p>` : !p.canMake ? `<p class="small" style="margin:0 0 8px"><b>Logo problem:</b> ${esc(WHY[(item.src || {}).why] || 'Logo not checked yet (the name stopped it first)')}</p>` : ''}
         ${specialBox}
+        ${!busy ? factoryMeter(null, last, p) : ''}
         <div class="row" style="flex-wrap:wrap;gap:8px">
           <button class="btn red" data-rv-reject style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Reject</button>
           <button class="btn green" data-rv-approve style="flex:1;white-space:nowrap"${busy ? ' disabled' : ''}>Approve (2 cents)</button></div></div>`
       : rejected ? '<p class="soft">Rejected. <button class="link" data-unreject>Put it back</button></p>' : `
         ${specialBox}
+        ${!busy ? factoryMeter(null, last, p) : ''}
         <div class="row" style="flex-wrap:wrap;margin-top:12px">
           <button class="btn red" data-reject${busy ? ' disabled' : ''}>Reject</button>
           ${p.canMake ? `<button class="btn green" data-advance${busy ? ' disabled' : ''}>${p.composite ? 'Advance again: remake it (2 cents)' : 'Advance (2 cents)'}</button>` : ''}</div>
@@ -1661,15 +1785,49 @@ async function paintProspect(id) {
     ${d.jobs.length ? `<div class="card"><h2>Factory history</h2>${d.jobs.slice(0, 5).map((j) => `<details><summary>${tag(j.status)} ${esc(j.type)} · ${when(j.createdAt)}</summary><pre>${esc(j.log || j.error || 'No log yet.')}</pre></details>`).join('')}</div>` : ''}`;
 
   body.dataset.id = id;
-  const again = () => paintProspect(id);
-  // while a job runs: refresh its log every 6 s, and redraw the drawer when it ends (stops if the drawer closes or after 90 minutes)
+  if (retainDraft && previous.dataset.id === id) {
+    for (const field of $$('#say, #special, #subject, #message, #details input, #details textarea', previous)) {
+      if (field.value === field.defaultValue) continue;
+      const replacement = field.id ? $('#' + CSS.escape(field.id), body) :
+        field.form?.id === 'details' && $('#details', body).elements.namedItem(field.name);
+      if (replacement) replacement.value = field.value;
+    }
+    const stage = $('#details', previous).elements.stage;
+    if ([...stage.options].some(o => o.defaultSelected && !o.selected)) $('#details', body).elements.stage.value = stage.value;
+    const color = $('#brand-color', previous);
+    if (color?.dataset.touched) {
+      const input = $('#brand-color', body);
+      input.value = color.value;
+      input.dataset.touched = '1';
+    }
+  }
+  const focused = retainDraft && previous.contains(document.activeElement) ? document.activeElement : null;
+  if (switching) slideLogo(previous, body);
+  panel.replaceChildren(body);
+  panel.removeAttribute('aria-busy');
+  if (focused?.id && focused.matches('input, textarea')) {
+    const input = $('#' + CSS.escape(focused.id), body);
+    input?.focus({ preventScroll: true });
+    if (input && focused.selectionStart != null) input.setSelectionRange(focused.selectionStart, focused.selectionEnd);
+  }
+  if (switching || !previous.dataset.id) {
+    window.scrollTo(0, 0);
+    $('[data-close]', body).focus({ preventScroll: true });
+  }
+  const again = () => current() && paintProspect(id);
+  // Retain editable text across automatic job/logo updates, never across clients.
+  const refreshAfterPoll = () => current() && paintProspect(id, true);
+  // While a job runs, refresh its log every 6 s and redraw the client page when it ends (stops if the drawer closes or after 90 minutes)
   if (busy) {
     const stop = Date.now() + 90 * 60 * 1000, pre = $('#live', body);
     const poll = async () => {
-      if (!pre.isConnected || !drawer.open || Date.now() > stop) return;
+      if (!body.isConnected || Date.now() > stop) return;
       try {
         const n = await api('getProspect', { id }), j = n.jobs.find((x) => x.id === busy.id);
-        if (!j || (j.status !== 'queued' && j.status !== 'running')) return again();
+        if (!body.isConnected) return;
+        if (!j || (j.status !== 'queued' && j.status !== 'running')) return refreshAfterPoll();
+        const meter = $('.factory-meter', body);
+        if (meter.dataset.status !== j.status) meter.outerHTML = factoryMeter(j, j, p);
         pre.textContent = liveLog(j); pre.scrollTop = pre.scrollHeight;
       } catch {}
       setTimeout(poll, 6000);
@@ -1681,7 +1839,7 @@ async function paintProspect(id) {
     // the plumber commercial plays in ProfilePilot's player, the same one their page shows
     $('#player', body).innerHTML = `<iframe src="${plumberAds.includes(token) ? HORIZONTAL_PLAYER : TIMELINE_PLAYER}?embed=1&presentation=1&c=${encodeURIComponent(token)}" title="Commercial" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   } else if (token) player = window.PWPlayer.mount($('#player', body), token);
-  $('[data-close]', body).onclick = () => drawer.close();
+  $('[data-close]', body).onclick = closeClient;
   on(body, '[data-reload]', again);
   const details = () => {
     const f = $('#details', body), patch = {};
@@ -1704,12 +1862,16 @@ async function paintProspect(id) {
     return email;
   }, 'Email saved.'));
   $('#details', body).onsubmit = (e) => { e.preventDefault(); act($('button', e.target), () => api('saveProspect', { id, patch: details() }), 'Saved.').then((r) => r && again()); };
-  on(body, '[data-remove]', (b) => confirm(`Remove ${p.business} from the factory?`) && act(b, () => api('removeProspect', { id }), 'Removed.').then((r) => r && drawer.close()));
-  const goNext = () => { if (nextId) paintProspect(nextId); };
+  on(body, '[data-remove]', (b) => confirm(`Remove ${p.business} from the factory?`) && act(b, () => api('removeProspect', { id }), 'Removed.').then((r) => r && current() && closeClient()));
+  const goNext = () => { if (nextId && current()) paintProspect(nextId); };
   on(body, '[data-next]', goNext);
   const pick = $('#brand-color', body);
-  pick.addEventListener('input', () => { pick.dataset.touched = '1'; });
-  on(body, '[data-swatch]', (b) => { pick.value = b.dataset.swatch; pick.dataset.touched = '1'; toast('Colour picked. Advance or Save keeps it.'); });
+  const markColor = () => {
+    for (const b of $$('[data-swatch]', body)) b.setAttribute('aria-pressed', String(b.dataset.swatch.toLowerCase() === pick.value));
+  };
+  markColor();
+  pick.addEventListener('input', () => { pick.dataset.touched = '1'; markColor(); });
+  on(body, '[data-swatch]', (b) => { pick.value = b.dataset.swatch; markColor(); pick.dataset.touched = '1'; toast('Colour picked. Advance or Save keeps it.'); });
   // Special instructions (the user, 2026-12-08): typed above Reject / Approve, kept on the business, read by the factory's script writer and manager
   const special = () => { const s = $('#special', body); return s ? { specialInstructions: s.value.trim() } : {}; };
   on(body, '#special', (s) => { if (s.value.trim() !== (p.specialInstructions || '')) act(null, () => api('saveProspect', { id, patch: special() }), 'Instructions saved.').then((r) => r && (p.specialInstructions = s.value.trim())); }, 'change');
@@ -1733,10 +1895,11 @@ async function paintProspect(id) {
   onPasteImage = rv ? async (blob) => {
     try {
       const { b64, url } = await toPng(blob);
+      if (!current()) return;
       pastedPng = b64;
-      body.style.setProperty('--logo', `url("${url}")`); body.classList.add('has-logo');
-      let img = $('.dhero', body);
-      if (!img) { const w = $('.dlogo-wait', body); if (w) w.replaceWith(); img = document.createElement('img'); img.className = 'dhero'; img.alt = ''; $('.dtop', body).after(img); }
+      const img = document.createElement('img');
+      img.className = 'dhero'; img.alt = 'Pasted logo';
+      $('.logo-plate', body).replaceChildren(img);
       img.src = url;
       if ($('#paste-note', body)) $('#paste-note', body).textContent = 'Pasted. Approve uses this logo.';
       toast('Logo pasted. Approve to use it.');
@@ -1747,7 +1910,7 @@ async function paintProspect(id) {
     try {
       for (const it of await navigator.clipboard.read()) {
         const t = it.types.find((x) => x.startsWith('image/'));
-        if (t) return onPasteImage(await it.getType(t));
+        if (t) { const image = await it.getType(t); if (current()) return onPasteImage(image); return; }
       }
       toast('There is no picture on the clipboard. Copy the logo first.', true);
     } catch { toast('The browser would not read the clipboard. Click the panel and press Ctrl+V instead.', true); }
@@ -1786,7 +1949,7 @@ async function paintProspect(id) {
       if (!was.flagged) { await api('unmarkRejectDone', { id }); delete rejectDone[id]; }
       await api('saveProspect', { id, patch: { stage: was.stage || 'review' } });
       item.status = was.status;
-      if (drawer.open) paintProspect(id);
+      if (session === clientSession) paintProspect(id);
     }, 'Put back.'));
     nextId ? goNext() : again();
   }));
@@ -1796,8 +1959,8 @@ async function paintProspect(id) {
   if (p.logoWanted && !p.logoUrl) {
     let tries = 0;
     const look = async () => {
-      if (!drawer.open || body.dataset.id !== id || !$('.dlogo-wait', body) || ++tries > 20) return;
-      try { const n = (await api('getProspect', { id })).prospect; if (n.logoUrl || !n.logoWanted) return again(); } catch {}
+      if (!body.isConnected || !$('.dlogo-wait', body) || ++tries > 20) return;
+      try { const n = (await api('getProspect', { id })).prospect; if (n.logoUrl || !n.logoWanted) return refreshAfterPoll(); } catch {}
       setTimeout(look, 3000);
     };
     setTimeout(look, 3000);
@@ -2071,7 +2234,7 @@ views.factory = async (el) => {
   // keep an eye on running work, only while this page is open and in front
   clearTimeout(timer);
   if (pr.busy || d.jobs.some((j) => j.status === 'queued' || j.status === 'running')) {
-    const tick = () => { timer = setTimeout(() => { if (view !== 'factory') return; if (document.hidden || drawer.open) tick(); else draw(false); }, 20000); };
+    const tick = () => { timer = setTimeout(() => { if (view !== 'factory') return; if (document.hidden || drawer.open || clientSession) tick(); else draw(false); }, 20000); };
     tick();
   }
 };
