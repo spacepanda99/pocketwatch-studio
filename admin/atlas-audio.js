@@ -3,12 +3,12 @@ const clips = {
   atlas: [0, .68], charisma: [.78, 1.18], persuasion: [2.06, 1.28],
   magic: [3.44, 1.53], insight: [5.07, 1.07], scout: [6.24, .73],
   spring: [7.07, 1.04], mill: [8.21, 1.07], bridge: [9.38, 1.46],
-  forge: [10.94, 1.56], citadel: [12.6, 2.42]
+  forge: [10.94, 1.56], citadel: [12.6, 2.42], quest: [15.12, .98]
 };
 
 let bytes, bank, latest = 0, voice;
 function preload() {
-  return bytes ??= fetch(new URL('./sounds/atlas.mp3?v=1', import.meta.url))
+  return bytes ??= fetch(new URL('./sounds/atlas.mp3?v=2', import.meta.url))
     .then(response => {
       if (!response.ok) throw new Error('Sound bank unavailable');
       return response.arrayBuffer();

@@ -1,7 +1,7 @@
 import { goal, rewards, missionStats, replyChoices } from './mission.js?v=2';
 import { characterPanel, bindCharacter } from './character.js?v=4';
 import { valley, bindMap } from './atlas.js?v=3';
-import { soundtrack } from './atlas-audio.js?v=1';
+import { soundtrack } from './atlas-audio.js?v=2';
 
 const number = n => n.toLocaleString('en-US');
 let currentPanel = 'character';
@@ -53,7 +53,7 @@ function dashboard(el, stats, play) {
   const switches = [...el.querySelectorAll('[data-screen]')];
   const reveal = bindMap(el, stats, play);
   function show(name) {
-    if (name !== currentPanel) play('atlas');
+    if (name !== currentPanel) play(name === 'quest' ? 'quest' : 'atlas');
     currentPanel = name;
 
     for (const button of switches) {

@@ -171,6 +171,17 @@ modal(.39,293.665,.24,.34,bronze)
 crystal(.61,90,.057)
 finish('citadel',.34,.36)
 
+# Quest opens on a rising harp figure, with a glass overtone on the final D.
+# Append so the other clips retain their timings and deterministic noise.
+begin(.98)
+wind(0,.22,.025,340,1750)
+harp(0,62,.57,-.17)
+harp(.058,69,.42,.12)
+harp(.141,74,.38,.08)
+crystal(.141,86,.085,.24)
+swell(.012,[50,57],.016,.36)
+finish('quest',.235,.34)
+
 subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','2','-i','-',
                 '-b:a','160k','admin/sounds/atlas.mp3'],input=np.vstack(bank).astype('<f4').tobytes(),check=True)
 print(json.dumps(regions))

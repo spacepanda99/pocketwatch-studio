@@ -52,7 +52,10 @@ test('a slow decode plays only the most recent gesture, then fades on interrupti
   await play('bridge');
   assert.deepEqual(stops, [1.1]);
   assert.deepEqual(fades, [0]);
+  await play('quest');
+  await play('atlas');
+  assert.deepEqual(starts.slice(-2), [[15.12,.98], [0,.68]]);
   el.isConnected = false;
   await play('citadel');
-  assert.equal(starts.length, 2);
+  assert.equal(starts.length, 4);
 });
