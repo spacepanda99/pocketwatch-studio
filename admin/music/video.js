@@ -6,9 +6,10 @@
 // none of them are stored in this site. Captions use the same clock as the shots.
 import { drawHiss } from './hiss.js?v=2';
 import { wakeMotion } from './wake-motion.js';
-import { createCaptions } from './captions.js?v=5';
+import { createCaptions } from './captions.js?v=6';
 import { phoneScore } from './chimes.js?v=6';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
+// The sample's business. A client's own ad brings its own in spec.biz (vertical.html?c=<client>-v1).
 const BIZ = { name: 'Capeway Plumbing & Heating', web: 'capewayplumbingandheating.com', phone: '(508) 888-3882' };
 const TAP_X = 0.62, WIPE = 0.4, TAP_DUR = 2.5;
 const url = (u) => String(u).replace(/^TL\//, TL);
@@ -59,7 +60,7 @@ export function addFrameButtons(play, seek) {
 export function endScore(spec, look) {
   if (spec.endCard===false) return [];
   const total=spec.shots.reduce((t,s)=>t+(s==='tap'?TAP_DUR:s[2]),0);
-  return phoneScore(total,total-spec.shots.at(-1)[2],look?.captions?.tel?.text ?? BIZ.phone);
+  return phoneScore(total,total-spec.shots.at(-1)[2],look?.captions?.tel?.text ?? (spec.biz ?? BIZ).phone);
 }
 export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
@@ -71,7 +72,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     s.start = total; total += s.dur;
     if (!s.tap) {
       const v = s.v = document.createElement('video');
-      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url(a[0]);
+      v.muted = true; v.playsInline = true; v.preload = spec.lazy && total > s.dur ? 'none' : 'auto'; v.src = url(a[0]);
     }
     return s;
   });
@@ -93,15 +94,15 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
       s.v.addEventListener(event, () => { if (!dead) draw(lastT); });
     }
   }
-  const score=endScore(spec,look);
+  const score=endScore(spec,look), biz=spec.biz ?? BIZ;
   const cues = [
     { id:'top', label:'Opening', parts:[[spec.top]], from:spec.topFrom ?? .25, to:spec.topUntil ? spec.topUntil-.2 : tapAt.start-.1, y:.18 },
     { id:'mid', label:'Middle', parts:[[spec.mid]], from:tapAt.start+tapAt.dur+.5, to:Math.min(last.start,tapAt.start+tapAt.dur+5),
       y:tapAt.start+tapAt.dur+5.2 > last.start+.4 ? .22 : .5 },
     { id:'end', label:'Tagline', parts:[[spec.end]], from:last.start+.22, to:Infinity, y:.207 },
-    { id:'biz', label:'Business name', parts:[[BIZ.name,'biz']], from:last.start+.32, to:Infinity, y:.603 },
-    { id:'web', label:'Website', parts:[[BIZ.web,'web']], from:last.start+.40, to:Infinity, y:.673 },
-    { id:'tel', label:'Phone', parts:[[BIZ.phone,'tel']], from:last.start+.48, to:Infinity, y:.756, score }
+    { id:'biz', label:'Business name', parts:[[biz.name,'biz']], from:last.start+.32, to:Infinity, y:.603 },
+    { id:'web', label:'Website', parts:[[biz.web,'web']], from:last.start+.40, to:Infinity, y:.673 },
+    { id:'tel', label:'Phone', parts:[[biz.phone,'tel']], from:last.start+.48, to:Infinity, y:.756, score }
   ].filter(cue => spec.endCard!==false || !['biz','web','tel'].includes(cue.id));
   const stage=canvas.parentElement.querySelector('.ms-captions');
   const captions=createCaptions(stage,cues,look,commit);
@@ -186,6 +187,8 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     }
   }
   return {
+    // A client's page shows several ads at once, so only the first shot loads until someone presses play.
+    warm() { for (const x of shots) if (x.v && x.v.preload !== 'auto') { x.v.preload = 'auto'; x.v.load(); } },
     length: total, captionCues: cues, captions, score, captionChoices:cues.map(({id,label,contact,parts})=>({id,label,contact,original:parts[0][0] ?? ''})),
     show(t, playing) {
       if (dead) return;

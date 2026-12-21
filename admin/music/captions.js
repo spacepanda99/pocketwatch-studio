@@ -207,6 +207,13 @@ export function createCaptions(stage, cues, look, commit) {
       cue.disabled = edit?.enabled === false || !text;
       cue.el.style.visibility = cue.disabled ? 'hidden' : '';
       Object.assign(cue,caption(cue.el,[[text,cls]]));
+      // The row holds 33 letters of a name and 31 of a website. Longer ones shrink, and a very long name takes two small lines
+      // in the same height, so nothing runs off the card and no row moves. Shorter ones are untouched.
+      const w=cue.units[0], room=cls==='biz' ? 33 : cls==='web' ? 31 : Infinity, len=text.length;
+      const two=cls==='biz' && len>45;
+      w.classList.toggle('two',two);
+      const fit=two ? Math.min(.68,.68*78/len) : Math.min(1,room/len);
+      if (fit<1) w.style.fontSize=(fit*(cls==='biz' ? 4.65 : 3.94)).toFixed(2)+'cqw';
       if (cue.score) {
         const number=cue.units[0];
         cue.digits=Array.from(number.textContent,ch=>{

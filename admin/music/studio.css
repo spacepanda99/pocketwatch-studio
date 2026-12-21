@@ -276,6 +276,7 @@ html[data-theme="dark"] .ms-melsw.off { color: #8fb0ff; border-color: #8fb0ff; }
 .ms-captions[data-style] .contact .box::before {display:none}
 .ms-captions[data-style] .contact .box .w {display:block;margin:0;box-sizing:border-box;background:var(--paper);color:var(--type);padding:2cqw 1cqw;border-radius:2cqw;white-space:nowrap;box-shadow:none;-webkit-text-stroke:0;text-shadow:none;line-height:1.2}
 .ms-captions[data-style] .contact .box .biz {font-size:4.65cqw;letter-spacing:-.04em;background:var(--accent);color:var(--inkOnAccent)}
+.ms-captions[data-style] .contact .box .biz.two {white-space:normal;text-wrap:balance;line-height:1.1;padding:1.3cqw 1cqw}
 .ms-captions[data-style] .contact .box .web {font-size:3.94cqw;letter-spacing:-.035em;font-weight:700}
 .ms-captions[data-style] .contact .box .tel {font:900 7.6cqw/1.24 Montserrat,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:1.8cqw 0;border:.38cqw solid var(--accent)}
 .ms-captions .digit {display:inline-block;width:.74em;text-align:center;font-variant-numeric:tabular-nums;border-radius:.16em}

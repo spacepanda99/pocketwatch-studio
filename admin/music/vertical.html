@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vertical ad preview</title>
-<link rel="stylesheet" href="studio.css?v=21">
+<link rel="stylesheet" href="studio.css?v=22">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fredoka:wght@500;700&family=Montserrat:wght@700;900&display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:black;color:white;font:14px system-ui}
@@ -15,22 +15,47 @@ input{min-width:0;flex:1;accent-color:#ffd467}
 button{color:white;background:#292929;border:none;border-radius:20px;width:60px;height:32px;cursor:pointer}
 footer output{font-variant-numeric:tabular-nums}
 @media(max-width:340px){footer{gap:2px;padding:0 2px}footer button{width:48px}footer input{margin:0}}
+/* On a client's page: just the picture. The bar with the slider shows in full screen, like the horizontal player. */
+.client #stage{width:min(100vw,56.25vh)}
+.client main:not(.pw-full) footer{display:none}
+.client .pw-frame-step{display:none}
+#start,#grow{display:none;position:absolute;z-index:3;padding:0;border-radius:50%;background:#000a;place-items:center}
+.client #start{display:grid;left:50%;top:50%;width:72px;height:72px;transform:translate(-50%,-50%)}
+.client main:not(.pw-full) #grow{display:grid;right:10px;bottom:10px;width:44px;height:44px}
+.client .playing #start,.client .playing #grow{opacity:0}
+.client #start[hidden]{display:none}
+.client .playing:hover #grow,.client #grow:focus-visible,.client #start:focus-visible{opacity:1}
+.client :is(#start,#grow):focus-visible{outline:3px solid #ffd467;outline-offset:2px}
+.client .playing #start{pointer-events:none}
 </style>
-<main><div class="ad-picture"><div id="stage"><canvas width="720" height="1280"></canvas><div class="ms-captions"></div><div id="notice">Loading…</div></div></div>
-<footer><button disabled>Play</button><input type="range" min="0" step=".01" value="0" aria-label="Seek video"><output>0.0</output><button type="button" data-fullscreen></button></footer></main>
+<main><div class="ad-picture"><div id="stage"><canvas width="720" height="1280"></canvas><div class="ms-captions"></div><div id="notice" role="status">Loading…</div><button id="start" type="button" aria-label="Play" hidden><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button><button id="grow" type="button" aria-label="Full screen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5 M15 4h5v5 M4 15v5h5 M20 15v5h-5"/></svg></button></div></div>
+<footer><button id="toggle" disabled>Play</button><input type="range" min="0" step=".01" value="0" aria-label="Seek video"><output>0.0</output><button type="button" data-fullscreen></button></footer></main>
 <script type="module">
 import {setupFullscreen} from './fullscreen.js?v=1';
 setupFullscreen(document.querySelector('main'));
-import {addFrameButtons,makeAdVideo} from './video.js?v=21';
+import {addFrameButtons,makeAdVideo} from './video.js?v=22';
 import {scheduleBells,audibleTime} from './chimes.js?v=6';
-import {VERTICAL_STYLES} from './captions.js?v=5';
-const q=new URLSearchParams(location.search), n=Number(q.get('ad'));
-const $=s=>document.querySelector(s), button=$('button'), slider=$('input'), notice=$('#notice');
+import {VERTICAL_STYLES} from './captions.js?v=6';
+const TL='https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
+const q=new URLSearchParams(location.search);
+const $=s=>document.querySelector(s), button=$('#toggle'), slider=$('input'), notice=$('#notice');
+// ?c=lead-<business>-v1 (or -v1-es) is that client's own ad: the same shots and music with their name, website, phone, phone
+// screen and language, from timelines/<c>/vertical.json (video-editor/ad-factory/vertical-set.mjs). ?ad=1 is the sample.
+const c=/^lead-[a-z0-9-]{2,80}-v[1-4](-es)?$/.test(q.get('c') ?? '') ? q.get('c') : null;
+let client=null;
+if (c) {
+  document.body.classList.add('client');
+  client=await fetch(TL+c+'/vertical.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  if (!client) { notice.textContent='This ad isn’t ready yet'; throw new Error('no vertical.json for '+c); }
+  if (client.lang) document.documentElement.lang=client.lang;
+}
+const n=client ? client.ad : Number(q.get('ad'));
+const tellParent=m=>{ if (c && parent!==window) parent.postMessage(m,'*'); };
 const [manifest,look]=await Promise.all([
   fetch('ads/manifest.json?v=12').then(r=>r.json()),
-  fetch('https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/shared/plumber-vertical-look.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>({}))
+  fetch(TL+'shared/plumber-vertical-look.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>({}))
 ]);
-try { look.graphics=localStorage.getItem('pwVerticalStyle:plumber') || look.graphics; } catch {}
+if (!c) try { look.graphics=localStorage.getItem('pwVerticalStyle:plumber') || look.graphics; } catch {}
 const style=VERTICAL_STYLES.some(([id])=>id===look.graphics)?look.graphics:'classic';
 const score=q.get('score');
 const music=new Audio(n===1 && /^[sgj]?[1-5]$/.test(score) ? '../ross/score-'+score+'.mp3'
@@ -41,10 +66,13 @@ function status(s=state) {
   state=s;
   button.disabled=s!=='ready' && !running;
   button.textContent=running?'Pause':'Play';
+  $('main').classList.toggle('playing',running);
+  $('#start').hidden=running || s!=='ready';
   notice.hidden=s==='ready';
   notice.textContent=s==='loading'?'Loading…':s==='error'?'Clip unavailable':'';
 }
-const spec=manifest.ads.find(a=>a.n===n).video;
+const spec={...manifest.ads.find(a=>a.n===n).video};
+if (client) Object.assign(spec,{lazy:true,biz:client.biz,top:client.top,mid:client.mid,end:client.end,tap:client.tap});
 const vid=makeAdVideo($('canvas'),spec,'./',status,{style,positions:{}},null);
 slider.max=vid.length;
 const updateFrames=addFrameButtons(button,time=>{
@@ -53,11 +81,13 @@ const updateFrames=addFrameButtons(button,time=>{
   t=time;
   draw();
 });
+// Ads fade in from black, so before the first play a client's page shows a moment with a picture in it.
+let poster=!!c;
 function draw() {
   updateFrames(t,vid.length);
   slider.value=t;
   $('output').value=t.toFixed(2)+'s';
-  vid.show(t,running);
+  vid.show(poster?1.2:t,running);
 }
 function pause() {
   running=false;
@@ -79,6 +109,8 @@ function tick() {
 }
 function play() {
   if (running) return;
+  if (poster) { poster=false; vid.warm(); }
+  tellParent({pwPlay:true});
   ctx??=new AudioContext();
   ctx.resume();
   if (t>=vid.length-.01) t=0;
@@ -97,7 +129,14 @@ function play() {
 }
 button.onclick=()=>running?pause():play();
 $('#stage').onclick=()=>button.click();
+$('#start').onclick=e=>{ e.stopPropagation(); button.click(); };
+$('#grow').onclick=e=>{ e.stopPropagation(); $('[data-fullscreen]').click(); };
+// iPhones have no full screen for a frame: the page makes this frame fill the window instead.
+let full=false;
+new MutationObserver(()=>{ const on=$('main').classList.contains('pw-expanded'); if (on!==full) tellParent({pwFs:full=on}); }).observe($('main'),{attributes:true,attributeFilter:['class']});
+addEventListener('message',e=>{ if (c && e.data && e.data.pwPause && running) pause(); });
 slider.oninput=()=>{
+  if (poster) { poster=false; vid.warm(); }
   if (running) { resume=true; pause(); }
   t=Number(slider.value);
   status();

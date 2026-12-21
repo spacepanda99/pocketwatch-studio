@@ -21,6 +21,8 @@ const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 import {plumberAds} from '../admin/horizontal/plumber-ads.js';
 function timelineUrl(id) {
+  // a vertical ad (<client>-v1 … -v4, -es for Spanish) plays in the vertical player
+  if (/-v[1-4](-es)?$/.test(id)) return new URL('../admin/music/vertical.html', document.baseURI).href + '?c=' + encodeURIComponent(id);
   const player = plumberAds.includes(id)
     ? new URL('../admin/horizontal/', document.baseURI).href : TIMELINE_PLAYER;
   return player + '?embed=1&presentation=1&c=' + encodeURIComponent(id);
@@ -71,7 +73,7 @@ function card(v) {
   el.innerHTML = `
     ${v.timeline
       // a timeline ad plays in ProfilePilot's player (customer mode), so there is one player for it and the admin
-      ? `<div class="vid-tl"><iframe src="${timelineUrl(v.timeline)}" title="${esc(v.title || 'Commercial')}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
+      ? `<div class="vid-tl${v.shape === 'tall' ? ' tall' : ''}"><iframe src="${timelineUrl(v.timeline)}" title="${esc(v.title || 'Commercial')}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
       : `<div class="vid-frame ${v.shape}">${v.composite ? '' : `<div class="vid-soon"><span>Preview coming soon</span></div>`}</div>`}
     <div class="vid-info">
       <h3>${esc(v.title || 'Commercial')}${v.lang ? ` <span>· ${esc(v.lang)}</span>` : ''}</h3>
@@ -164,10 +166,10 @@ function render(d) {
     $('pkg-save').textContent = live ? `You save ${money(P.regular.pkg - P.now.pkg)} on the full set.` : '';
   }
 
-  // one column that alternates: widescreen, vertical, widescreen, vertical, with the newest ad ("cold shoulder", -p4) on top (the user, 2026-12-09)
+  // one column: every widescreen first, then every vertical (the user, 2026-12-21; they used to alternate). The newest ad ("cold shoulder", -p4) stays on top (the user, 2026-12-09)
   const newest = (v) => (/-p4$/.test(v.timeline || '') ? 1 : 0), first = [...wide].sort((a, b) => newest(b) - newest(a));
   $('vids').innerHTML = '';
-  for (let i = 0; i < Math.max(first.length, tall.length); i++) for (const v of [first[i], tall[i]]) if (v) $('vids').appendChild(card(v));
+  for (const v of [...first, ...tall]) $('vids').appendChild(card(v));
   if (countdown) countdown();
   for (const b of document.querySelectorAll('[data-buy]')) b.addEventListener('click', goPay);
   // clicking into Stripe's frame is the only sign the page gets that someone started filling it in
