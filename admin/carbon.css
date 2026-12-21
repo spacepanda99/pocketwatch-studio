@@ -451,3 +451,68 @@
  }
 }
 @keyframes pw-banner-shine {to {transform:translateX(110%)}}
+
+/* Cauldron page (the user, 2026-12-21): a thin status bar, the spell queue in the same steel and copper as the Quest buttons, Logos folded. */
+.caul-bar {
+  display:flex;align-items:center;gap:8px;min-height:36px;padding:3px 6px 3px 12px;margin:0 0 12px;
+  background:var(--brushed),linear-gradient(116deg,#302e2d,#111215 55%,#262629);color:#f7f8fa;
+  border-bottom:2px solid;border-image:var(--trim) 1;font:13px Arial,sans-serif
+}
+.caul-bar .cb-t {font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.caul-bar .cb-s {flex:1;min-width:0;color:#b8bdc6;font:12px monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-dot {flex:none;width:9px;height:9px;border-radius:50%;background:#71eeaa;box-shadow:0 0 8px #71eeaa}
+.cb-dot.busy {background:#ffb45d;box-shadow:0 0 8px #ffb45d}
+.cb-dot.off {background:#ff8686;box-shadow:0 0 8px #ff8686}
+.cb-i {
+  flex:none;display:grid;place-items:center;width:34px;height:30px;padding:0;border:0;cursor:pointer;color:#ffe4b8;
+  clip-path:var(--cut);background:var(--brushed),linear-gradient(175deg,#484745,#29292d 45%,#141518 90%);
+  box-shadow:inset 0 2px 3px #fff4,inset 0 -3px 5px #000a
+}
+.cb-i.hot {color:#ffb373;background:linear-gradient(175deg,#7a3a12,#351b0a)}
+.cb-i:active {filter:brightness(1.4);transform:translateY(1px)}
+.cb-i:focus-visible {outline:2px solid #ffe5ab;outline-offset:-4px}
+
+.caul {
+  position:relative;margin:0 0 14px;padding:12px;color:#f7f8fa;font:14px/1.35 Arial,sans-serif;
+  background:var(--brushed),var(--weave);border:2px solid;border-image:var(--trim) 1;
+  box-shadow:inset 0 0 28px #0009,0 2px 6px #0004
+}
+.caul-head {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.caul-title {font:700 15px monospace;letter-spacing:.6px;text-transform:uppercase;color:#ffcf73;text-shadow:0 1px 2px #000}
+.caul-writer {margin-left:auto;display:flex;align-items:center;gap:6px;color:#b8bdc6;font:12px monospace}
+.caul-writer select {width:auto;padding:4px 6px;font:12px monospace;color:#f7f8fa;background:#14161a;border:1.5px solid #5e8086;border-radius:0}
+.caul-row {padding:10px 0;border-top:1px solid #47484c}
+.caul-top {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.caul-top strong {font:700 14px monospace;text-transform:uppercase;letter-spacing:.4px;color:#8cdec5}
+.caul-count {margin-left:auto;font:12px monospace;color:#b8bdc6}
+.caul-row.ready .caul-count {color:#ffcf73;font-weight:700}
+.caul-runes {display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:8px 0}
+.caul-runes i {height:14px;background:#0d1016;box-shadow:inset 0 1px 3px #000,0 1px 0 #ffffff1c;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.caul-runes i.on {background:linear-gradient(160deg,#ffe29a,#ff8c34 60%,#a8420a);box-shadow:0 0 6px #ff8c34}
+.caul-row.ready .caul-runes i.on {animation:caul-glow 1.4s ease-in-out infinite alternate}
+@keyframes caul-glow {to {filter:brightness(1.5)}}
+.caul-go {
+  position:relative;display:block;width:100%;min-height:42px;padding:0 14px;border:0;cursor:pointer;font:700 15px monospace;letter-spacing:1px;text-transform:uppercase;
+  color:#9ea3ab;clip-path:var(--cut);background:var(--brushed),linear-gradient(175deg,#343d41,#25272a 45%,#101014 90%);box-shadow:inset 0 2px 3px #fff2,inset 0 -3px 5px #000a
+}
+.caul-go:disabled {cursor:default;opacity:.7}
+.caul-row.ready .caul-go {color:#2b1b00;text-shadow:0 1px 0 #fff6;background:linear-gradient(175deg,#ffe29a,#f5a431 50%,#b8590f);box-shadow:inset 0 2px 4px #fff8,inset 0 -3px 5px #5a2a00,0 0 18px 2px #ffb45d;animation:caul-pulse 1.6s ease-in-out infinite alternate}
+@keyframes caul-pulse {to {filter:brightness(1.18)}}
+.caul-go:enabled:active {transform:translateY(2px)}
+.caul-go:focus-visible {outline:2px solid #ffe5ab;outline-offset:-5px}
+.caul-chips {display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:8px}
+.caul-chips span {display:inline-flex;align-items:center;gap:4px;padding:2px 3px 2px 8px;background:#0d1016;border:1px solid #47484c;font:12px Arial,sans-serif;color:#d1d7de}
+.caul-chips button {border:0;background:transparent;color:#ff8686;font:700 15px/1 Arial;cursor:pointer;padding:0 4px}
+.caul-empty {margin:6px 0 2px;color:#b8bdc6;font:13px monospace}
+@media(prefers-reduced-motion:reduce) {.caul-row.ready .caul-go,.caul-row.ready .caul-runes i.on {animation:none}}
+
+.caul-fold {margin:0 0 14px}
+.caul-fold>summary {
+  display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;cursor:pointer;list-style:none;color:#ffe4b8;font:700 13px monospace;letter-spacing:.5px;text-transform:uppercase;
+  background:var(--brushed),linear-gradient(175deg,#343d41,#25272a 45%,#101014 90%);clip-path:var(--cut);box-shadow:inset 0 2px 3px #fff2
+}
+.caul-fold>summary::-webkit-details-marker {display:none}
+.caul-fold>summary::before {content:'▸';color:#ff8c34}
+.caul-fold[open]>summary::before {content:'▾'}
+.caul-fold>summary em {font-style:normal;margin-left:auto;padding:1px 7px;background:#0d1016;color:#ffcf73}
+.caul-fold>.card {margin-top:8px}

@@ -2504,12 +2504,12 @@ function timeCard(items) {
 views.factory = async (el) => {
   const [d, s] = await Promise.all([api('listJobs'), api('getSettings')]);
   const w = d.worker, up = workerState(w), paused = s.settings.paused;
-  el.innerHTML = `<h1>Cauldron</h1>
-    <div class="card"><div class="row">
-      <div class="grow"><b>${!up ? 'The factory PC is offline' : w.current ? `Working on: ${esc(w.current.label || w.current.type)}` : 'The factory PC is ready'}</b><br>
-        <span class="small soft">${w ? `Last check-in ${when(w.at)}` : 'It has never checked in.'}${w && w.pool ? ` · pool of ${w.pool.n.toLocaleString()} built ${when(w.pool.at)}` : ''}${w && w.spend ? ` · $${Number(w.spend.usd).toFixed(2)} of $${w.spend.cap} Gemini budget used` : ''}</span></div>
-      <button class="btn ${paused ? 'red' : 'ghost'}" id="pause">${paused ? 'Resume the factory' : 'Pause the factory'}</button>
-      <button class="btn ghost" id="reload">Refresh</button></div></div>
+  const ic = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  el.innerHTML = `<div class="caul-bar"><i class="cb-dot ${!up ? 'off' : w.current ? 'busy' : 'on'}"></i>
+      <b class="cb-t">${!up ? 'PC offline' : w.current ? esc(w.current.label || w.current.type) : 'PC ready'}</b>
+      <span class="cb-s">${w ? when(w.at) : 'never seen'}${w && w.spend ? ` · $${Number(w.spend.usd).toFixed(2)}/$${w.spend.cap}` : ''}</span>
+      <button class="cb-i ${paused ? 'hot' : ''}" id="pause" title="${paused ? 'Resume the factory' : 'Pause the factory'}" aria-label="${paused ? 'Resume the factory' : 'Pause the factory'}">${paused ? ic('<path d="M7 4v16l13-8z"/>') : ic('<path d="M8 5v14M16 5v14"/>')}</button>
+      <button class="cb-i" id="reload" title="Refresh" aria-label="Refresh">${ic('<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/>')}</button></div>
     <div id="sec-proc"></div><div id="sec-done"></div>
     <h2 style="margin-top:24px">Jobs</h2><div class="card">
       ${d.jobs.length ? d.jobs.map((j) => `<details data-log="${esc(j.id)}"${openLogs.has(j.id) ? ' open' : ''}>
@@ -2525,7 +2525,7 @@ views.factory = async (el) => {
   on(el, '[data-cancel]', (b, e) => { e.preventDefault(); act(b, () => api('cancelJob', { id: b.dataset.cancel }), 'Cancelled.').then(() => draw(false)); });
   on(el, '[data-open]', (b) => openProspect(b.dataset.open));
   $('#reload', el).onclick = () => draw(false);
-  $('#pause', el).onclick = (e) => act(e.target, () => api('saveSettings', { patch: { paused: !paused } })).then(() => draw(false));
+  $('#pause', el).onclick = (e) => act(e.currentTarget, () => api('saveSettings', { patch: { paused: !paused } })).then(() => draw(false));
   // keep an eye on running work, only while this page is open and in front
   clearTimeout(timer);
   if (pr.busy || d.jobs.some((j) => j.status === 'queued' || j.status === 'running')) {
@@ -2587,15 +2587,14 @@ const procCard = (list, empty) => `<div class="card">${list.length ? list.map((x
 // Batch queue (the user, 2026-12-07): approved businesses wait here, one queue per commercial, and go to the factory together so their scripts are
 // written at half price. A queue starts by itself when it reaches the batch size; "Process now" starts it early.
 const commercialName = (k) => (k === 'plumber' ? 'Plumber' : String(k || 'other').replace(/[-:]+/g, ' ').replace(/^./, (c) => c.toUpperCase())) + ' commercial';
-const batchCard = ({ size, writer, groups }) => `<div class="card" id="batch-card"><div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px">
-    <h2 style="margin:0">Batch queue</h2><span class="small soft">Each commercial fills its own queue. At ${size} the Abracadabra button lights up: it writes the scripts, records all ${size} voices in one Google request, and builds every ad.</span>
-    <label class="small" style="margin-left:auto">Scripts by <select id="script-writer">${[['gemini', 'Gemini (paid, cheap)'], ['sonnet', 'Claude Sonnet (plan)'], ['opus', 'Claude Opus (plan)']].map(([v, t]) => `<option value="${v}"${(writer || 'gemini') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
-  ${groups.length ? groups.map((g) => `<div class="proc" style="margin-top:12px">
-    <div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px"><strong>${esc(commercialName(g.commercial))}</strong>
-      <span class="small">${g.items.length >= size ? 'Ready: ' + g.items.length + ' of ' + size : 'Waiting for ' + size + ' (' + g.items.length + ' of ' + size + ')'}</span>
-      <progress max="${size}" value="${Math.min(size, g.items.length)}" style="flex:1;min-width:120px"></progress>
-      <button class="btn" data-release="${esc(g.commercial)}" ${g.items.length >= size ? 'style="background:#f5c242;color:#2b1b00;font-weight:700;box-shadow:0 0 14px 3px #f5c242"' : 'disabled title="Needs ' + size + '"'}>Abracadabra</button></div>
-    <div class="small soft" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 12px">${g.items.map((i) => `<span>${esc(i.business)} <button class="link" data-unbatch="${esc(i.id)}" title="Take out of the queue">remove</button></span>`).join('')}</div></div>`).join('') : `<p class="empty">Nothing waiting. Approved businesses wait here until a commercial has ${size} of them.</p>`}</div>`;
+const batchCard = ({ size, writer, groups }) => `<div class="caul" id="batch-card"><div class="caul-head"><span class="caul-title">Spell queue</span>
+    <label class="caul-writer" title="Who writes the scripts">Scripts <select id="script-writer">${[['gemini', 'Gemini'], ['sonnet', 'Claude Sonnet'], ['opus', 'Claude Opus']].map(([v, t]) => `<option value="${v}"${(writer || 'gemini') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+  ${groups.length ? groups.map((g) => { const n = g.items.length, ready = n >= size; return `<div class="caul-row${ready ? ' ready' : ''}">
+    <div class="caul-top"><strong>${esc(commercialName(g.commercial).replace(' commercial', ''))}</strong>
+      <span class="caul-count">${ready ? 'READY' : 'Waiting for ' + size} · ${Math.min(n, 99)}/${size}</span></div>
+    <div class="caul-runes" aria-hidden="true">${Array.from({ length: size }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
+    <button class="caul-go" data-release="${esc(g.commercial)}" ${ready ? '' : 'disabled title="Needs ' + size + '"'}>Abracadabra</button>
+    <div class="caul-chips">${g.items.map((i) => `<span>${esc(i.business)}<button data-unbatch="${esc(i.id)}" title="Take out of the queue" aria-label="Remove ${esc(i.business)}">×</button></span>`).join('')}</div></div>`; }).join('') : `<p class="caul-empty">The cauldron is empty. Cast Spell on a business to add it.</p>`}</div>`;
 // Logos (the user, 2026-12-08): Redo logo keeps going on the factory PC after the panel is closed, so every drawing shows here with its state.
 // Done ones wait until you use or dismiss them.
 const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? list.map((x) => `<div class="proc"><div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px">
@@ -2605,10 +2604,11 @@ const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? lis
     ${x.status === 'wanted' || x.status === 'working' ? `<div class="lview" data-lwait="${esc(x.id)}" data-since="${Number(x.startedAt || x.at || Date.now())}"></div>` : ''}
     ${x.status === 'done' && x.spec ? `<div class="lsvg" data-lthumb="${esc(x.id)}" style="max-width:260px;margin-top:8px"></div>` : ''}
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${x.status === 'done' ? `<button class="btn" data-open="${esc(x.id)}">Open client details</button>` : ''}${x.status === 'failed' ? `<button class="btn" data-lretry="${esc(x.id)}">Try again</button>` : ''}${x.status !== 'wanted' && x.status !== 'working' ? `<button class="btn ghost" data-ldismiss="${esc(x.id)}">Dismiss</button>` : ''}</div></div>`).join('') : '<p class="empty">No logos being drawn. Open a business, press Redo logo, and it shows up here; you can close the panel and move on.</p>'}</div>`;
+let logosOpen = false;
 async function pagesSection(el) {
   const [{ items: all }, batch, { items: logos }] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws')]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
   failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
-  el.innerHTML = `<h2 style="margin-top:24px">Processing</h2>${batchCard(batch)}<h3 style="margin-top:16px">Logos</h3>${logoCard(logos)}<h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you use Cast Spell.')}`;
+  el.innerHTML = `${batchCard(batch)}<details class="caul-fold" id="logo-fold"${logosOpen ? ' open' : ''}><summary>Logos${logos.length ? ` <em>${logos.length}</em>` : ''}</summary>${logoCard(logos)}</details><h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you use Cast Spell.')}`;
   // Render immediately, even while the logo drawing library is offline.
   const waits = $$('[data-lwait]', el);
   if (waits.length) {
@@ -2638,6 +2638,7 @@ async function pagesSection(el) {
   on(el, '[data-ldismiss]', (b) => act(b, () => api('dismissLogo', { id: b.dataset.ldismiss }), 'Dismissed.').then((r) => r && draw(false)));
   on(el, '[data-release]', (b) => b.disabled || !confirm('Abracadabra: this spends paid Gemini on scripts and one voice request for the whole batch. Go?') ? null : act(b, async () => { const r = await api('releaseBatch', { commercial: b.dataset.release }); toast(r.message); return r; }, '').then((r) => r && draw(false)));
   on(el, '#script-writer', (i) => act(i, () => api('saveSettings', { patch: { scriptWriter: i.value } }), 'Scripts will be written by ' + i.value + '.').then((r) => r && draw(false)), 'change');
+  on(el, '#logo-fold', (d) => { logosOpen = d.open; }, 'toggle');
   on(el, '[data-unbatch]', (b) => act(b, () => api('removeBatch', { id: b.dataset.unbatch }), 'Taken out of the queue.').then((r) => r && draw(false)));
   on(el, '[data-fail]', (b) => { const x = items.find((y) => y.id === b.dataset.fail); failedList = [x, ...failedList.filter((y) => y.id !== x.id)]; openFailed(x); });
   return { ids: items.map((x) => x.id), busy: items.some((x) => !x.progress.failed) || logos.some((x) => x.status === 'wanted' || x.status === 'working') };
