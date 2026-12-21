@@ -90,8 +90,9 @@ function route() {
 // each section draws into its own element; a slow answer for a section you've left is thrown away
 async function draw(fresh) {
   const mine = ++turn, box = document.createElement('div');
-  if (fresh) $('#view').innerHTML = '<p class="empty">Loading…</p>';
-  try { await views[view](box); }
+  if (fresh) $('#view').innerHTML = view === 'ready' ? loadingProcess() : '<p class="empty">Loading…</p>';
+  const loading = $('.queue-loader', $('#view'));
+  try { await views[view](box, loading); }
   catch (e) { box.innerHTML = `<div class="card"><p>${esc(errText(e))}</p></div>`; }
   if (mine === turn) $('#view').replaceChildren(box);
 }
@@ -332,7 +333,33 @@ const whyNot = (p) => p.rejected ? [p.rejected === 'names' ? 'rejected name' : '
 // rejected names / logos still to decide with no real email (they aren't prospects yet; opening one adds it, as Process does)
 const rejNoEmail = (rej, kind) => rejectToDo(rej.lists, kind, catFilter).filter((x) => contactOf(x.src || {}) !== 'email')
   .map((x) => ({ ...x, mode: kind, id: x.domain, business: x.name, rejected: kind, contact: contactOf(x.src || {}) }));
-const readyList = (which) => async (el) => {
+// Drive the three lamps from the requests, not a timer. The belt loops for
+// as long as data is pending, with no minimum delay for a fast response.
+function loadingProcess() {
+  return `<section class="queue-loader" role="status" aria-label="Loading Process">
+    <div class="line-window" aria-hidden="true">
+      <div class="line-rail"></div>
+      <div class="line-cards">${Array.from({ length: 7 }, () => `<div class="line-card">
+        <svg viewBox="0 0 64 42" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="15" cy="16" r="5"/><path d="M6 31a9 9 0 0 1 18 0M30 13h25M30 20h19M30 27h22"/>
+        </svg></div>`).join('')}</div>
+      <div class="line-belt"></div>
+      <div class="line-scanner"><i></i></div>
+      <div class="line-motor">${gears}</div>
+      <div class="line-motor right">${gears}</div>
+    </div>
+    <h1>Loading queues</h1>
+    <div class="line-status"><span data-load="approved">Approved</span><span data-load="review">Review</span><span data-load="forms">Forms</span></div>
+  </section>`;
+}
+
+const readyList = (which) => async (el, loading) => {
+  const requestTurn = turn;
+  const loaded = (key, data) => {
+    const lamp = loading?.querySelector(`[data-load="${key}"]`);
+    if (lamp) lamp.dataset.result = data ? 'ok' : 'unavailable';
+    return data;
+  };
   // the server counts for real but sends at most 500 rows; industries come from the pool (a Storage file, no database reads)
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
   const notready = which === 'notready';
@@ -342,7 +369,12 @@ const readyList = (which) => async (el) => {
   // Process email forms (the user, 2026-12-07): can be made, has a contact form but no email. Hidden if it can't load
   // (a new database index takes a few minutes to build).
   const loadForms = () => (notready ? Promise.resolve(null) : api('listReady', { which: 'forms', categories: cats, ...(catFilter ? { category: catFilter } : {}) }).catch(() => null));
-  let [res, rej, forms] = await Promise.all([load(cats), buildRejected().catch(() => null), loadForms()]);
+  let [res, rej, forms] = await Promise.all([
+    load(cats).then(data => loaded('approved', data)),
+    buildRejected().catch(() => null).then(data => loaded('review', data)),
+    loadForms().then(data => loaded('forms', data))
+  ]);
+  if (turn !== requestTurn) return;
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => baseCat(p.category)).filter(Boolean))].sort();
   // Not ready's industry menu counts both groups per trade (in the factory + turned down with no email), and lists every
   // trade that has any, so the trades add up to the total (the user, 2026-12-03: 16,000 here but only 2,000 plumbers)
@@ -365,17 +397,23 @@ const readyList = (which) => async (el) => {
   let all = withExtra();
   const n = (c) => notready ? ((res.catCounts && res.catCounts[c]) || 0) + (extraByCat[c] || 0)
     : (res.catCounts && c in res.catCounts ? res.catCounts[c] : all.filter((p) => baseCat(p.category) === c).length);
-  // Approve's menu also lists a trade that only has rejected names / logos to process (the user, 2026-12-05: house
-  // cleaning was missing because none of its businesses are ready yet)
-  const procN = (c) => rej ? rejectToDo(rej.lists, 'names', c, procContact).length + rejectToDo(rej.lists, 'logo', c, procContact).length : 0;
-  // The industry menu's number is everything its buttons hold (the user, 2026-12-08): approved + rejected names and logos (one business
-  // rejected for both counts once) + email forms. The rejected rows and the forms also join the List below.
-  const rejSet = (c) => { const s = new Set(); if (rej && !notready) for (const k of ['names', 'logo']) for (const x of rejectToDo(rej.lists, k, c, procContact)) s.add(x.domain); return s; };
-  const formsN = (c) => (!forms || notready ? 0 : (c === catFilter ? forms.total : (forms.catCounts || {})[c] || 0));
   // every rejected name or logo whatever its contact, plus every business still in the factory that is not ready (the email forms are among those)
   const HARD = ['several', 'specialist', 'website', 'other'];
   const hardN = (k) => rej ? rejectToDo(rej.lists, k, catFilter, '').length : 0;
-  const rejAllN = (c) => { const s = new Set(); if (rej) for (const k of ['names', 'logo', ...HARD]) for (const x of rejectToDo(rej.lists, k, c, '')) s.add(x.domain); return s.size; };
+  // Count each pending domain once per trade in one pass. Re-scanning
+  // every review list for each option twice blocked the phone's UI thread.
+  const pendingByTrade = new Map();
+  if (!notready && rej) {
+    for (const k of ['names', 'logo', ...HARD]) {
+      for (const item of rej.lists[k]) {
+        if (item.status !== 'pending' || !item.domain) continue;
+        const trade = baseCat(item.category);
+        if (!pendingByTrade.has(trade)) pendingByTrade.set(trade, new Set());
+        pendingByTrade.get(trade).add(item.domain);
+      }
+    }
+  }
+  const rejAllN = (c) => pendingByTrade.get(c)?.size || 0;
   const notReadyOf = (c) => c === catFilter ? (res.notReadyN || 0) : ((res.notReadyCats || {})[c] || 0);
   const totalN = (c) => notready ? n(c) : n(c) + rejAllN(c) + notReadyOf(c);
   const listExtras = () => { if (notready) return []; const seen = new Set(all.map((p) => p.id)), out = [], add = (x) => { if (!seen.has(x.id)) { seen.add(x.id); out.push(x); } };
@@ -404,7 +442,7 @@ const readyList = (which) => async (el) => {
     const have = new Set(rows.map(letterOf));
     const cur = part.length ? letterOf(part[0]) : '';
     const abc = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'].map((l) => `<button class="chip${l === cur ? ' on' : ''}" data-letter="${l}"${have.has(l) ? '' : ' disabled style="opacity:.35;cursor:default"'}>${l}</button>`).join('');
-    return `<details id="pipe-list-box" class="card"${listOpen ? ' open' : ''} style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">List</summary>
+    return `<details id="pipe-list-box" class="card"${listOpen ? ' open' : ''} style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Client list</summary>
       <div style="margin-top:12px">${part.length ? prospectTable(part, true, false) + `<div class="row" style="flex-wrap:wrap;gap:8px"><span class="grow soft">${listPage * LIST_PAGE + 1}–${listPage * LIST_PAGE + part.length} of ${rows.length}${rows.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="list-prev"${listPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="list-next"${listPage < pgs - 1 ? '' : ' disabled'}>Next</button></div>
         <div class="chips" style="margin:10px 0 0;flex-wrap:wrap">${abc}</div>` : '<p class="empty">Nothing ready. Pick businesses under Database.</p>'}</div></details>`;
   };
@@ -412,28 +450,50 @@ const readyList = (which) => async (el) => {
     const pages = Math.max(1, Math.ceil(all.length / PIPE_PAGE));
     if (pipePage >= pages) pipePage = pages - 1;
     const list = all.slice(pipePage * PIPE_PAGE, (pipePage + 1) * PIPE_PAGE);
-    el.innerHTML = `<h1>${notready ? 'Rejected' : 'Process'}</h1>
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select></div>
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${all.length ? `<button class="btn green pbtn" id="pipe-start">${notready ? '' : icons('logo', 'name', 'email')}<span>${notready ? 'Process not ready' : 'Process approved'} · ${shown().toLocaleString()}</span></button>` : ''}
-        ${rej && !notready ? `<button class="btn blue pbtn" data-process="names">${icons('name?', 'email')}<span>Process rejected names (${rejectToDo(rej.lists, 'names', catFilter, procContact).length.toLocaleString()})</span></button><button class="btn pbtn" data-process="logo">${icons('logo?', 'email')}<span>Process rejected logos (${rejectToDo(rej.lists, 'logo', catFilter, procContact).length.toLocaleString()})</span></button>` : ''}
-        ${!notready && forms && forms.total ? `<button class="btn violet pbtn" id="pipe-forms">${icons('logo', 'name', 'form')}<span>Process email forms (${forms.total.toLocaleString()})</span></button>` : ''}
-        ${!notready && probList().length ? `<button class="btn red pbtn" id="pipe-prob">${icons('logo?', 'name?', 'form')}<span>Process problematic (${probList().length.toLocaleString()})</span></button>` : ''}
-        ${!notready && notReadyTotal() ? `<button class="btn yellow pbtn" id="pipe-notready">${icons('logo?', 'name?')}<span>Process not ready (${notReadyTotal().toLocaleString()})</span></button>` : ''}
-        ${!notready ? [['several', 'Process several locations'], ['specialist', 'Process specialists'], ['website', 'Process website down'], ['other', 'Process no contact or summary failed']].map(([k, t]) => hardN(k) ? `<button class="btn slate pbtn" data-process="${k}">${icons('logo?', 'name?')}<span>${t} (${hardN(k).toLocaleString()})</span></button>` : '').join('') : ''}</div>
-      ${notready ? '' : `<p class="pi-key">${['logo', 'name', 'email', 'form'].map((k) => `<span>${icons(k)} ${PI_LABEL[k]}</span>`).join('')}<span>${icons('name?')} you check it</span></p>`}
+    // Preserve the original queue order and hooks. Counts are independent, as
+    // the same business can qualify for more than one review queue.
+    const queue = (target, title, count, symbols, type = '') => {
+      const attr = target.startsWith('pipe-') ? `id="${target}"` : `data-process="${target}"`;
+      return `<button type="button" class="btn pbtn ${type}" ${attr} ${!count ? 'disabled' : ''}>
+        ${symbols}<span class="queue-title">${title}</span>
+        <b class="queue-count">${count.toLocaleString()}</b>
+        <span class="queue-arrow" aria-hidden="true">›</span></button>`;
+    };
+    const queues = [];
+    if (rej && !notready) {
+      queues.push(queue('names', 'Rejected names', rejectToDo(rej.lists, 'names', catFilter, procContact).length, icons('name?', 'email')));
+      queues.push(queue('logo', 'Rejected logos', rejectToDo(rej.lists, 'logo', catFilter, procContact).length, icons('logo?', 'email')));
+    }
+    if (!notready) {
+      if (forms?.total) queues.push(queue('pipe-forms', 'Email forms', forms.total, icons('logo', 'name', 'form'), 'forms'));
+      const problems = probList().length, missing = notReadyTotal();
+      if (problems) queues.push(queue('pipe-prob', 'Problematic', problems, icons('logo?', 'name?', 'form'), 'problems'));
+      if (missing) queues.push(queue('pipe-notready', 'Not ready', missing, icons('logo?', 'name?')));
+      for (const [key, label] of [['several', 'Several locations'], ['specialist', 'Specialists'], ['website', 'Website down'], ['other', 'No contact or failed summary']]) {
+        const count = hardN(key);
+        if (count) queues.push(queue(key, label, count, icons('logo?', 'name?'), 'other'));
+      }
+    }
+    el.className = 'process-console';
+    el.innerHTML = `<div class="process-top"><h1>${notready ? 'Rejected' : 'Process'}</h1>
+      <select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select></div>
+      ${all.length ? queue('pipe-start', notready ? 'Process not ready' : 'Process approved', shown(), notready ? icons('logo?', 'name?') : icons('logo', 'name', 'email'), 'primary') : '<p class="soft">No clients in this queue.</p>'}
+      ${queues.length ? `<h2 class="queue-heading">Review queues</h2><div class="queues">${queues.join('')}</div>` : ''}
+      ${!notready && (!rej || !forms) ? '<p class="queue-warning">Some queues could not load. <button class="link" data-retry-queues>Retry</button></p>' : ''}
+      ${notready ? '' : listHtml()}
+      ${notready ? '' : `<details class="queue-help"><summary>What the icons mean</summary><div class="pi-key">${['logo', 'name', 'email', 'form'].map((k) => `<span>${icons(k)} ${PI_LABEL[k]}</span>`).join('')}<span>${icons('name?')} Needs your review</span></div></details>`}
       <p class="soft">${notready
         ? `${res.total.toLocaleString()} are in the factory but missing something: add an email and it moves to <a href="#ready">Ready</a> (${res.readyN.toLocaleString()}). The other ${extraN().toLocaleString()} were turned down on their name or logo before reaching the factory, and have no email.`
-        : `Commercial can be made and there's an email address to send it to. ${res.notReadyN.toLocaleString()} more are not ready.`}</p>
+        : `Approved clients have a usable logo and email. ${res.notReadyN.toLocaleString()} more are not ready.`}</p>
       ${notready ? `<div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${chip('')}</div>
         <p class="small soft" style="margin:0 0 4px"><b>In the factory, missing something</b> · ${res.total.toLocaleString()}</p>
         <div class="chips" style="margin-bottom:10px;flex-wrap:wrap">${['form', 'none', 'logo'].map(chip).join('')}</div>
         <p class="small soft" style="margin:0 0 4px"><b>Turned down before the factory, no email</b> · ${extraN().toLocaleString()}</p>
         <div class="chips" style="margin-bottom:12px;flex-wrap:wrap">${['rnames', 'rlogo'].map(chip).join('')}</div>` : ''}
-      ${notready ? '' : listHtml()}
       ${!notready ? '' : `<div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`}`;
-    // Approve shows only its buttons, not the list of businesses (the user, 2026-12-05)
+    on(el, '[data-retry-queues]', () => draw(true));
     $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; listPage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
@@ -1379,15 +1439,66 @@ async function svgToPng(P, svg) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
+// Same clockwork in a client plate, the Redo logo preview and Factory Status.
+// The sweep is decorative. The stage and elapsed time come from the job.
+function logoLoader(label, timed = false) {
+  return `<div class="logo-loader" role="status">
+    <svg class="pw-dial" viewBox="-56 -65 112 120" aria-hidden="true" fill="none">
+      <rect x="-11" y="-62" width="22" height="12" rx="6" stroke="#edb66d" stroke-width="3"/>
+      <path d="M-7 -51H7M-7 -48H7" stroke="#ffcb7e" stroke-width="3"/>
+      <circle r="46" fill="#080d12" stroke="#a06b3b" stroke-width="2"/>
+      <circle r="43" stroke="#ffb34d" stroke-width="2" stroke-dasharray="59 8.544"/>
+      <circle r="38" stroke="#78e4ec" stroke-width="4" pathLength="60" stroke-dasharray=".24 .76"/>
+      <circle r="37" stroke="#f5d6a1" stroke-width="7" pathLength="60" stroke-dasharray=".42 4.58"/>
+      <circle r="30" fill="#181c21" stroke="#48535b"/>
+      <g transform="translate(-26 -16) scale(.69)">${gearPair}</g>
+      <g class="pw-hand"><path d="M0 9V-32" stroke="#ff8c22" stroke-width="2.4" stroke-linecap="round"/><circle cy="-32" r="2.6" fill="#ffe5b4"/></g>
+      <circle r="4" stroke="#ffe3ae" stroke-width="2" fill="#151719"/>
+      <g class="pw-racer"><path d="M-49 0A49 49 0 0 1 0 -49" stroke="#ff8b28" stroke-width="2.7"/><circle cy="-49" r="3" fill="#ffe4a1"/></g>
+    </svg>
+    <div class="pw-caption"><div class="pw-ticks" aria-hidden="true"></div>
+      <span class="lclock"><span class="lstage">${esc(label)}</span>${timed ? ' <b>0:00</b>' : ''}</span>
+      <div class="pw-rail" aria-hidden="true"></div>
+    </div>
+  </div>`;
+}
+
+// A URL can exist before the browser receives the image. Never delay cached images.
+function watchLogo(body) {
+  const plate = $('.logo-plate', body), img = $('.dhero', plate);
+  if (!img) return;
+  const finish = () => {
+    if (img.parentElement !== plate) return;
+    $('.logo-loader', plate)?.remove();
+    if (img.naturalWidth) {
+      img.hidden = false;
+      plate.classList.add('logo-ready');
+    } else {
+      const retry = document.createElement('button');
+      retry.type = 'button'; retry.className = 'btn ghost';
+      retry.textContent = 'Logo unavailable · Retry';
+      retry.onclick = () => {
+        const fresh = new Image();
+        fresh.alt = img.alt; fresh.className = 'dhero'; fresh.src = img.src;
+        plate.replaceChildren(fresh);
+        watchLogo(body);
+      };
+      plate.replaceChildren(retry);
+    }
+  };
+  if (img.complete) { finish(); return; }
+  img.hidden = true;
+  plate.insertAdjacentHTML('beforeend', logoLoader('Loading logo'));
+  img.onload = img.onerror = finish;
+}
+
 function wireRedoLogo(body, id, p) {
   const box = $('.redo-logo', body); if (!box) return;
   const view = $('.lview', box), why = $('.lwhy', box), again = $('[data-ldraw]', box), use = $('[data-luse]', box);
   let spec = (p.logoDraw || {}).status === 'done' ? p.logoDraw.spec : null, polling = 0;
   const alive = () => box.isConnected && !body.inert;
   const waiting = async () => {
-    const P = await logoKit(), c = { main: '#1b2f6b', accent: '#d62828', accent2: '#7cc6f2', ink: '#0d1736', light: '#ffffff' };
-    view.innerHTML = `<div class="lwait"><div class="lorb"><div class="lring"></div><div class="licons">${LOADER_ICONS.map((k, i) => `<span style="--i:${i}">${P.iconSvg(k, c, 64)}</span>`).join('')}</div></div>
-      <div class="lclock"><span class="lstage">Waiting for the factory PC</span> <b>0:00</b></div></div>`;
+    view.innerHTML = logoLoader('Waiting for the factory PC', true);
     again.hidden = use.hidden = true; why.textContent = ''; $('.lctl', box).hidden = true;
     const t0 = Date.now(), b = $('.lclock b', view);
     const tick = setInterval(() => { if (!b.isConnected) return clearInterval(tick); const s = Math.floor((Date.now() - t0) / 1000); b.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
@@ -1577,7 +1688,7 @@ async function openProspect(id) {
   $('#view').hidden = true;
   $('#app').classList.add('with-client');
   panel.hidden = false;
-  panel.innerHTML = '<div><button class="btn" data-close>Close</button><p class="empty">Loading…</p></div>';
+  panel.innerHTML = `<div><button class="btn" data-close>Close</button><div class="client-pending">${logoLoader('Loading client')}</div></div>`;
   $('[data-close]', panel).onclick = closeClient;
   window.scrollTo(0, 0);
   await paintProspect(id);
@@ -1615,10 +1726,10 @@ function gear(teeth, radius, phase, color) {
   </g>`;
 }
 const mesh = Math.asin(-12 / 35);
-const gears = `<svg viewBox="0 0 76 51" aria-hidden="true" class="gears">
+const gearPair = `
   <g transform="translate(23 28)">${gear(12, 20, mesh, '#ffbd57')}</g>
-  <g transform="translate(55.88 16)">${gear(9, 15, mesh + Math.PI + Math.PI / 9, '#ced4db')}</g>
-</svg>`;
+  <g transform="translate(55.88 16)">${gear(9, 15, mesh + Math.PI + Math.PI / 9, '#ced4db')}</g>`;
+const gears = `<svg viewBox="0 0 76 51" aria-hidden="true" class="gears">${gearPair}</svg>`;
 // Reuse the same mechanism in the header, driven by the existing worker heartbeat.
 $('#worker-dot').insertAdjacentHTML('afterend', gears);
 function factoryMeter(busy, last, p) {
@@ -1657,6 +1768,7 @@ async function paintProspect(id, retainDraft = false) {
   const current = () => session === clientSession && body.isConnected && !body.inert;
   // Keep Close available even if the initial request is slow.
   if (previous.dataset.id && !retainDraft) previous.inert = true;
+  if (switching) $('.logo-slot', previous).insertAdjacentHTML('beforeend', logoLoader('Loading client'));
   panel.setAttribute('aria-busy', 'true');
   player?.pause();
   warmAhead(id, order, review);
@@ -1675,6 +1787,7 @@ async function paintProspect(id, retainDraft = false) {
   } catch (e) {
     if (session !== clientSession || request !== session.request) return;
     panel.removeAttribute('aria-busy');
+    $('.logo-slot > .logo-loader', previous)?.remove();
     previous.inert = false;
     if (previous.dataset.id) { toast(errText(e), true); return; }
     previous.innerHTML = `<p>${esc(errText(e))}</p><button class="btn ghost" data-close>Close</button>`;
@@ -1689,7 +1802,7 @@ async function paintProspect(id, retainDraft = false) {
   const at = order.indexOf(id), nextId = at >= 0 ? order[at + 1] : null;
   // The logo runs across the top of the panel; colours centred above it, the name under it (the user's ask, 2026-12-02)
   const logo = web(p.logoUrl) ? `<img class="dhero" src="${esc(p.logoUrl)}" alt="Client logo">` :
-    p.logoWanted ? '<span class="dlogo-wait">Getting the logo…</span>' : '<span>No logo on file</span>';
+    p.logoWanted ? `<div class="dlogo-wait">${logoLoader('Loading logo')}</div>` : '<span>No logo on file</span>';
   const rejected = p.stage === 'skip';
   // the words the name check flagged, written as "Word = " so the user only types how it sounds (the user, 2026-12-08)
   const riskyWords = ((rv && rvMode === 'names' && item.reason ? String(item.reason).split(' — ')[0] : '') || ((((d.jobs || []).find((j) => j.status === 'failed') || {}).error || '').match(/pronounced right[^(]*(([^)]*))/) || [])[1] || '').split(',').map((w) => w.trim()).filter((w) => w && w.length < 40);
@@ -1802,6 +1915,7 @@ async function paintProspect(id, retainDraft = false) {
     }
   }
   const focused = retainDraft && previous.contains(document.activeElement) ? document.activeElement : null;
+  watchLogo(body);
   if (switching) slideLogo(previous, body);
   panel.replaceChildren(body);
   panel.removeAttribute('aria-busy');
@@ -1959,8 +2073,14 @@ async function paintProspect(id, retainDraft = false) {
   if (p.logoWanted && !p.logoUrl) {
     let tries = 0;
     const look = async () => {
-      if (!body.isConnected || !$('.dlogo-wait', body) || ++tries > 20) return;
-      try { const n = (await api('getProspect', { id })).prospect; if (n.logoUrl || !n.logoWanted) return refreshAfterPoll(); } catch {}
+      const wait = $('.dlogo-wait', body);
+      if (!body.isConnected || !wait) return;
+      if (++tries > 20) {
+        wait.innerHTML = '<button class="btn ghost" type="button">Still waiting · Check again</button>';
+        $('button', wait).onclick = refreshAfterPoll;
+        return;
+      }
+      try { const n = (await api('getProspect', { id })).prospect; if (wait.isConnected && (n.logoUrl || !n.logoWanted)) return refreshAfterPoll(); } catch {}
       setTimeout(look, 3000);
     };
     setTimeout(look, 3000);
@@ -2314,15 +2434,10 @@ async function pagesSection(el) {
   const [{ items: all }, batch, { items: logos }] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws')]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
   failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
   el.innerHTML = `<h2 style="margin-top:24px">Processing</h2>${batchCard(batch)}<h3 style="margin-top:16px">Logos</h3>${logoCard(logos)}<h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you click Advance on them.')}`;
-  // the same hourglass as the Redo logo panel: spinning icons, what Claude is doing, and a clock
+  // Render immediately, even while the logo drawing library is offline.
   const waits = $$('[data-lwait]', el);
-  if (waits.length) logoKit().then((P) => {
-    const c = { main: '#1b2f6b', accent: '#d62828', accent2: '#7cc6f2', ink: '#0d1736', light: '#ffffff' };
-    for (const w of waits) {
-      const x = logos.find((y) => y.id === w.dataset.lwait) || {};
-      w.innerHTML = `<div class="lwait"><div class="lorb"><div class="lring"></div><div class="licons">${LOADER_ICONS.map((k, i) => `<span style="--i:${i}">${P.iconSvg(k, c, 64)}</span>`).join('')}</div></div>
-        <div class="lclock"><span class="lstage"></span> <b>0:00</b></div></div>`;
-    }
+  if (waits.length) {
+    for (const w of waits) w.innerHTML = logoLoader('Waiting for the factory PC', true);
     const paint = (list) => {
       for (const w of waits) {
         if (!w.isConnected) continue;
@@ -2341,7 +2456,7 @@ async function pagesSection(el) {
       if (!waits[0].isConnected) return clearInterval(look);
       try { paint((await api('listLogoDraws')).items); } catch {}
     }, 4000);
-  });
+  }
   if (logos.some((x) => x.status === 'done' && x.spec)) logoKit().then((P) => logos.forEach((x) => { const t = $(`[data-lthumb="${x.id}"]`, el); if (t && x.spec) t.innerHTML = specSvg(P, x.spec); }));
   on(el, '[data-luse]', (b) => act(b, async () => { const x = logos.find((y) => y.id === b.dataset.luse), P = await logoKit(); const { b64 } = await toPng(await svgToPng(P, specSvg(P, x.spec))); await api('pasteLogo', { id: x.id, png: b64, made: true }); await api('dismissLogo', { id: x.id }); }, 'Saved as their logo. The next ad uses it.').then((r) => r && draw(false)));
   on(el, '[data-lretry]', (b) => act(b, () => api('drawLogo', { id: b.dataset.lretry }), 'Drawing it again.').then((r) => r && draw(false)));
