@@ -182,6 +182,47 @@ crystal(.141,86,.085,.24)
 swell(.012,[50,57],.016,.36)
 finish('quest',.235,.34)
 
+# Character answers the map's rising D-A-D with a lower, descending cadence.
+begin(.96)
+wind(0,.19,.017,350,1380)
+harp(0,74,.42,.14)
+crystal(.006,81,.054,.10)
+harp(.075,69,.45,-.16)
+harp(.164,62,.62,-.05)
+harp(.168,66,.19,.16)
+swell(.028,[50,57],.016,.37)
+finish('character',.225,.31)
+
+# Draw the blade, then open out into the map theme on strings and brass.
+begin(1.62)
+wind(0,.21,.055,190,1020,-.18)
+wind(.048,.16,.024,1800,6400,.29)
+modal(.01,hz(50),.4,.13,wood,attack=.003,bend=.54)
+for i, n in enumerate([50,57,62,69,74]):
+    harp(.012+i*.052,n,.53,(-1)**i*.27)
+modal(.211,hz(57),.20,.32,bronze,attack=.005)
+crystal(.222,86,.116,.19)
+crystal(.33,81,.056,-.22)
+swell(.065,[50,57,62,66],.052,.67)
+swell(.24,[57,62,69],.023,.79)
+finish('resume',.29,.37)
+
+# Spellbound: a quick swirl and two notes lifted from the longer Magic cue.
+begin(.94)
+wind(0,.26,.043,610,2500)
+drop(.006,555,.18,-.18)
+crystal(.046,76,.116,.18)
+crystal(.135,83,.077,-.22)
+finish('spellbound',.192,.37)
+
+# Sunstones: two facets catching the light in quick succession.
+begin(.91)
+harp(0,69,.45,-.1)
+crystal(.006,81,.107,-.18)
+modal(.092,hz(74),.132,.17,bronze,.19,attack=.003)
+crystal(.094,86,.072,.18)
+finish('sunstones',.197,.27)
+
 subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','2','-i','-',
                 '-b:a','160k','admin/sounds/atlas.mp3'],input=np.vstack(bank).astype('<f4').tobytes(),check=True)
 print(json.dumps(regions))

@@ -1,7 +1,7 @@
 import { goal, rewards, missionStats, replyChoices } from './mission.js?v=2';
 import { characterPanel, bindCharacter } from './character.js?v=4';
-import { valley, bindMap } from './atlas.js?v=3';
-import { soundtrack } from './atlas-audio.js?v=2';
+import { valley, bindMap } from './atlas.js?v=4';
+import { soundtrack } from './atlas-audio.js?v=3';
 
 const number = n => n.toLocaleString('en-US');
 let currentPanel = 'character';
@@ -34,6 +34,20 @@ function dashboard(el, stats, play) {
       <button type="button" aria-pressed="false">Gold aura</button>
     </div>` : ''}
     </section>
+    <nav class="pw-actions" aria-label="Mission shortcuts">
+      <a href="#ready" data-cue="resume">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2l4 1 11 12-3 3L3 6zm10 17 6-6 2 2-2 2 4 4-2 2-4-4-2 2zM21 2l-4 1-4 5 3 3 5-5zM9 13l-2 2-2-2-2 2 2 2-4 4 2 2 4-4 2 2 2-2-2-2 2-2z"/></svg>
+        Continue Quest
+      </a>
+      <a href="#outreach" data-cue="spellbound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l2.7 7.3L20 12l-7.3 2.7L10 22l-2.7-7.3L0 12l7.3-2.7zm9-2 1.4 3.6L24 5l-3.6 1.4L19 10l-1.4-3.6L14 5l3.6-1.4zm1 15 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></svg>
+        Spellbound
+      </a>
+      <a href="#orders" data-cue="sunstones">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0l9 8-2 10-7 6-7-6L3 8z"/><path d="M12 1 8 9l4 13 4-13z" fill="#fff3b5"/><path d="M3 8l5 1 4 13zm18 0-5 1-4 13z" fill="#e16e19"/></svg>
+        Sunstones
+      </a>
+    </nav>
     <details class="pw-xp">
       <summary><span class="pw-gem" aria-hidden="true">◆</span><span>Career XP<small>All industries</small></span>
         <strong>${number(xp)} XP</strong></summary>
@@ -43,17 +57,18 @@ function dashboard(el, stats, play) {
         <p>Totals reflect current records and can go down after corrections. January uses the payment date, or the order date if missing, in your device’s time zone. Plumbing comes from the order or its linked client page.</p>
       </div>
     </details>
-    <nav class="pw-actions" aria-label="Mission shortcuts">
-      <a href="#ready"><span aria-hidden="true">▶</span>Continue Quest</a>
-      <a href="#outreach">Spellbound</a>
-      <a href="#orders">Sunstones</a>
-    </nav>
     <div class="pw-links"><a href="#today">Today’s overview</a><a href="#settings">Sound settings</a></div>
   </section>`;
+  for (const link of el.querySelectorAll('.pw-actions a')) {
+    link.addEventListener('click', event => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      play(link.dataset.cue, false, link.hash);
+    });
+  }
   const switches = [...el.querySelectorAll('[data-screen]')];
   const reveal = bindMap(el, stats, play);
   function show(name) {
-    if (name !== currentPanel) play(name === 'quest' ? 'quest' : 'atlas');
+    if (name !== currentPanel) play(name);
     currentPanel = name;
 
     for (const button of switches) {

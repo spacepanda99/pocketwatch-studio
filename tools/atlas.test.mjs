@@ -28,6 +28,21 @@ test('the wagon is one village behind at 4,000 emails with 15 sales', () => {
   assert.equal(journey(11000,50).gap, 0);
 });
 
+test('quest meters show the email pace target and keep totals above the goal', () => {
+  const start = valley(journey(0, 0));
+  assert.equal(start.match(/role="progressbar"/g).length, 2);
+  assert.doesNotMatch(start, /mq-target/);
+  const behind = valley(journey(4000, 15));
+  assert.match(behind, /mq-target" style="left:40%"/);
+  assert.match(behind, /width:30%/);
+  assert.match(behind, /5 stones behind pace/);
+  assert.match(valley(journey(4000, 21)), /1 stone ahead of pace/);
+  const won = valley(journey(12000, 54));
+  assert.match(won, /aria-valuenow="50" aria-valuemax="50" aria-valuetext="54 of 50"/);
+  assert.match(won, /aria-valuenow="10000" aria-valuemax="10000" aria-valuetext="12,000 of 10,000"/);
+  assert.doesNotMatch(won, /mq-target/);
+});
+
 test('a slow decode plays only the most recent gesture, then fades on interruption', async t => {
   const starts = [], stops = [], fades = [];
   const el = { addEventListener() {}, isConnected: true, getClientRects: () => [1] };
@@ -53,9 +68,14 @@ test('a slow decode plays only the most recent gesture, then fades on interrupti
   assert.deepEqual(stops, [1.1]);
   assert.deepEqual(fades, [0]);
   await play('quest');
-  await play('atlas');
-  assert.deepEqual(starts.slice(-2), [[15.12,.98], [0,.68]]);
+  await play('character');
+  assert.deepEqual(starts.slice(-2), [[15.12,.98], [16.2,.96]]);
   el.isConnected = false;
   await play('citadel');
+  globalThis.location = { hash: '#ready' };
+  t.after(() => { delete globalThis.location; });
+  await play('spellbound', false, '#outreach');
   assert.equal(starts.length, 4);
+  await play('resume', false, '#ready');
+  assert.deepEqual(starts[4], [17.26,1.62]);
 });

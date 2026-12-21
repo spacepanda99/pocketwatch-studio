@@ -3,12 +3,14 @@ const clips = {
   atlas: [0, .68], charisma: [.78, 1.18], persuasion: [2.06, 1.28],
   magic: [3.44, 1.53], insight: [5.07, 1.07], scout: [6.24, .73],
   spring: [7.07, 1.04], mill: [8.21, 1.07], bridge: [9.38, 1.46],
-  forge: [10.94, 1.56], citadel: [12.6, 2.42], quest: [15.12, .98]
+  forge: [10.94, 1.56], citadel: [12.6, 2.42], quest: [15.12, .98],
+  character: [16.2, .96], resume: [17.26, 1.62],
+  spellbound: [18.98, .94], sunstones: [20.02, .91]
 };
 
 let bytes, bank, latest = 0, voice;
 function preload() {
-  return bytes ??= fetch(new URL('./sounds/atlas.mp3?v=2', import.meta.url))
+  return bytes ??= fetch(new URL('./sounds/atlas.mp3?v=3', import.meta.url))
     .then(response => {
       if (!response.ok) throw new Error('Sound bank unavailable');
       return response.arrayBuffer();
@@ -32,15 +34,17 @@ export function soundtrack(el, audioBus) {
   }
   el.addEventListener('pointerdown', prepare, { passive: true });
   el.addEventListener('keydown', prepare);
-  return async (name, preview = false) => {
+  return async (name, preview = false, destination = '') => {
     const id = ++latest, time = performance.now();
     try {
       const bus = audioBus();
       if (!bus || document.hidden) return;
       const { context, output } = bus;
       const buffer = await load(context);
-      if (!buffer || id !== latest || performance.now() - time > 300 ||
-          document.hidden || !el.isConnected || !el.getClientRects().length) return;
+      if (!buffer || id !== latest || performance.now() - time > 300 || document.hidden) return;
+      // A shortcut can replace Home while Android finishes decoding its first tap.
+      if ((!el.isConnected || !el.getClientRects().length) &&
+          !(destination && location.hash === destination)) return;
       const [offset, duration] = clips[name];
       const now = context.currentTime;
       if (voice) {

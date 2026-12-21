@@ -26,15 +26,22 @@
 .pw-records > div :is(span+span,b) {text-align:right}
 .pw-records > div b {color:var(--mint)}
 .pw-records p {font-size:13px;color:var(--light);margin:10px 0 0;line-height:1.5}
-.pw-actions {display:grid;grid-template-columns:1.42fr 1fr .96fr;gap:6px}
+.pw-actions {display:grid;grid-template-columns:1.39fr 1fr .96fr;gap:1.4cqw;margin-top:9px}
 .pw-actions a,.pw-links a {display:flex;align-items:center;justify-content:center;min-height:46px}
-.pw-actions a {text-decoration:none;font:bold 14px Arial;box-shadow:inset 0 2px #fff2,inset 0 -3px #0005}
-.pw-actions a:first-child {background:linear-gradient(#ffd275,#ff8c25) padding-box,var(--trim) border-box;color:#251609}
-.pw-actions span {margin-right:6px;font-size:12px}
-@container (max-width:345px) {
-  .pw-actions {grid-template-columns:1fr 1fr}
-  .pw-actions a:first-child {grid-column:1 / -1}
+.pw-actions a {
+  flex-direction:column;gap:4px;min-height:62px;padding:6px 0;text-decoration:none;
+  font:700 clamp(12px,3.65cqw,16px)/1.1 Arial,sans-serif;color:#f4eaff;
+  box-shadow:inset 0 2px #fff2,inset 0 -3px #0005
 }
+.pw-actions svg {width:21px;height:21px;fill:currentColor}
+.pw-actions a[data-cue="resume"] {
+  background:linear-gradient(#fff1b9,#ffc663 38%,#ffa533 82%,#e98324) padding-box,var(--trim) border-box;
+  color:#371a08;text-shadow:0 1px 0 #fff6
+}
+.pw-actions a[data-cue="spellbound"] {background:linear-gradient(#463268,#231934) padding-box,linear-gradient(#ddcaff,#8461af) border-box}
+.pw-actions a[data-cue="spellbound"] svg {color:#debaff;filter:drop-shadow(0 0 4px #ad4cff)}
+.pw-actions a[data-cue="sunstones"] {color:#ffe5a1;background:linear-gradient(#4c3829,#231d19) padding-box,var(--trim) border-box}
+.pw-actions a[data-cue="sunstones"] svg {color:#ffbe39;filter:drop-shadow(0 0 4px #f4801677)}
 .pw-actions a:active,.pw-pin:active {filter:brightness(1.25)}
 .pw-links {padding:0 5px}
 @media (prefers-reduced-motion:no-preference) {
@@ -206,15 +213,58 @@
 }
 .pw-pin.earned b {background:#073d44;color:#adfff7;border-color:#adfff7}
 .pw-pin[aria-pressed=true] b {background:linear-gradient(#fff3ce,#ffc365);color:#371b06;box-shadow:0 0 0 2px #75380e,0 0 8px #ffda91}
+/* The road ends above the water. Fade the gauges into the sea, inside the map trim. */
 .mq-ledger {
-  position:absolute;bottom:2.4%;left:10%;right:10%;text-align:center;
-  padding:1.6cqw 1cqw;color:#ffe8b6;background:linear-gradient(110deg,#0c1829f5,#102743ef,#091628fa);
-  border:1px solid #ffda85;box-shadow:0 0 0 3px #302c26,0 0 0 4px #c9a164,0 2px 12px #0009;
-  font:clamp(14px,4.6cqw,23px)/1.23 Georgia,serif
+  position:absolute;inset:auto 1.2% .8%;padding:0 5.5% 3.6%;isolation:isolate;pointer-events:none;
+  display:grid;gap:1.35cqw;color:#fff7df;font:700 clamp(12px,3.7cqw,18px)/1.1 Arial,sans-serif;
+  text-shadow:0 1px 3px #030816,0 0 6px #030816
 }
-.mq-ledger b {color:white}
-.mq-pace {font:bold clamp(12px,3.5cqw,17px)/1.5 Arial;color:#93f2e2;margin:1cqw 0}
-.mq-pace[data-state=behind] {background:linear-gradient(90deg,transparent,#81242b 20% 80%,transparent);color:#ffe9c2}
+.mq-ledger::before {
+  content:'';position:absolute;inset:-6cqw 0 0;z-index:-1;
+  background:linear-gradient(transparent,#041427dc 31%,#03101dee 86%,#03101d99);
+  mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent)
+}
+.mq-meter {
+  --bright:#c9ffff;--light:#5af5ff;--mid:#14bee7;--low:#1457ac;
+  display:grid;grid-template-columns:8.7cqw 1fr;column-gap:2cqw;align-items:center
+}
+.mq-gem {--bright:#fff4a5;--light:#ffda58;--mid:#ff9c14;--low:#cb4f06}
+.mq-meter svg {
+  grid-row:span 2;width:100%;padding:1px;border-radius:50%;border:1px solid #f3cf87;
+  background:radial-gradient(#29425c,#051225 69%);box-shadow:0 0 0 2px #120d09,0 1px 6px #000
+}
+.mq-reading {display:flex;align-items:baseline;justify-content:space-between;letter-spacing:.15px}
+.mq-reading span {color:#ced9e6;font-size:.94em}
+.mq-reading b {color:var(--light);font-size:1.15em}
+.mq-gauge {
+  position:relative;height:clamp(9px,2.8cqw,15px);border:1px solid #d2ab69;border-radius:6px 2px;
+  background:#0f243a;box-shadow:inset 0 2px 4px #020912,0 0 0 1px #080907,0 1px 3px #010711
+}
+.mq-gauge i {
+  display:block;height:100%;border-radius:inherit;transform-origin:left;
+  background:linear-gradient(var(--bright),var(--light) 22%,var(--mid) 53%,var(--low) 86%,var(--mid));
+  box-shadow:0 0 7px color-mix(in srgb,var(--mid) 35%,transparent)
+}
+.mq-gauge::after {
+  content:'';position:absolute;inset:0;border-radius:inherit;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#0008 calc(10% - 2px) calc(10% - 1px),#fff4 calc(10% - 1px) 10%)
+}
+.mq-target {
+  position:absolute;inset-block:-2px;width:2px;transform:translateX(-50%);z-index:1;
+  background:#fff;box-shadow:0 0 3px 1px #000b
+}
+.mq-target::before {content:'';position:absolute;left:-2px;top:-1px;width:6px;height:6px;background:white;transform:rotate(45deg)}
+.mq-pace {
+  display:flex;align-items:center;justify-content:space-between;gap:1.5cqw;
+  font-size:.92em;margin:0 1cqw;color:#93f2e2
+}
+.mq-pace::before {content:'';height:1px;flex:1;background:linear-gradient(90deg,transparent,#b79155,transparent)}
+.mq-pace span {order:-1}
+.mq-pace strong {color:#ffe1a4;font:700 .91em Georgia,serif;letter-spacing:.6px;text-transform:uppercase}
+.mq-pace[data-state=behind] {color:#ffa991}
+@media(prefers-reduced-motion:no-preference) {
+  .mq-gauge i {animation:pw-charge .6s ease-out}
+}
 .mq-legend {padding:0 4%;color:#d6d9df;font-size:14px}
 .mq-legend summary {padding:14px 0;color:#ffdb9d}
 .mq-legend[open] {padding-bottom:14px}

@@ -1,4 +1,4 @@
-import { distance, perStone, badges } from './mission.js?v=2';
+import { goal, distance, perStone, badges } from './mission.js?v=2';
 
 // Coordinates refer to the original 1024 × 1536 map. Each stretch represents
 // exactly 1,000 emails, regardless of its drawn length.
@@ -24,7 +24,29 @@ const wagon = `<svg class="mq-cart" viewBox="0 0 70 54" aria-hidden="true">
     <path stroke="#e7b666" d="M9 41h16m-8-8v16M37 41h16m-8-8v16"/>
   </g></svg>`;
 
-export function valley({ score, emails, camp, gap, lit }) {
+const symbols = {
+  mail: `<path d="M5 10h22v14H5z" fill="#0e8cac" stroke="#baffff" stroke-width="1.4"/>
+    <path d="M5 10l11 9 11-9M5 24l8-8m14 8-8-8" stroke="#caffff" stroke-width="1.5" fill="none"/>
+    <path d="M5 10h22l-11 8z" fill="#88eeff"/>`,
+  gem: `<path d="M16 2l11 9-3 12-8 7-8-7-3-12z" fill="#f98217" stroke="#ffe596"/>
+    <path d="M16 2l-5 11-6-2zm0 0 11 9-6 2z" fill="#ffeb99"/>
+    <path d="M11 13l5-11 5 11-5 12z" fill="#ffca38"/>
+    <path d="M11 13l5-11v11z" fill="white"/><path d="M5 11l11 19-8-7zm22 0L16 30l8-7z" fill="#bf4712"/>`
+};
+
+function meter(icon, label, value, max, target) {
+  const pct = n => 100 * Math.min(n, max) / max;
+  return `<div class="mq-meter mq-${icon}" role="progressbar" aria-label="${label}"
+    aria-valuenow="${Math.min(value,max)}" aria-valuemax="${max}" aria-valuetext="${number(value)} of ${number(max)}">
+    <svg viewBox="0 0 32 32" aria-hidden="true">${symbols[icon]}</svg>
+    <div class="mq-reading"><strong>${label}</strong><span><b>${number(value)}</b> / ${number(max)}</span></div>
+    <div class="mq-gauge"><i style="width:${pct(value)}%"></i>
+      ${target > 0 && target < max ? `<span class="mq-target" style="left:${pct(target)}%"></span>` : ''}
+    </div>
+  </div>`;
+}
+
+export function valley({ score, emails, camp, gap, due, lit }) {
   const pace = lit ? 'Crownspire saved' : !emails && !score ? '1 sale per 200 emails'
     : !gap ? 'On pace' : Math.abs(gap) + (Math.abs(gap) === 1 ? ' stone ' : ' stones ') + (gap < 0 ? 'behind pace' : 'ahead of pace');
   return `<div class="pw-valley${lit ? ' mq-lit' : ''}">
@@ -44,16 +66,17 @@ export function valley({ score, emails, camp, gap, lit }) {
       aria-label="${name}, ${i+1},000 emails"><b>${i+1}K</b></button>`).join('')}
     ${wagon}<img class="mq-mage" src="./mage.webp?v=1" alt="Mage">
     <div class="mq-ledger">
-      <div><b>${number(emails)}</b> / 10,000 emails</div>
-      <div><b>${number(score)}</b> / 50 Sunstones</div>
-      <div class="mq-pace" data-state="${gap < 0 ? 'behind' : 'ok'}">${pace}</div>
-      <small>${camp}</small>
+      ${meter('mail', 'Emails sent', emails, distance)}
+      ${meter('gem', 'Sunstones', score, goal, due)}
+      <div class="mq-pace" data-state="${gap < 0 && !lit ? 'behind' : 'ok'}">
+        <span>${pace}</span><strong>${camp}</strong>
+      </div>
     </div>
   </div>
   <div id="pw-landmark" aria-live="polite"></div>
   <details class="mq-legend"><summary>How to light the beacon</summary>
     <p>Winter has sealed Crownspire. Reach the castle with 50 Sunstones to relight its beacon and thaw the valley.</p>
-    <p>The mage follows January 2027 plumbing emails, including follow-ups and emails logged by hand. Each village is 1,000 emails apart. The wagon moves 200 emails for each paid or delivered plumbing sale. Pace compares sales to emails sent.</p>
+    <p>The mage follows January 2027 plumbing emails, including follow-ups and emails logged by hand. Each village is 1,000 emails apart. The wagon moves 200 emails for each paid or delivered plumbing sale. Each sale earns one Sunstone. The white mark on the gold bar shows the target so far, one sale per 200 emails.</p>
     <p>Only matching records returned by the admin count. Dates use this device’s time zone. Calls and forms don’t move the mage.</p>
     <h2>Sales medals</h2>
     ${badges.map(([target,name]) => `<div>${target} · ${name} ${score >= target ? '✓' : ''}</div>`).join('')}
