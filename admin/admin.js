@@ -4,6 +4,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
+import { castSpellEffect } from './spell.js?v=1';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim
 const app = initializeApp({ apiKey: 'AIzaSyBR6Y178cCWBqsF3mpLIbH_SWpDlU_VThU', authDomain: 'skillsprouts-f2787.firebaseapp.com', projectId: 'skillsprouts-f2787', storageBucket: 'skillsprouts-f2787.firebasestorage.app', appId: '1:672662248930:web:acabdf8ad026f80d0cadbb' });
@@ -460,6 +461,26 @@ function encounterLabel(target, title) {
     <span class="queue-title">${name}<small>${title}</small></span>`;
 }
 
+// Decided businesses leave the queues (the user, 2026-12-21). Cast Spell only puts one in the batch queue (pwBatch) and an old Reject
+// left it at stage "skip"; the server still lists both, so they are taken out here, along with their share of the counts.
+function dropDecided(r, waiting) {
+  const gone = r.prospects.filter((p) => p.stage === 'skip' || waiting.has(p.id) || p.progress?.queued);
+  if (!gone.length) return { ...r, dropped: 0 };
+  const less = (n, by) => Math.max(0, (n || 0) - by), out = { ...r, dropped: gone.length, catCounts: { ...r.catCounts }, reasons: { ...r.reasons } };
+  out.prospects = r.prospects.filter((p) => !gone.includes(p));
+  out.total = less(r.total, gone.length);
+  for (const p of gone) {
+    const c = baseCat(p.category), why = !p.email ? (p.contactForm ? 'form' : 'none') : 'logo';
+    if (c in out.catCounts) out.catCounts[c] = less(out.catCounts[c], 1);
+    if (why in out.reasons) out.reasons[why] = less(out.reasons[why], 1);
+  }
+  return out;
+}
+async function listQueue(args) {
+  const [r, batch] = await Promise.all([api('listReady', args), api('listBatch').catch(() => ({ groups: [] }))]);
+  return dropDecided(r, new Set(batch.groups.flatMap((g) => g.items.map((i) => i.id))));
+}
+
 const readyList = (which) => async (el, loading) => {
   const requestTurn = turn;
   const loaded = (key, data) => {
@@ -470,18 +491,21 @@ const readyList = (which) => async (el, loading) => {
   // the server counts for real but sends at most 500 rows; industries come from the pool (a Storage file, no database reads)
   if (!pool) { try { pool = await loadPool(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } }
   const notready = which === 'notready';
-  const load = (cats) => api('listReady', { which, categories: cats, ...(catFilter ? { category: catFilter } : {}), ...(notready && notReason && !REJ_WHY[notReason] ? { reason: notReason } : {}) });
+  const load = (cats) => listQueue({ which, categories: cats, ...(catFilter ? { category: catFilter } : {}), ...(notready && notReason && !REJ_WHY[notReason] ? { reason: notReason } : {}) });
   // one industry per trade: "winter:plumbing" and "plumbing" are the same menu entry (the server matches both)
   let cats = pool ? [...new Set(pool.items.map((i) => baseCat(i.category)).filter(Boolean))].sort() : [];
   // Process email forms (the user, 2026-12-07): can be made, has a contact form but no email. Hidden if it can't load
   // (a new database index takes a few minutes to build).
-  const loadForms = () => (notready ? Promise.resolve(null) : api('listReady', { which: 'forms', categories: cats, ...(catFilter ? { category: catFilter } : {}) }).catch(() => null));
+  const loadForms = () => (notready ? Promise.resolve(null) : listQueue({ which: 'forms', categories: cats, ...(catFilter ? { category: catFilter } : {}) }).catch(() => null));
   let [res, rej, forms] = await Promise.all([
     load(cats).then(data => loaded('approved', data)),
     buildRejected().catch(() => null).then(data => loaded('review', data)),
     loadForms().then(data => loaded('forms', data))
   ]);
   if (turn !== requestTurn) return;
+  // the email forms are also counted under Not ready
+  const settle = () => { if (!notready && forms?.dropped) res.notReadyN = Math.max(0, res.notReadyN - forms.dropped); };
+  settle();
   if (!cats.length) cats = [...new Set(res.prospects.map((p) => baseCat(p.category)).filter(Boolean))].sort();
   if (catFilter && !cats.includes(catFilter)) cats = [...cats, catFilter].sort();
   // Not ready's industry menu counts both groups per trade (in the factory + turned down with no email), and lists every
@@ -606,7 +630,7 @@ const readyList = (which) => async (el, loading) => {
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`}`;
     on(el, '[data-retry-queues]', () => draw(true));
-    $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; listPage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); all = withExtra(); paint(); };
+    $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; listPage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); settle(); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
     wireRows(el, notready ? 'pipe-notready' : listEncounters);
@@ -624,7 +648,7 @@ const readyList = (which) => async (el, loading) => {
     // Start processing: the whole filtered list (not just this page) is the Next client order, starting at the first
     for (const p of [...all, ...listExtras()]) known.set(p.id, p);
     if ($('#pipe-notready', el)) $('#pipe-notready', el).onclick = (b) => act($('#pipe-notready', el), async () => {
-      const r2 = await api('listReady', { which: 'notready', categories: [], ...(catFilter ? { category: catFilter } : {}) });
+      const r2 = await listQueue({ which: 'notready', categories: [], ...(catFilter ? { category: catFilter } : {}) });
       const rows = [...r2.prospects, ...(rej ? [...rejNoEmail(rej, 'names'), ...rejNoEmail(rej, 'logo')] : [])], seen = new Set(), list = rows.filter((x) => !seen.has(x.id) && seen.add(x.id));
       if (!list.length) { toast('Nothing to process in that list.', true); return; }
       for (const p of list) known.set(p.id, p);
@@ -1895,7 +1919,8 @@ function castSpell(action) {
   </svg><span>Cast Spell</span>`; // no cost line (the user, 2026-12-21: the old 2 cents was wrong)
 }
 
-async function paintProspect(id, retainDraft = false) {
+// spell: a running Cast Spell effect. The next client loads while this one dissolves, and only then takes its place.
+async function paintProspect(id, retainDraft = false, spell = null) {
   const session = clientSession;
   if (!session) return;
   const { order, review, encounter } = session;
@@ -1908,7 +1933,8 @@ async function paintProspect(id, retainDraft = false) {
   const current = () => session === clientSession && body.isConnected && !body.inert;
   // Keep Close available even if the initial request is slow.
   if (previous.dataset.id && !retainDraft) previous.inert = true;
-  if (switching) $('.logo-slot', previous).insertAdjacentHTML('beforeend', logoLoader('Loading client'));
+  const vanished = spell && spell.dissolve(previous);
+  if (switching && !spell) $('.logo-slot', previous).insertAdjacentHTML('beforeend', logoLoader('Loading client'));
   panel.setAttribute('aria-busy', 'true');
   player?.pause();
   warmAhead(id, order, review);
@@ -1924,7 +1950,10 @@ async function paintProspect(id, retainDraft = false) {
     if (session !== clientSession || request !== session.request) return;
     d = await api('getProspect', { id });
     if (!d?.prospect || !Array.isArray(d.jobs)) throw new Error('Could not load the client. Try again.');
+    await vanished;
   } catch (e) {
+    await vanished;
+    spell?.restore(previous);
     if (session !== clientSession || request !== session.request) return;
     panel.removeAttribute('aria-busy');
     $('.logo-slot > .logo-loader', previous)?.remove();
@@ -2057,7 +2086,11 @@ async function paintProspect(id, retainDraft = false) {
   }
   const focused = retainDraft && previous.contains(document.activeElement) ? document.activeElement : null;
   watchLogo(body);
-  if (switching) slideLogo(previous, body);
+  if (switching && !spell) slideLogo(previous, body);
+  if (spell) {
+    body.classList.add('spell-in');
+    body.addEventListener('animationend', (e) => { if (e.target === body) body.classList.remove('spell-in'); });
+  }
   panel.replaceChildren(body);
   panel.removeAttribute('aria-busy');
   if (focused?.id && focused.matches('input, textarea')) {
@@ -2125,9 +2158,18 @@ async function paintProspect(id, retainDraft = false) {
     await paintProspect(nextId);
     if (session === clientSession && panel.firstElementChild?.dataset.id === nextId) playCue('next');
   });
+  // Cast Spell went through: dissolve to the next client. After the last one in a queue, back to the list; one opened alone stays.
+  const castDone = async (spell, r) => {
+    try {
+      if (!r || !current()) return;
+      if (nextId) await paintProspect(nextId, false, spell);
+      else if (order.length > 1) { await spell.dissolve(body); if (current()) closeClient(); }
+      else { spell.flash(); await again(); }
+    } finally { spell?.end(); }
+  };
   function decision(name, result) {
     if (!current() || result?.error || result?.ok === false || result?.success === false) return;
-    playCue(name);
+    if (name !== 'approve') playCue(name);   // Cast Spell has its own sound
     if (!rv) return;
     session.reviewed.add(id);
     const count = document.createElement('span');
@@ -2149,7 +2191,7 @@ async function paintProspect(id, retainDraft = false) {
   on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
   on(body, '[data-say-help]', (b) => { const tip = $('.say-tip', body); tip.hidden = !tip.hidden; b.setAttribute('aria-expanded', String(!tip.hidden)); });
   // Advance = the whole run on the factory PC (pw-worker.mjs runAd): script, manager check, voice, video, client page
-  on(body, '[data-advance]', (b) => act(b, async () => {
+  on(body, '[data-advance]', (b) => { const spell = castSpellEffect(b, audioBus()); return act(b, async () => {
     await api('saveProspect', { id, patch: { ...details(), ...special() } });
     const say = await saveSay();
     return api('queueBatch', {
@@ -2159,7 +2201,7 @@ async function paintProspect(id, retainDraft = false) {
       forceName: !!$('#force', body)?.checked,
       skipManager: !!$('#skip-manager', body)?.checked
     });
-  }, 'Added to the batch queue. The count is under Status.').then((r) => r && again()));
+  }, 'Added to the batch queue. The count is under Status.').then((r) => castDone(spell, r)); });
   // review (Process rejected names / logos)
   let pastedPng = null;
   onPasteImage = rv ? async (blob) => {
@@ -2187,6 +2229,7 @@ async function paintProspect(id, retainDraft = false) {
   });
   on(body, '[data-rv-approve]', (b) => {
     unlockCues();
+    const spell = p.canMake || pastedPng ? castSpellEffect(b, audioBus()) : null;   // no logo: only the message below
     return act(b, async () => {
       if (!p.canMake && !pastedPng) throw new Error('Paste a logo first: the factory has no usable logo for this business.');
       const patch = { ...details(), ...special() }; if (['skip', 'review', 'gone'].includes(p.stage)) patch.stage = 'picked';
@@ -2205,9 +2248,8 @@ async function paintProspect(id, retainDraft = false) {
       await api('markRejectDone', { ids: [id], tab: 'kept' }).catch(() => {});
       return r;
     }, 'Approved. It is in the batch queue; the count is under Cauldron.').then((r) => {
-      if (!r) return;
-      decision('approve', r);
-      nextId ? goNext() : again();
+      if (r) decision('approve', r);
+      return castDone(spell, r);
     });
   });
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
@@ -2220,6 +2262,7 @@ async function paintProspect(id, retainDraft = false) {
       if (!was.flagged) { await api('markRejectDone', { ids: [id], tab: rvMode }); rejectDone[id] = rvMode; }
       item.status = 'rejected';
       if (p.stage !== 'gone') await api('saveProspect', { id, patch: { stage: 'gone' } });
+      await api('removeBatch', { id }).catch(() => {});
       return was;
     }).then((was) => {
       if (!was) return;
@@ -2229,18 +2272,29 @@ async function paintProspect(id, retainDraft = false) {
         await api('saveProspect', { id, patch: { stage: was.stage || 'review' } });
         item.status = was.status;
         session.reviewed.delete(id);
-        if (session === clientSession) paintProspect(id);
+        session === clientSession ? paintProspect(id) : draw(false);
       }, 'Put back.'));
       decision('reject');
-      nextId ? goNext() : again();
+      if (nextId) goNext(); else if (current()) closeClient();
     });
   });
   on(body, '[data-reject]', (b) => {
     unlockCues();
-    return act(b, () => api('saveProspect', { id, patch: { stage: 'skip' } }), 'Rejected.').then((r) => {
+    // out of every list for good, like a review reject (the user, 2026-12-21; it used to stay listed at stage "skip")
+    return act(b, async () => {
+      await api('saveProspect', { id, patch: { stage: 'gone' } });
+      await Promise.all([api('markRejectDone', { ids: [id], tab: 'hand' }), api('removeBatch', { id })].map((x) => x.catch(() => {})));
+      rejectDone[id] = 'hand';
+      return true;
+    }).then((r) => {
       if (!r) return;
-      decision('reject', r);
-      nextId ? goNext() : again();
+      toast(`Rejected ${p.business}.`, false, () => act(null, async () => {
+        await api('unmarkRejectDone', { id }); delete rejectDone[id];
+        await api('saveProspect', { id, patch: { stage: p.stage || 'picked' } });
+        session === clientSession ? paintProspect(id) : draw(false);
+      }, 'Put back.'));
+      decision('reject');
+      if (nextId) goNext(); else if (current()) closeClient();
     });
   });
   on(body, '[data-unreject]', (b) => act(b, () => api('saveProspect', { id, patch: { stage: 'picked' } }), 'Put back.').then((r) => r && again()));
