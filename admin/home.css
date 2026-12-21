@@ -1,0 +1,118 @@
+/* Keep the campaign's night palette inside Home, even with light list pages. */
+#app:has(#view:not([hidden]) .pw-home) {min-height:100dvh;background:var(--weave)}
+#view:has(.pw-home) {padding:12px 10px 36px;max-width:560px}
+.pw-home {
+  --gold:#ffbd56;--light:#b6c6d4;--mint:#62f5d5;
+  --plate:linear-gradient(120deg,#20252e,#15171e) padding-box,var(--steel) border-box;
+  container-type:inline-size;color:#faf6eb;font:15px/1.35 Arial,sans-serif;color-scheme:dark;
+  font-variant-numeric:tabular-nums
+}
+.pw-home.cleared {--gold:#67ffd0}
+.pw-home :is(a,button,summary) {touch-action:manipulation;cursor:pointer}
+.pw-home :is(a,button,summary):focus-visible {outline:2px solid var(--mint);outline-offset:-3px}
+.pw-stage,.pw-mission,.pw-xp,.pw-actions a {
+  border:1px solid transparent;background:var(--plate);clip-path:var(--cut)
+}
+.pw-stage {position:relative;isolation:isolate;overflow:hidden}
+.pw-rooftop {display:block;width:100%}
+.pw-title {position:absolute;left:5%;top:20%;text-shadow:0 2px #130f28}
+.pw-level,.pw-title span,.pw-kicker,.pw-status b,.pw-badges h2 {
+  text-transform:uppercase;letter-spacing:1.6px;font:bold 12px/1.3 monospace
+}
+.pw-level {
+  display:inline-block;padding:3px 7px;letter-spacing:2px;background:#ffc259;color:#261425;
+  text-shadow:none;font-size:3.2cqw;box-shadow:3px 3px #923f28;transform:skew(-7deg)
+}
+.pw-title h1 {
+  margin:2.8cqw 0 1.8cqw;font:1000 9.35cqw/.98 Arial,sans-serif;text-transform:uppercase;
+  color:#fff4cf;letter-spacing:-.042em;transform:skew(-8deg) scaleX(.91);transform-origin:left;
+  text-shadow:0 .5cqw #df7a38,0 1cqw #6f2b30,0 1.5cqw #100d1d;-webkit-text-stroke:.035em
+}
+.pw-title span {font-size:3.25cqw;color:#ffdab2}
+.pw-mission {margin-top:6px;padding:14px 4% 12px;box-shadow:inset 0 0 16px #090b10;overflow:hidden}
+.pw-line,.pw-rack,.pw-detail,.pw-links {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pw-kicker {color:var(--light)}
+.pw-score {color:var(--light);font:bold 24px/1.1 monospace}
+.pw-score strong {color:white;font:bold 44px/1.1 Arial;letter-spacing:-2px}
+.pw-status {text-align:right}
+.pw-status b {display:inline-block;color:var(--gold);padding:4px 8px;background:#101218;border:1px solid #655747}
+.pw-status span {display:block;font-weight:bold;margin-top:7px}
+.pw-meter {
+  height:20px;padding:3px;margin:9px 0 6px;position:relative;background:#090a0e;
+  border:1px solid #625543;box-shadow:0 1px #ffffff22,inset 0 2px 3px black;transform:skew(-9deg)
+}
+.pw-meter div {height:100%;background:linear-gradient(#fff1ac,#ffb330 37%,#f36319);box-shadow:0 0 10px #ff770088;transform-origin:left}
+.cleared .pw-meter div {background:linear-gradient(#ccfff0,#5bffca,#1da49e);box-shadow:0 0 12px #38ffce77}
+.pw-meter:after {content:'';position:absolute;inset:3px;background:repeating-linear-gradient(90deg,transparent 0 calc(4% - 2px),#14121c calc(4% - 2px) 4%)}
+.pw-mission-caption,.pw-badges .pw-line,.pw-links {font-size:13px;color:var(--light)}
+.pw-mission-caption b {font:bold 16px monospace;color:var(--gold)}
+.pw-warning {display:block;color:#ffce89;font-size:13px;padding:12px 0}
+.pw-badges {border-top:1px solid #ffffff21;margin-top:14px;padding-top:13px}
+.pw-badges h2 {margin:0;color:#faf6eb}
+.pw-rack {margin:8px 0}
+.pw-medal {
+  display:grid;justify-items:center;gap:5px;width:19%;position:relative;padding:5px 0;
+  color:#8796a6;background:none;border:1px solid transparent;border-radius:6px
+}
+.pw-medal.earned {color:#ffc359}
+.pw-medal.earned:nth-child(2) {color:#64e7d7}
+.pw-medal.earned:nth-child(3) {color:#73bdff}
+.pw-medal.earned:nth-child(4) {color:#d395ff}
+.pw-medal svg {width:84%;max-width:56px;filter:drop-shadow(0 3px 1px #0007)}
+.pw-medal.earned svg {filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 35%,transparent))}
+.pw-medal b {font:bold 15px monospace;color:#dbe1e8}
+.pw-medal[aria-pressed=true] {background:#ffb55d12;border-color:#b07e49}
+.pw-medal[aria-pressed=true] b,.pw-detail b {color:var(--gold)}
+.pw-detail {background:#0c1018;box-shadow:0 1px #fff2,inset 0 2px 3px #0008;padding:10px;font-size:14px;border-radius:5px}
+.pw-detail span {color:#ced8e0;font-size:13px}
+.pw-xp {margin:9px 0}
+.pw-xp > summary {display:flex;align-items:center;gap:10px;padding:12px 4%;font-weight:bold}
+.pw-xp > summary::-webkit-details-marker {display:none}
+.pw-xp > summary:after {content:'+';font:20px monospace;color:var(--light)}
+.pw-xp[open] > summary:after {content:'−'}
+.pw-xp small {display:block;font-size:12px;color:var(--light);font-weight:400}
+.pw-xp strong,.pw-gem {color:var(--mint);text-shadow:0 0 12px #55fbea55}
+.pw-xp strong {font:bold clamp(16px,5cqw,23px) monospace;margin-left:auto;text-align:right}
+.pw-gem {font-size:26px}
+.pw-records {padding:0 4% 4%;font-size:14px}
+.pw-records > div {display:grid;grid-template-columns:1.4fr 1fr 1fr;border-top:1px solid #454850;padding:9px 0;gap:3px}
+.pw-records > div :is(span+span,b) {text-align:right}
+.pw-records > div b {color:var(--mint)}
+.pw-records p {font-size:13px;color:var(--light);margin:10px 0 0;line-height:1.5}
+.pw-actions {display:grid;grid-template-columns:1.24fr 1fr .89fr;gap:6px}
+.pw-actions a,.pw-links a {display:flex;align-items:center;justify-content:center;min-height:46px}
+.pw-actions a {text-decoration:none;font:bold 14px Arial;box-shadow:inset 0 2px #fff2,inset 0 -3px #0005}
+.pw-actions a:first-child {background:linear-gradient(#ffd275,#ff8c25) padding-box,var(--trim) border-box;color:#251609}
+.pw-actions span {margin-right:6px;font-size:12px}
+.pw-actions a:active,.pw-medal:active {filter:brightness(1.25)}
+.pw-links {padding:0 5px}
+@media (prefers-reduced-motion:no-preference) {
+  .pw-meter div {animation:pw-charge .85s cubic-bezier(.16,.73,.27,1)}
+  .pw-mechanic {animation:pw-breathe 1.8s steps(2) infinite alternate}
+  .pw-twinkle {animation:pw-blink 1.4s steps(4) infinite alternate}
+  .pw-glints {animation:pw-water 2.7s steps(6) infinite alternate}
+  .pw-sparks {animation:pw-rise 3.6s steps(18) infinite}
+  .pw-medal[aria-pressed=true] svg {animation:pw-trophy .36s ease-out}
+  .pw-medal i {position:absolute;top:40%;left:47%;width:5px;height:5px;background:currentColor;pointer-events:none;animation:pw-burst .6s ease-out forwards}
+}
+@keyframes pw-charge {from{transform:scaleX(0)}}
+@keyframes pw-breathe {to{transform:translateY(-2px)}}
+@keyframes pw-blink {to{opacity:.1}}
+@keyframes pw-water {to{transform:translateX(-6px)}}
+@keyframes pw-rise {0%,100%{opacity:0}40%,65%{opacity:1}100%{transform:translate(6px,-26px)}}
+@keyframes pw-trophy {45%{transform:translateY(-5px) scale(1.14)}}
+@keyframes pw-burst {from{transform:rotate(var(--angle)) translateY(-15px)}to{transform:rotate(var(--angle)) translateY(-48px);opacity:0}}
+.pw-crown {display:none}
+.pw-gold .pw-crown {display:block}
+.pw-stage.pw-gold {
+  --pw-boots:#c16d16;--pw-denim:#ffca36;--pw-bib:#973c18;--pw-shirt:#f8ad29;
+  --pw-tool:#ffb21b;--pw-hat:#ffbb19;--pw-helmet:#ffed89
+}
+.pw-reward {display:flex;align-items:center;justify-content:space-between;margin-top:9px;padding:8px 4%;clip-path:var(--cut);background:linear-gradient(115deg,#ffdc80,#e28c26);color:#251829}
+.pw-reward span {display:block;font-size:13px}
+.pw-reward button {background:#211f2b;color:#ffda86;border:0;clip-path:var(--cut);font:bold 14px Arial;padding:0 12px;min-height:44px}
+.pw-interest summary {padding:13px 0;color:var(--gold);font-weight:bold}
+.pw-interest [role=status] {color:var(--mint)}
+.pw-interest section {max-height:235px;overflow:auto}
+.pw-interest label {display:flex;min-height:48px;align-items:center;gap:10px;color:#fff;overflow-wrap:anywhere}
+.pw-interest input {accent-color:var(--mint);flex:none}

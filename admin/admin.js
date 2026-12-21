@@ -34,7 +34,7 @@ try {
 function updateGain() {
   if (cueGain) cueGain.gain.value = cueMuted ? 0 : cueVolume / 100;
 }
-function unlockCues() {
+function audioBus() {
   if (cueMuted || !cueVolume) return;
   try {
     if (!cueContext) {
@@ -44,6 +44,12 @@ function unlockCues() {
       updateGain();
     }
     if (cueContext.state !== 'running') cueContext.resume().catch(() => {});
+    return { context: cueContext, output: cueGain };
+  } catch {}
+}
+function unlockCues() {
+  if (!audioBus()) return;
+  try {
     for (const name of ['approve', 'reject', 'next']) {
       if (clips.has(name)) continue;
       clips.set(name, null);
@@ -129,6 +135,7 @@ function route() {
 }
 // Use the selected tab's own name, including nested tabs like Database.
 const dialSymbols = {
+  home: 'M-13 0L0 -12L13 0M-10 -2V11H-3V3H3V11H10V-2',
   analysis: 'M-12 -11V11H13M-8 6V2M0 6V-4M8 6V-10',
   production: 'M-13 -9H13V9H-13ZM-5 -5L4 0L-5 5ZM-10 -5V-4M-10 0V1M-10 5V6M10 -5V-4M10 0V1M10 5V6',
   inbox: 'M-13 -9H13V9H-13ZM-13 -8L0 2L13 -8M-12 8L-5 0M12 8L5 0',
@@ -177,6 +184,12 @@ function workerState(w) {
   dot.textContent = !up ? 'Factory PC offline' : w.paused ? 'Factory paused' : w.current ? 'Factory working' : 'Factory ready';
   return up;
 }
+
+// Home only loads when requested. Keep its reads separate from the active Process session.
+views.home = async (el) => {
+  const { mountHome } = await import('./home.js?v=1');
+  await mountHome(el, { api, audioBus, userId: auth.currentUser?.uid, retry: () => draw(true) });
+};
 
 // ---------------------------------------------------------------- today
 views.today = async (el) => {
@@ -2951,8 +2964,8 @@ views.settings = async (el) => {
   const num = (name, label, v, step = 1) => `<label>${label}<input type="number" name="${name}" value="${v}" min="0" step="${step}"></label>`;
   el.innerHTML = `<h1>Settings</h1>
     <div class="card"><h2>Appearance</h2><label class="switch"><input type="checkbox" id="dark-mode"${document.documentElement.dataset.theme === 'dark' ? ' checked' : ''}><span class="track"></span> Dark mode</label><p class="small soft" style="margin:8px 0 0">Applies to this admin only, and is remembered on this device.</p>
-      <label class="switch cue-control"><input type="checkbox" id="cue-muted"${cueMuted ? ' checked' : ''}><span class="track"></span> Mute review sounds</label>
-      <label>Review volume <input type="range" id="cue-volume" min="0" max="100" value="${cueVolume}"></label></div>
+      <label class="switch cue-control"><input type="checkbox" id="cue-muted"${cueMuted ? ' checked' : ''}><span class="track"></span> Mute review and Home sounds</label>
+      <label>Feedback volume <input type="range" id="cue-volume" min="0" max="100" value="${cueVolume}"></label></div>
     <form id="settings">
     <div class="card"><h2>Factory</h2>${check('paused', 'Pause the factory')}${check('paidAllowed', 'Allow paid steps (each one still asks you first)')}
       <div class="grid" style="margin-top:10px">${num('dailyJobCap', 'Jobs a day at most', s.dailyJobCap)}${num('dailyPaidCap', 'Paid jobs a day at most', s.dailyPaidCap)}</div></div>

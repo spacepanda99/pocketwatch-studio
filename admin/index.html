@@ -9,6 +9,7 @@
   <script>try{if(localStorage.getItem("pwAdminTheme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
   <link rel="stylesheet" href="admin.css?v=50">
   <link rel="stylesheet" href="carbon.css?v=3">
+  <link rel="stylesheet" href="home.css?v=1">
 </head>
 <body>
   <main id="login" hidden>
@@ -29,7 +30,7 @@
     </header>
     <div class="navwrap">
       <nav class="tabs" aria-label="Sections">
-        <a href="#ready">Factory</a><a href="#analysis">Research</a><a href="#production">Creative</a>
+        <a href="#home">Home</a><a href="#ready">Factory</a><a href="#analysis">Research</a><a href="#production">Creative</a>
         <a href="#costs">Costs</a><a href="#orders">Orders</a><a href="#inbox">Communication</a><a href="#settings">Settings</a>
       </nav>
       <nav class="tabs sub" data-for="analysis" aria-label="Research" hidden><a href="#analysis">Analysis</a><a href="#find">Data</a><a href="#adlib">Ad library</a><a href="#today">Today</a></nav>
@@ -45,6 +46,6 @@
   <dialog id="drawer"><div id="drawer-body"></div></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="../watch/player.js?v=1"></script>
-  <script type="module" src="admin.js?v=195-tabs"></script>
+  <script type="module" src="admin.js?v=196-home"></script>
 </body>
 </html>
