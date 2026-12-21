@@ -8,10 +8,10 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=20';
+import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=21';
 import { scheduleBells, audibleTime } from './chimes.js?v=6';
 import { flourishes, storySections } from './flourishes.js?v=4';
-import { VERTICAL_STYLES } from './captions.js?v=4';
+import { VERTICAL_STYLES } from './captions.js?v=5';
 
 const BASE = new URL('./', import.meta.url).href;
 const SR = 48000;
@@ -333,7 +333,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 // ================================================================ the page
 let cssLoaded = false;
 export async function mountStudio(root, opts = {}) {
-  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=20'; document.head.append(l); cssLoaded = true; }
+  if (!cssLoaded) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + 'studio.css?v=21'; document.head.append(l); cssLoaded = true; }
   if (!document.querySelector('link[data-caption-fonts]')) {
     const fonts = document.createElement('link');
     fonts.rel = 'stylesheet';
@@ -1794,13 +1794,24 @@ export async function mountStudio(root, opts = {}) {
       const row=document.createElement('div');
       row.innerHTML=`<label class="check"><input type="checkbox"> ${label}</label>
         <input type="text" aria-label="${label} text" placeholder="Add text">
-        <button type="button" class="btn ghost" aria-label="Reset ${label} caption">Reset</button>`;
-      const [toggle,input]=row.querySelectorAll('input');
+        <button type="button" class="btn ghost" aria-label="Reset ${label} caption">Reset</button>
+        <div class="ms-range"><input type="range" min="0" step="0.05" aria-label="${label} enters at"><input type="range" min="0" step="0.05" aria-label="${label} exits at"><output class="small soft"></output></div>`;
+      const [toggle,input,rIn,rOut]=row.querySelectorAll('input');
+      const shown=row.querySelector('output');
       const reset=row.querySelector('button');
+      const cue=vid.captionCues?.find(c=>c.id===id);
+      const len=vid.length, o0=cue?.orig?.from ?? cue?.from ?? 0, oTo=cue?.orig?.to ?? cue?.to, o1=Number.isFinite(oTo) ? oTo : len;
+      rIn.max=rOut.max=len;
+      function times() {
+        const a=edits[id]?.from ?? o0, b=edits[id]?.to ?? o1;
+        rIn.value=a; rOut.value=Math.min(b,len);
+        shown.textContent='in '+a.toFixed(2)+'s · out '+(b>=len-.01?'end':b.toFixed(2)+'s');
+      }
       function read() {
         input.value=edits[id]?.text ?? original;
         toggle.checked=edits[id]?.enabled ?? !!original;
         reset.disabled=!edits[id];
+        times();
       }
       function apply() {
         // Keep the digit animation and the scheduled chimes on the same clock.
@@ -1813,10 +1824,19 @@ export async function mountStudio(root, opts = {}) {
       }
       input.oninput=toggle.onchange=()=>{
         if (!original && !edits[id] && input.value) toggle.checked=true;
-        edits[id]={text:input.value,enabled:toggle.checked};
+        edits[id]={...edits[id],text:input.value,enabled:toggle.checked};
         reset.disabled=false;
         apply();
       };
+      const slide=which=>()=>{
+        let a=+rIn.value, b=+rOut.value;
+        if (which==='in') a=Math.min(a,b-.1); else b=Math.max(b,a+.1);
+        edits[id]={text:input.value,enabled:toggle.checked,...edits[id],from:a,to:b>=len-.01?1e9:b};
+        reset.disabled=false;
+        times(); apply();
+        stop(); seek(which==='in'?a+.3:Math.min(b,len-.1));   // show the moment the animation runs
+      };
+      rIn.oninput=slide('in'); rOut.oninput=slide('out');
       reset.onclick=()=>{ delete edits[id]; read(); apply(); };
       read();
       fields.append(row);

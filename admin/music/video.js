@@ -6,7 +6,7 @@
 // none of them are stored in this site. Captions use the same clock as the shots.
 import { drawHiss } from './hiss.js?v=2';
 import { wakeMotion } from './wake-motion.js';
-import { createCaptions } from './captions.js?v=4';
+import { createCaptions } from './captions.js?v=5';
 import { phoneScore } from './chimes.js?v=6';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 const BIZ = { name: 'Capeway Plumbing & Heating', web: 'capewayplumbingandheating.com', phone: '(508) 888-3882' };
@@ -186,7 +186,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     }
   }
   return {
-    length: total, captions, score, captionChoices:cues.map(({id,label,contact,parts})=>({id,label,contact,original:parts[0][0] ?? ''})),
+    length: total, captionCues: cues, captions, score, captionChoices:cues.map(({id,label,contact,parts})=>({id,label,contact,original:parts[0][0] ?? ''})),
     show(t, playing) {
       if (dead) return;
       running = playing;

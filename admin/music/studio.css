@@ -320,3 +320,9 @@ button.pw-frame-step:enabled:hover { background:rgba(128,128,128,.3); }
   .ms-playline .ms-play { min-width:56px; padding-inline:6px; }
   .pw-full .ms-playline { height:auto; }
 }
+
+.ms-caption-editor .ms-range { grid-column:1/-1; position:relative; height:26px; }
+.ms-caption-editor .ms-range input[type=range] { position:absolute; left:0; top:0; width:100%; margin:0; background:none; pointer-events:none; -webkit-appearance:none; appearance:none; height:18px; }
+.ms-caption-editor .ms-range input[type=range]::-webkit-slider-thumb { pointer-events:auto; }
+.ms-caption-editor .ms-range input[type=range]::-moz-range-thumb { pointer-events:auto; }
+.ms-caption-editor .ms-range output { position:absolute; left:0; bottom:-4px; }

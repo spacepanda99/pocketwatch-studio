@@ -201,6 +201,9 @@ export function createCaptions(stage, cues, look, commit) {
       const edit = look.captions?.[cue.id];
       const [original,cls] = cue.parts[0];
       const text = (edit?.text ?? original ?? '').trim();
+      cue.orig ??= {from:cue.from,to:cue.to};   // the shot-list times; the slider's from/to override them
+      cue.from = edit?.from ?? cue.orig.from;
+      cue.to = edit?.to ?? cue.orig.to;
       cue.disabled = edit?.enabled === false || !text;
       cue.el.style.visibility = cue.disabled ? 'hidden' : '';
       Object.assign(cue,caption(cue.el,[[text,cls]]));
