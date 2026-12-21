@@ -439,36 +439,24 @@ function loadingProcess() {
 }
 
 // Fixed levels keep difficulty independent of queue size and which queues are visible.
-// Each portrait is a 16x14 pixel silhouette with cutouts and a highlight.
 const encounters = {
-  'pipe-start': [1, 'Moss Slime',
-    'M6 3h4v1h2v2h1v2h1v2h1v3H1v-3h1V8h1V6h1V4h2z M5 7h2v3H5z M10 7h2v3h-2z', 'M4 6h2v1H4zM6 5h2v1H6z'],
-  names: [2, 'Whisper Imp',
-    'M2 0h2v2h2v2h4V2h2V0h2v5h-1v2h1V6h2v3h-2v1h-2v2h-2v2H6v-2H4v-2H2V9H0V6h2v1h1V5H2z M4 6h2v1h1v2H5V8H4z M12 6h-2v1H9v2h2V8h1z', 'M6 11h1v2H6zM9 11h1v2H9z'],
-  logo: [3, 'Crest Mimic',
-    'M2 2h12v1h1v5H1V3h1z M3 4h2v1h2v2H4V6H3z M13 4h-2v1H9v2h3V6h1z M1 11h14v3H1z', 'M2 8h2v2H2zM6 8h1v1H6zM9 8h1v1H9zM12 8h2v2h-2zM5 10h1v1H5zM10 10h1v1h-1z'],
-  'pipe-forms': [4, 'Ink Goblin',
-    'M5 3h2V1h4v1h-1v1h1v1h1v2h1V5h2V4h1v4h-2v2h-2v2h-2v2H6v-2H4v-2H2V8H0V4h1v1h2v1h1V4h1z M4 6h2v1h1v2H4z M12 6h-2v1H9v2h3z M6 11h4v1H6z', 'M5 10h1v2H5zM10 10h1v2h-1z'],
-  'pipe-prob': [5, 'Bog Troll',
-    'M4 2h2V1h4v1h2v2h2v4h2v5h-4v-2h-1v3H5v-3H4v2H0V8h2V4h2z M4 5h3v2H5V6H4z M12 5H9v2h2V6h1z M5 9h6v2H5z', 'M5 8h1v3H5zM10 8h1v3h-1z'],
-  'pipe-notready': [6, 'Stone Golem',
-    'M4 1h8v1h1v7h-2v2H5V9H3V2h1z M5 4h6v3H5z M0 6h2v5h2v3H0z M16 6h-2v5h-2v3h4z M5 12h6v2H5z', 'M7 5h2v1H7zM4 2h4v1H4z'],
-  several: [7, 'Forked Hydra',
-    'M5 1h6v5H9v6h2V8h-1V6h2V4h4v5h-3v4h-2v1H5v-1H3V9H0V4h4v2h2v2H5v4h2V6H5z M6 3h1v1H6z M9 3h1v1H9z M2 6h1v1H2z M13 6h1v1h-1z', 'M5 0h1v2H5zM10 0h1v2h-1zM0 3h1v2H0zM15 3h1v2h-1z'],
-  specialist: [8, 'Rune Wraith',
-    'M7 0h5v1h-2v1h2v2h1v3h1v4h2v2h-4v-2h-2v3H6v-3H4v2H0v-2h2V7h1V4h2V2h2z M5 5h6v4H9v1H7V9H5z', 'M6 6h1v2H6zM9 6h1v2H9z'],
-  website: [9, 'Web Widow',
-    'M6 3h4v1h1v2h2V3h-1V1h2v2h1v4h-4v1h5v4h-2V9h-3v1h2v4h-2v-3h-1v2H6v-2H5v3H3v-4h2V9H2v3H0V8h5V7H1V3h1V1h2v2H3v3h2V4h1z M6 8h1v2H6zM9 8h1v2H9z', 'M7 4h2v2H7z'],
-  other: [10, 'Frost Dragon',
-    'M0 0h2v2h2v1h2V1h1v2h2V1h1v2h2V2h2V0h2v4h-2v2h2v2h-2v2h-2V9h-1v4h-1v1H6v-1H5V9H4v1H2V8H0V6h2V4H0z M3 5h2v1h2v2H5V7H3z M13 5h-2v1H9v2h2V7h2z M6 10h1v1H6z M9 10h1v1H9z', 'M5 12h1v2H5zM10 12h1v2h-1z']
+  'pipe-start': [1, 'Moss Slime', 'moss-slime'],
+  names: [2, 'Whisper Imp', 'whisper-imp'],
+  logo: [3, 'Crest Mimic', 'crest-mimic'],
+  'pipe-forms': [4, 'Ink Goblin', 'ink-goblin'],
+  'pipe-prob': [5, 'Bog Troll', 'bog-troll'],
+  'pipe-notready': [6, 'Stone Golem', 'stone-golem'],
+  several: [7, 'Forked Hydra', 'forked-hydra'],
+  specialist: [8, 'Rune Wraith', 'rune-wraith'],
+  website: [9, 'Web Widow', 'web-widow'],
+  other: [10, 'Frost Dragon', 'frost-dragon']
 };
 
 function encounterLabel(target, title) {
-  const [level, name, shape, detail] = encounters[target];
+  const [level, name, portrait] = encounters[target];
   return `<span class="monster">
-    <svg aria-hidden="true" viewBox="0 0 16 14" shape-rendering="crispEdges">
-      <path fill="currentColor" fill-rule="evenodd" d="${shape}"/><path fill="white" d="${detail}"/>
-    </svg>Lv ${level}</span>
+    <img src="./monsters/${portrait}.webp" width="56" height="56" alt="">
+    <span>Lv ${level}</span></span>
     <span class="queue-title">${name}<small>${title}</small></span>`;
 }
 
