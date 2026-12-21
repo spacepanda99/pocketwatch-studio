@@ -1874,7 +1874,8 @@ function clientIdentity(p, encounter) {
   const [level, name, portrait] = typeof encounter === 'string' && Object.hasOwn(encounters, encounter)
     ? encounters[encounter] : [];
   const city = [p.city, p.state].filter(Boolean).join(', ');
-  return `<div class="client-identity">
+  // The name hangs on a quest banner tinted like the monster's queue button (the user, 2026-12-21).
+  return `<div class="client-identity${portrait ? ' with-crest' : ''}"${portrait ? ` data-foe="${esc(encounter)}"` : ''}>
     ${portrait ? `<span class="client-crest"><img src="./monsters/${portrait}.webp" width="44" height="44" alt=""></span>` : ''}
     <div class="client-name">
       ${portrait ? `<div class="client-rank">Lv ${level} <i></i> ${name}</div>` : ''}
