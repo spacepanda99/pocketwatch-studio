@@ -15,6 +15,7 @@ const towns = [
   ['Skyreach', 597, 261, 'M556 435 Q564 427 554 418 C511 379 699 383 655 350 Q676 317 708 310'],
   ['Crownspire', 763, 106, 'M708 310 Q709 309 710 309 C817 297 702 257 812 211 L881 172']
 ];
+export const townNames = towns.map(([name]) => name);
 const number = value => value.toLocaleString('en-US');
 const wagon = `<svg class="mq-cart" viewBox="0 0 70 54" aria-hidden="true">
   <g stroke="#31170b" stroke-width="2.5" stroke-linejoin="round">

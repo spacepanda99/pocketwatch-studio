@@ -1,11 +1,11 @@
 import { goal, rewards, missionStats, replyChoices, initialActivity, mageRank } from './mission.js?v=3';
-import { characterPanel, bindCharacter } from './character.js?v=5';
-import { valley, bindMap } from './atlas.js?v=6';
+import { characterPanel, bindCharacter } from './character.js?v=6';
+import { valley, bindMap } from './atlas.js?v=7';
 import { soundtrack } from './atlas-audio.js?v=4';
 
 const number = n => n.toLocaleString('en-US');
 let currentPanel = 'character';
-function dashboard(el, stats, play) {
+function dashboard(el, stats, play, userId) {
   const { phase, xp, score, counts, unmatched, uncertain } = stats;
   const won = score >= goal;
   const rank = mageRank(score);
@@ -108,7 +108,7 @@ function dashboard(el, stats, play) {
       try { localStorage.setItem('pwPlumbingGold', enabled ? 'on' : 'off'); } catch {}
     };
   }
-  return bindCharacter(el, stats, index => play(['charisma', 'persuasion', 'magic', 'insight'][index]));
+  return bindCharacter(el, stats, index => play(['charisma', 'persuasion', 'magic', 'insight'][index]), userId);
 }
 
 // Private game annotations only. Store IDs per signed-in user, never subjects,
@@ -202,6 +202,6 @@ export async function mountHome(el, { api, audioBus, userId, retry }) {
     el.querySelector('a').onclick = () => play('resume', false, '#ready');
     return;
   }
-  const updateCharacter = dashboard(el, stats, play);
+  const updateCharacter = dashboard(el, stats, play, userId);
   if (userId) interestPicker(el, data, key, play, updateCharacter);
 }
