@@ -1,6 +1,19 @@
 // One order = one sale, regardless of how many cuts the buyer chose.
 // Use the device calendar, like Orders. A paid batch is never a customer sale.
 export const goal = 50;
+export const distance = 10000;
+export const perStone = distance / goal;
+
+export function journey(emails, score) {
+  const due = Math.min(goal, Math.floor(emails / perStone));
+  const gap = score - due;
+  const lit = emails >= distance && score >= goal;
+  const camp = lit ? 'Beacon lit' : !due && !score ? 'Setting out'
+    : gap === 0 ? 'Well supplied'
+    : gap > 0 ? (score >= due * 1.2 ? 'Feasting' : 'Flourishing')
+    : score <= due * .7 ? 'Starving' : 'Rationing';
+  return { emails, score, due, gap, camp, lit };
+}
 export const badges = [
   [1, 'First flow'], [5, 'Pipe fitter'], [10, 'Pressure pro'],
   [25, 'Halfway hero'], [goal, 'Master plumber']
@@ -27,6 +40,7 @@ export function missionStats({ orders, prospects, done, names, marked = new Set(
   if (![orders, prospects, names].every(Array.isArray) || !done || typeof done !== 'object') {
     throw new Error('Incomplete mission data');
   }
+  const mail = new Set();
   const reviewed = new Set(Object.keys(done).filter(id => done[id]));
   for (const item of names) {
     if (business(item) && ['approved', 'rejected'].includes(item.status)) reviewed.add(business(item));
@@ -38,7 +52,17 @@ export function missionStats({ orders, prospects, done, names, marked = new Set(
     if (!id) continue;
     if (p.stage === 'skip') reviewed.add(id);
     if (p.composite) videos.add(id);
-    if (p.touches?.some(t => t.n === 0)) pitches.add(id);
+    for (const touch of Array.isArray(p.touches) ? p.touches : []) {
+      if (!touch) continue;
+      if (touch.n === 0) pitches.add(id);
+      // Count actual outreach records, including follow-ups and manual email logs.
+      // A call, contact form or copied message never moves the mage.
+      if (trade(p) !== 'plumbing' || touch.how !== 'email') continue;
+      const date = new Date(touch.at);
+      if (date.getFullYear() === 2027 && date.getMonth() === 0) {
+        mail.add(JSON.stringify([id, touch.id ?? touch.n, +date]));
+      }
+    }
     // A reply alone is not evidence of interest.
     if (p.interested === true || (p.interested == null && marked.has(id))) interest.add(id);
   }
@@ -65,5 +89,5 @@ export function missionStats({ orders, prospects, done, names, marked = new Set(
   const xp = rewards.reduce((total, [key, , points]) => total + counts[key] * points, 0);
   const phase = score >= goal ? 'Cleared' : now < new Date(2027, 0, 1) ? 'Upcoming'
     : now >= new Date(2027, 1, 1) ? 'Ended' : 'Active';
-  return { counts, xp, score, unmatched, uncertain, phase };
+  return { counts, xp, unmatched, uncertain, phase, ...journey(mail.size, score) };
 }

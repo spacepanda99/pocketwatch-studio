@@ -64,3 +64,13 @@ test('interest credit is reversible, ignores deleted records and respects explic
   marked.delete('a');
   assert.equal(stats({ prospects, marked }).xp, 0);
 });
+
+test('road counts distinct January plumbing email touches including follow-ups', () => {
+  const email = { n: 0, at: +time, how: 'email' };
+  const a = { id: 'a', category: 'winter:plumbing', touches: [email, { ...email, n: 1 },
+    { ...email, n: 2, how: 'form' }, { ...email, n: 3, how: 'phone' },
+    { ...email, at: +new Date(2027,1,1) }, { ...email, at: +new Date(2026,11,31) }] };
+  const result = stats({ prospects: [a, a, { ...a, id: 'b', category: 'hvac' },
+    { id: 'c', category: 'plumbing', touches: [{ ...email, at: +new Date(2027,0,1) }] }] });
+  assert.equal(result.emails, 3);
+});

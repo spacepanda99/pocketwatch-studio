@@ -1,6 +1,6 @@
-import { goal, rewards, missionStats, replyChoices } from './mission.js?v=1';
-import { characterPanel, bindCharacter } from './character.js?v=1';
-import { valley, bindMap } from './atlas.js?v=1';
+import { goal, rewards, missionStats, replyChoices } from './mission.js?v=2';
+import { characterPanel, bindCharacter } from './character.js?v=2';
+import { valley, bindMap } from './atlas.js?v=2';
 import { soundtrack } from './atlas-audio.js?v=1';
 
 const number = n => n.toLocaleString('en-US');
@@ -8,7 +8,7 @@ let currentPanel = 'character';
 function dashboard(el, stats, play) {
   const { phase, xp, score, counts, unmatched, uncertain } = stats;
   const won = score >= goal;
-  const percent = Math.min(100, Math.floor(100 * score / goal));
+
   el.innerHTML = `<section class="pw-home ${won ? 'cleared' : ''}" aria-label="Adventure">
     <div class="pw-switch" role="group" aria-label="Adventure screens">
       <button type="button" data-screen="character" aria-controls="pw-character">
@@ -21,22 +21,16 @@ function dashboard(el, stats, play) {
     <div id="pw-character">
       ${characterPanel()}
       <button type="button" class="pw-to-quest" aria-controls="pw-quest">
-        <span><small>January 2027</small>Plumbing quest</span><b>${number(score)} / ${goal} sales</b>
+        <span><small>January 2027</small>The Mage’s Quest</span><b>${number(score)} / ${goal} sales</b>
         <span aria-hidden="true">›</span>
       </button>
     </div>
-    <section id="pw-quest" aria-label="Plumbing quest">
-      <div class="pw-mission">
-        <div class="pw-line"><small>Quest 01 · January 2027</small><small>${phase}</small></div>
-        <div class="pw-line"><h1>Plumbing</h1><span class="pw-score"><strong>${number(score)}</strong> / ${goal} sales</span></div>
-        <div class="pw-meter" role="progressbar" aria-label="January plumbing sales" aria-valuenow="${Math.min(goal,score)}" aria-valuemin="0" aria-valuemax="${goal}">
-          <div style="width:${percent}%"></div>
-        </div>
-      </div>
-      ${valley(score)}
+    <section id="pw-quest" aria-label="The Mage’s Quest">
+      <div class="pw-mission"><small>Plumbing · January 2027</small><small>${stats.lit ? 'Complete' : won ? '50 sales met' : phase}</small></div>
+      ${valley(stats)}
       ${unmatched || uncertain ? `<a class="pw-warning" href="#orders">Excluded from goal · ${[unmatched && unmatched+' missing trade', uncertain && uncertain+' unverified'].filter(Boolean).join(' · ')} → Orders</a>` : ''}
       ${won ? `<div class="pw-reward">
-      <div><b>Master plumber</b><span>Quest 01 complete</span></div>
+      <div><b>Master plumber</b><span>50 Sunstones collected</span></div>
       <button type="button" aria-pressed="false">Gold aura</button>
     </div>` : ''}
     </section>
@@ -55,14 +49,17 @@ function dashboard(el, stats, play) {
     <div class="pw-links"><a href="#today">Today’s overview</a><a href="#settings">Sound settings</a></div>
   </section>`;
   const switches = [...el.querySelectorAll('[data-screen]')];
+  const reveal = bindMap(el, stats, play);
   function show(name) {
     if (name !== currentPanel) play('atlas');
     currentPanel = name;
+
     for (const button of switches) {
       const active = button.dataset.screen === name;
       button.setAttribute('aria-pressed', String(active));
       el.querySelector('#' + button.getAttribute('aria-controls')).hidden = !active;
     }
+    if (name === "quest") reveal();
   }
   switches.forEach(button => button.onclick = () => show(button.dataset.screen));
   el.querySelector('.pw-to-quest').onclick = () => {
@@ -89,7 +86,6 @@ function dashboard(el, stats, play) {
       try { localStorage.setItem('pwPlumbingGold', enabled ? 'on' : 'off'); } catch {}
     };
   }
-  bindMap(el, stats, play);
   return bindCharacter(el, stats, index => play(['charisma', 'persuasion', 'magic', 'insight'][index]));
 }
 

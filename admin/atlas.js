@@ -1,61 +1,170 @@
-import { badges } from './mission.js?v=1';
+import { distance, perStone, badges } from './mission.js?v=2';
 
-// Positions and road bends are percentages of the square valley illustration.
-const landmarks = [
-  { name: 'Springhaven', x: 29, y: 88, cue: 'spring' },
-  { name: 'Copper Mill', x: 61, y: 74, cue: 'mill', path: 'M29 88 C38 88 55 86 61 82 S57 76 61 74' },
-  { name: 'High Aqueduct', x: 51, y: 44, cue: 'bridge', path: 'M61 74 Q63 71 71 70 C78 69 66 57 73 55 S84 49 71 47 L51 44' },
-  { name: 'Brass Pumpworks', x: 21, y: 37, cue: 'forge', path: 'M51 44 L30 41 Q17 41 21 37' },
-  { name: 'Crystal Citadel', x: 69, y: 17, cue: 'citadel', path: 'M21 37 Q33 34 41 31 C61 28 39 28 51 26 S53 22 69 17' }
+// Coordinates refer to the original 1024 × 1536 map. Each stretch represents
+// exactly 1,000 emails, regardless of its drawn length.
+const towns = [
+  ['Dawnport', 269, 1134, 'M110 1149 Q120 1139 124 1108'],
+  ['Millbrook', 211, 946, 'M124 1108 C146 1011 290 1049 314 995'],
+  ['Thornwood', 504, 813, 'M314 995 Q284 918 420 932 Q488 942 555 916'],
+  ['Seawatch', 833, 829, 'M555 916 C629 908 670 906 641 866 S654 821 711 799'],
+  ['Highbridge', 506, 646, 'M711 799 Q738 749 641 736 L503 720'],
+  ['Silverlake', 165, 602, 'M503 720 L358 713 C312 708 249 732 231 692'],
+  ['Ember Keep', 323, 477, 'M231 692 C240 655 389 667 364 629 S430 584 486 568'],
+  ['Frostgate', 416, 344, 'M486 568 C559 516 326 506 486 463'],
+  ['Skyreach', 669, 259, 'M486 463 Q580 440 554 418 C511 379 699 383 655 350 Q677 316 710 309'],
+  ['Crownspire', 784, 110, 'M710 309 C817 297 702 257 812 211 L881 172']
 ];
+const number = value => value.toLocaleString('en-US');
+const wagon = `<svg class="mq-cart" viewBox="0 0 70 54" aria-hidden="true">
+  <g stroke="#31170b" stroke-width="2.5" stroke-linejoin="round">
+    <path fill="#fe9f21" d="M8 24L14 9l8 5L32 1l7 10 9-4 7 18Z"/>
+    <path fill="#fff19a" d="M28 19L33 4l6 14M14 17l2-6 6 7" stroke="#ffe380"/>
+    <path fill="#a76028" d="M3 19h53l-4 19H8Z"/><path d="M6 27h47M14 20l2 15M45 20l-2 15M53 33l15-7"/>
+    <g fill="#542e1c" stroke="#edbd71"><circle cx="17" cy="41" r="10"/><circle cx="45" cy="41" r="10"/></g>
+    <path stroke="#e7b666" d="M9 41h16m-8-8v16M37 41h16m-8-8v16"/>
+  </g></svg>`;
 
-export function valley(score) {
-  const roads = landmarks.slice(1).map(({ path }, i) => {
-    const from = badges[i][0], to = badges[i + 1][0];
-    const percent = Math.min(100, 100 * (score - from) / (to - from));
-    return `<path class="pw-trail" d="${path}"/>
-      <path class="pw-dots" d="${path}"/>
-      ${percent > 0 ? `<path class="pw-visited" d="${path}" pathLength="100" stroke-dasharray="${percent} 101"/>` : ''}`;
-  });
-  const pins = landmarks.map(({ name, x, y }, i) => {
-    const [target, medal] = badges[i], earned = score >= target;
-    return `<button type="button" class="pw-pin ${earned ? 'earned' : ''}" style="left:${x}%;top:${y}%"
-      aria-label="${name}, ${target} ${target === 1 ? 'sale' : 'sales'}, ${medal}, ${earned ? 'earned' : 'locked'}"
-      aria-pressed="false" aria-controls="pw-landmark">
-      <b>${target}</b>${earned ? '<span aria-hidden="true">✓</span>' : ''}</button>`;
-  });
-  return `<div class="pw-valley" role="group" aria-label="Sales milestones">
-    <img src="./valley.webp?v=1" width="1254" height="1254" alt="A path leads from a village through the waterworks to a crystal castle">
-    <svg viewBox="0 0 100 100" aria-hidden="true">${roads.join('')}</svg>
-    <i aria-hidden="true" class="pw-beacon"></i>
-    ${pins.join('')}
-  </div><div id="pw-landmark" aria-live="polite"></div>`;
+export function valley({ score, emails, camp, gap, lit }) {
+  const pace = lit ? 'Crownspire saved' : !emails && !score ? '1 sale per 200 emails'
+    : !gap ? 'On pace' : Math.abs(gap) + (Math.abs(gap) === 1 ? ' stone ' : ' stones ') + (gap < 0 ? 'behind pace' : 'ahead of pace');
+  return `<div class="pw-valley${lit ? ' mq-lit' : ''}">
+    <img class="mq-paper" src="./quest.webp?v=1" width="1024" height="1536"
+      alt="The Mage’s Quest — The Last Beacon. A road climbs from Dawnport to frozen Crownspire.">
+    <svg viewBox="0 0 1024 1536" class="mq-road" aria-hidden="true">
+      ${towns.map(([, , , d], i) => {
+        const pct = Math.min(100, (emails - i*1000)/10);
+        return `<path class="mq-track" d="${d}"/>${pct > 0 ?
+          `<path class="mq-travel" d="${d}" pathLength="100" stroke-dasharray="${pct} 101"/>` : ''}`;
+      }).join('')}
+    </svg>
+    <div class="mq-fog" aria-hidden="true"><i></i><i></i></div>
+    <i class="pw-beacon" aria-hidden="true"></i>
+    ${towns.map(([name,x,y],i) => `<button type="button" class="pw-pin${emails >= (i+1)*1000 ? ' earned' : ''}"
+      style="left:${100*x/1024}%;top:${100*y/1536}%" aria-pressed="false" aria-controls="pw-landmark"
+      aria-label="${name}, ${i+1},000 emails"><b>${i+1}K</b></button>`).join('')}
+    ${wagon}<img class="mq-mage" src="./mage.webp?v=1" alt="Mage">
+    <div class="mq-ledger">
+      <div><b>${number(emails)}</b> / 10,000 emails</div>
+      <div><b>${number(score)}</b> / 50 Sunstones</div>
+      <div class="mq-pace" data-state="${gap < 0 ? 'behind' : 'ok'}">${pace}</div>
+      <small>${camp}</small>
+    </div>
+  </div>
+  <div id="pw-landmark" aria-live="polite"></div>
+  <details class="mq-legend"><summary>How to light the beacon</summary>
+    <p>Winter has sealed Crownspire. Reach the castle with 50 Sunstones to relight its beacon and thaw the valley.</p>
+    <p>The mage follows January 2027 plumbing emails, including follow-ups and emails logged by hand. Each village is 1,000 emails apart. The wagon moves 200 emails for each paid or delivered plumbing sale. Pace compares sales to emails sent.</p>
+    <p>Only matching records returned by the admin count. Dates use this device’s time zone. Calls and forms don’t move the mage.</p>
+    <h2>Sales medals</h2>
+    ${badges.map(([target,name]) => `<div>${target} · ${name} ${score >= target ? '✓' : ''}</div>`).join('')}
+  </details>`;
 }
 
-export function bindMap(el, { score, phase }, play) {
-  const pins = [...el.querySelectorAll('.pw-pin')];
-  const next = badges.findIndex(([target]) => target > score);
-  const detail = el.querySelector('#pw-landmark');
-  function select(index, tapped) {
-    const [target, medal] = badges[index], remaining = target - score;
-    const { name, cue } = landmarks[index];
-    const earned = remaining <= 0;
-    const hint = earned ? 'Medal earned' : phase === 'Ended' ? 'Locked'
-      : remaining + (remaining === 1 ? ' more sale' : ' more sales');
-    pins.forEach((pin, i) => pin.setAttribute('aria-pressed', String(index === i)));
-    detail.innerHTML = `<div><small>${index === next && phase !== 'Ended' ? 'Next stop' : 'Landmark ' + (index+1)}</small>
-      <h2>${name}</h2></div><div><b>${hint}</b><span>${medal}</span></div>`;
-    if (!tapped) return;
-    play(!earned && cue === 'citadel' ? 'scout' : cue, !earned);
-    if (earned && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      for (let i = 0; i < 10; i++) {
-        const spark = document.createElement('i');
-        spark.style.setProperty('--angle', i * 36 + 'deg');
-        pins[index].append(spark);
-        setTimeout(() => spark.remove(), 680);
+// Sample the real curved path, so both pieces and the fog follow all its bends.
+function point(paths, value) {
+  const at = Math.max(0, Math.min(distance, value)) / 1000;
+  const i = Math.min(paths.length - 1, Math.floor(at));
+  return paths[i].getPointAtLength(paths[i].getTotalLength() * (at - i));
+}
+
+function position(el, {x, y}, shift) {
+  el.style.left = (x / 10.24 + shift) + '%';
+  el.style.top = y / 15.36 + '%';
+}
+
+// Paint once at low resolution. Only transforms animate, never the noise or mask.
+let mist;
+function texture() {
+  if (mist) return mist;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d');
+  const pixels = ctx.createImageData(256, 384);
+  let seed = 1749;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const noise = new Float32Array(256*384);
+  for (let size = 64; size >= 2; size /= 2) {
+    const stride = 256/size + 1;
+    const values = Array.from({length: stride*(384/size+1)}, () => random() - .5);
+    const weight = Math.sqrt(size/64);
+    const smooth = v => v*v*(3-2*v);
+    for (let y = 0; y < 384; y++) {
+      const v = smooth(y%size/size);
+      for (let x = 0; x < 256; x++) {
+        const u = smooth(x%size/size);
+        const i = Math.floor(y/size)*stride + Math.floor(x/size);
+        noise[y*256+x] += weight*((1-v)*((1-u)*values[i]+u*values[i+1]) +
+          v*((1-u)*values[i+stride]+u*values[i+stride+1]));
       }
     }
   }
+  noise.forEach((n,i) => {
+    pixels.data.set([207+n*44,222+n*35,239+n*24,Math.min(220,116+n*190)], 4*i);
+  });
+  ctx.putImageData(pixels,0,0);
+  mist = canvas.toDataURL();
+  return mist;
+}
+
+function veil(fog, paths, emails) {
+  if (emails >= distance) { fog.hidden = true; return; }
+  const mask = document.createElement('canvas');
+  mask.width = 256;
+  mask.height = 384;
+  const ctx = mask.getContext('2d');
+  ctx.scale(.25,.25);
+  const here = point(paths, emails);
+  const edge = ctx.createLinearGradient(0, here.y-180, 0, here.y+100);
+  edge.addColorStop(0,'white');
+  edge.addColorStop(1,'transparent');
+  ctx.fillStyle = edge;
+  ctx.fillRect(0,0,1024,1536);
+  ctx.globalCompositeOperation = 'destination-out';
+  const clear = (x,y,r) => {
+    const gradient = ctx.createRadialGradient(x,y,r*.45,x,y,r);
+    gradient.addColorStop(0,'white');
+    gradient.addColorStop(1,'transparent');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x-r,y-r,2*r,2*r);
+  };
+  clear(128,135,335); // the title stays legible
+  for (let n=0; n<emails; n+=100) {
+    const {x,y} = point(paths,n);
+    clear(x,y,110);
+  }
+  clear(here.x,here.y,155);
+  fog.style.maskImage = `url(${mask.toDataURL()})`;
+  fog.style.setProperty('--mist', `url(${texture()})`);
+}
+
+export function bindMap(el, stats, play) {
+  const { emails, score, phase } = stats;
+  const pins = [...el.querySelectorAll('.pw-pin')];
+  const detail = el.querySelector('#pw-landmark');
+  function select(index, tapped) {
+    const target = (index+1)*1000;
+    const remaining = target-emails;
+    const hint = remaining <= 0 ? 'Reached' : phase === 'Ended' ? 'Closed' : number(remaining)+' emails away';
+    pins.forEach((pin, i) => pin.setAttribute('aria-pressed', String(index === i)));
+    detail.innerHTML = `<div><small>${remaining > 0 && !tapped ? 'Next stop' : 'Village ' + (index+1)}</small>
+      <h2>${towns[index][0]}</h2></div><div><b>${hint}</b><span>${target/perStone} Sunstones on pace</span></div>`;
+    if (tapped) {
+      const cue = ['spring','mill','bridge','forge','citadel'][Math.floor(index/2)];
+      play(index === 9 && stats.lit ? 'citadel' : cue === 'citadel' ? 'scout' : cue, remaining > 0);
+    }
+  }
   pins.forEach((pin, i) => pin.onclick = () => select(i, true));
-  select(next < 0 ? pins.length - 1 : next, false);
+  select(Math.min(9, Math.floor(emails/1000)),false);
+  let ready = false;
+  return () => {
+    if (ready) return;
+    const paths = [...el.querySelectorAll('.mq-track')];
+    const mage = point(paths, emails), cart = point(paths, score*perStone);
+    const close = Math.hypot(mage.x-cart.x,mage.y-cart.y) < 112;
+    position(el.querySelector('.mq-mage'), mage, close ? 4 : 0);
+    position(el.querySelector('.mq-cart'), cart, close ? -3 : 0);
+    ready = true;
+    veil(el.querySelector('.mq-fog'), paths, emails);
+  };
 }

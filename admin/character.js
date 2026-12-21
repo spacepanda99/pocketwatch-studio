@@ -1,4 +1,4 @@
-import { rewards } from './mission.js?v=1';
+import { rewards } from './mission.js?v=2';
 
 const number = n => n.toLocaleString('en-US');
 function sourceLabel(count, label, rate) {
