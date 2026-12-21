@@ -2587,8 +2587,9 @@ const procCard = (list, empty) => `<div class="card">${list.length ? list.map((x
 // Batch queue (the user, 2026-12-07): approved businesses wait here, one queue per commercial, and go to the factory together so their scripts are
 // written at half price. A queue starts by itself when it reaches the batch size; "Process now" starts it early.
 const commercialName = (k) => (k === 'plumber' ? 'Plumber' : String(k || 'other').replace(/[-:]+/g, ' ').replace(/^./, (c) => c.toUpperCase())) + ' commercial';
-const batchCard = ({ size, groups }) => `<div class="card" id="batch-card"><div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px">
-    <h2 style="margin:0">Batch queue</h2><span class="small soft">Each commercial fills its own queue. At ${size} the Abracadabra button lights up: it writes the scripts, records all ${size} voices in one Google request, and builds every ad.</span></div>
+const batchCard = ({ size, writer, groups }) => `<div class="card" id="batch-card"><div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px">
+    <h2 style="margin:0">Batch queue</h2><span class="small soft">Each commercial fills its own queue. At ${size} the Abracadabra button lights up: it writes the scripts, records all ${size} voices in one Google request, and builds every ad.</span>
+    <label class="small" style="margin-left:auto">Scripts by <select id="script-writer">${[['gemini', 'Gemini (paid, cheap)'], ['sonnet', 'Claude Sonnet (plan)'], ['opus', 'Claude Opus (plan)']].map(([v, t]) => `<option value="${v}"${(writer || 'gemini') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
   ${groups.length ? groups.map((g) => `<div class="proc" style="margin-top:12px">
     <div class="row" style="flex-wrap:wrap;align-items:center;gap:6px 12px"><strong>${esc(commercialName(g.commercial))}</strong>
       <span class="small">${g.items.length >= size ? 'Ready: ' + g.items.length + ' of ' + size : 'Waiting for ' + size + ' (' + g.items.length + ' of ' + size + ')'}</span>
@@ -2636,6 +2637,7 @@ async function pagesSection(el) {
   on(el, '[data-lretry]', (b) => act(b, () => api('drawLogo', { id: b.dataset.lretry }), 'Drawing it again.').then((r) => r && draw(false)));
   on(el, '[data-ldismiss]', (b) => act(b, () => api('dismissLogo', { id: b.dataset.ldismiss }), 'Dismissed.').then((r) => r && draw(false)));
   on(el, '[data-release]', (b) => b.disabled || !confirm('Abracadabra: this spends paid Gemini on scripts and one voice request for the whole batch. Go?') ? null : act(b, async () => { const r = await api('releaseBatch', { commercial: b.dataset.release }); toast(r.message); return r; }, '').then((r) => r && draw(false)));
+  on(el, '#script-writer', (i) => act(i, () => api('saveSettings', { patch: { scriptWriter: i.value } }), 'Scripts will be written by ' + i.value + '.').then((r) => r && draw(false)), 'change');
   on(el, '[data-unbatch]', (b) => act(b, () => api('removeBatch', { id: b.dataset.unbatch }), 'Taken out of the queue.').then((r) => r && draw(false)));
   on(el, '[data-fail]', (b) => { const x = items.find((y) => y.id === b.dataset.fail); failedList = [x, ...failedList.filter((y) => y.id !== x.id)]; openFailed(x); });
   return { ids: items.map((x) => x.id), busy: items.some((x) => !x.progress.failed) || logos.some((x) => x.status === 'wanted' || x.status === 'working') };
