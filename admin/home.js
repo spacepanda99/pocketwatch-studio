@@ -1,5 +1,5 @@
 import { goal, rewards, missionStats, replyChoices } from './mission.js?v=2';
-import { characterPanel, bindCharacter } from './character.js?v=2';
+import { characterPanel, bindCharacter } from './character.js?v=3';
 import { valley, bindMap } from './atlas.js?v=2';
 import { soundtrack } from './atlas-audio.js?v=1';
 

@@ -65,10 +65,12 @@ export function characterPanel() {
       <div class="pw-portrait">
         ${constellation()}
         <div class="pw-sigil" aria-hidden="true"></div>
-        <div class="pw-figure">
+        <pw-mage class="pw-figure">
           <img src="./mage.webp?v=1" alt="A hooded mage with a floating blue crystal above his staff" width="941" height="1672">
+          <video muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" width="720" height="1280"></video>
           <div class="pw-crystal" aria-hidden="true"></div>
-        </div>
+          <button type="button" class="pw-motion" aria-label="Play mage animation" hidden></button>
+        </pw-mage>
       </div>
       <div class="pw-attributes">
         <div class="pw-class"><h1>Mage</h1><span></span></div>
@@ -130,4 +132,85 @@ export function bindCharacter(el, stats, chime) {
   }
   update(stats);
   return update;
+}
+
+// Home can render offscreen while a different tab or client is open.
+// Start only when visible, and release observers when the view is replaced.
+if (globalThis.customElements && !customElements.get('pw-mage')) {
+  customElements.define('pw-mage', class extends HTMLElement {
+    connectedCallback() {
+      const video = this.querySelector('video');
+      const toggle = this.querySelector('.pw-motion');
+      if (!video.canPlayType('video/webm; codecs="vp9"') || !window.IntersectionObserver) return;
+      video.muted = true;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      let visible = false, enabled = !reduced.matches && !navigator.connection?.saveData;
+      const setButton = playing => {
+        toggle.hidden = false;
+        toggle.setAttribute('aria-label', playing ? 'Pause mage animation' : 'Play mage animation');
+        toggle.classList.toggle('playing', playing);
+      };
+      const fallback = () => {
+        enabled = false;
+        video.pause();
+        this.classList.remove('has-loop');
+        toggle.hidden = true;
+      };
+      const sync = () => {
+        if (!enabled || !visible || document.hidden) {
+          video.pause();
+          return;
+        }
+        if (!video.src) video.src = './mage_idle_loop_30s_alpha.webm';
+        video.play().catch(error => {
+          if (error.name === 'AbortError') return;
+          fallback();
+          if (error.name === 'NotAllowedError') setButton(false);
+        });
+      };
+      video.onerror = fallback;
+      video.onplaying = () => {
+        // Some mobile decoders play VP9 but discard alpha. Check a clear corner
+        // once before hiding the still, so a black rectangle never covers the sky.
+        if (!this.classList.contains('has-loop')) {
+          try {
+            const ctx = document.createElement('canvas').getContext('2d');
+            if (!ctx) return fallback();
+            ctx.drawImage(video, 0, 0, 1, 1, 0, 0, 1, 1);
+            if (ctx.getImageData(0, 0, 1, 1).data[3] > 128) return fallback();
+          } catch { return fallback(); }
+          this.classList.add('has-loop');
+        }
+        setButton(true);
+      };
+      toggle.onclick = () => {
+        enabled = !enabled;
+        setButton(false);
+        sync();
+      };
+      const preferenceChanged = () => {
+        enabled = !reduced.matches && !navigator.connection?.saveData;
+        if (!enabled) {
+          this.classList.remove('has-loop');
+          setButton(false);
+        }
+        sync();
+      };
+      if (!enabled) setButton(false);
+      const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        sync();
+      });
+      observer.observe(this);
+      reduced.addEventListener('change', preferenceChanged);
+      document.addEventListener('visibilitychange', sync);
+      this.dispose = () => {
+        observer.disconnect();
+        reduced.removeEventListener('change', preferenceChanged);
+        document.removeEventListener('visibilitychange', sync);
+        video.pause();
+      };
+    }
+    disconnectedCallback() { this.dispose?.(); }
+  });
 }
