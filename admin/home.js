@@ -1,6 +1,6 @@
-import { goal, rewards, missionStats, replyChoices } from './mission.js?v=2';
-import { characterPanel, bindCharacter } from './character.js?v=4';
-import { valley, bindMap } from './atlas.js?v=4';
+import { goal, rewards, missionStats, replyChoices, initialActivity, mageRank } from './mission.js?v=3';
+import { characterPanel, bindCharacter } from './character.js?v=5';
+import { valley, bindMap } from './atlas.js?v=5';
 import { soundtrack } from './atlas-audio.js?v=4';
 
 const number = n => n.toLocaleString('en-US');
@@ -8,6 +8,7 @@ let currentPanel = 'character';
 function dashboard(el, stats, play) {
   const { phase, xp, score, counts, unmatched, uncertain } = stats;
   const won = score >= goal;
+  const rank = mageRank(score);
 
   el.innerHTML = `<section class="pw-home ${won ? 'cleared' : ''}" aria-label="Adventure">
     <div class="pw-switch" role="group" aria-label="Adventure screens">
@@ -21,16 +22,19 @@ function dashboard(el, stats, play) {
     <div id="pw-character">
       ${characterPanel()}
       <button type="button" class="pw-to-quest" aria-controls="pw-quest">
-        <span><small>January 2027</small>The Mage’s Quest</span><b>${number(score)} / ${goal} sales</b>
-        <span aria-hidden="true">›</span>
+        <span class="pw-sun-progress">
+          <span class="pw-line"><small>The Plumber’s Sunstones</small><b>${number(score)} / ${goal}</b></span>
+          <span class="pw-sun-track"><i style="width:${Math.min(score / goal, 1)*100}%"></i></span>
+          <span>${rank.next ? `${rank.remaining} ${rank.remaining === 1 ? 'Sunstone' : 'Sunstones'} to reach ${rank.next[1]}` : 'Solar Archmage · Maximum level'}</span>
+        </span><span aria-hidden="true">›</span>
       </button>
     </div>
-    <section id="pw-quest" aria-label="The Mage’s Quest">
-      <div class="pw-mission"><small>Plumbing · January 2027</small><small>${stats.lit ? 'Complete' : won ? '50 sales met' : phase}</small></div>
+    <section id="pw-quest" aria-label="The Mage’s Quest — The Plumber’s Sunstones">
+      <div class="pw-mission"><small>Plumbing · January 2027</small><small>${stats.lit ? 'Complete' : won ? '50 Sunstones' : phase}</small></div>
       ${valley(stats)}
       ${unmatched || uncertain ? `<a class="pw-warning" href="#orders">Excluded from goal · ${[unmatched && unmatched+' missing trade', uncertain && uncertain+' unverified'].filter(Boolean).join(' · ')} → Orders</a>` : ''}
       ${won ? `<div class="pw-reward">
-      <div><b>Master plumber</b><span>50 Sunstones collected</span></div>
+      <div><b>${rank.title}</b><span>50 Sunstones collected</span></div>
       <button type="button" aria-pressed="false">Gold aura</button>
     </div>` : ''}
     </section>
@@ -48,13 +52,14 @@ function dashboard(el, stats, play) {
         Sunstones
       </a>
     </nav>
+    ${stats.temporary ? '<p class="pw-warning">Browser storage is unavailable. Review, video and reply progress will reset on reload.</p>' : ''}
     <details class="pw-xp">
-      <summary><span class="pw-gem" aria-hidden="true">◆</span><span>Career XP<small>All industries</small></span>
+      <summary><span class="pw-gem" aria-hidden="true">◆</span><span>Adventure XP<small>All industries</small></span>
         <strong>${number(xp)} XP</strong></summary>
       <div class="pw-records">
         ${rewards.map(([key, label, rate]) => `<div data-xp="${key}"><span>${label}</span><span>${number(counts[key])} × ${rate}</span><b>${number(counts[key]*rate)} XP</b></div>`).join('')}
-        <p>Each business earns credit once per step. Approvals and rejections count equally. Only replies explicitly marked interested qualify. Each paid or delivered order earns sale XP once.</p>
-        <p>Totals reflect current records and can go down after corrections. January uses the payment date, or the order date if missing, in your device’s time zone. Plumbing comes from the order or its linked client page.</p>
+        <p>New work earns XP for skills. Sunstones raise your mage rank. Each business earns credit once per step. Approvals and rejections count equally. Only replies explicitly marked interested qualify. Each paid or delivered order earns sale XP once.</p>
+        <p>Trial activity is excluded. Review, video and reply progress starts on this browser’s first visit. Corrections can lower XP. January uses the payment date, or the order date if missing, in your device’s time zone. Plumbing comes from the order or its linked client page.</p>
       </div>
     </details>
     <div class="pw-links"><a href="#today">Today’s overview</a><a href="#settings">Sound settings</a></div>
@@ -135,8 +140,9 @@ function interestPicker(el, data, key, play, updateCharacter) {
         return;
       }
       data.marked = updated;
-      const { xp, counts } = missionStats(data);
-      updateCharacter({ xp, counts });
+      const fresh = missionStats(data);
+      const { xp, counts } = fresh;
+      updateCharacter(fresh);
       el.querySelector('.pw-xp strong').textContent = number(xp) + ' XP';
       const row = el.querySelector('[data-xp="interest"]');
       const rate = rewards.find(([key]) => key === 'interest')[2];
@@ -150,11 +156,32 @@ function interestPicker(el, data, key, play, updateCharacter) {
   }
 }
 
+// Only store prior activity IDs, scoped to this user and campaign. Never
+// write to the studio records or require another network request on Home.
+const starts = new Map();
+function campaignBaseline(userId, data) {
+  const key = 'pwStart:sunstones:' + userId;
+  if (starts.has(key)) return starts.get(key);
+  let baseline, temporary = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved && ['reviews', 'videos', 'interest'].every(k => Array.isArray(saved[k]))) baseline = saved;
+  } catch {}
+  if (!baseline) {
+    baseline = initialActivity(data);
+    try { localStorage.setItem(key, JSON.stringify(baseline)); }
+    catch { temporary = true; }
+  }
+  const result = { baseline, temporary };
+  starts.set(key, result);
+  return result;
+}
+
 export async function mountHome(el, { api, audioBus, userId, retry }) {
   // Fetch the audio alongside the mission records. Playback still needs a gesture.
   const play = soundtrack(el, audioBus);
   let stats, data;
-  const key = 'pwInterested:' + userId;
+  const key = 'pwInterested:sunstones:' + userId;
   let marked = new Set();
   try {
     const ids = userId && JSON.parse(localStorage.getItem(key));
@@ -165,7 +192,10 @@ export async function mountHome(el, { api, audioBus, userId, retry }) {
       ['listOrders', 'listProspects', 'listRejectDone', 'listFlaggedNames'].map(action => api(action))
     );
     data = { orders, prospects, done, names, marked };
+    const start = campaignBaseline(userId, data);
+    data.baseline = start.baseline;
     stats = missionStats(data);
+    stats.temporary = start.temporary;
   } catch {
     el.innerHTML = '<div class="card"><h1>Mission stats unavailable</h1><p>Couldn’t load all records. Your work is safe.</p><button class="btn">Try again</button> <a href="#ready">Continue Quest</a></div>';
     el.querySelector('button').onclick = retry;

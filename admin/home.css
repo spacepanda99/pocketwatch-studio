@@ -117,7 +117,7 @@
 .pw-attributes {display:grid;grid-template-rows:auto repeat(4,1fr);gap:1.8cqw;align-content:center;padding:3.8cqw 3cqw 4cqw 0}
 .pw-class {text-align:center;padding-bottom:1.5cqw}
 .pw-class h1 {
-  font:normal clamp(34px,10cqw,54px)/1.09 Georgia,serif;letter-spacing:.02em;color:#ffe0a1;
+  font:normal clamp(19px,5.7cqw,30px)/1.1 Georgia,serif;letter-spacing:.02em;color:#ffe0a1;
   margin:0 0 1cqw;text-shadow:0 2px #472819,0 0 20px #e39e5640
 }
 .pw-class span {display:flex;align-items:center;gap:8px;color:#eed0a2;font:bold clamp(12px,3.5cqw,17px) monospace;letter-spacing:2px;text-transform:uppercase}
@@ -154,7 +154,7 @@
 }
 .pw-to-quest small {display:block;font:bold 11px monospace;color:#ffca87;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px}
 .pw-to-quest b {margin-left:auto;color:var(--gold);font-size:14px}
-.pw-to-quest span:last-child {font-size:24px;color:#ffce93}
+.pw-to-quest > span:last-child {font-size:24px;color:#ffce93}
 @media(prefers-reduced-motion:no-preference) {
   .pw-orbit {animation:pw-orbit 85s linear infinite}
   .pw-crystal:after {animation:pw-flare 2.4s ease-in-out infinite alternate}
@@ -266,7 +266,34 @@
   .mq-gauge i {animation:pw-charge .6s ease-out}
 }
 .mq-legend {padding:0 4%;color:#d6d9df;font-size:14px}
-.mq-legend summary {padding:14px 0;color:#ffdb9d}
+.mq-title {position:absolute;top:14.65%;left:0;width:39.0625%;pointer-events:none}
+.mq-legend summary {
+  display:flex;align-items:center;gap:6px;padding:13px 0;color:#ffdc97;min-height:48px;
+  font:bold clamp(12px,3.5cqw,16px) Georgia,serif;list-style:none
+}
+.mq-legend summary::-webkit-details-marker {display:none}
+.mq-legend summary b {margin-left:auto;text-align:right;color:#e4e9ef;font:normal clamp(11px,3.3cqw,15px) Arial,sans-serif}
+.mq-legend summary::after {content:'⌄';color:#ffe4ae;font-size:19px;line-height:1;transform:translateY(-3px)}
+.mq-legend[open] summary::after {transform:rotate(180deg) translateY(-3px)}
+#pw-quest .mq-legend h2 {font:normal 22px Georgia,serif;color:#ffe1a5;margin:6px 0}
+.mq-legend p {line-height:1.5;margin:10px 0}
+.mq-ranks {padding:0;margin:12px 0;list-style:none}
+.mq-ranks li {
+  display:grid;align-items:center;grid-template-columns:15% 1fr auto;gap:6px;
+  font-size:clamp(12px,3.7cqw,16px);padding:9px 3%;border-bottom:1px solid #ffffff1a;color:#c6cfdb
+}
+.mq-ranks li span:first-child {font:700 .9em monospace}
+.mq-ranks li.earned {color:#ffdf95}
+.mq-ranks li[aria-current] {
+  background:linear-gradient(100deg,#604021,#2b2523);box-shadow:inset 3px 0 #ffbe4f;color:#fff4ca
+}
+.pw-sun-progress {display:grid;gap:6px;flex:1;font:13px Arial;color:#ffe8c4}
+.pw-sun-progress small {margin:0;letter-spacing:.6px}
+.pw-sun-track {height:6px;background:#171112;box-shadow:0 0 0 1px #78572f;border-radius:3px}
+.pw-sun-track i {display:block;height:100%;background:linear-gradient(#ffe9a1,#ff9c13);border-radius:inherit}
+.pw-portrait::before {
+  content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 46% 35%,#ffd45a99,transparent 65%);opacity:var(--mastery,0)
+}
 .mq-legend[open] {padding-bottom:14px}
 @media(prefers-reduced-motion:no-preference) {
   .mq-fog i {animation:mq-drift 28s linear infinite}

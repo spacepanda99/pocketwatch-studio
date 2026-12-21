@@ -8,19 +8,30 @@ export function journey(emails, score) {
   const due = Math.min(goal, Math.floor(emails / perStone));
   const gap = score - due;
   const lit = emails >= distance && score >= goal;
-  const camp = lit ? 'Beacon lit' : !due && !score ? 'Setting out'
+  const camp = lit ? 'Valley thawed' : !due && !score ? 'Setting out'
     : gap === 0 ? 'Well supplied'
     : gap > 0 ? (score >= due * 1.2 ? 'Feasting' : 'Flourishing')
     : score <= due * .7 ? 'Starving' : 'Rationing';
   return { emails, score, due, gap, camp, lit };
 }
-export const badges = [
-  [1, 'First flow'], [5, 'Pipe fitter'], [10, 'Pressure pro'],
-  [25, 'Halfway hero'], [goal, 'Master plumber']
+// The first campaign began after the studio's trial runs. Use a fixed instant
+// for dated events so opening a second device never erases a new pitch or sale.
+export const campaignStart = Date.parse('2026-12-21T15:54:39Z');
+export const mageRanks = [
+  [0, 'Novice Mage'], [1, 'Apprentice'], [5, 'Rune Adept'],
+  [10, 'Spellweaver'], [25, 'High Mage'], [goal, 'Solar Archmage']
 ];
+
+export function mageRank(score) {
+  const index = mageRanks.filter(([stones]) => score >= stones).length - 1;
+  const [, title] = mageRanks[index];
+  const next = mageRanks[index + 1];
+  return { title, level: index + 1, next, remaining: next ? next[0] - score : 0, maxLevel: mageRanks.length };
+}
+
 export const rewards = [
   ['reviews', 'Reviews', 1], ['videos', 'Commercials', 5], ['pitches', 'First pitches', 10],
-  ['interest', 'Interested replies', 50], ['sales', 'Sales', 500]
+  ['interest', 'Interested replies', 50], ['sales', 'Paid orders', 500]
 ];
 
 const trade = item => String(item.category || item.industry || '').trim().toLowerCase().replace(/^winter:/, '');
@@ -29,42 +40,69 @@ export function replyChoices(prospects, marked) {
   const choices = new Map();
   for (const p of prospects) {
     const id = business(p);
-    if (id && p.interested == null && (p.stage === 'replied' || marked.has(id))) {
+    if (id && !trial(p) && p.interested == null && (p.stage === 'replied' || marked.has(id))) {
       choices.set(id, p.business || id);
     }
   }
   return choices;
 }
 
-export function missionStats({ orders, prospects, done, names, marked = new Set() }, now = new Date()) {
+const trial = item => item.mock === true || item.test === true || item.demo === true;
+
+// Review decisions, existing video files and reply flags can lack a timestamp.
+// Remember their identities once, so correcting an old item never eats new XP.
+function undatedActivity({ prospects, done, names, orders }) {
   if (![orders, prospects, names].every(Array.isArray) || !done || typeof done !== 'object') {
     throw new Error('Incomplete mission data');
   }
-  const mail = new Set();
-  const reviewed = new Set(Object.keys(done).filter(id => done[id]));
+  const reviews = new Set(Object.keys(done).filter(id => done[id]));
+  const videos = new Set(), interest = new Set();
   for (const item of names) {
-    if (business(item) && ['approved', 'rejected'].includes(item.status)) reviewed.add(business(item));
+    if (!trial(item) && business(item) && ['approved', 'rejected'].includes(item.status)) reviews.add(business(item));
   }
-  const byPage = new Map(), videos = new Set(), pitches = new Set(), interest = new Set();
+  for (const p of prospects) {
+    const id = business(p);
+    if (!id || trial(p)) continue;
+    if (p.stage === 'skip') reviews.add(id);
+    if (p.composite) videos.add(id);
+    if (p.interested === true) interest.add(id);
+  }
+  return { reviews, videos, interest };
+}
+
+export function initialActivity(data) {
+  const { reviews, videos, interest } = undatedActivity(data);
+  return { reviews: [...reviews], videos: [...videos], interest: [...interest] };
+}
+
+export function missionStats(data, now = new Date()) {
+  const { orders, prospects, marked = new Set(), baseline } = data;
+  const mail = new Set(), byPage = new Map(), pitches = new Set();
+  const activity = undatedActivity(data);
+  if (baseline) {
+    for (const key of Object.keys(activity)) {
+      for (const id of baseline[key]) activity[key].delete(id);
+    }
+  }
+  const { reviews, videos, interest } = activity;
   for (const p of prospects) {
     if (p.slug && trade(p)) byPage.set(p.slug, trade(p));
     const id = business(p);
-    if (!id) continue;
-    if (p.stage === 'skip') reviewed.add(id);
-    if (p.composite) videos.add(id);
+    if (!id || trial(p)) continue;
     for (const touch of Array.isArray(p.touches) ? p.touches : []) {
-      if (!touch) continue;
+      if (!touch || trial(touch)) continue;
+      const date = new Date(touch.at);
+      if (baseline && !(+date >= campaignStart)) continue;
       if (touch.n === 0) pitches.add(id);
       // Count actual outreach records, including follow-ups and manual email logs.
       // A call, contact form or copied message never moves the mage.
       if (trade(p) !== 'plumbing' || touch.how !== 'email') continue;
-      const date = new Date(touch.at);
       if (date.getFullYear() === 2027 && date.getMonth() === 0) {
         mail.add(JSON.stringify([id, touch.id ?? touch.n, +date]));
       }
     }
     // A reply alone is not evidence of interest.
-    if (p.interested === true || (p.interested == null && marked.has(id))) interest.add(id);
+    if (p.interested == null && marked.has(id)) interest.add(id);
   }
 
   const sales = new Set();
@@ -72,6 +110,7 @@ export function missionStats({ orders, prospects, done, names, marked = new Set(
   for (const order of orders) {
     if (!order.id || sales.has(order.id) || !(order.amount > 0) || order.refunded || order.refundedAt) continue;
     const date = new Date(order.paidAt ?? order.createdAt);
+    if (trial(order) || (baseline && !(+date >= campaignStart))) continue;
     const january = date.getFullYear() === 2027 && date.getMonth() === 0;
     if (!['paid', 'delivered'].includes(order.status)) {
       if (january && !['cancelled', 'canceled', 'refunded', 'pending', 'failed', 'unpaid'].includes(order.status)) uncertain++;
@@ -84,7 +123,7 @@ export function missionStats({ orders, prospects, done, names, marked = new Set(
     if (category === 'plumbing') score++;
     else if (!category) unmatched++;
   }
-  const counts = { reviews: reviewed.size, videos: videos.size, pitches: pitches.size,
+  const counts = { reviews: reviews.size, videos: videos.size, pitches: pitches.size,
     interest: interest.size, sales: sales.size };
   const xp = rewards.reduce((total, [key, , points]) => total + counts[key] * points, 0);
   const phase = score >= goal ? 'Cleared' : now < new Date(2027, 0, 1) ? 'Upcoming'

@@ -1,4 +1,4 @@
-import { goal, distance, perStone, badges } from './mission.js?v=2';
+import { goal, distance, perStone, mageRank, mageRanks } from './mission.js?v=3';
 
 // Coordinates refer to the original 1024 × 1536 map. Each stretch represents
 // exactly 1,000 emails, regardless of its drawn length.
@@ -47,11 +47,12 @@ function meter(icon, label, value, max, target) {
 }
 
 export function valley({ score, emails, camp, gap, due, lit }) {
+  const rank = mageRank(score);
   const pace = lit ? 'Crownspire saved' : !emails && !score ? '1 sale per 200 emails'
     : !gap ? 'On pace' : Math.abs(gap) + (Math.abs(gap) === 1 ? ' stone ' : ' stones ') + (gap < 0 ? 'behind pace' : 'ahead of pace');
   return `<div class="pw-valley${lit ? ' mq-lit' : ''}">
     <img class="mq-paper" src="./quest.webp?v=1" width="1024" height="1536"
-      alt="The Mage’s Quest — The Last Beacon. A road climbs from Dawnport to frozen Crownspire.">
+      alt="The Mage’s Quest — The Plumber’s Sunstones. A road climbs from Dawnport to frozen Crownspire.">
     <svg viewBox="0 0 1024 1536" class="mq-road" aria-hidden="true">
       ${towns.map(([, , , d], i) => {
         const pct = Math.min(100, (emails - i*1000)/10);
@@ -60,6 +61,23 @@ export function valley({ score, emails, camp, gap, due, lit }) {
       }).join('')}
     </svg>
     <div class="mq-fog" aria-hidden="true"><i></i><i></i></div>
+    <svg class="mq-title" viewBox="0 0 400 100" aria-hidden="true">
+      <defs>
+        <linearGradient id="mq-gold" x2="0" y2="1">
+          <stop stop-color="#9a551e"/><stop offset=".26" stop-color="#ffedb2"/>
+          <stop offset=".78" stop-color="#ffda81"/><stop offset="1" stop-color="#a36320"/>
+        </linearGradient>
+      </defs>
+      <g stroke="#51260b" stroke-width="3" fill="url(#mq-gold)">
+        <path d="M18 27h62v54H18l14-26zM382 27h-62v54h62l-14-26z"/>
+        <path d="M48 17Q200 9 352 17v59Q200 84 48 76z"/>
+      </g>
+      <path d="M53 22Q200 14 347 22v49Q200 79 53 71z" fill="none" stroke="#995921" stroke-width="2"/>
+      <text x="200" y="43" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" fill="#32190a">
+        <tspan font-size="24" letter-spacing="1.5">THE PLUMBER’S</tspan>
+        <tspan x="200" y="69" font-size="29" letter-spacing="3">SUNSTONES</tspan>
+      </text>
+    </svg>
     <i class="pw-beacon" aria-hidden="true"></i>
     ${towns.map(([name,x,y],i) => `<button type="button" class="pw-pin${emails >= (i+1)*1000 ? ' earned' : ''}"
       style="left:${100*x/1024}%;top:${100*y/1536}%" aria-pressed="false" aria-controls="pw-landmark"
@@ -74,13 +92,22 @@ export function valley({ score, emails, camp, gap, due, lit }) {
     </div>
   </div>
   <div id="pw-landmark" aria-live="polite"></div>
-  <details class="mq-legend"><summary>How to light the beacon</summary>
-    <p>Winter has sealed Crownspire. Reach the castle with 50 Sunstones to relight its beacon and thaw the valley.</p>
-    <p>The mage follows January 2027 plumbing emails, including follow-ups and emails logged by hand. Each village is 1,000 emails apart. The wagon moves 200 emails for each paid or delivered plumbing sale. Each sale earns one Sunstone. The white mark on the gold bar shows the target so far, one sale per 200 emails.</p>
-    <p>Only matching records returned by the admin count. Dates use this device’s time zone. Calls and forms don’t move the mage.</p>
-    <h2>Sales medals</h2>
-    ${badges.map(([target,name]) => `<div>${target} · ${name} ${score >= target ? '✓' : ''}</div>`).join('')}
+  <details class="mq-legend">
+    <summary>
+      <span>Lv ${rank.level} · ${rank.title}</span>
+      <b>${rank.next ? `${rank.remaining} ${rank.remaining === 1 ? 'stone' : 'stones'} to ${rank.next[1]}` : 'Max level'}</b>
+    </summary>
+    <h2>The Plumber’s Sunstones</h2>
+    <p>Winter has frozen the pipes of Crownspire. Each paid plumbing order earns one Sunstone. Gather 50 to become the Solar Archmage and carry the sun’s warmth to the castle.</p>
+    <ol class="mq-ranks" aria-label="Mage levels">
+      ${mageRanks.map(([target, name], i) => `<li${rank.level === i+1 ? ' aria-current="step"' : ''} class="${score >= target ? 'earned' : ''}">
+        <span>Lv ${i+1}</span><b>${name}</b><span>${target} ${target === 1 ? 'stone' : 'stones'}</span>
+      </li>`).join('')}
+    </ol>
+    <p>Each village is 1,000 emails away. Each Sunstone moves the wagon 200 emails. The white mark on the gold bar shows how many stones you need to stay on pace.</p>
+    <p>January 2027 plumbing emails count, including follow-ups and hand-logged emails. Calls and forms don’t move the mage. A paid or delivered order counts once, even with several videos. Dates follow your device’s time zone.</p>
   </details>`;
+
 }
 
 // Sample the real curved path, so both pieces and the fog follow all its bends.

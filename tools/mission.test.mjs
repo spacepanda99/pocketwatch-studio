@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { missionStats, goal } from '../admin/mission.js';
+import { missionStats, goal, campaignStart, initialActivity, mageRank } from '../admin/mission.js';
 
 const time = new Date(2027, 0, 15);
 const paid = { id: 'sale', amount: 100, createdAt: +time, status: 'paid', category: 'plumbing' };
@@ -73,4 +73,35 @@ test('road counts distinct January plumbing email touches including follow-ups',
   const result = stats({ prospects: [a, a, { ...a, id: 'b', category: 'hvac' },
     { id: 'c', category: 'plumbing', touches: [{ ...email, at: +new Date(2027,0,1) }] }] });
   assert.equal(result.emails, 3);
+});
+
+test('each Sunstone milestone raises the mage title, with a cap at 50', () => {
+  const levels = [[0,'Novice Mage'],[1,'Apprentice'],[5,'Rune Adept'],[10,'Spellweaver'],[25,'High Mage'],[50,'Solar Archmage']];
+  for (const [index, [stones, name]] of levels.entries()) {
+    assert.equal(mageRank(stones).title, name);
+    assert.equal(mageRank(stones).level, index + 1);
+    if (stones) assert.equal(mageRank(stones - 1).remaining, 1);
+  }
+  assert.equal(mageRank(57).title, 'Solar Archmage');
+  assert.equal(mageRank(57).remaining, 0);
+});
+
+test('campaign reset excludes previous records and trials, then counts new work without changing originals', () => {
+  const old = {
+    done: { old: 'kept' }, names: [{ id: 'name', status: 'approved' }],
+    orders: [{ ...paid, createdAt: campaignStart-1 }, { ...paid, id: 'test', test: true }],
+    prospects: [{ id: 'p', composite: 'old', stage: 'skip', interested: true, category: 'plumbing',
+      touches: [{ n: 0, how: 'email', at: campaignStart-1 }, { n: 1, how: 'email', at: +time, mock: true }] }]
+  };
+  const source = structuredClone(old);
+  const baseline = JSON.parse(JSON.stringify(initialActivity(old)));
+  const start = stats({ ...old, baseline });
+  assert.deepEqual([start.xp, start.emails, start.score], [0,0,0]);
+  assert.deepEqual(old, source);
+  const next = stats({ ...old, baseline, done: { new: 'kept' },
+    orders: [...old.orders, { ...paid, id: 'new' }],
+    prospects: [...old.prospects, {id:'new', composite:'made', category:'plumbing', interested:true,
+      touches:[{ n:0, how:'email', at:+time }]}] });
+  assert.deepEqual([next.xp, next.emails, next.score], [566, 1, 1]);
+  assert.throws(() => initialActivity({ ...old, orders: null }));
 });

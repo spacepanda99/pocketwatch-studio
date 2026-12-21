@@ -1,4 +1,4 @@
-import { rewards } from './mission.js?v=2';
+import { rewards, mageRank } from './mission.js?v=3';
 
 const number = n => n.toLocaleString('en-US');
 function sourceLabel(count, label, rate) {
@@ -93,7 +93,7 @@ export function bindCharacter(el, stats, chime) {
   const buttons = [...sheet.querySelectorAll('.pw-attributes button')];
   const info = sheet.querySelector('.pw-skill-info');
   let selected = 2;
-  let current;
+  let current, mage;
   function choose(index) {
     selected = index;
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
@@ -109,9 +109,10 @@ export function bindCharacter(el, stats, chime) {
     chime(i);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const crystal = sheet.querySelector('.pw-crystal');
-    for (let j = 0; j < 12; j++) {
+    const sparks = 12 + 3 * (mage.level - 1);
+    for (let j = 0; j < sparks; j++) {
       const particle = document.createElement('i');
-      particle.style.setProperty('--angle', 30 * j + 'deg');
+      particle.style.setProperty('--angle', 360 * j / sparks + 'deg');
       crystal.append(particle);
       setTimeout(() => particle.remove(), 900);
     }
@@ -119,9 +120,12 @@ export function bindCharacter(el, stats, chime) {
   function update(next) {
     current = characterStats(next);
     const { level, progress, ranks } = current;
-    sheet.querySelector('.pw-class span').textContent = 'Level ' + number(level);
+    mage = mageRank(next.score);
+    sheet.querySelector('.pw-class h1').textContent = mage.title;
+    sheet.style.setProperty('--mastery', (mage.level - 1) / (mage.maxLevel - 1));
+    sheet.querySelector('.pw-class span').textContent = 'Level ' + mage.level;
     sheet.querySelector('.pw-experience b').textContent = number(next.xp) + ' XP';
-    sheet.querySelector('.pw-experience span').textContent = number(1000 - progress) + ' XP to level ' + number(level + 1);
+    sheet.querySelector('.pw-experience span').textContent = number(1000 - progress) + ' XP to tier ' + number(level + 1);
     sheet.querySelector('.pw-level-bar i').style.width = progress / 10 + '%';
     buttons.forEach((button, i) => {
       button.querySelector('b').textContent = ranks[i].rank;

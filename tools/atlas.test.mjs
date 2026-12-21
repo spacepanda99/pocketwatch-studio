@@ -79,3 +79,12 @@ test('a slow decode plays only the most recent gesture, then fades on interrupti
   await play('resume', false, '#ready');
   assert.deepEqual(starts[4], [17.26,1.62]);
 });
+
+test('rank panel highlights the current mage and presents the Sunstone quest', () => {
+  const start = valley(journey(0,0));
+  assert.match(start, /The Plumber’s Sunstones/);
+  assert.doesNotMatch(start, /Last Beacon|Sales medals|Master plumber/);
+  assert.match(start, /1 stone to Apprentice/);
+  assert.match(valley(journey(200,50)), /Lv 6 · Solar Archmage/);
+  assert.equal(start.match(/aria-current="step"/g).length, 1);
+});
