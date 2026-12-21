@@ -2376,11 +2376,11 @@ views.analysis = async (el) => {
 // ---------------------------------------------------------------- factory
 const openLogs = new Set();
 // ---------------------------------------------------------------- factory diagram
-// The live factory: a pixel-art factory hall, one workspace per job, every screen fed by pwAdmin factoryLive (factory.js).
+// The live factory: the academy, one character per job, every screen fed by pwAdmin factoryLive (factory.js).
 views.diagram = async (el) => {
-  const { mountFactory } = await import('./factory.js?v=12');
+  const { mountFactory } = await import('./factory.js?v=13');
   window.scrollTo(0, 0);
-  mountFactory(el, { api, isOn: () => view === 'diagram' });
+  if (view === 'diagram') mountFactory(el, { api, isOn: () => view === 'diagram' && !!auth.currentUser });
 };
 
 // ---------------------------------------------------------------- ad campaigns
