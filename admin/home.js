@@ -1,4 +1,5 @@
 import { goal, badges, rewards, missionStats, replyChoices } from './mission.js?v=1';
+import { characterPanel, bindCharacter } from './character.js?v=1';
 import { rooftop } from './plumbing.js?v=1';
 
 const number = n => n.toLocaleString('en-US');
@@ -47,16 +48,33 @@ function jingle(audioBus, index, earned) {
   } catch {} // Missing audio support must never prevent inspecting a medal.
 }
 
+let currentPanel = 'character';
 function dashboard(el, stats, audioBus) {
   const { phase, xp, score, counts, unmatched, uncertain } = stats;
   const won = score >= goal;
   const next = badges.findIndex(([target]) => score < target);
   const percent = Math.min(100, Math.floor(100 * score / goal));
-  el.innerHTML = `<section class="pw-home ${won ? 'cleared' : ''}" aria-label="Plumbing mission">
+  el.innerHTML = `<section class="pw-home ${won ? 'cleared' : ''}" aria-label="Adventure">
+    <div class="pw-switch" role="group" aria-label="Adventure screens">
+      <button type="button" data-screen="character" aria-controls="pw-character">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18v-2q0-6-9-6t-9 6ZM17 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z"/></svg>Character
+      </button>
+      <button type="button" data-screen="quest" aria-controls="pw-quest">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h2v1c6-4 8 4 15 0v11c-7 4-9-4-15 0v8H4Z"/></svg>Quest
+      </button>
+    </div>
+    <div id="pw-character">
+      ${characterPanel()}
+      <button type="button" class="pw-to-quest" aria-controls="pw-quest">
+        <span><small>January 2027</small>Plumbing quest</span><b>${number(score)} / ${goal} sales</b>
+        <span aria-hidden="true">›</span>
+      </button>
+    </div>
+    <section id="pw-quest" aria-label="Plumbing quest">
     <div class="pw-stage">
       ${rooftop()}
       <div class="pw-title">
-        <div class="pw-level">Level 01</div>
+        <div class="pw-level">Quest 01</div>
         <h1>Plumbing</h1>
         <span>January 2027</span>
       </div>
@@ -79,9 +97,10 @@ function dashboard(el, stats, audioBus) {
       </div>
     </div>
     ${won ? `<div class="pw-reward">
-      <div><b>Master plumber</b><span>Level 01 complete</span></div>
+      <div><b>Master plumber</b><span>Quest 01 complete</span></div>
       <button type="button" aria-pressed="false">Gold kit</button>
     </div>` : ''}
+    </section>
     <details class="pw-xp">
       <summary><span class="pw-gem" aria-hidden="true">◆</span><span>Career XP<small>All industries</small></span>
         <strong>${number(xp)} XP</strong></summary>
@@ -96,9 +115,26 @@ function dashboard(el, stats, audioBus) {
     </nav>
     <div class="pw-links"><a href="#today">Today’s overview</a><a href="#settings">Sound settings</a></div>
   </section>`;
+  const switches = [...el.querySelectorAll('[data-screen]')];
+  function show(name) {
+    currentPanel = name;
+    for (const button of switches) {
+      const active = button.dataset.screen === name;
+      button.setAttribute('aria-pressed', String(active));
+      el.querySelector('#' + button.getAttribute('aria-controls')).hidden = !active;
+    }
+  }
+  switches.forEach(button => button.onclick = () => show(button.dataset.screen));
+  el.querySelector('.pw-to-quest').onclick = () => {
+    show('quest');
+    switches[1].focus({ preventScroll: true });
+    el.querySelector('.pw-switch').scrollIntoView({ block: 'nearest' });
+  };
+  show(currentPanel);
   if (won) {
     const button = el.querySelector('.pw-reward button');
     function equip(enabled) {
+      el.querySelector('.pw-sheet').classList.toggle('pw-gilded', enabled);
       el.querySelector('.pw-stage').classList.toggle('pw-gold', enabled);
       button.setAttribute('aria-pressed', String(enabled));
       button.textContent = enabled ? 'Gold kit · On' : 'Gold kit · Off';
@@ -135,11 +171,12 @@ function dashboard(el, stats, audioBus) {
   }
   buttons.forEach((button, i) => button.onclick = () => select(i, true));
   select(won ? badges.length - 1 : next, false);
+  return bindCharacter(el, stats, index => jingle(audioBus, index, true));
 }
 
 // Private game annotations only. Store IDs per signed-in user, never subjects,
 // messages or names. A correction changes XP without editing the prospect.
-function interestPicker(el, data, key, audioBus) {
+function interestPicker(el, data, key, audioBus, updateCharacter) {
   const choices = replyChoices(data.prospects, data.marked);
   if (!choices.size) return;
   const picker = document.createElement('details');
@@ -167,6 +204,7 @@ function interestPicker(el, data, key, audioBus) {
       }
       data.marked = updated;
       const { xp, counts } = missionStats(data);
+      updateCharacter({ xp, counts });
       el.querySelector('.pw-xp strong').textContent = number(xp) + ' XP';
       const row = el.querySelector('[data-xp="interest"]');
       const rate = rewards.find(([key]) => key === 'interest')[2];
@@ -199,6 +237,6 @@ export async function mountHome(el, { api, audioBus, userId, retry }) {
     el.querySelector('button').onclick = retry;
     return;
   }
-  dashboard(el, stats, audioBus);
-  if (userId) interestPicker(el, data, key, audioBus);
+  const updateCharacter = dashboard(el, stats, audioBus);
+  if (userId) interestPicker(el, data, key, audioBus, updateCharacter);
 }
