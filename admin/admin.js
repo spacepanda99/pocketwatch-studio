@@ -6,13 +6,26 @@ import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/
 import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 import { castSpellEffect } from './spell.js?v=1';
 import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=4';
-import { scriptsCard, wireScripts } from './claude-scripts.js?v=1';
+import { scriptsCard, wireScripts } from './claude-scripts.js?v=2';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim
 const app = initializeApp({ apiKey: 'AIzaSyBR6Y178cCWBqsF3mpLIbH_SWpDlU_VThU', authDomain: 'skillsprouts-f2787.firebaseapp.com', projectId: 'skillsprouts-f2787', storageBucket: 'skillsprouts-f2787.firebasestorage.app', appId: '1:672662248930:web:acabdf8ad026f80d0cadbb' });
 const auth = getAuth(app);
 const fn = httpsCallable(getFunctions(app), 'pwAdmin', { timeout: 60000 });
-const api = async (action, data = {}) => (await fn({ action, ...data })).data;
+// Firebase reports a dropped connection as the bare word "internal" (an error on the server says "INTERNAL"). Reading is tried again by itself.
+// Anything that changes something is never sent twice from here: it may have arrived even though the answer didn't.
+const api = async (action, data = {}) => {
+  for (let i = 0; ; i++) {
+    try { return (await fn({ action, ...data })).data; }
+    catch (e) {
+      if (!e || e.message !== 'internal') throw e;
+      const reads = /^(get|list)[A-Z]|^(overview|claudeScripts)$/.test(action);
+      if (reads && i < 2) { await new Promise((ok) => setTimeout(ok, 1000 * (i + 1))); continue; }
+      const d = new Error(reads ? 'No connection to the server. Check your internet, then try again.' : 'The connection dropped. It may or may not have gone through, so refresh and look before you press it again.');
+      d.dropped = true; throw d;
+    }
+  }
+};
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];

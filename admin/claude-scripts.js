@@ -72,6 +72,17 @@ export function wireScripts(el, { api, act, esc, toast, loadList, openText }) {
     if (S.open && S.list && S.run.list && S.run.list.at > S.listAt) getList(true);
   };
   const look = async () => { const d = await api('claudeScripts'); S.run = d.run || {}; S.pc = d.pc || {}; if (card.isConnected) paint(); };
+  // a dropped connection: look whether the run started, and only ask again when it didn't (the server allows one run at a time anyway)
+  const start = async (ask) => {
+    for (let i = 0; ; i++) {
+      try { return await api('startClaudeScripts', ask); }
+      catch (e) {
+        if (!e.dropped) throw e;
+        await look(); if (active(S.run)) return;
+        if (i >= 2) throw new Error('The connection keeps dropping, so nothing was started. Try again in a moment.');
+      }
+    }
+  };
   card.dataset.on = String(active(S.run)) + !!S.run.stop;
   card.addEventListener('input', (e) => { if (e.target.id === 'cs-amount') S.amount = e.target.value; if (e.target.id === 'cs-q') { S.q = e.target.value; S.more = 100; paintList(); } });
   card.addEventListener('change', (e) => { if (e.target.id === 'cs-model') S.model = e.target.value; if (e.target.id === 'cs-show') { S.show = e.target.value; S.more = 100; paintList(); } });
@@ -83,7 +94,7 @@ export function wireScripts(el, { api, act, esc, toast, loadList, openText }) {
     if (b.id === 'cs-go') {
       const n = Math.round(Number($('#cs-amount').value));
       if (!(n >= 1 && n <= 5000)) { toast('Enter how many scripts, from 1 to 5,000.'); $('#cs-amount').focus(); return; }
-      await act(b, async () => { await api('startClaudeScripts', { model: $('#cs-model').value, amount: n }); await look(); return true; }, `Claude will write ${n0(n)} ${n === 1 ? 'script' : 'scripts'}.`); return;
+      await act(b, async () => { await start({ model: $('#cs-model').value, amount: n }); await look(); return true; }, `Claude will write ${n0(n)} ${n === 1 ? 'script' : 'scripts'}.`); return;
     }
     if (b.id === 'cs-stop') { await act(b, async () => { await api('stopClaudeScripts'); await look(); return true; }, 'Stopping after the script it is on.'); return; }
     if (b.dataset.csread) await act(b, async () => { const d = await api('getClaudeScript', { id: b.dataset.csread });
