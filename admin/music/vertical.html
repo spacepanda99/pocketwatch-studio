@@ -27,13 +27,18 @@ footer output{font-variant-numeric:tabular-nums}
 .client .playing:hover #grow,.client #grow:focus-visible,.client #start:focus-visible{opacity:1}
 .client :is(#start,#grow):focus-visible{outline:3px solid #ffd467;outline-offset:2px}
 .client .playing #start{pointer-events:none}
+/* ?render=1: nothing but the picture, at the size of the finished file. */
+.render{overflow:hidden}
+.render #stage{width:1080px;height:1920px;margin:0;cursor:none}
+.render canvas{width:1080px;height:1920px}
+.render :is(#notice,#start,#grow,footer){display:none!important}
 </style>
 <main><div class="ad-picture"><div id="stage"><canvas width="720" height="1280"></canvas><div class="ms-captions"></div><div id="notice" role="status">Loading…</div><button id="start" type="button" aria-label="Play" hidden><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button><button id="grow" type="button" aria-label="Full screen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5 M15 4h5v5 M4 15v5h5 M20 15v5h-5"/></svg></button></div></div>
 <footer><button id="toggle" disabled>Play</button><input type="range" min="0" step=".01" value="0" aria-label="Seek video"><output>0.0</output><button type="button" data-fullscreen></button></footer></main>
 <script type="module">
 import {setupFullscreen} from './fullscreen.js?v=1';
 setupFullscreen(document.querySelector('main'));
-import {addFrameButtons,makeAdVideo} from './video.js?v=22';
+import {addFrameButtons,makeAdVideo} from './video.js?v=23';
 import {scheduleBells,audibleTime} from './chimes.js?v=6';
 import {VERTICAL_STYLES} from './captions.js?v=6';
 const TL='https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
@@ -42,18 +47,21 @@ const $=s=>document.querySelector(s), button=$('#toggle'), slider=$('input'), no
 // ?c=lead-<business>-v1 (or -v1-es) is that client's own ad: the same shots and music with their name, website, phone, phone
 // screen and language, from timelines/<c>/vertical.json (video-editor/ad-factory/vertical-set.mjs). ?ad=1 is the sample.
 const c=/^lead-[a-z0-9-]{2,80}-v[1-4](-es)?$/.test(q.get('c') ?? '') ? q.get('c') : null;
+// &render=1 is for the video-file renderer (video-editor/mp4/export.mjs, after a purchase): the same ad at 1080x1920 with
+// no buttons, stepped frame by frame through window.__seek. Anything missing is an error there, never a quiet stand-in.
+const render=!!c && q.get('render')==='1';
 let client=null;
 if (c) {
-  document.body.classList.add('client');
+  document.body.classList.add(render ? 'render' : 'client');
   client=await fetch(TL+c+'/vertical.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
-  if (!client) { notice.textContent='This ad isn’t ready yet'; throw new Error('no vertical.json for '+c); }
+  if (!client) { notice.textContent='This ad isn’t ready yet'; if (render) window.__error='no vertical.json'; throw new Error('no vertical.json for '+c); }
   if (client.lang) document.documentElement.lang=client.lang;
 }
 const n=client ? client.ad : Number(q.get('ad'));
 const tellParent=m=>{ if (c && parent!==window) parent.postMessage(m,'*'); };
 const [manifest,look]=await Promise.all([
   fetch('ads/manifest.json?v=12').then(r=>r.json()),
-  fetch(TL+'shared/plumber-vertical-look.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>({}))
+  fetch(TL+'shared/plumber-vertical-look.json',{cache:'no-store'}).then(r=>r.json()).catch(e=>{ if (render) { window.__error='the vertical look file did not load'; throw e; } return {}; })
 ]);
 if (!c) try { look.graphics=localStorage.getItem('pwVerticalStyle:plumber') || look.graphics; } catch {}
 const style=VERTICAL_STYLES.some(([id])=>id===look.graphics)?look.graphics:'classic';
@@ -72,7 +80,14 @@ function status(s=state) {
   notice.textContent=s==='loading'?'Loading…':s==='error'?'Clip unavailable':'';
 }
 const spec={...manifest.ads.find(a=>a.n===n).video};
-if (client) Object.assign(spec,{lazy:true,biz:client.biz,top:client.top,mid:client.mid,end:client.end,tap:client.tap});
+if (client) Object.assign(spec,{lazy:!render,biz:client.biz,top:client.top,mid:client.mid,end:client.end,tap:client.tap});
+if (render) {
+  Object.assign($('canvas'),{width:1080,height:1920});
+  // Caption sizes are measured when they are made, so the fonts have to be in first.
+  const faces=await Promise.all(['400 40px "Archivo Black"','500 40px Fredoka','700 40px Fredoka','700 40px Montserrat','900 40px Montserrat']
+    .map(f=>document.fonts.load(f,'Aáñ¿¡0'))).catch(()=>[[]]);
+  if (faces.some(f=>!f.length)) { window.__error='the caption fonts did not load'; throw new Error(window.__error); }
+}
 const vid=makeAdVideo($('canvas'),spec,'./',status,{style,positions:{}},null);
 slider.max=vid.length;
 const updateFrames=addFrameButtons(button,time=>{
@@ -82,7 +97,7 @@ const updateFrames=addFrameButtons(button,time=>{
   draw();
 });
 // Ads fade in from black, so before the first play a client's page shows a moment with a picture in it.
-let poster=!!c;
+let poster=!!c && !render;
 function draw() {
   updateFrames(t,vid.length);
   slider.value=t;
@@ -145,5 +160,33 @@ slider.oninput=()=>{
 slider.onchange=()=>{ if (resume) play(); resume=false; };
 addEventListener('pagehide',pause);
 draw();
+if (render) {
+  const until=async(ok,ms,what)=>{ for (const stop=performance.now()+ms; !ok();) {
+    if (vid.loaded==='error') throw new Error('a clip in the ad did not load');
+    if (performance.now()>stop) throw new Error(what+(vid.missing ? ', still waiting for '+vid.missing : ''));
+    await new Promise(r=>setTimeout(r,4));
+  } };
+  // The page's own sounds as a file: the phone bells, written by the same code that plays them.
+  const bells=async()=>{
+    const rate=48000, off=new OfflineAudioContext(1,Math.ceil(vid.length*rate),rate), gain=off.createGain();
+    gain.gain.value=music.volume;
+    gain.connect(off.destination);
+    scheduleBells(off,gain,vid.score,0,vid.length,0,[]);
+    const pcm=(await off.startRendering()).getChannelData(0), wav=new DataView(new ArrayBuffer(44+pcm.length*2));
+    const text=(at,s)=>[...s].forEach((ch,i)=>wav.setUint8(at+i,ch.charCodeAt(0)));
+    text(0,'RIFF'); wav.setUint32(4,36+pcm.length*2,true); text(8,'WAVEfmt '); wav.setUint32(16,16,true); wav.setUint16(20,1,true); wav.setUint16(22,1,true);
+    wav.setUint32(24,rate,true); wav.setUint32(28,rate*2,true); wav.setUint16(32,2,true); wav.setUint16(34,16,true); text(36,'data'); wav.setUint32(40,pcm.length*2,true);
+    pcm.forEach((v,i)=>wav.setInt16(44+i*2,Math.max(-1,Math.min(1,v))*32767,true));
+    return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(new Blob([wav.buffer],{type:'audio/wav'})); });
+  };
+  try {
+    await until(()=>vid.loaded==='ready',+(q.get('wait')||180)*1000,'the clips took too long to load');
+    window.__audio=[{label:'music',src:music.src,start:0,in:0,volume:music.volume},{label:'phone bells',src:await bells(),start:0,in:0,volume:1}];
+    window.__total=vid.length;
+    window.__seek=async time=>{ t=time; draw(); await until(()=>vid.shown===time,15000,'frame at '+time.toFixed(3)+' s never appeared'); };
+    await window.__seek(0);
+    window.__ready=true;
+  } catch(e) { window.__error=e.message; throw e; }
+}
 </script>
 </html>

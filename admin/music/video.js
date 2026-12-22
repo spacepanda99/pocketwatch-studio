@@ -189,6 +189,13 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   return {
     // A client's page shows several ads at once, so only the first shot loads until someone presses play.
     warm() { for (const x of shots) if (x.v && x.v.preload !== 'auto') { x.v.preload = 'auto'; x.v.load(); } },
+    // For the video-file renderer (vertical.html?render=1): the exact time now on the canvas, and whether every clip is in.
+    get shown() { return displayedT; },
+    get loaded() {
+      if (tapFailed || shots.some(x => x.v?.error)) return 'error';
+      return tap && shots.every(x => !x.v || x.v.readyState >= 4) ? 'ready' : 'loading';
+    },
+    get missing() { return [tap ? '' : 'phone screen', ...shots.map(x => x.v && x.v.readyState < 4 ? x.v.src.split('/').pop() + ' (' + x.v.readyState + ')' : '')].filter(Boolean).join(', '); },
     length: total, captionCues: cues, captions, score, captionChoices:cues.map(({id,label,contact,parts})=>({id,label,contact,original:parts[0][0] ?? ''})),
     show(t, playing) {
       if (dead) return;

@@ -82,6 +82,15 @@ export function flowchart(S, running = []) {
     ['admin', 'Abracadabra', 'When the queue is full the button lights up. You press it and confirm the spend.'],
     ['server', 'Checks and lines up the jobs', 'Checks it is you, that the factory is not paused and that today\'s limits allow it, then lines up one job per business.'],
     ['worker', 'Picks up the work', 'Does the script steps for the whole batch first and records all the English voices in one request, because that is cheaper. Then it finishes the businesses one at a time.']];
+  // after a purchase: ProfilePilot functions/pw-render.js, pw-zip.js and the cloud job in video-editor/mp4. Change this when they change.
+  const who = (kind, name) => `<span class="fc-who ${kind}">${name}</span>`;
+  const sale = [[who('person', 'The buyer'), 'Pays on their page', 'They pick one video or all 8. Each one includes English and Spanish, so all 8 makes 16 files.'],
+    [who('program', 'Server'), 'Starts every file at once', 'Horizontal ones first in line, then vertical, all side by side in the cloud. The factory PC is not needed.'],
+    [who('program', 'Cloud renderer'), 'Films each ad', 'Opens the same ad the buyer watched and saves it picture by picture as a video file: 1920×1080 horizontal, 1080×1920 vertical. A file takes about 2 to 3 minutes.'],
+    [who('program', 'Cloud renderer'), 'Checks the file', 'Right size, right length, has sound, starts and ends on black, no black gap in the middle. A file that fails is not used.'],
+    [who('program', 'Server'), 'Tries again', 'A file that fails is made once more by itself. If that fails too, you get an email and a Try again button in Orders.'],
+    [who('program', '10-minute check'), 'Finds anything stuck', 'Restarts a file that stopped without saying so, and starts the ones that had to wait for the daily limit or a pause.'],
+    [who('program', 'Server'), 'Hands them over', 'When every file is ready the buyer is emailed their download page. While emails to buyers are switched off, you get the link instead and the order says "ready, not sent".']];
   return `<h1>How Abracadabra works</h1>
     <p class="fc-lead">One press takes each business from an approved name to a live page with <b>${S.steps.filter((s) => s.group === 'vertical').length + new Set(S.steps.filter((s) => s.group === 'horizontal' && s.video).map((s) => s.video)).size} videos in English and Spanish</b>. There are ${S.steps.length} steps, always in this order. Each one must work before the next begins.</p>
     <nav class="fc-over" aria-label="The whole run at a glance"><a href="#fc-start" data-to="fc-start">You press Abracadabra</a>${blocks.map((b) => `<a href="#fc-${esc(b.steps[0].key)}" data-to="fc-${esc(b.steps[0].key)}"><small>${range(b)}</small>${esc(b.steps.length === 1 && b.group === 'horizontal' ? b.steps[0].label : S.groups[b.group])}</a>`).join('')}<span class="end">Page is live</span></nav>
@@ -89,7 +98,8 @@ export function flowchart(S, running = []) {
     <div class="fc-cols"><div class="fc-main">
       <section class="fc-block" id="fc-start"><h3>Before the steps</h3><ol class="fc-list">${pre.map(([w, t, d]) => `<li class="fc-node"><b class="fc-num">·</b><div><h4>${t}</h4><p>${d}</p><div class="fc-tags">${chip(w)}</div></div></li>`).join('')}</ol></section>
       ${blocks.map((b) => `<section class="fc-block"><h3>${esc(S.groups[b.group])} <small>${range(b)}</small></h3><ol class="fc-list">${b.steps.map(node).join('')}</ol></section>`).join('')}
-      <section class="fc-block done"><h3>Finished</h3><p>The client's page is live, all the videos on it have been opened and checked in both languages, and the business is marked ready. Vertical videos have music and captions in both languages, with no voice.</p></section></div>
+      <section class="fc-block done"><h3>Finished</h3><p>The client's page is live, all the videos on it have been opened and checked in both languages, and the business is marked ready. Vertical videos have music and captions in both languages, with no voice.</p></section>
+      <section class="fc-block" id="fc-sale"><h3>After a purchase</h3><ol class="fc-list">${sale.map(([w, t, d]) => `<li class="fc-node"><b class="fc-num">·</b><div><h4>${t}</h4><p>${d}</p><div class="fc-tags">${w}</div></div></li>`).join('')}</ol></section></div>
     <aside class="fc-side"><section class="fc-fail"><h3>When a step fails</h3><ol>
         <li><b>The step stops.</b> Nothing after it runs, so no half-made page goes live.</li>
         <li><b>The factory manager looks.</b> ${chip('manager')} It reads what went wrong and picks one repair from that step's own list. It can't invent one.</li>

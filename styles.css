@@ -387,6 +387,11 @@ html.vid-fs-open .w-bar, html.vid-fs-open .top { visibility: hidden; }
 .dl-note { display: block; margin-top: 10px; font-size: 14px; color: var(--ink-soft); }
 .vids.wide.dl-vids.dl-one { grid-template-columns: minmax(0, 720px); justify-content: center; }
 .dl-vids .btn { text-align: center; }
+/* both shapes on the download page: widescreen two across, then vertical four across */
+.vids.wide.dl-vids.dl-mix { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+.vids.wide.dl-vids.dl-mix > .vid { grid-column: span 2; }
+.vids.wide.dl-vids.dl-mix > .vid.tall { grid-column: span 1; }
+@media (max-width: 760px) { .vids.wide.dl-vids.dl-mix { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dl-wait { color: var(--ink-soft); font-size: 15px; }
 .dl-help { max-width: 720px; padding: 34px 0 60px; text-align: center; color: var(--ink-soft); font-size: 15.5px; }
 

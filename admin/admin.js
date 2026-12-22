@@ -5,7 +5,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 import { castSpellEffect } from './spell.js?v=1';
-import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=1';
+import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=2';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim
 const app = initializeApp({ apiKey: 'AIzaSyBR6Y178cCWBqsF3mpLIbH_SWpDlU_VThU', authDomain: 'skillsprouts-f2787.firebaseapp.com', projectId: 'skillsprouts-f2787', storageBucket: 'skillsprouts-f2787.firebasestorage.app', appId: '1:672662248930:web:acabdf8ad026f80d0cadbb' });
@@ -1152,7 +1152,7 @@ function setupRossMusic(box) {
     audio.hidden = !id;
     if (id) audio.src = 'ross/score-' + id + '.mp3';
     else audio.removeAttribute('src');
-    const url = id ? new URL('music/vertical.html?v=18&ad=1&score=' + id, document.baseURI).href : original;
+    const url = id ? new URL('music/vertical.html?v=19&ad=1&score=' + id, document.baseURI).href : original;
     if (frame.src !== url) frame.src = url;
     try {
       localStorage.setItem(storageKey, id);
@@ -1170,7 +1170,7 @@ function setupRossMusic(box) {
   apply();
 }
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
-  <div class="ad-vslot"><iframe src="music/vertical.html?v=18&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+  <div class="ad-vslot"><iframe src="music/vertical.html?v=19&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
   <div class="row" style="margin-top:8px"><span class="small soft">Rough draft</span>
     <button class="btn ghost" data-edit-vertical="${i + 1}">Edit video ${i + 1}</button></div>${i === 0 ? '<div data-ross-music></div>' : ''}${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
@@ -1254,7 +1254,7 @@ views.production = (el) => {
     editor.hidden = !show;
     if (show && !studio) {
       editor.innerHTML = panelLoader('editor');
-      studio = import('./music/studio.js?v=61').then(({mountStudio}) =>
+      studio = import('./music/studio.js?v=62').then(({mountStudio}) =>
         mountStudio(editor, {toast, loaderIcons:LOADER_ICONS, verticalLook:verticalLook(VERTICAL_LOOK.plumbing.name)})
       ).catch(e => { editor.textContent = errText(e); });
     }
@@ -2772,27 +2772,66 @@ async function openPage(slug) {
 }
 
 // ---------------------------------------------------------------- orders
+// What each bought video is doing (order.renders, written by ProfilePilot functions/pw-render.js and the cloud job).
+const RENDER_SAYS = {
+  starting: () => ['running', 'Starting'],
+  rendering: (r) => ['running', `Rendering in the cloud${r.startedAt ? ', ' + Math.max(1, Math.round((Date.now() - r.startedAt) / 60000)) + ' min so far' : ''}${(r.tries || 1) > 1 ? ' (second try)' : ''}`],
+  done: (r) => ['done', `File ready${r.seconds ? ` · took ${Math.floor(r.seconds / 60)}m ${r.seconds % 60}s` : ''}`],
+  waiting: (r) => ['queued', `Waiting, starts by itself: ${r.reason || ''}`],
+  retry: () => ['queued', 'Trying again'],
+  failed: (r) => ['failed', `Failed: ${r.error || 'unknown reason'}`],
+  'needs-admin': (r) => ['failed', `Needs you: ${r.reason || ''}`],
+};
+const renderSays = (o, v) => {
+  const r = (o.renders || {})[v.id];
+  if (r) return (RENDER_SAYS[r.status] || (() => ['', r.status]))(r);
+  if (o.status === 'to-render') return ['queued', o.fix && o.fix.status !== 'done' ? 'Waiting for the corrected commercial' : 'Starts in a moment'];
+  return ['', (o.files || {})[v.id] ? 'Link saved' : ''];
+};
+const ORDER_SAYS = { 'to-render': 'making the videos', delivering: 'sending', held: 'ready, not sent', delivered: 'delivered' };
+const ORDER_KIND = { 'to-render': 'running', delivering: 'running', held: 'to-render', delivered: 'delivered' };
 views.orders = async (el) => {
   const { orders } = await api('listOrders');
-  el.innerHTML = `<h1>Orders</h1>${orders.length ? orders.map((o) => `<div class="card" data-order="${esc(o.id)}">
-    <div class="row"><div class="grow"><b>${esc(o.business)}</b> ${tag(o.status)}<br><span class="small soft">${money(o.amount)} · ${when(o.createdAt)} · ${esc(o.email || 'no email')}</span></div></div>
+  const rank = (v) => (v.shape === 'logo' ? 2 : v.shape === 'tall' ? 1 : 0);
+  const stuck = (o) => o.status === 'to-render' && (o.videos || []).some((v) => ['failed', 'needs-admin', 'waiting'].includes(((o.renders || {})[v.id] || {}).status));
+  const page = (o) => (o.dlKey && o.token ? `https://pocketwatch.studio/${encodeURIComponent(o.token)}/downloads#k=${encodeURIComponent(o.dlKey)}` : '');
+  const card = (o) => {
+    const vids = [...(o.videos || [])].sort((a, b) => rank(a) - rank(b)), ready = vids.filter((v) => (o.files || {})[v.id]).length;
+    return `<div class="card" data-order="${esc(o.id)}">
+    <div class="row"><div class="grow"><b>${esc(o.business)}</b> <span class="tag ${ORDER_KIND[o.status] || ''}">${esc(ORDER_SAYS[o.status] || o.status)}</span><br><span class="small soft">${money(o.amount)} · ${when(o.createdAt)} · ${esc(o.email || 'no email')} · ${ready} of ${vids.length} files ready</span></div>
+      ${page(o) ? `<a class="btn ghost" href="${esc(page(o))}" target="_blank" rel="noopener">Download page</a>` : ''}${stuck(o) ? '<button class="btn red" data-retry="1">Try again</button>' : ''}</div>
+    ${o.heldWhy && o.status === 'held' ? `<p class="small" style="margin:8px 0 0"><b>Not sent yet:</b> ${esc(o.heldWhy)}</p>` : ''}
     ${o.fix ? `<p class="small" style="margin:8px 0 0"><b>Buyer corrected:</b> ${esc([o.fix.website, o.fix.phone, o.fix.logo && 'a new logo'].filter(Boolean).join(', '))} · ${o.fix.status === 'done' ? 'commercial remade' : o.fix.status === 'waiting' ? 'being remade on the PC' : `remake it by hand${o.fix.error ? ': ' + esc(o.fix.error) : ''}`}</p>` : ''}
-    ${(o.videos || []).map((v) => `<div class="row end" style="margin-top:10px">
-      <label class="grow">${esc(v.title)} (${v.shape === 'tall' ? 'vertical' : 'widescreen'}) download link<input data-file="${esc(v.id)}" value="${esc((o.files || {})[v.id] || '')}" placeholder="Filled in when the render finishes"></label>
-      <button class="btn ghost" data-render="${esc(v.id)}">Render</button></div>`).join('')}
-    <div class="row" style="margin-top:12px"><button class="btn ghost" data-save>Save links</button><button class="btn red" data-deliver>${o.status === 'delivered' ? 'Email the links again' : 'Email the buyer'}</button></div></div>`).join('')
-    : '<div class="card"><p class="empty">No orders yet.</p></div>'}`;
-  for (const card of $$('[data-order]', el)) {
-    const o = orders.find((x) => x.id === card.dataset.order);
-    const files = () => Object.fromEntries($$('[data-file]', card).map((i) => [i.dataset.file, i.value.trim()]));
-    $('[data-save]', card).onclick = (e) => act(e.target, () => api('saveOrder', { id: o.id, files: files() }), 'Saved.');
-    $('[data-deliver]', card).onclick = (e) => confirm(`Email the download links to ${o.email}?`) && act(e.target, async () => { await api('saveOrder', { id: o.id, files: files() }); return api('deliverOrder', { id: o.id }); }, 'Sent.').then((r) => r && draw(false));
-    on(card, '[data-render]', (b) => act(b, async () => {
+    ${vids.map((v) => {
+      const [kind, says] = renderSays(o, v), r = (o.renders || {})[v.id];
+      return `<div class="row end" style="margin-top:10px">
+      <label class="grow">${esc(v.title)} (${v.shape === 'logo' ? 'logo' : v.shape === 'tall' ? 'vertical' : 'widescreen'})${says ? ` <span class="tag ${kind}" style="white-space:normal;justify-self:start" data-state="${esc(v.id)}">${esc(says)}</span>` : ''}<input data-file="${esc(v.id)}" value="${esc((o.files || {})[v.id] || '')}" placeholder="Filled in when the file is ready"></label>
+      ${r && r.status === 'needs-admin' ? `<button class="btn ghost" data-render="${esc(v.id)}">Render on the PC</button>` : ''}</div>`;
+    }).join('')}
+    <div class="row" style="margin-top:12px"><button class="btn ghost" data-save>Save links</button><button class="btn red" data-deliver>${o.status === 'delivered' ? 'Email the links again' : 'Email the buyer'}</button></div></div>`;
+  };
+  el.innerHTML = `<h1>Orders</h1><p class="soft">After a purchase, every video is made into a finished file in the cloud: widescreen and vertical, in English and Spanish. One that fails is tried again by itself.</p>${orders.length ? orders.map(card).join('') : '<div class="card"><p class="empty">No orders yet.</p></div>'}`;
+  for (const box of $$('[data-order]', el)) {
+    const o = orders.find((x) => x.id === box.dataset.order);
+    const files = () => Object.fromEntries($$('[data-file]', box).map((i) => [i.dataset.file, i.value.trim()]));
+    $('[data-save]', box).onclick = (e) => act(e.target, () => api('saveOrder', { id: o.id, files: files() }), 'Saved.');
+    $('[data-deliver]', box).onclick = (e) => confirm(`Email the download links to ${o.email}?`) && act(e.target, async () => { await api('saveOrder', { id: o.id, files: files() }); return api('deliverOrder', { id: o.id }); }, 'Sent.').then((r) => r && draw(false));
+    on(box, '[data-retry]', (b) => act(b, () => api('retryRender', { id: o.id }), 'Trying again.').then((r) => r && draw(false)));
+    // only a video with no timeline ad (from before those existed): the video editor on the PC renders it
+    on(box, '[data-render]', (b) => act(b, async () => {
       const v = (await api('getPage', { slug: o.token })).page.videos.find((x) => x.id === b.dataset.render);
       if (!v || !v.projectId) throw new Error('That video is no longer on their page, so render it from the video editor.');
       return api('queueJob', { type: 'render', projectId: v.projectId, orderId: o.id, videoId: v.id });
     }, 'Queued. The link appears here when it is done.'));
   }
+  // while something is being made, look again every 20 seconds (not while someone is typing a link)
+  const first = $('h1', el);
+  const again = () => {
+    if (!first.isConnected) return;
+    const typing = document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('input');
+    if (document.hidden || typing) setTimeout(again, 20000); else draw(false);
+  };
+  if (orders.some((o) => ['to-render', 'delivering'].includes(o.status))) setTimeout(again, 20000);
 };
 
 // ---------------------------------------------------------------- messages

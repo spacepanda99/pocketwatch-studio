@@ -3,6 +3,8 @@
 // (functions/pw-render.js there). The key stays after the # so it never reaches a web server's logs.
 const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
+// a vertical ad has its own player (same rule as watch/watch.js)
+const playerOf = (t) => (/-v[1-4](-es)?$/.test(t) ? new URL('../admin/music/vertical.html', document.baseURI).href + '?c=' : TIMELINE_PLAYER + '?embed=1&c=') + encodeURIComponent(t);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slug = (window.PW_ID || new URLSearchParams(location.search).get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
@@ -17,7 +19,7 @@ function card(v) {
   el.dataset.id = v.id;
   el.innerHTML = `
     ${v.shape === 'logo' && v.url ? `<div class="vid-logo"><img src="${esc(v.url + '&view=1')}" alt="${esc(v.title)}"></div>` : ''}
-    ${v.timeline ? `<div class="vid-tl"><iframe src="${TIMELINE_PLAYER}?embed=1&c=${encodeURIComponent(v.timeline)}" title="${esc(v.title)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>` : ''}
+    ${v.timeline ? `<div class="vid-tl${v.shape === 'tall' ? ' tall' : ''}"><iframe src="${esc(playerOf(v.timeline))}" title="${esc(v.title)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>` : ''}
     <div class="vid-info">
       <h3>${esc(v.title)}</h3>
       <p class="vid-use">${v.shape === 'logo' ? 'PNG picture' : (v.shape === 'tall' ? 'Vertical 9:16' : 'Widescreen 16:9') + ' · MP4' + (v.lang === 'es' ? ' · Español' : '')}</p>
@@ -44,12 +46,14 @@ async function load() {
   document.title = `Downloads for ${d.business} · Pocket Watch Studio`;
   $('title').textContent = d.business;
   // cards are made once, so a preview that is playing isn't reset by a refresh
-  for (const v of d.videos) {
+  // the server sends widescreen, then vertical, then the logo; Spanish ones can turn up later, so each goes in at its own place
+  for (const [at, v] of d.videos.entries()) {
     let el = $('vids').querySelector(`[data-id="${CSS.escape(v.id)}"]`);
-    if (!el) $('vids').appendChild(el = card(v));
+    if (!el) $('vids').insertBefore(el = card(v), $('vids').children[at] || null);
     action(el, v);
   }
   $('vids').classList.toggle('dl-one', d.videos.length === 1);
+  $('vids').classList.toggle('dl-mix', d.videos.some((v) => v.shape === 'tall') && d.videos.some((v) => v.shape !== 'tall'));
   $('all').hidden = !d.zip;
   if (d.zip) { $('all-btn').textContent = `Download all ${d.zip.count} (.zip)`; $('all-btn').href = d.zip.url; }
   $('loading').hidden = true; $('app').hidden = false;
