@@ -19,6 +19,18 @@ export function about(x) {
   return { script: (x.script || []).length > 0 && (['script', 'check', 'voice-en'].includes(x.step) || (!es && /\b(script|sentences?|lines? \d|wording|repeats?)\b/.test(say))), logo: /\blogos?\b/.test(say) };
 }
 
+// The finished video, opened at the second the reason names (the user, 2026-12-21). "27.8s: the plate reads ..." gives 27.8.
+export const timesIn = (x) => [...new Set([x.why, x.manager].join(' ').match(/\b\d{1,2}(?:\.\d+)?(?=\s?s(?:ec(?:onds?)?)?\b)/g) || [])].map(Number).filter((t) => t > 0 && t < 31).slice(0, 6);
+const playerAt = (id, t) => `${new URL('./horizontal/', import.meta.url).href}?embed=1&c=${encodeURIComponent(id)}${t ? `&from=${Math.max(0.1, t - 1).toFixed(1)}` : ''}`;
+const frame = (x, t) => `<iframe src="${esc(playerAt(x.video, t))}" title="The video for ${esc(x.business)}" loading="lazy" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+function video(x) {
+  if (!x.video) return '';
+  const d = draft(x), all = timesIn(x), at = d.at === undefined ? all[0] || 0 : d.at, open = d.open.video === undefined ? x.step === 'look' || all.length > 0 : d.open.video;
+  return `<details class="al-tool" data-tool="video"${open ? ' open' : ''}><summary>${all.length ? `Watch the video at ${all[0]}s` : 'Watch the video'}</summary>
+    <div class="al-video" data-video>${open ? frame(x, at) : ''}</div>
+    ${all.length ? `<div class="al-times">${[...all, 0].map((t) => `<button class="btn ghost" data-do="at" data-at="${t}" aria-pressed="${t === at}">${t ? `${t}s` : 'From the start'}</button>`).join('')}</div><p>It starts one second before the moment the manager named.</p>` : ''}</details>`;
+}
+
 // tells a new alert from the ones you have already seen and folded away
 export const signature = (al) => [...(al.pc || []).map((p) => p.key), ...al.items.map((x) => `${keyOf(x)}@${x.at}`)].sort().join('|');
 export function showCount(el, al) {
@@ -56,7 +68,7 @@ function card(x, { stepFile, when, pageUrl }) {
   const name = x.kind === 'job' ? `<strong>${esc(x.business)}</strong>` : `<button class="link" data-open="${esc(x.id)}">${esc(x.business)}</button>`;
   return `<article class="al" data-al="${k}">
     <header>${name}${place ? `<span>${esc(place)}</span>` : ''}<time>${esc(when(x.at))}</time></header>
-    <p class="al-why">${step ? `<b>Stopped at: ${esc(step)}.</b> ` : x.kind === 'note' ? '<b>From your note.</b> ' : ''}${esc(x.why)}</p>${says}${told(x.told)}
+    <p class="al-why">${step ? `<b>Stopped at: ${esc(step)}.</b> ` : x.kind === 'note' ? '<b>From your note.</b> ' : ''}${esc(x.why)}</p>${says}${told(x.told)}${video(x)}
     ${x.kind === 'job' ? '' : `<label for="al-${k}">Tell the manager how to fix it</label>
     <textarea id="al-${k}" data-f="note" rows="2" maxlength="1000" placeholder="For example: put a black box behind the logo">${esc(d.note)}</textarea>${tools(x, k)}`}
     <div class="al-do">${x.kind === 'job' ? (x.order ? '<a class="btn" href="#orders">Open Orders</a>' : '') : `<button class="btn" data-do="send"${changed(x) ? '' : ' disabled'}>Return to manager</button>`}
@@ -115,7 +127,11 @@ export function wireAlerts(el, al, { api, act, on, redraw, openDrawer, toPng, to
         if (t.dataset.f === 'script') q('[data-count]').textContent = count(x);
         if (t.dataset.f === 'rule') q('[data-do="rule"]').disabled = !t.value.trim();
       });
-      for (const t of box.querySelectorAll('.al-tool')) t.addEventListener('toggle', () => { d.open[t.dataset.tool] = t.open; });
+      for (const t of box.querySelectorAll('.al-tool')) t.addEventListener('toggle', () => {
+        d.open[t.dataset.tool] = t.open;
+        // the player is only there while its section is open, so a closed one never keeps talking
+        if (t.dataset.tool === 'video') { const v = q('[data-video]'); if (!t.open) v.innerHTML = ''; else if (!v.firstElementChild) v.innerHTML = frame(x, d.at === undefined ? timesIn(x)[0] || 0 : d.at); }
+      });
       const take = async (file) => { try { d.logo = await toPng(file); d.open.logo = true; redraw(); } catch { toast('That picture could not be read. Try a PNG or JPG.', true); } };
       q('[data-logo]').addEventListener('change', (e) => { if (e.target.files[0]) take(e.target.files[0]); });
       box.addEventListener('paste', (e) => { const f = [...((e.clipboardData || {}).files || [])].find((y) => y.type.startsWith('image/')); if (f) { e.preventDefault(); e.stopPropagation(); take(f); } });
@@ -126,6 +142,7 @@ export function wireAlerts(el, al, { api, act, on, redraw, openDrawer, toPng, to
       anyway: make(x, { skipManager: true }, 'Carrying on with it as it is.'),
       rule: (b) => act(b, () => api('addRule', { text: draft(x).rule.trim(), id: x.id }), RULED).then((r) => { if (r) { draft(x).rule = ''; redraw(); } }),
       unlogo: () => { draft(x).logo = null; redraw(); },
+      at: (b) => { const d = draft(x); d.at = Number(b.dataset.at) || 0; q('[data-video]').innerHTML = frame(x, d.at); for (const o of box.querySelectorAll('[data-do="at"]')) o.setAttribute('aria-pressed', String(o === b)); },
       look: () => openDrawer(x),
       dismiss: (b) => act(b, () => api('dismissAlert', { kind: x.kind, id: x.id }), 'Put away.').then((r) => { if (r) redraw(); }),
       reject: (b) => { if (confirm(`Reject ${x.business}? It leaves the list.`)) act(b, () => api('saveProspect', { id: x.id, patch: { stage: 'gone' } }), 'Rejected.').then((r) => { if (r) redraw(); }); },

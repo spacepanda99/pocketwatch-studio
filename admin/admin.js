@@ -5,9 +5,9 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 import { castSpellEffect } from './spell.js?v=1';
-import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=5';
+import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=6';
 import { scriptsCard, wireScripts } from './claude-scripts.js?v=3';
-import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature } from './alerts.js?v=2';
+import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature } from './alerts.js?v=3';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim
 const app = initializeApp({ apiKey: 'AIzaSyBR6Y178cCWBqsF3mpLIbH_SWpDlU_VThU', authDomain: 'skillsprouts-f2787.firebaseapp.com', projectId: 'skillsprouts-f2787', storageBucket: 'skillsprouts-f2787.firebasestorage.app', appId: '1:672662248930:web:acabdf8ad026f80d0cadbb' });
@@ -185,19 +185,30 @@ function panelLoader(label) {
 }
 
 // each section draws into its own element; a slow answer for a section you've left is thrown away
-async function draw(fresh) {
+async function draw(fresh, auto) {
   const mine = ++turn, box = document.createElement('div');
   if (fresh) $('#view').innerHTML = view === 'ready' ? loadingProcess() : tabLoader();
   const loading = $('.queue-loader', $('#view'));
   try { await views[view](box, loading); }
   catch (e) { box.innerHTML = `<div class="card"><p>${esc(errText(e))}</p></div>`; }
-  if (mine === turn) $('#view').replaceChildren(box);
+  if (mine === turn && !(auto && keepAlerts(box))) $('#view').replaceChildren(box);
+}
+// The page refreshes itself while the factory works. A video open in an alert must not start over each time, so when the alerts are the same
+// ones, that section stays where it is and everything around it is replaced (moving it would reload the player).
+function keepAlerts(box) {
+  const find = (el) => el && el.querySelector('[data-fold="alerts"]'), old = find($('#view')), next = find(box);
+  if (!old || !next || !old.open || !old.querySelector('iframe') || old.dataset.sig !== next.dataset.sig || old.parentElement.parentElement !== $('#view') || next.parentElement !== box) return false;
+  const home = old.parentElement;
+  for (const n of [...home.childNodes]) if (n !== old) n.remove();
+  let after = false;
+  for (const n of [...box.childNodes]) { if (n === next) after = true; else if (after) home.append(n); else old.before(n); }
+  return true;
 }
 addEventListener('hashchange', route);
 
 function workerState(w) {
   const dot = $('#worker-dot');
-  const up = w && Date.now() - (w.at || 0) < 5 * 60000;
+  const up = w && Date.now() - (w.at || 0) < (w.current ? 20 : 5) * 60000;   // a very busy PC can miss its sign of life in the middle of a job
   dot.className = 'dot-label' + (up ? (w.paused ? '' : w.current ? ' busy' : ' on') : '');
   dot.textContent = !up ? 'Factory PC offline' : w.pausedWhy ? 'Factory paused: ' + w.pausedWhy : w.paused ? 'Factory paused' : w.current ? 'Factory working' : 'Factory ready';
   return up;
@@ -2626,6 +2637,7 @@ views.factory = async (el) => {
   const [pr, dn] = await Promise.all([pagesSection($('#sec-proc', el)), completedSection($('#sec-done', el))]);
   order = [...pr.ids, ...dn.ids];
   on(el, 'details[data-fold]', (x) => setFold(x.dataset.fold, x.dataset.fold === 'alerts' ? (x.open ? '' : sig) : x.open), 'toggle');
+  $('[data-fold="alerts"]', el).dataset.sig = sig;
   wireAlerts($('[data-fold="alerts"]', el), al, { api, act, on, toPng, toast, redraw: () => draw(false), openDrawer: (x) => { failedList = al.items.filter((y) => y.kind === 'stopped' && y.id !== x.id && canOpen(y)); openFailed(x); } });
   wireRules($('[data-fold="rules"]', el), { api, act, on, redraw: () => draw(false) });
   on(el, '[data-rule]', (b) => act(b, () => api('removeRule', { list: b.dataset.rule, id: b.dataset.id, at: Number(b.dataset.at) || 0 }), 'Removed.').then((r) => r && draw(false)));
@@ -2638,7 +2650,7 @@ views.factory = async (el) => {
   clearTimeout(timer);
   {
     const busy = pr.busy || d.jobs.some((j) => j.status === 'queued' || j.status === 'running');
-    const tick = () => { timer = setTimeout(() => { if (view !== 'factory') return; if (document.hidden || drawer.open || clientSession || document.activeElement?.matches('#cs-card input, #cs-card select, .al textarea, .al-rules textarea')) tick(); else draw(false); }, !busy ? 60000 : w && w.current ? 10000 : 20000); };
+    const tick = () => { timer = setTimeout(() => { if (view !== 'factory') return; if (document.hidden || drawer.open || clientSession || document.activeElement?.matches('#cs-card input, #cs-card select, .al textarea, .al-rules textarea, .al iframe')) tick(); else draw(false, true); }, !busy ? 60000 : w && w.current ? 10000 : 20000); };
     tick();
   }
 };
@@ -3227,3 +3239,17 @@ views.settings = async (el) => {
   };
   await mailSettingsCard(el);
 };
+
+// Chrome on a phone keeps an accidental pinch through a refresh, which cuts the page off on the right.
+// Back to full width on opening and on changing tab; pinching still works in between.
+function unzoom() {
+  const m = document.querySelector('meta[name=viewport]'), root = document.documentElement;
+  if (!m || !((window.visualViewport || {}).scale > 1.01)) return;
+  // Chrome only takes up a new zoom limit when the page is laid out again, so each change nudges the page by a pixel for a moment.
+  const limit = (n) => { m.content = 'width=device-width, initial-scale=1, maximum-scale=' + n; root.style.paddingBottom = '1px'; requestAnimationFrame(() => requestAnimationFrame(() => { root.style.paddingBottom = ''; })); };
+  limit(1);
+  setTimeout(() => limit(5), 300);
+}
+addEventListener('load', () => setTimeout(unzoom, 300));
+addEventListener('pageshow', () => setTimeout(unzoom, 300));
+addEventListener('hashchange', () => setTimeout(unzoom, 100));
