@@ -78,7 +78,8 @@ export function flowchart(S, running = []) {
   // the steps in the order they really run, in blocks of the same kind
   const blocks = []; for (const s of S.steps) { const b = blocks.at(-1); if (b && b.group === s.group) b.steps.push(s); else blocks.push({ group: s.group, steps: [s] }); }
   const range = (b) => (b.steps.length === 1 ? `Step ${num(b.steps[0].key)}` : `Steps ${num(b.steps[0].key)}–${num(b.steps.at(-1).key)}`);
-  const pre = [['admin', 'Cast Spell', 'You approve a business. It waits in the spell queue with others of its trade. Nothing is spent yet.'],
+  const pre = [['worker', 'Claude scripts (if you use it)', 'Press "Have Claude write scripts" in the Cauldron and Claude writes scripts for as many plumbers as you ask, before any of them is picked. When one of them is made later, the script step finds the saved script and uses it.'],
+    ['admin', 'Cast Spell', 'You approve a business. It waits in the spell queue with others of its trade. Nothing is spent yet.'],
     ['admin', 'Abracadabra', 'When the queue is full the button lights up. You press it and confirm the spend.'],
     ['server', 'Checks and lines up the jobs', 'Checks it is you, that the factory is not paused and that today\'s limits allow it, then lines up one job per business.'],
     ['worker', 'Picks up the work', 'Does the script steps for the whole batch first and records all the English voices in one request, because that is cheaper. Then it finishes the businesses one at a time.']];

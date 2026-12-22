@@ -529,3 +529,47 @@
 #client-panel .spell-in {animation:spell-in .55s cubic-bezier(.2,.8,.3,1)}
 @keyframes spell-charge {to {filter:brightness(1.6) drop-shadow(0 0 12px #ffd46c)}}
 @keyframes spell-in {from {opacity:0;transform:translateY(14px) scale(.975);filter:brightness(2.2) blur(6px)}}
+
+/* Claude scripts (the user, 2026-12-21): bulk script writing, under the Spell queue. Card: claude-scripts.js */
+.cs-count {display:flex;align-items:center;gap:12px;margin:2px 0 8px}
+.cs-count b {font:700 34px/1 monospace;color:#ffcf73;text-shadow:0 1px 2px #000}
+.cs-count span {color:#d1d7de;max-width:34ch}
+.cs-facts {display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;color:#b8bdc6;font-size:13px}
+.cs-facts b {color:#8cdec5;font-family:monospace}
+.cs-note {margin:8px 0;color:#a3a9b3;font-size:12.5px;max-width:75ch}
+.cs-ask {display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:12px 0 10px}
+.cs-ask label {display:grid;gap:4px;color:#b8bdc6;font:12px monospace}
+.caul .cs-ask input,.caul .cs-ask select,.caul .cs-find input,.caul .cs-find select {height:40px;margin:0;padding:0 10px;font:15px monospace;color:#f7f8fa;background:#14161a;border:1.5px solid #5e8086;border-radius:0}
+.caul .cs-ask input {width:110px}
+.caul .cs-ask select {width:auto;min-width:160px}
+.caul .cs-ask input::placeholder,.caul .cs-find input::placeholder {color:#8a909a}
+.cs-quick {display:flex;flex-wrap:wrap;gap:6px}
+#cs-buttons {display:flex;gap:8px;align-items:stretch}
+.cs-go:enabled {color:#2b1b00;text-shadow:0 1px 0 #fff6;background:linear-gradient(175deg,#ffe29a,#f5a431 50%,#b8590f);box-shadow:inset 0 2px 4px #fff8,inset 0 -3px 5px #5a2a00}
+.cs-run {margin-top:12px;padding-top:10px;border-top:1px solid #47484c}
+.cs-bar {height:12px;margin:8px 0;background:#0d1016;box-shadow:inset 0 1px 3px #000,0 1px 0 #ffffff1c}
+.cs-bar i {display:block;height:100%;background:linear-gradient(180deg,#ffe29a,#ff8c34 60%,#a8420a);transition:width .6s}
+.cs-says {margin:6px 0;font-weight:700}
+.cs-run.waiting .cs-says {color:#ffcf73}
+.cs-run.failed .cs-says {color:#ff9d9d}
+.cs-now {margin:4px 0;color:#d1d7de}
+.cs-more {margin-top:10px}
+.cs-more>summary {cursor:pointer;padding:6px 0;color:#ffcf73;font:13px monospace}
+.cs-more>summary:focus-visible,.cs-line:focus-visible {outline:2px solid #ffe5ab;outline-offset:2px}
+.cs-find {display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.caul .cs-find input {flex:1 1 200px;min-width:0}
+.caul .cs-find select {width:auto}
+#cs-list {max-height:420px;overflow:auto}
+.cs-line {display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0;padding:8px 4px;border:0;border-top:1px solid #3a3b3f;background:transparent;color:#f7f8fa;font:14px/1.35 Arial,sans-serif;text-align:left}
+button.cs-line {cursor:pointer}
+button.cs-line:hover {background:#ffffff0d}
+button.cs-line em {color:#8cdec5}
+.cs-line span {min-width:0;overflow-wrap:anywhere}
+.cs-line small {display:block;color:#a3a9b3;font-size:12px}
+.cs-line em {flex:none;max-width:55%;font-style:normal;color:#a3a9b3;font-size:12.5px}
+.cs-script p {font-size:17px;margin:0 0 8px}
+@media(prefers-reduced-motion:reduce) {.cs-bar i {transition:none}}
+#cs-card .btn.ghost {min-height:40px;padding:0 14px;color:#ffe4b8;background:#1d2026;border:1.5px solid #5e8086;border-radius:0;font:700 13px monospace}
+#cs-card .btn.ghost:hover {background:#2a2f37}
+#cs-card .btn.ghost:disabled {opacity:.6}
+#cs-card details {border-bottom:0}

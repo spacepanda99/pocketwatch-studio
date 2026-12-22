@@ -5,7 +5,8 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 import { castSpellEffect } from './spell.js?v=1';
-import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=2';
+import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=3';
+import { scriptsCard, wireScripts } from './claude-scripts.js?v=1';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim
 const app = initializeApp({ apiKey: 'AIzaSyBR6Y178cCWBqsF3mpLIbH_SWpDlU_VThU', authDomain: 'skillsprouts-f2787.firebaseapp.com', projectId: 'skillsprouts-f2787', storageBucket: 'skillsprouts-f2787.firebasestorage.app', appId: '1:672662248930:web:acabdf8ad026f80d0cadbb' });
@@ -250,8 +251,8 @@ function missing(i) {
   return out;
 }
 const picks = new Set();
-async function loadPool() {
-  const bytes = new Uint8Array(await getBytes(ref(getStorage(app), 'exports/pocketwatch/pool.json.gz')));
+async function loadPool(file = 'pool') {
+  const bytes = new Uint8Array(await getBytes(ref(getStorage(app), `exports/pocketwatch/${file}.json.gz`)));
   const body = new Response(bytes).body;
   const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? await new Response(body.pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(bytes);
   const d = JSON.parse(text);
@@ -2601,7 +2602,7 @@ views.factory = async (el) => {
   // keep an eye on running work, only while this page is open and in front
   clearTimeout(timer);
   if (pr.busy || d.jobs.some((j) => j.status === 'queued' || j.status === 'running')) {
-    const tick = () => { timer = setTimeout(() => { if (view !== 'factory') return; if (document.hidden || drawer.open || clientSession) tick(); else draw(false); }, w && w.current ? 10000 : 20000); };
+    const tick = () => { timer = setTimeout(() => { if (view !== 'factory') return; if (document.hidden || drawer.open || clientSession || document.activeElement?.matches('#cs-card input, #cs-card select')) tick(); else draw(false); }, w && w.current ? 10000 : 20000); };
     tick();
   }
 };
@@ -2687,9 +2688,11 @@ const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? lis
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${x.status === 'done' ? `<button class="btn" data-open="${esc(x.id)}">Open client details</button>` : ''}${x.status === 'failed' ? `<button class="btn" data-lretry="${esc(x.id)}">Try again</button>` : ''}${x.status !== 'wanted' && x.status !== 'working' ? `<button class="btn ghost" data-ldismiss="${esc(x.id)}">Dismiss</button>` : ''}</div></div>`).join('') : '<p class="empty">No logos being drawn. Open a business, press Redo logo, and it shows up here; you can close the panel and move on.</p>'}</div>`;
 let logosOpen = false;
 async function pagesSection(el) {
-  const [{ items: all }, batch, { items: logos }] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws'), factorySteps()]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
+  const [{ items: all }, batch, { items: logos }, , scripts] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws'), factorySteps(), api('claudeScripts').catch(() => ({}))]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
   failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
-  el.innerHTML = `${batchCard(batch)}<details class="caul-fold" id="logo-fold"${logosOpen ? ' open' : ''}><summary>Logos${logos.length ? ` <em>${logos.length}</em>` : ''}</summary>${logoCard(logos)}</details><h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you use Cast Spell.')}`;
+  el.innerHTML = `${batchCard(batch)}${scriptsCard(scripts, esc)}<details class="caul-fold" id="logo-fold"${logosOpen ? ' open' : ''}><summary>Logos${logos.length ? ` <em>${logos.length}</em>` : ''}</summary>${logoCard(logos)}</details><h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you use Cast Spell.')}`;
+  wireScripts(el, { api, act, esc, toast: (m) => toast(m, true), loadList: () => loadPool('claude-scripts'), openText: (html) => {
+    const body = $('#drawer-body'); body.innerHTML = html; $('[data-close]', body).onclick = () => drawer.close(); if (!drawer.open) drawer.showModal(); } });
   // Render immediately, even while the logo drawing library is offline.
   const waits = $$('[data-lwait]', el);
   if (waits.length) {
