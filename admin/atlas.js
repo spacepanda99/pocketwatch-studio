@@ -101,12 +101,12 @@ export function valley({ score, emails, camp, gap, due, lit }) {
   <div id="pw-landmark" aria-live="polite"></div>
   <details class="mq-legend">
     <summary>
-      <span>Lv ${rank.level} · ${rank.title}</span>
+      <span>Quest rank ${rank.level} · ${rank.title}</span>
       <b>${rank.next ? `${rank.remaining} ${rank.remaining === 1 ? 'stone' : 'stones'} to ${rank.next[1]}` : 'Max level'}</b>
     </summary>
     <h2>The Plumber’s Sunstones</h2>
     <p>Winter has frozen the pipes of Crownspire. Each paid plumbing order earns one Sunstone. Gather 50 to become the Solar Archmage and carry the sun’s warmth to the castle.</p>
-    <ol class="mq-ranks" aria-label="Mage levels">
+    <ol class="mq-ranks" aria-label="Quest ranks">
       ${mageRanks.map(([target, name], i) => `<li${rank.level === i+1 ? ' aria-current="step"' : ''} class="${score >= target ? 'earned' : ''}">
         <span>Lv ${i+1}</span><b>${name}</b><span>${target} ${target === 1 ? 'stone' : 'stones'}</span>
       </li>`).join('')}

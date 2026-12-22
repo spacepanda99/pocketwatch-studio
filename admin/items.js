@@ -1,5 +1,5 @@
 import { distance } from './mission.js?v=3';
-import { townNames } from './atlas.js?v=7';
+import { townNames } from './atlas.js?v=8';
 
 // One keepsake per village on the Sunstones road, in road order. Items are only
 // collected and shown. They never change XP, rank or anything on the map.
@@ -13,24 +13,15 @@ export const townItems = [
 // Same rule as the map pins: a village is reached at each 1,000 spells.
 export const reached = emails => townItems.filter(item => emails >= item.spells);
 
-// Found items are kept forever, so an undo or a correction never takes one back.
-// Store only item keys and the day found, scoped to this user and campaign.
-export function collect(userId, emails) {
-  const key = 'pwItems:sunstones:' + (userId || 'guest');
-  let saved = {};
-  try {
-    const value = JSON.parse(localStorage.getItem(key));
-    if (value && typeof value === 'object' && !Array.isArray(value)) saved = value;
-  } catch {}
-  const found = { ...saved }, fresh = new Set();
+// Found items are kept forever, so an undo or a correction never takes one back. `saved` is { itemKey: 'YYYY-MM-DD' }
+// from the online game record (mage/{uid}/quests/sunstones, see home.js); the caller saves what comes back.
+export function collect(saved, emails) {
+  const found = { ...(saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}) }, fresh = new Set();
   const now = new Date(), pad = n => String(n).padStart(2, '0');
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   for (const { key: item } of reached(emails)) {
     if (!found[item]) { found[item] = today; fresh.add(item); }
   }
   for (const item of Object.keys(found)) if (!townItems.some(t => t.key === item)) delete found[item];
-  if (fresh.size && userId) {
-    try { localStorage.setItem(key, JSON.stringify(found)); } catch {}
-  }
   return { found, fresh };
 }

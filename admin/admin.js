@@ -216,7 +216,7 @@ function workerState(w) {
 
 // Home only loads when requested. Keep its reads separate from the active Process session.
 views.home = async (el) => {
-  const { mountHome } = await import('./home.js?v=15');
+  const { mountHome } = await import('./home.js?v=16');
   await mountHome(el, { api, audioBus, userId: auth.currentUser?.uid, retry: () => draw(true) });
 };
 

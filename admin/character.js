@@ -1,43 +1,10 @@
-import { rewards, mageRank } from './mission.js?v=3';
-import { townItems, collect } from './items.js?v=1';
+import { SKILLS } from './mage-core.js?v=1';
+import { townItems, collect } from './items.js?v=2';
 
 const number = n => n.toLocaleString('en-US');
-function sourceLabel(count, label, rate) {
+function sourceLabel(site, count, label, rate) {
   const action = count === 1 ? label.replace(/ies$/, 'y').replace(/ches$/, 'ch').replace(/s$/, '') : label;
-  return number(count) + ' ' + action.toLowerCase() + ' × ' + rate + ' XP';
-}
-
-const skills = [
-  {
-    name: 'Charisma', color: '#ff9bb6', keys: ['pitches', 'interest'], step: 100,
-    path: 'M12 21C-6 10 5 0 12 7C19 0 30 10 12 21ZM5 12h4l2-3 2 6 2-3h4'
-  },
-  {
-    name: 'Persuasion', color: '#ffc46a', keys: ['sales'], step: 500,
-    path: 'M2 6l5 5 5-8 5 8 5-5-3 11H5ZM6 20h12M11 13h2'
-  },
-  {
-    name: 'Magic', color: '#82e8ff', keys: ['videos'], step: 50,
-    path: 'M10 4l2 7 7 2-7 2-2 7-2-7-7-2 7-2ZM18 1v7M15 4.5h6M19 18v4M17 20h4'
-  },
-  {
-    name: 'Insight', color: '#9de6ae', keys: ['reviews'], step: 100,
-    path: 'M1 12Q12-3 23 12Q12 27 1 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 1v2M12 21v2'
-  }
-];
-
-// Rank 1 starts at zero. Each rank costs one more step than the last.
-// Derive everything from the same XP as Home so undo and corrections propagate.
-export function characterStats({ xp, counts }) {
-  const ranks = skills.map(({ keys, step }) => {
-    const sources = rewards.filter(([key]) => keys.includes(key));
-    const points = sources.reduce((sum, [key, , rate]) => sum + counts[key] * rate, 0);
-    const rank = Math.floor((1 + Math.sqrt(1 + 8 * points / step)) / 2);
-    const start = step * rank * (rank - 1) / 2;
-    const needed = rank * step;
-    return { rank, points, sources: sources.map(([key, label, rate]) => [counts[key], label, rate]), remaining: start + needed - points, percent: (points - start) / needed * 100 };
-  });
-  return { level: 1 + Math.floor(xp / 1000), progress: xp % 1000, ranks };
+  return site + ' · ' + number(count) + ' ' + action.toLowerCase() + ' × ' + rate + ' XP';
 }
 
 function constellation() {
@@ -75,7 +42,7 @@ export function characterPanel() {
       </div>
       <div class="pw-attributes">
         <div class="pw-class"><h1>Mage</h1><span></span></div>
-        ${skills.map(({name,color,path}) => `<button type="button" style="--tone:${color}" aria-pressed="false">
+        ${SKILLS.map(({name,color,path}) => `<button type="button" style="--tone:${color}" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7" aria-hidden="true"><path d="${path}"/></svg>
           <span>${name}</span><b></b><i aria-hidden="true"></i>
         </button>`).join('')}
@@ -86,6 +53,7 @@ export function characterPanel() {
       <div class="pw-level-bar"><i></i></div>
     </div>
     <div class="pw-skill-info" aria-live="polite"></div>
+    <p class="pw-shared" hidden>Only Pocket Watch’s work shows here until the shared mage connects.</p>
   </section>
   <section class="pw-items" aria-label="Treasures">
     <div class="pw-items-head"><h2>Treasures</h2><span class="pw-item-info" aria-live="polite"></span><b></b></div>
@@ -100,7 +68,7 @@ export function characterPanel() {
 
 
 // One treasure per village reached. Locked ones stay dark until the mage gets there.
-function bindItems(el, userId) {
+function bindItems(el, progress, saveItems) {
   const box = el.querySelector('.pw-items');
   const tiles = [...box.querySelectorAll('.pw-item')];
   const info = box.querySelector('.pw-item-info');
@@ -124,7 +92,8 @@ function bindItems(el, userId) {
   return stats => {
     emails = stats.emails;
     phase = stats.phase;
-    state = collect(userId, emails);
+    state = collect(progress.items, emails);
+    if (state.fresh.size) { progress.items = state.found; saveItems(state.found); }
     const count = Object.keys(state.found).length;
     box.querySelector('.pw-items-head b').textContent = count + '/' + townItems.length;
     box.style.setProperty('--found', count / townItems.length);
@@ -139,21 +108,23 @@ function bindItems(el, userId) {
   };
 }
 
-export function bindCharacter(el, stats, chime, userId) {
-  const items = bindItems(el, userId);
+// One mage across both admins: `mage` comes from mageFrom (mage-core.js), `shared` says whether the online record
+// was reached. Sunstones and the quest's own rank stay on the Quest screen. Treasures follow this quest's spells.
+export function bindCharacter(el, mage, shared, stats, chime, progress, saveItems) {
+  const items = bindItems(el, progress, saveItems);
   const sheet = el.querySelector('.pw-sheet');
   const buttons = [...sheet.querySelectorAll('.pw-attributes button')];
   const info = sheet.querySelector('.pw-skill-info');
   let selected = 2;
-  let current, mage;
+  let current;
   function choose(index) {
     selected = index;
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
-    const { name, color } = skills[index];
-    const { rank, sources, remaining, points } = current.ranks[index];
+    const { name, color } = SKILLS[index];
+    const { rank, sources, remaining, points } = current.skills[index];
     sheet.style.setProperty('--spell', color);
     info.innerHTML = `<div class="pw-line"><b>${name} · Rank ${rank}</b><span>${number(points)} XP</span></div>
-      <div>${sources.map(([count, label, rate]) => sourceLabel(count, label, rate)).join('<br>')}</div>
+      <div>${sources.map(([site, count, label, rate]) => sourceLabel(site, count, label, rate)).join('<br>')}</div>
       <div>${number(remaining)} XP to rank ${rank + 1}</div>`;
   }
   buttons.forEach((button, i) => button.onclick = () => {
@@ -161,7 +132,7 @@ export function bindCharacter(el, stats, chime, userId) {
     chime(i);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const crystal = sheet.querySelector('.pw-crystal');
-    const sparks = 12 + 3 * (mage.level - 1);
+    const sparks = Math.min(40, 12 + Math.floor(current.level / 3));
     for (let j = 0; j < sparks; j++) {
       const particle = document.createElement('i');
       particle.style.setProperty('--angle', 360 * j / sparks + 'deg');
@@ -169,25 +140,24 @@ export function bindCharacter(el, stats, chime, userId) {
       setTimeout(() => particle.remove(), 900);
     }
   });
-  function update(next) {
-    current = characterStats(next);
-    const { level, progress, ranks } = current;
-    mage = mageRank(next.score);
-    sheet.querySelector('.pw-class h1').textContent = mage.title;
-    sheet.style.setProperty('--mastery', (mage.level - 1) / (mage.maxLevel - 1));
-    sheet.querySelector('.pw-class span').textContent = 'Level ' + mage.level;
+  function update(next, isShared, quest) {
+    current = next;
+    sheet.querySelector('.pw-class h1').textContent = next.title;
+    sheet.style.setProperty('--mastery', next.mastery);
+    sheet.querySelector('.pw-class span').textContent = 'Level ' + number(next.level);
     sheet.querySelector('.pw-experience b').textContent = number(next.xp) + ' XP';
-    sheet.querySelector('.pw-experience span').textContent = number(1000 - progress) + ' XP to tier ' + number(level + 1);
-    sheet.querySelector('.pw-level-bar i').style.width = progress / 10 + '%';
+    sheet.querySelector('.pw-experience span').textContent = number(1000 - next.progress) + ' XP to level ' + number(next.level + 1);
+    sheet.querySelector('.pw-level-bar i').style.width = next.progress / 10 + '%';
+    sheet.querySelector('.pw-shared').hidden = isShared;
     buttons.forEach((button, i) => {
-      button.querySelector('b').textContent = ranks[i].rank;
-      button.setAttribute('aria-label', skills[i].name + ', rank ' + ranks[i].rank);
-      button.querySelector('i').style.setProperty('--progress', ranks[i].percent + '%');
+      button.querySelector('b').textContent = next.skills[i].rank;
+      button.setAttribute('aria-label', SKILLS[i].name + ', rank ' + next.skills[i].rank);
+      button.querySelector('i').style.setProperty('--progress', next.skills[i].percent + '%');
     });
     choose(selected);
-    items(next);
+    if (quest) items(quest);
   }
-  update(stats);
+  update(mage, shared, stats);
   return update;
 }
 
