@@ -5,7 +5,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 import { castSpellEffect } from './spell.js?v=1';
-import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=3';
+import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=4';
 import { scriptsCard, wireScripts } from './claude-scripts.js?v=1';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim

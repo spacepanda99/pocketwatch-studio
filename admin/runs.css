@@ -58,6 +58,15 @@ html[data-theme="dark"] .steps.rs-list li.failed .dot { color: #111; }
 .fc-tag { border-color: transparent; background: color-mix(in srgb, var(--soft) 16%, transparent); font-weight: 400; } .fc-tag.paid { background: color-mix(in srgb, var(--warn) 24%, transparent); } .fc-tag.plain { background: none; color: var(--soft); padding-inline: 0; }
 .fc-node p.fc-if { font-size: 13px; color: var(--soft); margin: 6px 0 0; }
 .fc-block.done { border: 1px solid var(--ok); border-radius: 8px; padding: 0 16px 6px; } .fc-block.done h3 { color: var(--ok); margin-top: 12px; }
+.fc-note { margin: 0 0 12px; max-width: 64ch; }
+.fc-batch { list-style: none; margin: 0 0 20px; padding: 0; }
+.fc-batch > li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.fc-batch > li + li { margin-top: 22px; position: relative; } .fc-batch > li + li::before { content: "↓"; position: absolute; left: 50%; top: -22px; line-height: 22px; color: var(--soft); }
+.fc-batch > li.joint { border: 2px solid var(--warn); }
+.fc-batch > li > a { color: var(--soft); font-size: 13px; padding-top: 2px; } .fc-batch h4 { margin: 0 0 4px; font-size: 15px; } .fc-batch p { margin: 6px 0 0; max-width: 60ch; }
+.fc-batch div > ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; } .fc-batch div > ol li { margin-bottom: 4px; max-width: 58ch; }
+a.fc-tag { color: var(--ink); }
+@media (max-width: 520px) { .fc-batch > li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 .fc-side section { margin-bottom: 26px; } .fc-side h3 { margin: 0 0 8px; font-size: 16px; }
 .fc-fail { border: 1px solid var(--red); border-radius: 8px; padding: 14px 16px; background: var(--card); } .fc-fail ol { margin: 0; padding-left: 20px; } .fc-fail li { margin-bottom: 8px; }
 .fc-side dl { margin: 0; } .fc-side dt { font-weight: 600; margin-top: 10px; } .fc-side dd { margin: 3px 0 0; color: var(--soft); font-size: 14px; }
