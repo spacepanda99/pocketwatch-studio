@@ -5,8 +5,9 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 import { castSpellEffect } from './spell.js?v=1';
-import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=4';
-import { scriptsCard, wireScripts } from './claude-scripts.js?v=2';
+import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=5';
+import { scriptsCard, wireScripts } from './claude-scripts.js?v=3';
+import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature } from './alerts.js?v=2';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim
 const app = initializeApp({ apiKey: 'AIzaSyBR6Y178cCWBqsF3mpLIbH_SWpDlU_VThU', authDomain: 'skillsprouts-f2787.firebaseapp.com', projectId: 'skillsprouts-f2787', storageBucket: 'skillsprouts-f2787.firebasestorage.app', appId: '1:672662248930:web:acabdf8ad026f80d0cadbb' });
@@ -148,6 +149,7 @@ function route() {
   }
   clearTimeout(timer);
   draw(true);
+  checkAlerts();
 }
 // Use the selected tab's own name, including nested tabs like Database.
 const dialSymbols = {
@@ -197,7 +199,7 @@ function workerState(w) {
   const dot = $('#worker-dot');
   const up = w && Date.now() - (w.at || 0) < 5 * 60000;
   dot.className = 'dot-label' + (up ? (w.paused ? '' : w.current ? ' busy' : ' on') : '');
-  dot.textContent = !up ? 'Factory PC offline' : w.paused ? 'Factory paused' : w.current ? 'Factory working' : 'Factory ready';
+  dot.textContent = !up ? 'Factory PC offline' : w.pausedWhy ? 'Factory paused: ' + w.pausedWhy : w.paused ? 'Factory paused' : w.current ? 'Factory working' : 'Factory ready';
   return up;
 }
 
@@ -2587,26 +2589,46 @@ function timeCard(items) {
     <p class="small soft">Seconds from the step before it to its green tick, over the latest ${items.length} runs on Status.</p></div>`;
 }
 
+// The Cauldron's sections (the user, 2026-12-21): closed until you open them, and they stay how you left them on this device. Alerts are the
+// exception: they open by themselves when there is something new to answer.
+const folds = (() => { try { return JSON.parse(localStorage.getItem('pwFolds') || '{}') || {}; } catch { return {}; } })();
+const setFold = (k, v) => { folds[k] = v; try { localStorage.setItem('pwFolds', JSON.stringify(folds)); } catch { /* storage off */ } };
+const fold = (key, title, says, html, { open = folds[key] === true, hot = false } = {}) => `<details class="caul-fold sec${hot ? ' hot' : ''}" data-fold="${key}"${open ? ' open' : ''}><summary><span>${title}</span>${says ? `<em>${says}</em>` : ''}</summary><div class="sec-in">${html}</div></details>`;
+// the count next to the factory's state, on every page of the admin
+let alertsAt = 0;
+const noAlerts = { items: [], pc: [], rules: [], wanted: [] }, getAlerts = async () => ({ ...noAlerts, ...await api('listAlerts') });
+async function checkAlerts() {
+  if (view === 'factory' || Date.now() - alertsAt < 60000) return;
+  alertsAt = Date.now();
+  try { showCount($('#alert-count'), await getAlerts()); } catch { /* the next page asks again */ }
+}
 views.factory = async (el) => {
-  const [d, s] = await Promise.all([api('listJobs'), api('getSettings')]);
+  const [d, s, al] = await Promise.all([api('listJobs'), api('getSettings'), getAlerts().catch((e) => ({ ...noAlerts, error: errText(e) })), factorySteps()]);
+  const nAlerts = al.items.length + al.pc.length, sig = signature(al); alertsAt = Date.now(); showCount($('#alert-count'), al);
   const w = d.worker, up = workerState(w), paused = s.settings.paused;
   const ic = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   el.innerHTML = `<div class="caul-bar"><i class="cb-dot ${!up ? 'off' : w.current ? 'busy' : 'on'}"></i>
-      <b class="cb-t">${!up ? 'PC offline' : w.current ? esc(w.current.label || w.current.type) : 'PC ready'}</b>
+      <b class="cb-t">${!up ? 'PC offline' : w.pausedWhy ? 'Paused: ' + esc(w.pausedWhy) : w.current ? esc(w.current.label || w.current.type) : 'PC ready'}</b>
       <span class="cb-s">${w ? when(w.at) : 'never seen'}${w && w.spend ? ` · $${Number(w.spend.usd).toFixed(2)}/$${w.spend.cap}` : ''}</span>
       <button class="cb-i ${paused ? 'hot' : ''}" id="pause" title="${paused ? 'Resume the factory' : 'Pause the factory'}" aria-label="${paused ? 'Resume the factory' : 'Pause the factory'}">${paused ? ic('<path d="M7 4v16l13-8z"/>') : ic('<path d="M8 5v14M16 5v14"/>')}</button>
       <button class="cb-i" id="reload" title="Refresh" aria-label="Refresh">${ic('<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/>')}</button></div>
+    ${fold('alerts', 'Alerts', al.error ? 'could not load' : nAlerts || 'none', al.error ? `<p class="warn">${esc(al.error)}</p>` : alertsHtml(al, { stepFile, when, pageUrl }), { open: nAlerts > 0 ? folds.alerts !== sig : false, hot: nAlerts > 0 })}
     <div id="sec-proc"></div><div id="sec-done"></div>
-    <h2 style="margin-top:24px">Jobs</h2><div class="card">
+    ${fold('rules', 'What the manager has learned', (al.rules || []).length || 'nothing yet', rulesHtml(al, { when }))}
+    ${fold('jobs', 'Job log', d.jobs.length || '', `<div class="card">
       ${d.jobs.length ? d.jobs.map((j) => `<details data-log="${esc(j.id)}"${openLogs.has(j.id) ? ' open' : ''}>
         <summary>${tag(j.status)} <b>${esc(j.label || j.type)}</b> <span class="small soft">${esc(j.type)}${j.paid ? ', paid' : ''} · ${when(j.createdAt)}</span>
         ${j.status === 'queued' ? ` <button class="link" data-cancel="${esc(j.id)}">Cancel</button>` : ''}</summary>
         ${j.error ? `<p class="warn">${esc(j.error)}</p>` : ''}${j.result && web(j.result.url) ? `<p><a href="${esc(j.result.url)}" target="_blank" rel="noopener">Download the MP4</a></p>` : ''}
         <pre>${esc(j.log || 'No log yet.')}</pre>
         ${j.prospectId ? `<button class="link" data-open="${esc(j.prospectId)}">Open this business</button>` : ''}</details>`).join('') : '<p class="empty">No jobs yet.</p>'}
-    </div>`;
+    </div>`)}`;
   const [pr, dn] = await Promise.all([pagesSection($('#sec-proc', el)), completedSection($('#sec-done', el))]);
   order = [...pr.ids, ...dn.ids];
+  on(el, 'details[data-fold]', (x) => setFold(x.dataset.fold, x.dataset.fold === 'alerts' ? (x.open ? '' : sig) : x.open), 'toggle');
+  wireAlerts($('[data-fold="alerts"]', el), al, { api, act, on, toPng, toast, redraw: () => draw(false), openDrawer: (x) => { failedList = al.items.filter((y) => y.kind === 'stopped' && y.id !== x.id && canOpen(y)); openFailed(x); } });
+  wireRules($('[data-fold="rules"]', el), { api, act, on, redraw: () => draw(false) });
+  on(el, '[data-rule]', (b) => act(b, () => api('removeRule', { list: b.dataset.rule, id: b.dataset.id, at: Number(b.dataset.at) || 0 }), 'Removed.').then((r) => r && draw(false)));
   on(el, 'details[data-log]', (x) => { if (x.open) openLogs.add(x.dataset.log); else openLogs.delete(x.dataset.log); }, 'toggle');
   on(el, '[data-cancel]', (b, e) => { e.preventDefault(); act(b, () => api('cancelJob', { id: b.dataset.cancel }), 'Cancelled.').then(() => draw(false)); });
   on(el, '[data-open]', (b) => openProspect(b.dataset.open));
@@ -2614,8 +2636,9 @@ views.factory = async (el) => {
   $('#pause', el).onclick = (e) => act(e.currentTarget, () => api('saveSettings', { patch: { paused: !paused } })).then(() => draw(false));
   // keep an eye on running work, only while this page is open and in front
   clearTimeout(timer);
-  if (pr.busy || d.jobs.some((j) => j.status === 'queued' || j.status === 'running')) {
-    const tick = () => { timer = setTimeout(() => { if (view !== 'factory') return; if (document.hidden || drawer.open || clientSession || document.activeElement?.matches('#cs-card input, #cs-card select')) tick(); else draw(false); }, w && w.current ? 10000 : 20000); };
+  {
+    const busy = pr.busy || d.jobs.some((j) => j.status === 'queued' || j.status === 'running');
+    const tick = () => { timer = setTimeout(() => { if (view !== 'factory') return; if (document.hidden || drawer.open || clientSession || document.activeElement?.matches('#cs-card input, #cs-card select, .al textarea, .al-rules textarea')) tick(); else draw(false); }, !busy ? 60000 : w && w.current ? 10000 : 20000); };
     tick();
   }
 };
@@ -2636,7 +2659,7 @@ function progressSteps(pr, id) {
   return `<ol class="steps list">${RUN_STEPS.map(([k, label], i) => {
     const cls = pr[k] ? 'done' : i === failAt ? 'fail' : 'todo';
     return `<li class="${cls}"><span class="dot" aria-hidden="true">${cls === 'done' ? '✓' : cls === 'fail' ? '✕' : ''}</span><span class="grow">${label}</span><span class="secs">${i ? secs(took[i]) : ''}</span></li>`;
-  }).join('')}</ol>${pr.failed ? `<p class="warn small" style="margin:4px 0 0">${id && (pr.voiceUrl || failedScriptOf(pr) || pr.cuts) ? `<button class="link" data-fail="${esc(id)}">▶ ${esc(pr.failed)}</button>` : esc(pr.failed)}</p>` : ''}`;
+  }).join('')}</ol>${pr.failed ? `<p class="warn small" style="margin:4px 0 0">${esc(pr.failed)}</p>` : ''}`;
 }
 const failedScriptOf = (pr) => pr.failedScript || (Array.isArray(pr.script) ? pr.script : null);
 // Cut options (the user, 2026-12-03): a run that failed for being too long shows Haiku's cuts, the words each removes and the length it
@@ -2648,41 +2671,44 @@ const cutsHtml = (c) => !c || !c.options || !c.options.length ? '' : `<h3>Cut to
     <button class="btn" data-cut="${i}" style="margin-left:auto">Cut this and remake</button></div></div>`).join('')}`;
 // A failed run's error opens its script and the voice it made, to hear what went wrong (pw-worker saveFailedVoice).
 function openFailed(x) {
-  const pr = x.progress, body = $('#drawer-body'), script = failedScriptOf(pr);
+  const pr = x.progress, body = $('#drawer-body'), script = failedScriptOf(pr) || x.script || [];
   body.innerHTML = `<h2>${esc(x.business)}</h2><p class="warn">${esc(pr.failed)}</p>
     ${web(pr.voiceUrl) ? `<audio controls preload="metadata" src="${esc(pr.voiceUrl)}" style="width:100%"></audio><p class="small"><a href="${esc(pr.voiceUrl)}" target="_blank" rel="noopener">Open the audio file</a></p>` : '<p class="soft">No voice was made before it stopped.</p>'}
-    ${cutsHtml(pr.cuts)}<h3>Script</h3>${script && script.length ? `<ol>${script.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` : '<p class="soft">No script saved.</p>'}
+    ${cutsHtml(pr.cuts)}<h3>Script</h3>${script && script.length ? `<p class="small soft">Change any line, or empty a line to drop it. Only changed lines are recorded again, which costs about a cent.</p>${script.map((l, i) => `<textarea class="al-line" rows="2" maxlength="300" data-line="${i}" aria-label="Line ${i + 1}">${esc(l)}</textarea>`).join('')}
+      <button class="btn" data-f="words" disabled>Use these words</button>` : '<p class="soft">No script saved.</p>'}
     <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:14px"><button class="btn" data-f="accept">Accept</button><button class="btn ghost" data-f="reject">Reject</button><button class="btn ghost" data-f="close" style="margin-left:auto">Close</button></div>`;
   // Accept / Reject (2026-12-02, the user): Accept reruns it with acceptVoice (pw-worker re-lays a short voice free, then phone-sync may place
   // the number by its spot in the sentence); Reject sets the business gone. Either one moves straight on to the next failed run, or closes.
-  const next = () => { failedList = failedList.filter((y) => y.id !== x.id); const n = failedList[0]; if (n) openFailed(n); else drawer.close(); };
+  const next = () => { failedList = failedList.filter((y) => y.id !== x.id); const n = failedList[0]; if (n) openFailed(n); else { drawer.close(); if (view === 'factory') draw(false); } };
   on(body, '[data-f="close"]', () => drawer.close());
+  const lines = () => $$('[data-line]', body).map((t) => t.value.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  on(body, '[data-line]', () => { const l = lines(); $('[data-f="words"]', body).disabled = !l.length || l.join('\n') === script.join('\n'); }, 'input');
+  on(body, '[data-f="words"]', (b) => act(b, () => api('queueJob', { type: 'produce', id: x.id, paid: true, confirmPaid: true, redo: [], sentences: lines() }), 'Your words are in. It carries on with them.').then((r) => { if (r) next(); }));
   on(body, '[data-f="accept"]', (b) => act(b, () => api('queueJob', { type: 'produce', id: x.id, paid: true, confirmPaid: true, redo: [], acceptVoice: true }), 'Accepted, it carries on').then((r) => { if (r) next(); }));
   on(body, '[data-cut]', (b) => { const o = pr.cuts.options[Number(b.dataset.cut)]; act(b, () => api('queueJob', { type: 'produce', id: x.id, paid: true, confirmPaid: true, redo: [], sentences: o.sentences }), 'Cut, remaking it').then((r) => { if (r) next(); }); });
   on(body, '[data-f="reject"]', (b) => act(b, () => api('saveProspect', { id: x.id, patch: { stage: 'gone' } }), 'Rejected').then((r) => { if (r) next(); }));
   if (!drawer.open) drawer.showModal();
 }
 let failedList = [];
+const canOpen = (x) => !!(web(x.progress.voiceUrl) || failedScriptOf(x.progress) || (x.script || []).length || x.progress.cuts);
 // Processing / Completed (2026-12-02, split from Processed): Processing has every run that is going or failed; Completed has the ones whose
 // client page is live, plus every client page. A failed run's error plays the voice it made (pw-worker saveFailedVoice).
 // Which step lists you folded or unfolded, so the page's own refresh doesn't undo it.
 const runOpen = new Map();
 const wireRuns = (el) => { tickClocks(el); $$('details[data-run]', el).forEach((d) => d.addEventListener('toggle', () => runOpen.set(d.dataset.run, d.open))); };
-// Try again carries on where it stopped: scripts and recordings already paid for are kept (abracadabra.mjs).
-const failButtons = (x) => `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px"><button class="btn" data-again="${esc(x.id)}">Try again</button>${x.progress.run && x.progress.run.steps && (web(x.progress.voiceUrl) || failedScriptOf(x.progress) || x.progress.cuts) ? `<button class="btn ghost" data-fail="${esc(x.id)}">Script and voice</button>` : ''}</div>`;
 const procCard = (list, empty) => `<div class="card">${list.length ? list.map((x) => `<div class="proc">
       <div class="row" style="flex-wrap:wrap;align-items:baseline;gap:4px 10px"><button class="link" data-open="${esc(x.id)}" style="font-weight:600">${esc(x.business)}</button>
         <span class="small soft">${esc([x.city, x.state].filter(Boolean).join(', '))}${x.progress.queued ? ` · ${when(x.progress.queued)}` : ''}</span>
         ${x.progress.live && x.slug ? `<a class="small" href="${pageUrl(x.slug)}" target="_blank" rel="noopener" style="margin-left:auto">See the page</a>` : ''}</div>
-      ${x.progress.run && x.progress.run.steps ? runCard(x, stepFile, { open: runOpen.has(x.id) ? runOpen.get(x.id) : !x.progress.live }) : progressSteps(x.progress, x.id)}
-      ${x.progress.failed ? failButtons(x) : ''}</div>`).join('') : `<p class="empty">${empty}</p>`}</div>`;
+      ${x.progress.run && x.progress.run.steps ? runCard(x, stepFile, { open: runOpen.get(x.id) === true }) : progressSteps(x.progress, x.id)}
+</div>`).join('') : `<p class="empty">${empty}</p>`}</div>`;
 // Batch queue (the user, 2026-12-07): approved businesses wait here, one queue per commercial, and go to the factory together so their scripts are
 // written at half price. A queue starts by itself when it reaches the batch size; "Process now" starts it early.
 const commercialName = (k) => (k === 'plumber' ? 'Plumber' : String(k || 'other').replace(/[-:]+/g, ' ').replace(/^./, (c) => c.toUpperCase())) + ' commercial';
 const claudeLegend = (tokens) => { const by = (tokens && tokens.by) || {}, f = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
   const rows = Object.entries(by).map(([m, v]) => `<span><b>${esc(m)}</b> ${v.calls} calls · ${f(v.in + v.out)} tokens · avg ${f(Math.round((v.in + v.out) / Math.max(1, v.calls)))} per call</span>`).join('');
   return `<div class="caul-legend"><b>Claude tokens</b>${rows || '<span>No Claude script calls logged yet.</span>'}<span class="soft">A script is about 3 calls (write + checks). Compare the plan meter before and after a batch to turn tokens into a share of the weekly allowance.</span></div>`; };
-const batchCard = ({ size, writer, groups, tokens }) => `<div class="caul" id="batch-card"><div class="caul-head"><span class="caul-title">Spell queue</span>
+const batchCard = ({ size, writer, groups, tokens }) => `<div class="caul" id="batch-card"><div class="caul-head"><span class="caul-title">Waiting for Abracadabra</span>
     <label class="caul-writer" title="Who writes the scripts">Scripts <select id="script-writer">${[['gemini', 'Gemini'], ['sonnet', 'Claude Sonnet'], ['opus', 'Claude Opus']].map(([v, t]) => `<option value="${v}"${(writer || 'gemini') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
   ${groups.length ? groups.map((g) => { const n = g.items.length, ready = n >= size; return `<div class="caul-row${ready ? ' ready' : ''}">
     <div class="caul-top"><strong>${esc(commercialName(g.commercial).replace(' commercial', ''))}</strong>
@@ -2699,11 +2725,12 @@ const logoCard = (list) => `<div class="card" id="logo-card">${list.length ? lis
     ${x.status === 'wanted' || x.status === 'working' ? `<div class="lview" data-lwait="${esc(x.id)}" data-since="${Number(x.startedAt || x.at || Date.now())}"></div>` : ''}
     ${x.status === 'done' && x.spec ? `<div class="lsvg" data-lthumb="${esc(x.id)}" style="max-width:260px;margin-top:8px"></div>` : ''}
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${x.status === 'done' ? `<button class="btn" data-open="${esc(x.id)}">Open client details</button>` : ''}${x.status === 'failed' ? `<button class="btn" data-lretry="${esc(x.id)}">Try again</button>` : ''}${x.status !== 'wanted' && x.status !== 'working' ? `<button class="btn ghost" data-ldismiss="${esc(x.id)}">Dismiss</button>` : ''}</div></div>`).join('') : '<p class="empty">No logos being drawn. Open a business, press Redo logo, and it shows up here; you can close the panel and move on.</p>'}</div>`;
-let logosOpen = false;
 async function pagesSection(el) {
-  const [{ items: all }, batch, { items: logos }, , scripts] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws'), factorySteps(), api('claudeScripts').catch(() => ({}))]), items = all.filter((x) => !x.progress.live && x.stage !== 'gone');
-  failedList = items.filter((x) => x.progress.failed && (x.progress.voiceUrl || failedScriptOf(x.progress) || x.progress.cuts));
-  el.innerHTML = `${batchCard(batch)}${scriptsCard(scripts, esc)}<details class="caul-fold" id="logo-fold"${logosOpen ? ' open' : ''}><summary>Logos${logos.length ? ` <em>${logos.length}</em>` : ''}</summary>${logoCard(logos)}</details><h3 style="margin-top:16px">Running</h3>${procCard(items, 'Nothing running. Businesses show up here when you use Cast Spell.')}`;
+  const [{ items: all }, batch, { items: logos }, , scripts] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws'), factorySteps(), api('claudeScripts').catch(() => ({}))]), items = all.filter((x) => !x.progress.live && !x.progress.failed && !x.progress.dismissed && x.stage !== 'gone');
+  // what is being made, what is next and what waits for you to press Abracadabra are one queue (the user, 2026-12-21); anything stopped is in Alerts
+  const now = items.filter((x) => ['running', 'fixing'].includes((x.progress.run || {}).state) || (x.progress.started && !(x.progress.run || {}).state)), line = items.filter((x) => !now.includes(x)), spell = batch.groups.reduce((n, g) => n + g.items.length, 0);
+  const says = [now.length === 1 ? `working on ${now[0].business || now[0].name || now[0].id}` : now.length ? now.length + ' working' : '', line.length ? line.length + ' in line' : '', spell ? spell + ' waiting for you' : ''].filter(Boolean).join(' · ') || 'empty';
+  el.innerHTML = `${fold('queue', 'Queue', says, `<h3 class="q-h">Working on now</h3>${procCard(now, 'Nothing right now.')}${line.length ? `<h3 class="q-h">Next in line</h3>${procCard(line, '')}` : ''}${batchCard(batch)}`)}${fold('scripts', 'Claude scripts', ['wanted', 'running', 'waiting'].includes((scripts.run || {}).state) ? `writing ${(scripts.run || {}).done || 0} of ${scripts.run.amount}` : '', scriptsCard(scripts, esc))}${fold('logos', 'Logos', logos.length || '', logoCard(logos))}`;
   wireScripts(el, { api, act, esc, toast: (m) => toast(m, true), loadList: () => loadPool('claude-scripts'), openText: (html) => {
     const body = $('#drawer-body'); body.innerHTML = html; $('[data-close]', body).onclick = () => drawer.close(); if (!drawer.open) drawer.showModal(); } });
   // Render immediately, even while the logo drawing library is offline.
@@ -2735,20 +2762,17 @@ async function pagesSection(el) {
   on(el, '[data-ldismiss]', (b) => act(b, () => api('dismissLogo', { id: b.dataset.ldismiss }), 'Dismissed.').then((r) => r && draw(false)));
   on(el, '[data-release]', (b) => b.disabled || !confirm('Abracadabra: every business in this queue gets its script, English and Spanish voices, all its videos and a live page, one step at a time. This spends paid Gemini, mostly on the voices. Go?') ? null : act(b, async () => { const r = await api('releaseBatch', { commercial: b.dataset.release }); toast(r.message); return r; }, '').then((r) => r && draw(false)));
   on(el, '#script-writer', (i) => act(i, () => api('saveSettings', { patch: { scriptWriter: i.value } }), 'Scripts will be written by ' + i.value + '.').then((r) => r && draw(false)), 'change');
-  on(el, '#logo-fold', (d) => { logosOpen = d.open; }, 'toggle');
   on(el, '[data-unbatch]', (b) => act(b, () => api('removeBatch', { id: b.dataset.unbatch }), 'Taken out of the queue.').then((r) => r && draw(false)));
   wireRuns(el);
-  on(el, '[data-again]', (b) => !confirm('Try again? It carries on from where it stopped. Anything already paid for is kept, but missing or repaired voices cost money.') ? null : act(b, () => api('queueJob', { type: 'produce', id: b.dataset.again, paid: true, confirmPaid: true, redo: [] }), 'Back in line. It carries on from where it stopped.').then((r) => r && draw(false)));
-  on(el, '[data-fail]', (b) => { const x = items.find((y) => y.id === b.dataset.fail); failedList = [x, ...failedList.filter((y) => y.id !== x.id)]; openFailed(x); });
   return { ids: items.map((x) => x.id), busy: items.some((x) => !x.progress.failed) || logos.some((x) => x.status === 'wanted' || x.status === 'working') };
 }
 async function completedSection(el) {
   const [{ pages }, { items: all }] = await Promise.all([api('listPages'), api('listProcessed')]), items = all.filter((x) => x.progress.live);
-  el.innerHTML = `<h2 style="margin-top:24px">Completed</h2>${procCard(items, 'No run has reached a live client page yet.')}
-    <h3 style="margin-top:16px">All client pages</h3><div class="card">${pages.length ? `<div class="scroll"><table><thead><tr><th>Page</th><th>Videos</th><th>Sold</th><th>Visits</th><th>Offer began</th><th></th></tr></thead><tbody>
+  el.innerHTML = `${fold('done', 'Completed', items.length || '', procCard(items, 'No run has reached a live client page yet.'))}
+    ${fold('pages', 'All client pages', pages.length || '', `<div class="card">${pages.length ? `<div class="scroll"><table><thead><tr><th>Page</th><th>Videos</th><th>Sold</th><th>Visits</th><th>Offer began</th><th></th></tr></thead><tbody>
     ${pages.map((p) => `<tr><td><b>${esc(p.business)}</b><br><a class="small soft" href="${pageUrl(p.slug)}" target="_blank" rel="noopener">/${esc(p.slug)}</a> ${p.off ? tag('off') : ''}</td>
       <td>${p.videos}</td><td>${p.sold || ''}</td><td>${p.views || ''}${p.lastViewedAt ? `<br><span class="small soft">${when(p.lastViewedAt)}</span>` : ''}</td><td>${esc(p.offerStart || 'not yet')}</td>
-      <td><button class="btn ghost" data-page="${esc(p.slug)}">Manage</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No client pages yet. The factory makes one with each commercial.</p>'}</div>`;
+      <td><button class="btn ghost" data-page="${esc(p.slug)}">Manage</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No client pages yet. The factory makes one with each commercial.</p>'}</div>`)}`;
   wireRuns(el);
   on(el, '[data-page]', (b) => openPage(b.dataset.page));
   return { ids: items.map((x) => x.id) };

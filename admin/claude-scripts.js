@@ -1,7 +1,8 @@
 // Factory > Cauldron > Claude scripts (the user, 2026-12-21): Claude writes the 30 second scripts for many plumbers in one go, on the factory PC's
 // Claude plan. This file is only the card. The work is ProfilePilot video-editor/ad-factory/claude-scripts.mjs; the server actions are
 // claudeScripts, startClaudeScripts, stopClaudeScripts and getClaudeScript.
-const S = { amount: '', model: 'sonnet', q: '', show: 'todo', open: false, more: 100, list: null, listAt: 0, run: {}, pc: {} };   // kept while the page refreshes itself
+const FEW = 5;   // how many lines a list shows before you ask for more (the user, 2026-12-21)
+const S = { amount: '', model: 'sonnet', q: '', show: 'todo', open: false, more: FEW, list: null, listAt: 0, run: {}, pc: {} };   // kept while the page refreshes itself
 const n0 = (n) => Number(n || 0).toLocaleString('en-US');
 const big = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n || 0);
 const span = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.round(m / 1440)} days`; };
@@ -30,14 +31,14 @@ function progress(esc) {
     ${on && (r.current || []).length ? `<p class="cs-now">Now: ${r.current.map((c) => `${esc(c.name)} (${span(Date.now() - c.since)})`).join(' and ')}</p>` : ''}
     <div class="cs-facts">${each ? `<span><b>${each < 90 ? Math.round(each) + ' s' : (each / 60).toFixed(1) + ' min'}</b> per script</span>` : ''}${r.done ? `<span><b>${big(Math.round(r.tokens / r.done))}</b> tokens per script</span><span><b>${big(r.tokens)}</b> tokens in all</span>` : ''}${leftMs && r.state === 'running' ? `<span>about <b>${span(leftMs)}</b> to go</span>` : ''}</div>
     <div class="cs-facts">${meter('five_hour', '5 hour')}${meter('seven_day', 'weekly')}</div>
-    ${(r.recent || []).length ? `<details class="cs-more" data-cskeep="recent"${S.recent ? ' open' : ''}><summary>Latest scripts</summary>${r.recent.map((x) => `<button class="cs-line" data-csread="${esc(x.site)}"><span>${esc(x.name)}</span><em>${x.words} words · ${x.secs} s</em></button>`).join('')}</details>` : ''}
+    ${(r.recent || []).length ? `<details class="cs-more" data-cskeep="recent"${S.recent ? ' open' : ''}><summary>Latest scripts</summary>${r.recent.slice(0, FEW).map((x) => `<button class="cs-line" data-csread="${esc(x.site)}"><span>${esc(x.name)}</span><em>${x.words} words · ${x.secs} s</em></button>`).join('')}</details>` : ''}
     ${(r.fails || []).length ? `<details class="cs-more" data-cskeep="fails"${S.fails ? ' open' : ''}><summary>What failed (${r.fails.length})</summary>${r.fails.map((x) => `<p class="cs-line"><span>${esc(x.name)}</span><em>${esc(x.why)}</em></p>`).join('')}</details>` : ''}</div>`;
 }
 function rowsHtml(esc) {
   if (!S.list) return '<p class="caul-empty">Loading the list…</p>';
   const q = S.q.trim().toLowerCase(), hit = S.list.items.filter((i) => (S.show === 'all' || (S.show === 'done') === !!i.writer) && (!q || `${i.name} ${i.city} ${i.state} ${i.site}`.toLowerCase().includes(q)));
   return `<p class="cs-note">${n0(hit.length)} ${hit.length === 1 ? 'plumber' : 'plumbers'}, most reviews first. That is the order Claude writes them in.</p>${hit.slice(0, S.more).map((i) => `<${i.writer ? `button data-csread="${esc(i.site)}"` : 'div'} class="cs-line"><span>${esc(i.name)}<small>${esc([i.city, i.state].filter(Boolean).join(', '))} · ${n0(i.reviews)} reviews · ${i.email ? 'email' : ''}${i.email && i.form ? ' and ' : ''}${i.form ? 'form' : ''}</small></span><em>${i.writer ? 'Read the script' : 'No script yet'}</em></${i.writer ? 'button' : 'div'}>`).join('')}
-    ${hit.length > S.more ? `<button class="btn ghost" data-csmore>Show 100 more</button>` : ''}`;
+    ${hit.length > S.more ? `<button class="btn ghost" data-csmore>Show 25 more</button>` : ''}`;
 }
 export function scriptsCard(d, esc) {
   S.run = d.run || {}; S.pc = d.pc || {};
@@ -84,13 +85,13 @@ export function wireScripts(el, { api, act, esc, toast, loadList, openText }) {
     }
   };
   card.dataset.on = String(active(S.run)) + !!S.run.stop;
-  card.addEventListener('input', (e) => { if (e.target.id === 'cs-amount') S.amount = e.target.value; if (e.target.id === 'cs-q') { S.q = e.target.value; S.more = 100; paintList(); } });
-  card.addEventListener('change', (e) => { if (e.target.id === 'cs-model') S.model = e.target.value; if (e.target.id === 'cs-show') { S.show = e.target.value; S.more = 100; paintList(); } });
+  card.addEventListener('input', (e) => { if (e.target.id === 'cs-amount') S.amount = e.target.value; if (e.target.id === 'cs-q') { S.q = e.target.value; S.more = FEW; paintList(); } });
+  card.addEventListener('change', (e) => { if (e.target.id === 'cs-model') S.model = e.target.value; if (e.target.id === 'cs-show') { S.show = e.target.value; S.more = FEW; paintList(); } });
   card.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.cskeep; if (!k) return; S[k] = e.target.open; if (k === 'open' && e.target.open) { paintList(); getList(!!(S.run.list && S.run.list.at > S.listAt)); } }, true);
   card.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.csn) { S.amount = b.dataset.csn; $('#cs-amount').value = S.amount; return; }
-    if ('csmore' in b.dataset) { S.more += 100; paintList(); return; }
+    if ('csmore' in b.dataset) { S.more += 25; paintList(); return; }
     if (b.id === 'cs-go') {
       const n = Math.round(Number($('#cs-amount').value));
       if (!(n >= 1 && n <= 5000)) { toast('Enter how many scripts, from 1 to 5,000.'); $('#cs-amount').focus(); return; }
