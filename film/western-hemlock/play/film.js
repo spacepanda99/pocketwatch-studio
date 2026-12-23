@@ -52,7 +52,7 @@ function signLine(par, str, font, fill, x, base, width, px, each = true, res = 4
     const p = new Piece(par, ch, { rect: [-l.w / 2, -px * .94, l.w, l.h], map: l.map, x: cx + a - px * .08 + l.w / 2, y: base, sh: [px * .03, px * .045, px * .05, .5], res }); p.bx = p.position.x; p.by = base; p.ch = ch; p.px = px; L.push(p); }
   return L;
 }
-const tG = layer(scene, 40), loader = person(tG, 2, 'b', .25);
+const tG = layer(scene, 40), loader = person(tG, 2, 'b', .25), tidy = [person(tG, 0, 'a', .25), person(tG, 1, 'b', .25)];
 truck = makeTruck(tG);
 
 out.knoll = add(33, 'knoll', { ext: E, sh: [2, -6, 12, .3] }); const crawl = add(30.2, 'dot', { rect: [-160, -7, 320, 14], map: blob() });
@@ -63,7 +63,8 @@ function blob() { const c = document.createElement('canvas'); c.width = c.height
 // grown by ../tree-system: one skeleton, one seed, from the sapling of the first shot to the tree that hides the view
 const base = { transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };
 const TR = layer(scene, 30), treeO = group(TR, { x: 1040, y: 602, s: S.treeSize }), tree = new PaperTree(treeO, TREE, { T, base, light: zones.out, ord: TR.ord, step: 1e-3 });
-const GROW = [[0, .098], [3.0, .104], [3.2, .15], [3.9, .25], [4.6, .38], [5.4, .53], [6.2, .72], [7.0, .9], [7.7, 1]];
+// slow and even, so the view goes bit by bit and is only gone at the end of the shot
+const GROW = [[0, .098], [1.9, .104], [2.6, .14], [3.4, .205], [4.2, .285], [5.0, .375], [5.8, .485], [6.6, .62], [7.3, .77], [7.8, .9], [8.15, 1]];
 // cut branches for the truck: every limb of this little skeleton is a branch of its own. 0-3 lie on the load, 4 and 5 are handed up
 let lowT = 1e9; truck.g.traverse(o => { if (o.isMesh) lowT = Math.min(lowT, o.renderOrder); }); const pile = group(tG), heap = new PaperTree(pile, CUTT, { T, base, light: zones.out, ord: lowT - .4, step: 1e-3 }); heap.pose({ age: 1, cut: { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 } }); heap.trunkMesh.m.visible = heap.discs.m.visible = false; heap.low.forEach((m, i) => { m.g.scale.set(.36, .36, 1); m.g.position.z = 0; });
 const young2 = new PaperTree(group(layer(scene, 27), { x: 318, y: 618, s: .3 }), LITTLE, { T, base, light: zones.out, ord: stump.mesh.renderOrder + .2, step: 1e-3 }); young2.pose({ age: 1 });
@@ -98,7 +99,7 @@ function setP(P, x, y, f, a, ground) {
   const c = Math.cos, n = Math.sin, z = P.size, ft = (l, k) => [-n(l) * 86 - n(l + k) * 128, -8 + c(l) * 86 + c(l + k) * 128], F = [ft(a.l1 || 0, a.k1 || 0), ft(a.l2 || 0, a.k2 || 0)]; if (ground) y -= Math.max(F[0][1], F[1][1]) * z;
   P.g.position.set(x, y, 0); P.g.scale.set(z * f, z, 1); P.torso.rotation.z = a.t || 0; P.head.rotation.z = a.h || 0; const sx = 126 * n(a.t || 0), sy = -126 * c(a.t || 0); P.head.position.set(sx + 4, sy, 0); for (const q of [P.la, P.ra]) q.position.set(sx, sy + 4, 0);
   P.la.rotation.z = a.la; P.la.f.rotation.z = a.lf || 0; P.ra.rotation.z = a.ra; P.ra.f.rotation.z = a.rf || 0; P.lb.rotation.z = a.l1 || 0; P.lb.s2.rotation.z = a.k1 || 0; P.la2.rotation.z = a.l2 || 0; P.la2.s2.rotation.z = a.k2 || 0;
-  const hand = (u, v) => [x + f * z * (sx - n(u) * 72 - n(u + v) * 92), y + z * (sy + 4 + c(u) * 72 + c(u + v) * 92)]; return { l: hand(a.la, a.lf || 0), r: hand(a.ra, a.rf || 0), hip: y, feet: F.map(q => [x + f * z * q[0], y + z * q[1]]) };
+  const hand = (u, v) => [x + f * z * (sx - n(u) * 72 - n(u + v) * 92), y + z * (sy + 4 + c(u) * 72 + c(u + v) * 92)]; return P.hands = { l: hand(a.la, a.lf || 0), r: hand(a.ra, a.rf || 0), hip: y, feet: F.map(q => [x + f * z * q[0], y + z * q[1]]) };
 }
 
 /* ---------- the room ---------- */
@@ -157,7 +158,7 @@ function world(t) {
   drift(leaves, t, [[4.0, 4.9], [6.4, 7.0]], 120, 640, 46, 1.1); drift(flakes, t, [[4.4, 5.3], [6.7, 7.3]], 60, 650, 12, .62); drift(petals, t, [[5.35, 6.1], [7.25, 7.9]], 120, 640, 50, 1);
   crawl.visible = t > 9; crawl.at(1040 + Math.cos(lerp(.25, 2.9, day)) * -120, 606, Math.cos(lerp(.25, 2.9, day)) * -.05); crawl.k(1, 1.6); crawl.op(.6); stump.visible = t > 5.4; young2.g.visible = stump.visible; if (stump.visible) young2.pose({ age: 1, season: winter(q) > .5 && t < 9 ? ['b', 'b', 1] : ['g', 'g', 1] }); stump.rec(w, '#8fb3c4', '#fcfdfb');
   // truck
-  { const go = Math.max(0, t - LEAVE), away = 1150 * ss(15.45, 16.0, q) * (1 - ss(19.8, 20.36, q)), x = 1150 * (1 - ss(8.65, 9.75, q)) + away + go * go * 800, roll = x / 25; truck.g.position.set(TX + x, TY, 0); truck.g.visible = t > 9 && x < 1800; truck.wheels.forEach(o => o.rotation.z = roll); const run = t < 9.6 || t > LEAVE - .15 || (t > 15.45 && t < 20.36), spring = [9.75, 20.36, LOAD + .55, LOAD + 2.75].reduce((a, k) => { const e = q - k; return e > 0 && e < 1.4 ? a + Math.sin(e * 15) * Math.exp(-e * 3.6) * 5.5 : a; }, 0); truck.body.position.y = spring + (run ? (Math.floor(t * 12) % 2 ? -1.6 : 0) : t > 27 && Math.floor(t * 12) % 2 ? -.5 : 0) /* engine idling */; truck.body.rotation.z = go ? -.012 * ss(0, .3, go) : spring * .0008;
+  { const go = Math.max(0, t - LEAVE), x = 1150 * (1 - ss(8.65, 9.75, q)) + go * go * 800, roll = x / 25; truck.g.position.set(TX + x, TY, 0); truck.g.visible = t > 9 && x < 1800; truck.wheels.forEach(o => o.rotation.z = roll); const run = t < 9.6 || t > LEAVE - .15, spring = [9.75, LOAD + .55, LOAD + 2.75].reduce((a, k) => { const e = q - k; return e > 0 && e < 1.4 ? a + Math.sin(e * 15) * Math.exp(-e * 3.6) * 5.5 : a; }, 0); truck.body.position.y = spring + (run ? (Math.floor(t * 12) % 2 ? -1.6 : 0) : t > 27 && Math.floor(t * 12) % 2 ? -.5 : 0) /* engine idling */; truck.body.rotation.z = go ? -.012 * ss(0, .3, go) : spring * .0008;
     loadUp(t, q, go > 0 || t < 20.6 ? x : 0);
     }
   // crew
@@ -168,16 +169,31 @@ function world(t) {
 }
 /** the last branch goes in the box, the truck rocks on its springs, he waves */
 function loadUp(t, q, dx) {
-  const on = t > 20.2; pile.visible = on; loader.g.visible = on && q < 28.2; if (!on) return; const second = q >= LOAD + 1, e = q - LOAD - (second ? 2.2 : 0), u0 = lin(-.35, .5, e), lift = second ? lin(-1.2, -.5, e) : 1, u = second && e < -.35 ? 1 - lift : u0, busy = q < LOAD + 2.75, st = Math.floor(q * 8) % 2 ? 1 : -1, X = 1212 + dx, x = X - 34, wave = q > 25.2 && (q < 26.4 || q > 27.2);
-  setP(loader, x, 476 + 78 * ss(27.8, 28.15, q) - (u0 > 0 && u0 < 1 ? 3 : 0), 1, wave ? { t: -.04, h: .05, la: -2.45, lf: -.1 + st * .3, ra: -.5, rf: -1.3 } : busy ? { t: .1 + .2 * u, h: .08, la: lerp(-2.2, -1.1, u), lf: -.3, ra: lerp(-2.4, -1.2, u), rf: -.25 } : { t: .02, h: .1, la: -.9 - st * .12, lf: -1.5, ra: -.9 + st * .12, rf: -1.5 });
+  const on = t > 16.1; pile.visible = on; loader.g.visible = on && q < 28.2; tidyUp(t, q); if (!on) return; const second = q >= LOAD + 1, e = q - LOAD - (second ? 2.2 : 0), u0 = lin(-.35, .5, e), lift = second ? lin(-1.2, -.5, e) : 1, u = second && e < -.35 ? 1 - lift : u0, busy = q < LOAD + 2.75, st = Math.floor(q * 8) % 2 ? 1 : -1, X = 1212 + dx, x = X - 34, up = ss(19.95, 20.3, q), rise = (a, b) => 70 * (1 - pop(lin(a, b, q))), wave = q > 25.2 && (q < 26.4 || q > 27.2);
+  setP(loader, x, 476 + 78 * ss(27.8, 28.15, q) - (u0 > 0 && u0 < 1 ? 3 : 0), 1, wave ? { t: -.04, h: .05, la: -2.45, lf: -.1 + st * .3, ra: -.5, rf: -1.3 } : q < 20.3 ? { t: lerp(.2 + st * .04, .1, up), h: lerp(.2, .08, up), la: lerp(-1 + st * .16, -2.2, up), lf: lerp(-.8, -.3, up), ra: lerp(-1.1 - st * .16, -2.4, up), rf: lerp(-.7, -.25, up) } : busy ? { t: .1 + .2 * u, h: .08, la: lerp(-2.2, -1.1, u), lf: -.3, ra: lerp(-2.4, -1.2, u), rf: -.25 } : { t: .02, h: .1, la: -.9 - st * .12, lf: -1.5, ra: -.9 + st * .12, rf: -1.5 });
   const lay = (k, x, y, r, v = true) => { const g = heap.low[k].g; g.visible = v; g.position.set(x + dx, y, 0); g.rotation.z = r; }, by = 484 + truck.body.position.y * .5;
-  lay(0, 1262, by, -.38); lay(1, 1340, by - 2, -2.72); lay(2, 1284, by, -.62); lay(3, 1326, by + 2, -2.35);
-  const k = second ? 5 : 4, sh = e < -.35 && lift === 1 ? st * 1.5 : 0; lay(9 - k, 0, 0, 0, false); lay(k, 1210 + 14 * u * u, lerp(434, 488, u * u) + sh, lerp(-.62, -.12, u), busy && u0 < 1 && lift > 0);
+  lay(0, 1262, by + rise(16.6, 17), -.38, q > 16.6); lay(1, 1340, by - 2 + rise(17.5, 17.9), -2.72, q > 17.5); lay(2, 1284, by + rise(18.5, 18.9), -.62, q > 18.5);
+  { const a = tidy[0].hands, v = ss(19.45, 19.95, q), hx = q < 18.15 || !a ? 772 : a.l[0], hy = q < 18.15 || !a ? 612 : a.l[1]; lay(3, lerp(hx, 1326, v), lerp(hy, by + 2, v) - 60 * Math.sin(v * Math.PI), lerp(-3.0, -2.35, v)); } // the last one is dragged over from the tree
+  const k = second ? 5 : 4, sh = e < -.35 && lift === 1 ? st * 1.5 : 0; lay(9 - k, 0, 0, 0, false); lay(k, 1210 + 14 * u * u, lerp(434, 488, u * u) + sh + 80 * (1 - up), lerp(-.62, -.12, u), q > 19.95 && busy && u0 < 1 && lift > 0);
+}
+/** seen through the window while the family sits down: one rakes, one drags the last branch over, then both go round the back of the truck */
+const rake = [rope(tG, 3.2), rope(tG, 5)], litter = Array.from({ length: 12 }, (_, i) => Object.assign(new Piece(tG, 'leaf' + i % 2, {}), { i }));
+function tidyUp(t, q) {
+  const on = t > 16.3 && t < 20.3, [A, B] = tidy; for (const o of [A.g, B.g, ...rake, ...litter]) o.visible = on; if (!on) return;
+  const st = Math.sin(q * 5.2), G0 = 622, HID = 1200, step = (f, back) => { const s = Math.sin(q * 13) * .46; return { t: back ? .2 : .08, h: 0, la: back ? .75 : -s * .8, lf: back ? -.1 : -.4, ra: s * .8, rf: -.4, l1: s, k1: Math.max(0, s), l2: -s, k2: Math.max(0, -s) }; };
+  const go = (P, x, f, a) => { setP(P, x, G0 - 26 * lin(1120, 1190, x), f, a, true); P.g.visible = x < HID - 2; };
+  // the climber: out from behind the truck, picks up the branch, drags it back
+  if (q < 17.6) go(A, lerp(HID, 786, lin(16.4, 17.6, q)), -1, step()); else if (q < 18.15) go(A, 786, -1, { t: .75 * pop(lin(17.6, 17.85, q)), h: -.2, la: -.6, lf: -.1, ra: -.7, rf: -.1, l1: -.35, k1: .5, l2: .25, k2: .35 }); else go(A, lerp(790, HID, lin(18.15, 19.9, q)), 1, step(1, q < 19.5));
+  // the raker
+  let h = null; if (q < 17.3) go(B, lerp(HID, 850, lin(16.3, 17.3, q)), -1, step()); else if (q < 19.05) { go(B, 850, -1, { t: .22 + st * .06, h: .1, la: -.95 - st * .16, lf: -.35, ra: -.35 - st * .2, rf: -.9, l1: -.28, k1: .1, l2: .24, k2: .1 }); h = B.hands; } else go(B, lerp(850, HID, lin(19.05, 20.05, q)), 1, step());
+  const g = B.hands, tx = h ? h.l[0] - 26 - st * 7 : 0; if (h) { rake[0].go(h.r[0] + 5, h.r[1] - 8, tx, G0); rake[1].go(tx - 8, G0 + 1, tx + 8, G0 + 1); } else { rake[0].go(g.r[0] - 34, g.r[1] - 12, g.r[0] + 34, g.r[1] + 4); rake[1].go(g.r[0] - 35, g.r[1] - 19, g.r[0] - 33, g.r[1] - 5); rake.forEach(o => { o.visible = B.g.visible; }); }
+  const u = ss(17.3, 19.0, q); for (const p of litter) { p.at(lerp(760 + rnd(p.i * 3) * 120, 806 + (rnd(p.i * 5) - .5) * 26, u), G0 + 2 - u * rnd(p.i * 7) * 9 + (rnd(p.i * 9) - .5) * 5, p.i * 1.3); p.k(.26); }
 }
 function crew(t, q) {
   const n = cutT.length, at = k => limbs[k].py + 98; const gap = i => i < n - 1 && CUTS[cutT[i + 1]] - CUTS[cutT[i]] < .6, tail = i => gap(i) ? .04 : .22; let i = 0; while (i < n && q > CUTS[cutT[i]] + tail(i)) i++; const k = Math.min(i, n - 1), tgt = limbs[cutT[k]], from = i ? at(cutT[i - 1]) : 535, a = i ? CUTS[cutT[i - 1]] + tail(i - 1) : 9.4, b = CUTS[cutT[k]] - (i && gap(i - 1) ? .24 : .36), u = i >= n ? 0 : lin(a, b, q), sPrev = i ? limbs[cutT[i - 1]].side : tgt.side, side = u < .8 ? sPrev : tgt.side, sw = u >= 1 && i < n, y = i >= n ? from + ss(CUTS[cutT[n - 1]] + .4, 15.7, q) * 230 : lerp(from, at(cutT[k]), u);
   const st = Math.floor(q * 8) % 2 ? 1 : -1, cx = 1040 - lerp(sPrev, tgt.side, ss(.62, .98, u)) * 62, f = side, inn = 1 - ss(8.75, 9.55, q), sq = Math.sin(q * 14) * .5, WALK = { t: .08, h: 0, la: -sq * .8, lf: -.4, ra: sq * .8, rf: -.4, l1: sq, k1: Math.max(0, sq), l2: -sq, k2: Math.max(0, -sq) }, wi = 1 - ss(8.75, 9.4, q); const off = lin(15.7, 16.42, q); if (q < 9.4) setP(climber, cx + 520 * wi, 622, -1, WALK, true); else if (off > 0) setP(climber, cx + 560 * off, 626, 1, WALK, true); else setP(climber, cx, y, f, sw ? { t: .1, h: -.22, la: -2.0, lf: -.14 + st * .03, ra: -1.75, rf: -.5, l1: -1.0, k1: .8, l2: -.6, k2: .5 } : { t: .06, h: -.2, la: i ? -2.3 - st * .28 : -2.5 - st * .3, lf: -.4, ra: -2.3 + st * .3, rf: -.5, l1: -.95 + st * .25, k1: .95, l2: -.65 - st * .25, k2: .8 });
   climber.saw.visible = sw;
+  { const hd = off > 0 ? climber.hands : null, cxn = cx + 560 * off; cones.forEach((c, j) => { const at = [1140, 1392][j]; if (hd && cxn > at - 14) c.at(hd[j ? 'l' : 'r'][0], hd[j ? 'l' : 'r'][1] + 22); else c.at(at, 640); }); } // he picks the cones up on his way to the truck
   const up = lin(15.6, 15.95, q), g1off = lin(15.3, 15.8, q), g2off = lin(15.15, 15.65, q); ropes[0].go(cx - f * 6, -200, cx + f * 1, lerp(y - 14, -190, up)); /* his line is pulled up as he walks off */ ropes[3].go(cx + f * 6, y - 10, 1040 + f * 34, y - 26); if (off > 0) ropes[3].go(-900, -900, -901, -901);
   let low = null; for (const c of cutT) { const e = q - CUTS[c]; if (e >= 0 && e < (limbs[c].side > 0 ? .8 : 1.6)) low = limbs[c]; } const pull = low ? 1 : 0;
   const h1 = setP(g1, 1540 + 540 * inn + 600 * g1off, 640, g1off > 0 ? 1 : -1, inn > 0 || g1off > 0 ? WALK : { t: (pull ? -.34 : -.12) + st * .04 * pull, h: -.2, la: -1.5 - st * .22 * pull, lf: -.45, ra: -1.15 + st * .22 * pull, rf: -.75, l1: -.55, k1: .12, l2: .16, k2: .3 }, true);
