@@ -8,10 +8,10 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=23';
+import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=24';
 import { scheduleBells, audibleTime } from './chimes.js?v=6';
 import { flourishes, storySections } from './flourishes.js?v=4';
-import { VERTICAL_STYLES } from './captions.js?v=6';
+import { VERTICAL_STYLES } from './captions.js?v=7';
 
 const BASE = new URL('./', import.meta.url).href;
 const SR = 48000;

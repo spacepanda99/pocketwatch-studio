@@ -6,7 +6,7 @@
 // none of them are stored in this site. Captions use the same clock as the shots.
 import { drawHiss } from './hiss.js?v=2';
 import { wakeMotion } from './wake-motion.js';
-import { createCaptions } from './captions.js?v=6';
+import { createCaptions } from './captions.js?v=7';
 import { phoneScore } from './chimes.js?v=6';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 // The sample's business. A client's own ad brings its own in spec.biz (vertical.html?c=<client>-v1).
@@ -100,7 +100,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     { id:'mid', label:'Middle', parts:[[spec.mid]], from:tapAt.start+tapAt.dur+.5, to:Math.min(last.start,tapAt.start+tapAt.dur+5),
       y:tapAt.start+tapAt.dur+5.2 > last.start+.4 ? .22 : .5 },
     { id:'end', label:'Tagline', parts:[[spec.end]], from:last.start+.22, to:Infinity, y:.207 },
-    { id:'biz', label:'Business name', parts:[[biz.name,'biz']], from:last.start+.32, to:Infinity, y:.603 },
+    { id:'biz', label:'Business name', parts:[[biz.name,'biz']], scale:biz.nameScale, from:last.start+.32, to:Infinity, y:.603 },
     { id:'web', label:'Website', parts:[[biz.web,'web']], from:last.start+.40, to:Infinity, y:.673 },
     { id:'tel', label:'Phone', parts:[[biz.phone,'tel']], from:last.start+.48, to:Infinity, y:.756, score }
   ].filter(cue => spec.endCard!==false || !['biz','web','tel'].includes(cue.id));

@@ -20,9 +20,11 @@ const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 import {plumberAds} from '../admin/horizontal/plumber-ads.js';
-function timelineUrl(id) {
+// record: the ad is an ad record (records/<id>.json, 2026-12-23), drawn live by the same player
+function timelineUrl(id, record) {
   // a vertical ad (<client>-v1 … -v4, -es for Spanish) plays in the vertical player
   if (/-v[1-4](-es)?$/.test(id)) return new URL('../admin/music/vertical.html', document.baseURI).href + '?c=' + encodeURIComponent(id);
+  if (record) return TIMELINE_PLAYER + '?embed=1&presentation=1&rec=' + encodeURIComponent(id);
   const player = plumberAds.includes(id)
     ? new URL('../admin/horizontal/', document.baseURI).href : TIMELINE_PLAYER;
   return player + '?embed=1&presentation=1&c=' + encodeURIComponent(id);
@@ -66,6 +68,7 @@ function missing() { $('loading').hidden = true; $('app').hidden = true; $('miss
 // the discount as shown, worked out from the prices the server sent (they're set in the admin panel)
 const off = (P) => Math.round((1 - P.now.pkg / P.regular.pkg) * 100);
 
+const isRec = (v) => v.mode === 'record' && v.shape !== 'tall';
 function card(v) {
   const el = document.createElement('article');
   el.className = 'vid ' + v.shape + (v.paid ? ' is-paid' : '');
@@ -73,7 +76,7 @@ function card(v) {
   el.innerHTML = `
     ${v.timeline
       // a timeline ad plays in ProfilePilot's player (customer mode), so there is one player for it and the admin
-      ? `<div class="vid-tl${v.shape === 'tall' ? ' tall' : ''}"><iframe src="${timelineUrl(v.timeline)}" title="${esc(v.title || 'Commercial')}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
+      ? `<div class="vid-tl${v.shape === 'tall' ? ' tall' : ''}"><iframe src="${timelineUrl(v.timeline, isRec(v))}" title="${esc(v.title || 'Commercial')}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
       : `<div class="vid-frame ${v.shape}">${v.composite ? '' : `<div class="vid-soon"><span>Preview coming soon</span></div>`}</div>`}
     <div class="vid-info">
       <h3>${esc(v.title || 'Commercial')}${v.lang ? ` <span>· ${esc(v.lang)}</span>` : ''}</h3>
@@ -82,16 +85,17 @@ function card(v) {
       ${v.paid ? `<div class="vid-buy"><span class="vid-paid">✓ Bought. We'll email your file.</span></div>` : ''}
     </div>`;
   if (v.composite && !v.timeline) PWPlayer.mount(el.querySelector('.vid-frame'), v.composite);
-  if (v.timeline) langToggle(el, v.timeline);
+  if (v.timeline) langToggle(el, v.timeline, isRec(v));
   return el;
 }
 
 // ENGLISH / SPANISH (the user, 2026-12-09): a timeline ad with a Spanish version (timelines/<id>-es, made by the ad factory's spanish/es.mjs)
 // shows "Includes English and Spanish" and a toggle that plays either one in the same player. While the other one loads, an hourglass
 // covers the picture until the player's frame has loaded (then the player's own loader takes over until it can play).
-function langToggle(el, tl) {
+function langToggle(el, tl, record) {
   const box = el.querySelector('.vid-lang'), wrap = el.querySelector('.vid-tl'), f = wrap.querySelector('iframe');
-  fetch('https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/' + encodeURIComponent(tl + '-es') + '/es.json', { cache: 'no-store' })   // a tiny marker each Spanish build publishes (the bucket allows GET from other sites, not HEAD)
+  const store = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/';
+  fetch(record ? store + 'records/' + encodeURIComponent(tl.replace(/-p[2-4]$/, '') + '-es') + '.json' : store + 'timelines/' + encodeURIComponent(tl + '-es') + '/es.json', { cache: 'no-store' })   // a tiny marker each Spanish build publishes (the bucket allows GET from other sites, not HEAD)
    
     .then((r) => { if (r.ok) box.hidden = false; }).catch(() => {});
   box.addEventListener('click', (e) => {
@@ -100,7 +104,7 @@ function langToggle(el, tl) {
     wrap.classList.add('vid-tl-wait');
     const done = () => { wrap.classList.remove('vid-tl-wait'); f.removeEventListener('load', done); };
     f.addEventListener('load', done); setTimeout(done, 15000);
-    f.src = timelineUrl(tl + b.dataset.lang);
+    f.src = timelineUrl(tl + b.dataset.lang, record);
   });
 }
 

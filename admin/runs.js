@@ -21,7 +21,7 @@ export function runTotals(run) {
 // open: the list is unfolded. S (steps.json) may be missing: then the keys the run carries are used as they are.
 export function runCard(x, S, { open = false } = {}) {
   const run = x.progress.run, have = run.steps || {}, keys = (run.order && run.order.length ? run.order : S ? S.steps.map((s) => s.key) : Object.keys(have));
-  const info = (k) => (S && S.steps.find((s) => s.key === k)) || { key: k, label: k, group: '', who: '' };
+  const info = (k) => (S && [...S.steps, ...(S.recordSteps || [])].find((s) => s.key === k)) || { key: k, label: k, group: '', who: '' };
   const st = (k) => (have[k] && have[k].state) || 'todo', done = keys.filter((k) => st(k) === 'done').length, t = runTotals(run);
   const failed = run.state === 'failed' || !!x.progress.failed, over = run.state === 'done';
   const at = failed ? keys.find((k) => st(k) === 'failed') || run.step : keys.find((k) => st(k) === 'running' || st(k) === 'fixing') || run.at, now = at ? info(at) : null, n = at ? keys.indexOf(at) + 1 : 0;
@@ -72,11 +72,14 @@ export function flowchart(S, running = []) {
   const num = (k) => S.steps.findIndex((s) => s.key === k) + 1, C = S.caps, W = (k) => S.workers[k] || { name: k, kind: 'program' };
   const chip = (k) => { const w = W(k); return `<span class="fc-who ${w.kind}">${esc(w.name)}${w.model ? ` <small>${esc(w.model)}</small>` : ''}</span>`; };
   const here = (k) => running.filter((x) => x.progress.run && x.progress.run.at === k && x.progress.run.state === 'running').map((x) => `<span class="fc-here">Now: ${esc(x.business)}</span>`).join('');
-  const node = (s) => { const v = S.stats[s.key] || {}, fixes = s.fixes.filter((f) => f !== 'ask');
-    return `<li class="fc-node${here(s.key) ? ' on' : ''}" id="fc-${esc(s.key)}"><b class="fc-num">${num(s.key)}</b><div><h4>${esc(s.label)}</h4>${here(s.key)}<p>${esc(s.what)}</p>
+  const node = (s, at) => { const v = S.stats[s.key] || {}, fixes = s.fixes.filter((f) => f !== 'ask');
+    return `<li class="fc-node${here(s.key) ? ' on' : ''}" id="fc-${esc(s.key)}"><b class="fc-num">${at || num(s.key)}</b><div><h4>${esc(s.label)}</h4>${here(s.key)}<p>${esc(s.what)}</p>
       <div class="fc-tags">${chip(s.who)}${s.paid ? '<span class="fc-tag paid">Costs money</span>' : ''}${joint.has(s.key) ? '<a class="fc-tag" href="#fc-batch" data-to="fc-batch">Recorded together in a batch</a>' : ''}${s.tokens ? '<span class="fc-tag">Uses Claude tokens</span>' : ''}<span class="fc-tag plain">${v.n ? `Worked ${v.n}×, usually ${span(v.median)}` : 'Not timed yet'}</span></div>
       <p class="fc-if">If it fails: ${fixes.map((f) => esc(S.fixes[f].label.toLowerCase())).join(', ')}, or ask you. Stopped after ${s.limit} minutes.</p></div></li>`; };
   // the steps in the order they really run, in blocks of the same kind
+  const recNo = S.recordAds || [], recSteps = S.recordSteps || [], old = (k) => [...S.steps, ...recSteps].find((s) => s.key === k);
+  const recBlock = recSteps.length ? `<section class="fc-block" id="fc-records"><h3>The new way <small>only for businesses switched over</small></h3><p class="fc-note">Nothing is built per video. One small ad file with the business's words, voice, logo and website picture is made, and the player draws all 4 horizontal videos from it. ${recNo.length} steps: ${recNo.map((k, i) => `${i + 1}. ${esc((old(k) || { label: k }).label)}`).join('; ')}. These three are its own, the rest are the same as below.</p>
+    <ol class="fc-list">${recSteps.map((s) => node(s, recNo.indexOf(s.key) + 1)).join('')}</ol></section>` : '';
   const blocks = []; for (const s of S.steps) { const b = blocks.at(-1); if (b && b.group === s.group) b.steps.push(s); else blocks.push({ group: s.group, steps: [s] }); }
   const range = (b) => (b.steps.length === 1 ? `Step ${num(b.steps[0].key)}` : `Steps ${num(b.steps[0].key)}–${num(b.steps.at(-1).key)}`);
   const pre = [['worker', 'Claude scripts (if you use it)', 'Press "Have Claude write scripts" in the Cauldron and Claude writes scripts for as many plumbers as you ask, before any of them is picked. When one of them is made later, the script step finds the saved script and uses it.'],
@@ -104,7 +107,8 @@ export function flowchart(S, running = []) {
     <div class="fc-cols"><div class="fc-main">
       <section class="fc-block" id="fc-start"><h3>Before the steps</h3><ol class="fc-list">${pre.map(([w, t, d]) => `<li class="fc-node"><b class="fc-num">·</b><div><h4>${t}</h4><p>${d}</p><div class="fc-tags">${chip(w)}</div></div></li>`).join('')}</ol></section>
       ${batchBlock}
-      ${blocks.map((b) => `<section class="fc-block"><h3>${esc(S.groups[b.group])} <small>${range(b)}</small></h3><ol class="fc-list">${b.steps.map(node).join('')}</ol></section>`).join('')}
+      ${recBlock}
+      ${blocks.map((b) => `<section class="fc-block"><h3>${esc(S.groups[b.group])} <small>${range(b)}</small></h3><ol class="fc-list">${b.steps.map((s) => node(s)).join('')}</ol></section>`).join('')}
       <section class="fc-block done"><h3>Finished</h3><p>The client's page is live, all the videos on it have been opened and checked in both languages, and the business is marked ready. Vertical videos have music and captions in both languages, with no voice.</p></section>
       <section class="fc-block" id="fc-sale"><h3>After a purchase</h3><ol class="fc-list">${sale.map(([w, t, d]) => `<li class="fc-node"><b class="fc-num">·</b><div><h4>${t}</h4><p>${d}</p><div class="fc-tags">${w}</div></div></li>`).join('')}</ol></section></div>
     <aside class="fc-side"><section class="fc-fail"><h3>When a step fails</h3><ol>

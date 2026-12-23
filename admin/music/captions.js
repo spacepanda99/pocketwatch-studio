@@ -213,7 +213,9 @@ export function createCaptions(stage, cues, look, commit) {
       const two=cls==='biz' && len>45;
       w.classList.toggle('two',two);
       const fit=two ? Math.min(.68,.68*78/len) : Math.min(1,room/len);
-      if (fit<1) w.style.fontSize=(fit*(cls==='biz' ? 4.65 : 3.94)).toFixed(2)+'cqw';
+      const scale=cls==='biz' && cue.scale>0 && cue.scale<1 ? cue.scale : 1;   // spec.biz.nameScale: the factory measured the name and it was a little too wide
+      if (scale<1) w.style.fontSize=(fit*4.65*scale).toFixed(3)+'cqw';
+      else if (fit<1) w.style.fontSize=(fit*(cls==='biz' ? 4.65 : 3.94)).toFixed(2)+'cqw';
       if (cue.score) {
         const number=cue.units[0];
         cue.digits=Array.from(number.textContent,ch=>{

@@ -21,8 +21,8 @@ export function about(x) {
 
 // The finished video, opened at the second the reason names (the user, 2026-12-21). "27.8s: the plate reads ..." gives 27.8.
 export const timesIn = (x) => [...new Set([x.why, x.manager].join(' ').match(/\b\d{1,2}(?:\.\d+)?(?=\s?s(?:ec(?:onds?)?)?\b)/g) || [])].map(Number).filter((t) => t > 0 && t < 31).slice(0, 6);
-const playerAt = (id, t) => `${new URL('./horizontal/', import.meta.url).href}?embed=1&c=${encodeURIComponent(id)}${t ? `&from=${Math.max(0.1, t - 1).toFixed(1)}` : ''}`;
-const frame = (x, t) => `<iframe src="${esc(playerAt(x.video, t))}" title="The video for ${esc(x.business)}" loading="lazy" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+const playerAt = (id, t, record) => `${record ? 'https://profilepilot-e9d73.web.app/admin/timeline/' : new URL('./horizontal/', import.meta.url).href}?embed=1&${record ? 'rec' : 'c'}=${encodeURIComponent(id)}${t ? `&from=${Math.max(0.1, t - 1).toFixed(1)}` : ''}`;
+const frame = (x, t) => `<iframe src="${esc(playerAt(x.video, t, x.record))}" title="The video for ${esc(x.business)}" loading="lazy" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
 function video(x) {
   if (!x.video) return '';
   const d = draft(x), all = timesIn(x), at = d.at === undefined ? all[0] || 0 : d.at, open = d.open.video === undefined ? x.step === 'look' || all.length > 0 : d.open.video;
@@ -61,7 +61,7 @@ function tools(x, k) {
 const count = (x) => { const a = newScript(x), was = wordsIn(x.script || []); return a ? `${wordsIn(a)} words, was ${was}${a.length > 12 ? '. At most 12 sentences.' : ''}` : `${was} words`; };
 
 function card(x, { stepFile, when, pageUrl }) {
-  const k = esc(keyOf(x)), d = draft(x), step = x.step && ((stepFile && stepFile.steps.find((s) => s.key === x.step)) || {}).label;
+  const k = esc(keyOf(x)), d = draft(x), step = x.step && ((stepFile && [...stepFile.steps, ...(stepFile.recordSteps || [])].find((s) => s.key === x.step)) || {}).label;
   const pr = x.progress || {}, has = pr.voiceUrl || pr.cuts || (x.script || []).length;
   const says = x.manager && !x.why.includes(x.manager) && !x.manager.includes(x.why) ? `<p class="al-mgr"><b>Manager:</b> ${esc(x.manager)}</p>` : '';
   const place = [x.city, x.state].filter(Boolean).join(', ');

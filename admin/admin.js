@@ -5,9 +5,9 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 import { castSpellEffect } from './spell.js?v=1';
-import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=6';
+import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=7';
 import { scriptsCard, wireScripts } from './claude-scripts.js?v=3';
-import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature } from './alerts.js?v=3';
+import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature } from './alerts.js?v=4';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim
 const app = initializeApp({ apiKey: 'AIzaSyBR6Y178cCWBqsF3mpLIbH_SWpDlU_VThU', authDomain: 'skillsprouts-f2787.firebaseapp.com', projectId: 'skillsprouts-f2787', storageBucket: 'skillsprouts-f2787.firebasestorage.app', appId: '1:672662248930:web:acabdf8ad026f80d0cadbb' });
@@ -1179,7 +1179,7 @@ function setupRossMusic(box) {
     audio.hidden = !id;
     if (id) audio.src = 'ross/score-' + id + '.mp3';
     else audio.removeAttribute('src');
-    const url = id ? new URL('music/vertical.html?v=19&ad=1&score=' + id, document.baseURI).href : original;
+    const url = id ? new URL('music/vertical.html?v=20&ad=1&score=' + id, document.baseURI).href : original;
     if (frame.src !== url) frame.src = url;
     try {
       localStorage.setItem(storageKey, id);
@@ -1197,7 +1197,7 @@ function setupRossMusic(box) {
   apply();
 }
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
-  <div class="ad-vslot"><iframe src="music/vertical.html?v=19&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+  <div class="ad-vslot"><iframe src="music/vertical.html?v=20&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
   <div class="row" style="margin-top:8px"><span class="small soft">Rough draft</span>
     <button class="btn ghost" data-edit-vertical="${i + 1}">Edit video ${i + 1}</button></div>${i === 0 ? '<div data-ross-music></div>' : ''}${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
@@ -1212,7 +1212,7 @@ async function verticalLook(name) {
   return look;
 }
 async function openVerticalLook(holder, industry, onSaved) {
-  const { VERTICAL_STYLES } = await import('./music/captions.js?v=4');
+  const { VERTICAL_STYLES } = await import('./music/captions.js?v=7');
   const { id, name } = VERTICAL_LOOK[industry];
   const look = await verticalLook(name); delete look.at;
   const opts = (list, cur) => list.map(([v, t], i) => `<option value="${v}"${v === (cur || list[0][0]) ? ' selected' : ''}>${esc(t)}${i ? '' : ' · default'}</option>`).join('');
@@ -1281,7 +1281,7 @@ views.production = (el) => {
     editor.hidden = !show;
     if (show && !studio) {
       editor.innerHTML = panelLoader('editor');
-      studio = import('./music/studio.js?v=62').then(({mountStudio}) =>
+      studio = import('./music/studio.js?v=63').then(({mountStudio}) =>
         mountStudio(editor, {toast, loaderIcons:LOADER_ICONS, verticalLook:verticalLook(VERTICAL_LOOK.plumbing.name)})
       ).catch(e => { editor.textContent = errText(e); });
     }
@@ -2150,10 +2150,10 @@ async function paintProspect(id, retainDraft = false, spell = null) {
     };
     pre.scrollTop = pre.scrollHeight; setTimeout(poll, 6000);
   }
-  const token = (String(p.composite || '').match(/[?&]c=([A-Za-z0-9_-]+)/) || [])[1];
+  const token = (String(p.composite || '').match(/[?&](?:c|rec)=([A-Za-z0-9_-]+)/) || [])[1], isRec = /[?&]rec=/.test(String(p.composite || ''));   // rec: an ad record
   if (token && String(p.composite).includes('/admin/timeline/')) {
     // the plumber commercial plays in ProfilePilot's player, the same one their page shows
-    $('#player', body).innerHTML = `<iframe src="${plumberAds.includes(token) ? HORIZONTAL_PLAYER : TIMELINE_PLAYER}?embed=1&presentation=1&c=${encodeURIComponent(token)}" title="Commercial" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+    $('#player', body).innerHTML = `<iframe src="${plumberAds.includes(token) && !isRec ? HORIZONTAL_PLAYER : TIMELINE_PLAYER}?embed=1&presentation=1&${isRec ? 'rec' : 'c'}=${encodeURIComponent(token)}" title="Commercial" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   } else if (token) player = window.PWPlayer.mount($('#player', body), token);
   $('[data-close]', body).onclick = closeClient;
   on(body, '[data-reload]', again);
