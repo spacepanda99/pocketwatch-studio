@@ -109,7 +109,7 @@ export function flowchart(S, running = []) {
       ${batchBlock}
       ${recBlock}
       ${blocks.map((b) => `<section class="fc-block"><h3>${esc(S.groups[b.group])} <small>${range(b)}</small></h3><ol class="fc-list">${b.steps.map((s) => node(s)).join('')}</ol></section>`).join('')}
-      <section class="fc-block done"><h3>Finished</h3><p>The client's page is live, all the videos on it have been opened and checked in both languages, and the business is marked ready. Vertical videos have music and captions in both languages, with no voice.</p></section>
+      <section class="fc-block done"><h3>Finished</h3><p>The client's page is live, all the videos on it have been opened and checked in both languages, and the business is marked ready. Vertical videos have music and captions in both languages, with no voice. Their captions, timing, positions, style and music are the ones set in the Creative tab's vertical editor.</p></section>
       <section class="fc-block" id="fc-sale"><h3>After a purchase</h3><ol class="fc-list">${sale.map(([w, t, d]) => `<li class="fc-node"><b class="fc-num">·</b><div><h4>${t}</h4><p>${d}</p><div class="fc-tags">${w}</div></div></li>`).join('')}</ol></section></div>
     <aside class="fc-side"><section class="fc-fail"><h3>When a step fails</h3><ol>
         <li><b>The step stops.</b> Nothing after it runs, so no half-made page goes live.</li>

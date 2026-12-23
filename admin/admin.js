@@ -5,7 +5,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 import { castSpellEffect } from './spell.js?v=1';
-import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=7';
+import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=8';
 import { scriptsCard, wireScripts } from './claude-scripts.js?v=3';
 import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature } from './alerts.js?v=4';
 
@@ -1179,7 +1179,7 @@ function setupRossMusic(box) {
     audio.hidden = !id;
     if (id) audio.src = 'ross/score-' + id + '.mp3';
     else audio.removeAttribute('src');
-    const url = id ? new URL('music/vertical.html?v=20&ad=1&score=' + id, document.baseURI).href : original;
+    const url = id ? new URL('music/vertical.html?v=21&ad=1&score=' + id, document.baseURI).href : original;
     if (frame.src !== url) frame.src = url;
     try {
       localStorage.setItem(storageKey, id);
@@ -1197,7 +1197,7 @@ function setupRossMusic(box) {
   apply();
 }
 const verticalCard = (i) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">Vertical video ${i + 1}</p>
-  <div class="ad-vslot"><iframe src="music/vertical.html?v=20&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+  <div class="ad-vslot"><iframe src="music/vertical.html?v=21&ad=${i + 1}" data-vframe="plumbing" title="Vertical video ${i + 1}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
   <div class="row" style="margin-top:8px"><span class="small soft">Rough draft</span>
     <button class="btn ghost" data-edit-vertical="${i + 1}">Edit video ${i + 1}</button></div>${i === 0 ? '<div data-ross-music></div>' : ''}${VERTICAL_OWN_MUSIC[i + 1] ? `<div data-vown="${i + 1}"></div>` : ''}
   <details class="ad-det ad-vdet"><summary>Details</summary><div class="ad-det-body">${VERTICAL_PARTS.map(([t, about]) => `<h3 style="margin:14px 0 4px;font-size:15px">${t}</h3><p class="small soft" style="margin:0">Nothing yet. ${about}</p>`).join('')}</div></details></div>`;
@@ -1208,11 +1208,17 @@ const VERTICAL_LOOK = { plumbing: { id: 'vertical-plumber', name: 'plumber' } };
 const VERTICAL_MUSIC = [['shower-score', '1940s orchestral score (shower ad)', 'music-shower-score.mp3']];
 async function verticalLook(name) {
   const look = { ...await getPublic(TL_BUCKET + 'shared/' + name + '-vertical-look.json') };
-  try { look.graphics = localStorage.getItem('pwVerticalStyle:'+name) || look.graphics; } catch {}
+  // a style once kept in this browser only (the server didn't know it yet): online now, so clients get it too
+  try {
+    const key = 'pwVerticalStyle:'+name, mine = localStorage.getItem(key);
+    const { at, ads, ...own } = look;
+    if (mine && mine !== look.graphics) { look.graphics = own.graphics = mine; if (!at) return look; await api('saveAdLook', { id: 'vertical-'+name, look: own }); }
+    if (mine) localStorage.removeItem(key);
+  } catch {}
   return look;
 }
 async function openVerticalLook(holder, industry, onSaved) {
-  const { VERTICAL_STYLES } = await import('./music/captions.js?v=7');
+  const { VERTICAL_STYLES } = await import('./music/captions.js?v=8');
   const { id, name } = VERTICAL_LOOK[industry];
   const look = await verticalLook(name); delete look.at;
   const opts = (list, cur) => list.map(([v, t], i) => `<option value="${v}"${v === (cur || list[0][0]) ? ' selected' : ''}>${esc(t)}${i ? '' : ' · default'}</option>`).join('');
@@ -1281,8 +1287,8 @@ views.production = (el) => {
     editor.hidden = !show;
     if (show && !studio) {
       editor.innerHTML = panelLoader('editor');
-      studio = import('./music/studio.js?v=63').then(({mountStudio}) =>
-        mountStudio(editor, {toast, loaderIcons:LOADER_ICONS, verticalLook:verticalLook(VERTICAL_LOOK.plumbing.name)})
+      studio = import('./music/studio.js?v=64').then(({mountStudio}) =>
+        mountStudio(editor, {toast, loaderIcons:LOADER_ICONS, verticalLook:verticalLook(VERTICAL_LOOK.plumbing.name), saveOnline:(data) => api('saveVerticalAd', data)})
       ).catch(e => { editor.textContent = errText(e); });
     }
     editor.dispatchEvent(new Event('productionvisibility'));

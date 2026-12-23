@@ -5,6 +5,24 @@ export const VERTICAL_STYLES = [['classic', 'Cream bubble letters'], ['pop', 'Wo
   ['blueprint','Blueprint: drafting lines and a measured horizontal reveal'],
   ['ribbon','Ribbon: folded satin banner with lifting type']];
 
+// The look of vertical ad n as saved in the vertical video editor (Creative tab): its caption words, timing and places, its style
+// and its bells. saved = timelines/shared/plumber-vertical-look.json, sample = the ad in ads/manifest.json, client = that
+// business's vertical.json (null = the sample itself). A client's name, website and phone are always its own.
+const plain = s => (s ?? '').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/\s+/g,' ').trim();
+const SAMPLE_NAME = /Capeway Plumbing(\s*(&|and)\s*Heating)?/gi;
+export function savedLook(saved, n, sample, client) {
+  const mine = saved?.ads?.[n] ?? {}, known = id => VERTICAL_STYLES.some(([s]) => s === id), captions = {};
+  for (const [id,edit] of Object.entries(mine.captions ?? {})) {
+    const {text,...rest} = edit, cue = captions[id] = {...rest};
+    if (text === undefined) continue;
+    if (!client || !text.trim()) { cue.text = text; continue; }   // emptied words: nothing shows, for a client too
+    if (['biz','web','tel'].includes(id) || client.lang === 'es' || plain(text) === plain(sample[id])) continue;
+    cue.text = text.replace(SAMPLE_NAME, () => client.biz.name);
+  }
+  return {style:[mine.style,saved?.graphics].find(known) ?? 'classic', positions:structuredClone(mine.positions ?? {}), captions,
+    bells:mine.bells !== false, bellVol:mine.bellVol ?? 1, music:mine.music ?? null};
+}
+
 // Captions are drawn from the clock, never from CSS transitions, so a seek always lands on the same frame.
 const GAP = 0.11;   // seconds between words
 const spring = (u, w, z) => (u <= 0 ? 0 : 1 - Math.exp(-z * w * u) * (Math.cos(w * Math.sqrt(1 - z * z) * u) + z / Math.sqrt(1 - z * z) * Math.sin(w * Math.sqrt(1 - z * z) * u)));

@@ -8,10 +8,10 @@
 import { beatChoices, bpmFor, defaultBeats, takes, cutSpec, grainPlan, renderCut, matchSection } from './section-loops.js?v=5';
 import { readMidi, guessKey, noteName } from './midi.js?v=1';
 import { setupFullscreen } from './fullscreen.js?v=1';
-import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=24';
+import { addFrameButtons, makeAdVideo, endScore } from './video.js?v=25';
 import { scheduleBells, audibleTime } from './chimes.js?v=6';
 import { flourishes, storySections } from './flourishes.js?v=4';
-import { VERTICAL_STYLES } from './captions.js?v=7';
+import { VERTICAL_STYLES } from './captions.js?v=8';
 
 const BASE = new URL('./', import.meta.url).href;
 const SR = 48000;
@@ -391,9 +391,10 @@ export async function mountStudio(root, opts = {}) {
       <button type="button" class="btn ghost" data-preview-end>Play end tag</button>
       <span class="small soft" data-contact-help>Pause and drag any contact line to move the group. Uncheck Group contact info to adjust one line.</span>
     </div>
+    <p class="small soft" data-online role="status" hidden></p>
     <details class="card ms-caption-editor" data-caption-editor hidden>
       <summary>Captions</summary>
-      <p class="small soft">Changes save in this browser. Switch a line off to hide it and keep its text.</p>
+      <p class="small soft">Changes save by themselves and go to every client’s vertical ad. Switch a line off to hide it and keep its text.</p>
       <div data-caption-fields></div>
     </details>
     <section class="card ms-story" data-story hidden>
@@ -627,6 +628,7 @@ export async function mountStudio(root, opts = {}) {
       spanel(); await fillSessions();
       savedLabel.textContent='Saved '+name+' in this browser. Use Load arrangement to reopen it.';
       say('Saved '+name);
+      queueOnline();
     } catch(err) {
       savedLabel.textContent='Could not save this variation. '+err.message;
       say(savedLabel.textContent,true);
@@ -816,12 +818,13 @@ export async function mountStudio(root, opts = {}) {
       return { id: uid(), kind: 'midi', name: pretty(g.name), role: MELODY_COLORS[g.name] ? 'Melody' : '', color: MELODY_COLORS[g.name] || FAMILIES[fam].color, sound: fam, file: { name: fileName, track: g.tracks.join(' + ') }, start: 0, vol: 0, pan: 0, mute: false, solo: false, transpose: 0, velPct: 100, notes: g.notes };
     });
   }
-  async function openSession(id) {
+  const openSession = id => locked(()=>loadSession(id));
+  async function locked(work) {
     if (opening) return;
     opening=true;
     const controls=$$('[data-ad],[data-sess],[data-archive],[data-new],[data-load-arrangement]',root);
     for (const el of controls) el.disabled=true;
-    try { await loadSession(id); }
+    try { await work(); }
     finally {
       opening=false;
       for (const el of controls) el.disabled=false;
@@ -837,7 +840,8 @@ export async function mountStudio(root, opts = {}) {
     playButton.disabled = progress.disabled = true;
     expanded.clear();
     $('[data-undo-swap]',root).hidden=true;
-    if (saveT) { clearTimeout(saveT); saveT = 0; await idb.put(S); }
+    if (saveT) { clearTimeout(saveT); saveT = 0; S.at = Date.now(); await idb.put(S); }
+    if (onlineT) sendOnline();
     let saved = (await idb.all().catch(() => [])).find((s) => s.id === id);
     const ex = OPTIONS.find((e) => e.id === id);
     if (saved && saved.example && saved.exVer !== EXAMPLE_VERSION) { await idb.del(saved.id).catch(() => {}); saved = null; }   // older example: rebuild
@@ -898,6 +902,7 @@ export async function mountStudio(root, opts = {}) {
     playButton.disabled = progress.disabled = false;
     const cr = $('[data-credit]', root); cr.textContent = (S.credit || '').replace('AI music ·','AI ·'); cr.hidden = !S.credit;
     fit(); layout(); panel(); spanel(); hint(); melSwitch(); await fillSessions();
+    showOnline();
   }
 
   async function loadBuffers() {
@@ -970,6 +975,7 @@ export async function mountStudio(root, opts = {}) {
     buffers.set(k, v); return v;
   }
   function save() {
+    queueOnline();
     clearTimeout(saveT);
     saveT = setTimeout(async () => { saveT = 0; S.at = Date.now(); await idb.put(JSON.parse(JSON.stringify(S))).catch((e) => say('Couldn\'t save in this browser: ' + e.message, true)); fillSessions(); }, 500);
   }
@@ -1763,7 +1769,8 @@ export async function mountStudio(root, opts = {}) {
     }
     try {
       const {style,custom,positions} = currentLook;
-      localStorage.setItem('pwCaptionLook:'+S.ad, JSON.stringify({style:custom ? style : undefined, positions, captions:currentLook.captions, split:true, bells:currentLook.bells!==false}));
+      localStorage.setItem('pwCaptionLook:'+S.ad, JSON.stringify({style:custom ? style : undefined, positions, captions:currentLook.captions, split:true, bells:currentLook.bells!==false, at:Date.now()}));
+      queueOnline();
     } catch { say('Caption changes will last until this page closes. Browser storage is unavailable.',true); }
   }
   function applySharedLook(look) {
@@ -2198,17 +2205,108 @@ export async function mountStudio(root, opts = {}) {
     changed({ layout: true }); panel(); spanel();
     say(`Added ${ls.length} MIDI part${ls.length === 1 ? '' : 's'} from ${f.name}${tempoHint ? '. Its tempo map can be used for the grid in Session.' : ''}`);
   }
+  // Everything is scheduled before this returns, so the open track may change while it renders.
+  function renderMix(len, withBells) {
+    const c = new OfflineAudioContext(2, Math.ceil(len * SR), SR), m = c.createGain(); m.gain.value = dbToGain(S.master || 0); m.connect(c.destination);
+    const b = makeBus(c, m); scheduleAudio(c, b, 0, 0); scheduleNotes(c, b, 0, len, 0, 0, false);
+    if (withBells) phoneAudio(c,m,0,len,0);
+    // the offline render must follow mute and solo too
+    for (const l of S.layers) if (!audible(l)) b.get(l.id).g.gain.value = 0;
+    return c.startRendering();
+  }
+
+  // ------------------------------------------------ the finished ads online
+  // Clients' vertical ads are made from what is set here (the user, 2026-12-23): words, timing, places, style, bells and the
+  // mixed music go to the shared look file (pwAdmin saveVerticalAd), a moment after each change. The newest edit wins, so a
+  // browser where nothing was changed can only fill an empty place.
+  const onlineBox=$('[data-online]',root);
+  let onlineT=0, onlineAds={}, sending=Promise.resolve(), waiting=0;
+  function lookAt(ad) {
+    try {
+      const l=JSON.parse(localStorage.getItem('pwCaptionLook:'+ad));
+      // Looks saved before this had no time: the one with more changes counts as newer.
+      return l ? l.at || 1+Object.keys(l.captions ?? {}).length+Object.keys(l.positions ?? {}).length+(l.style ? 1 : 0) : 0;
+    } catch { return 0; }
+  }
+  const editedAt = s => s.example ? Math.max(s.at || 0,lookAt(s.ad)) : s.at || 1;
+  const trackName = s => s.id+' · '+s.name;
+  function showOnline(message) {
+    if (!opts.saveOnline || !onlineBox) return;
+    const ad=S?.ad, there=onlineAds[ad];
+    onlineBox.hidden=!adOf(ad)?.video;
+    onlineBox.textContent=message || (waiting || onlineT ? 'Saving to the clients’ ads…'
+      : !there ? 'Not in the clients’ ads yet.'
+      : there.track===trackName(S) ? 'Saved online. Clients’ vertical ads use this.'
+      : 'Clients’ vertical ads use another track: '+there.track.replace(/^.*? · /,'')+'. ');
+    if (!message && !waiting && !onlineT && there?.track!==trackName(S)) {
+      const use=document.createElement('button');
+      use.type='button'; use.className='link'; use.textContent='Use this one';
+      use.onclick=()=>sendOnline(Date.now());
+      onlineBox.append(' ',use);
+    }
+  }
+  function queueOnline() {
+    if (!opts.saveOnline || !adOf(S.ad)?.video) return;
+    clearTimeout(onlineT);
+    onlineT=setTimeout(()=>sendOnline(),3000);
+    showOnline();
+  }
+  function sendOnline(at) {
+    clearTimeout(onlineT); onlineT=0;
+    if (!opts.saveOnline || !adOf(S.ad)?.video) return Promise.resolve(false);
+    if (!S.layers.length || missingAudio()) { showOnline('Not saved to the clients’ ads: a recording in this track is missing.'); return Promise.resolve(false); }
+    const ad=S.ad, look=currentLook, track=trackName(S), length=vid?.length ?? S.length;
+    const data=cloneSession({ad, at:at ?? editedAt(S), track, length,
+      look:{style:look.custom ? look.style : undefined, positions:look.positions, captions:look.captions ?? {}, bells:look.bells!==false, bellVol:dbToGain(S.master || 0)}});
+    const mix=renderMix(Math.min(contentEnd(),length),false);
+    waiting++;
+    const job=sending.then(async()=>{
+      const bytes=new Uint8Array(await wav(await mix).arrayBuffer());
+      data.musicKey=[...new Uint8Array(await crypto.subtle.digest('SHA-1',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+      let reply=await opts.saveOnline(data);
+      if (reply.needMusic) {
+        let text='';
+        for (let i=0;i<bytes.length;i+=0x8000) text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+        reply=await opts.saveOnline({...data,wav:btoa(text)});
+      }
+      if (reply.saved) onlineAds[ad]={at:data.at,track};
+      waiting--;
+      showOnline(reply.saved ? '' : 'Not used: a newer edit is already in the clients’ ads.');
+      return !!reply.saved;
+    }).catch(e=>{ waiting--; showOnline('Not saved to the clients’ ads: '+(e.message || e)+' It tries again the next time you change something or open this page.'); return false; });
+    sending=job;
+    return job;
+  }
+  // Changes made before this existed, or while offline: sent once, when the editor opens.
+  async function catchUp(saved) {
+    if (!opts.saveOnline) return;
+    const look=await opts.verticalLook;
+    if (!look?.at) return;   // the online file could not be read: next time
+    onlineAds={...look.ads};
+    const todo=MAN.ads.filter(a=>{
+      if (!a.video) return false;
+      const id=defaultTrack(a.n), s=saved.find(x=>x.id===id) || {id,ad:a.n,example:true};
+      return !onlineAds[a.n] || editedAt(s)>onlineAds[a.n].at;
+    }).map(a=>a.n);
+    if (!todo.length) return;
+    let done=0, ok=true;
+    await locked(async()=>{
+      for (const n of todo) {
+        await loadSession(defaultTrack(n));
+        const job=sendOnline();
+        showOnline('Saving your vertical ads online, '+(++done)+' of '+todo.length+'…');
+        ok=await job && ok;
+      }
+    });
+    if (ok) say('Your vertical ads are saved online');
+  }
+
   async function exportMix(btn) {
     if (missingAudio()) return say('Load the missing recording first.',true);
     if (!S.layers.length) return say('Add a layer first', true);
     btn.disabled = true; const old = btn.textContent; btn.textContent = 'Rendering…';
     try {
-      const len = (S.example || S.originalId?.startsWith('lyria-')) ? contentEnd() : contentEnd() + 0.3, c = new OfflineAudioContext(2, Math.ceil(len * SR), SR), m = c.createGain(); m.gain.value = dbToGain(S.master || 0); m.connect(c.destination);
-      const b = makeBus(c, m); scheduleAudio(c, b, 0, 0); scheduleNotes(c, b, 0, len, 0, 0, false);
-      phoneAudio(c,m,0,len,0);
-      // the offline render must follow mute and solo too
-      for (const l of S.layers) if (!audible(l)) b.get(l.id).g.gain.value = 0;
-      const out = await c.startRendering();
+      const out = await renderMix((S.example || S.originalId?.startsWith('lyria-')) ? contentEnd() : contentEnd() + 0.3, true);
       download(wav(out), (S.name || 'mix').replace(/[^\w\- ()]+/g, '') + '.wav'); say('Mix exported (WAV, 48 kHz, 16-bit)');
     } catch (e) { say('Export failed: ' + e.message, true); }
     finally { btn.disabled = false; btn.textContent = old; }
@@ -2344,7 +2442,7 @@ export async function mountStudio(root, opts = {}) {
       ${field(`Master volume <b data-mv>${(+S.master || 0).toFixed(1)} dB</b>`, `<input type="range" min="-24" max="6" step="0.5" data-s="master" value="${S.master || 0}">`)}
       <h2 style="margin-top:14px">Markers</h2>
       ${S.markers.length ? `<ul class="ms-mk">${S.markers.map((m) => `<li><button class="link" data-mk="${m.id}">${esc(m.name)}</button> <span class="soft">${fmt(m.t, 3)}</span>${m.hit ? ' <span class="tag ms-hit">hit</span>' : ''}</li>`).join('')}</ul>` : '<p class="small soft">None yet. Move the playhead and press Add marker.</p>'}
-      <p class="small soft" style="margin-top:12px">Saved in this browser only. ${S.example ? '<button class="link" data-reset>Reset this example</button> · ' : ''}<button class="link" data-plan>Download arrangement (.json)</button>${S.example ? '' : ' · <button class="link" data-delsess>Delete session</button>'}</p>`;
+      <p class="small soft" style="margin-top:12px">Saved in this browser${opts.saveOnline ? ', and the finished ad online' : ' only'}. ${S.example ? '<button class="link" data-reset>Reset this example</button> · ' : ''}<button class="link" data-plan>Download arrangement (.json)</button>${S.example ? '' : ' · <button class="link" data-delsess>Delete session</button>'}</p>`;
     for (const i of $$('[data-s]', box)) i.addEventListener(i.type === 'range' ? 'input' : 'change', () => {
       const k = i.dataset.s;
       if (k === 'master') { S.master = num(i.value); $('[data-mv]', box).textContent = S.master.toFixed(1) + ' dB'; updateBus(); save(); return; }
@@ -2355,7 +2453,7 @@ export async function mountStudio(root, opts = {}) {
     const fx = $('[data-fixed]', box); if (fx) fx.onclick = () => { S.bpm = Math.round(S.tempo[S.tempo.length - 1].bpm * 100) / 100; S.tempo = null; S.tempoFrom = ''; changed({ layout: true, replay: false }); spanel(); };
     const um = $('[data-usemap]', box); if (um) um.onclick = () => { S.tempo = lm.tempos; if (S.tempo[0].sec > 0) S.tempo.unshift({ sec: 0, bpm: S.tempo[0].bpm }); S.tempoFrom = lm.name; if (lm.sig) S.sig = lm.sig; S.bpm = Math.round(S.tempo[S.tempo.length - 1].bpm * 100) / 100; changed({ layout: true, replay: false }); spanel(); };
     for (const b of $$('[data-mk]', box)) b.onclick = () => { const m = S.markers.find((x) => x.id === b.dataset.mk); sel = { type: 'marker', id: m.id }; seek(m.t); panel(); };
-    const rs = $('[data-reset]', box); if (rs) twoTap(rs, 'Tap again to reset (your changes to it go)', async () => { await idb.del(S.id).catch(() => {}); await openSession(S.id); });
+    const rs = $('[data-reset]', box); if (rs) twoTap(rs, 'Tap again to reset (your changes to it go)', async () => { await idb.del(S.id).catch(() => {}); await openSession(S.id); sendOnline(Date.now()); });
     const ds = $('[data-delsess]', box); if (ds) twoTap(ds, 'Tap again to delete it and its files', async () => {
       const all = await idb.all(), mine = S.layers.map((l) => l.file.blob).filter(Boolean);
       for (const f of mine) if (!all.some((s) => s.id !== S.id && s.layers.some((x) => x.file.blob === f))) await idb.delFile(f).catch(() => {});
@@ -2843,5 +2941,7 @@ export async function mountStudio(root, opts = {}) {
   }
   const ross=personal(saved).filter(isRossOne);
   await shareRoss(ross.find(s=>s.ending) || ross[0],saved);
-  await openSession(defaultTrack(curAd));
+  const mineFirst=curAd;
+  await catchUp(await idb.all().catch(()=>saved));
+  await openSession(defaultTrack(mineFirst));
 }

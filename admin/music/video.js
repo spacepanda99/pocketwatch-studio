@@ -6,7 +6,7 @@
 // none of them are stored in this site. Captions use the same clock as the shots.
 import { drawHiss } from './hiss.js?v=2';
 import { wakeMotion } from './wake-motion.js';
-import { createCaptions } from './captions.js?v=7';
+import { createCaptions } from './captions.js?v=8';
 import { phoneScore } from './chimes.js?v=6';
 const TL = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 // The sample's business. A client's own ad brings its own in spec.biz (vertical.html?c=<client>-v1).
