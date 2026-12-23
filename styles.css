@@ -407,4 +407,7 @@ html.vid-fs-open .w-bar, html.vid-fs-open .top { visibility: hidden; }
 .vids.mix { grid-template-columns: minmax(0, 1fr); justify-items: center; }
 .vids.mix > .vid { width: 100%; max-width: 760px; }
 .vids.mix > .vid.tall { max-width: 360px; }
+.tunes { display: flex; flex-wrap: wrap; gap: 8px; }
+.tunes button { border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink); font: 600 14px/1 var(--sans); padding: 11px 15px; cursor: pointer; }
+.tunes button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
 .vid-lang[hidden] { display: none; }   /* no Spanish version yet: no toggle (display:flex above was beating hidden) */

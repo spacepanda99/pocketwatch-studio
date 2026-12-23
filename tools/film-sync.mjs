@@ -1,0 +1,22 @@
+// Puts a film's newest version on the site. No rendering: copies the film's own page, squeezes its sound, and writes film.json.
+//   node tools/film-sync.mjs "<film folder>" <name> "<title>"      e.g. node tools/film-sync.mjs "C:/Mikes Stuff/Papercraft/the-view-film" western-hemlock "The View"
+// Then: firebase deploy --only hosting. The film folder needs web/ (index.html, film.js, client/, tex/ ...), out/poster.jpg and out/mix.wav.
+// music/choices.json in the film folder ([{file, name}], files in out/) puts several sounds online: the first is the one clients hear, and the page's
+// ?preview=1 address shows buttons to switch between them.
+import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath } from "node:url";
+const [src, name, title] = process.argv.slice(2);
+if (!src || !/^[a-z0-9-]{4,34}$/.test(name || "") || !title) throw new Error('Use: node tools/film-sync.mjs "<film folder>" <name> "<title>"');
+const out = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "film", name), web = path.join(src, "web"), wav = path.join(src, "out", "mix.wav"), poster = path.join(src, "out", "poster.jpg");
+for (const f of [path.join(web, "index.html"), path.join(web, "client", "client.json"), wav, poster]) if (!fs.existsSync(f)) throw new Error("Missing: " + f);
+const ff = process.env.LOCALAPPDATA + "/Microsoft/WinGet/Links/ffmpeg.exe";
+fs.rmSync(path.join(out, "play"), { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+fs.cpSync(web, path.join(out, "play"), { recursive: true, filter: (f) => !path.basename(f).startsWith(".") });
+const list = path.join(src, "music", "choices.json"), choices = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, "utf8")) : [], squeeze = (from, to) => execFileSync(ff, ["-v", "error", "-y", "-i", from, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", path.join(out, to)]);
+for (const f of fs.readdirSync(out)) if (/^sound(-\d+)?\.m4a$/.test(f)) fs.rmSync(path.join(out, f));
+squeeze(choices.length ? path.join(src, "out", choices[0].file) : wav, "sound.m4a");
+choices.slice(1).forEach((c, i) => squeeze(path.join(src, "out", c.file), `sound-${i + 2}.m4a`));
+fs.copyFileSync(poster, path.join(out, "poster.jpg"));
+const all = fs.readdirSync(path.join(out, "play"), { recursive: true, withFileTypes: true }).filter((d) => d.isFile()), v = Date.now().toString(36);
+fs.writeFileSync(path.join(out, "film.json"), JSON.stringify({ title, page: "play/index.html", poster: "poster.jpg?v=" + v, sound: "sound.m4a?v=" + v, music: choices.length > 1 ? choices.map((c, i) => ({ name: c.name, sound: `sound${i ? "-" + (i + 1) : ""}.m4a?v=${v}` })) : undefined, files: all.filter((d) => !/^LICENSE/.test(d.name)).length }, null, 1) + "\n");
+const mb = all.reduce((a, d) => a + fs.statSync(path.join(d.parentPath || d.path, d.name)).size, 0) / 2 ** 20;
+console.log(`${name}: ${all.length} files, ${mb.toFixed(1)} MB, sound ${(fs.statSync(path.join(out, "sound.m4a")).size / 1024).toFixed(0)} KB`);

@@ -21,7 +21,10 @@ const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 import {plumberAds} from '../admin/horizontal/plumber-ads.js';
 // record: the ad is an ad record (records/<id>.json, 2026-12-23), drawn live by the same player
+// a film the browser draws itself (timeline "film-<name>", 2026-12-23) plays in ../film/. Films are samples for now: no price, no empty places, no Spanish
+const isFilm = (v) => /^film-/.test(v.timeline || '');
 function timelineUrl(id, record) {
+  if (/^film-/.test(id)) return new URL('../film/', document.baseURI).href + '?c=' + encodeURIComponent(id.slice(5));
   // a vertical ad (<client>-v1 … -v4, -es for Spanish) plays in the vertical player
   if (/-v[1-4](-es)?$/.test(id)) return new URL('../admin/music/vertical.html', document.baseURI).href + '?c=' + encodeURIComponent(id);
   if (record) return TIMELINE_PLAYER + '?embed=1&presentation=1&rec=' + encodeURIComponent(id);
@@ -80,13 +83,27 @@ function card(v) {
       : `<div class="vid-frame ${v.shape}">${v.composite ? '' : `<div class="vid-soon"><span>Preview coming soon</span></div>`}</div>`}
     <div class="vid-info">
       <h3>${esc(v.title || 'Commercial')}${v.lang ? ` <span>· ${esc(v.lang)}</span>` : ''}</h3>
-      <p class="vid-use">${v.shape === 'tall' ? 'Vertical 9:16' : 'Widescreen 16:9 · HD 720p'}</p>
-      ${v.timeline ? `<div class="vid-lang" hidden><span>Includes English and Spanish</span><span class="lang-tg" role="group" aria-label="Language"><button type="button" data-lang="" aria-pressed="true">English</button><button type="button" data-lang="-es" aria-pressed="false">Español</button></span></div>` : ''}
+      <p class="vid-use">${v.shape === 'tall' ? 'Vertical 9:16' : isFilm(v) ? 'Widescreen 16:9' : 'Widescreen 16:9 · HD 720p'}</p>
+      ${v.timeline && !isFilm(v) ? `<div class="vid-lang" hidden><span>Includes English and Spanish</span><span class="lang-tg" role="group" aria-label="Language"><button type="button" data-lang="" aria-pressed="true">English</button><button type="button" data-lang="-es" aria-pressed="false">Español</button></span></div>` : ''}
       ${v.paid ? `<div class="vid-buy"><span class="vid-paid">✓ Bought. We'll email your file.</span></div>` : ''}
     </div>`;
   if (v.composite && !v.timeline) PWPlayer.mount(el.querySelector('.vid-frame'), v.composite);
-  if (v.timeline) langToggle(el, v.timeline, isRec(v));
+  if (v.timeline && !isFilm(v)) langToggle(el, v.timeline, isRec(v));
+  if (isFilm(v) && preview) musicSwitch(el);
   return el;
+}
+
+// TRYING MUSIC (the user, 2026-12-23): on a film's ?preview=1 page only, buttons play the same film with other music. Clients never see them.
+function musicSwitch(el) {
+  const f = el.querySelector('.vid-tl iframe'), box = document.createElement('div'); box.className = 'vid-lang'; box.hidden = true;
+  const press = (n) => box.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
+  addEventListener('message', (e) => {
+    if (e.source !== f.contentWindow || e.origin !== location.origin) return;
+    if (Array.isArray(e.data?.pwTunes)) { box.innerHTML = `<span>Try the music (only you see this)</span><span class="tunes" role="group" aria-label="Music">${e.data.pwTunes.map((n, i) => `<button type="button" aria-pressed="${!i}">${esc(n)}</button>`).join('')}</span>`; box.hidden = false; }
+    if (Number.isInteger(e.data?.pwMusicNow)) press(e.data.pwMusicNow);
+  });
+  box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const n = [...box.querySelectorAll('button')].indexOf(b); press(n); f.contentWindow.postMessage({ pwMusic: n }, location.origin); });
+  el.querySelector('.vid-use').after(box);
 }
 
 // ENGLISH / SPANISH (the user, 2026-12-09): a timeline ad with a Spanish version (timelines/<id>-es, made by the ad factory's spanish/es.mjs)
@@ -125,7 +142,9 @@ function fillSlots(vids) {
 
 function render(d) {
   let countdown = null;
-  d.videos = fillSlots(d.videos || []);
+  const sample = (d.videos || []).some(isFilm);
+  d.videos = sample ? d.videos : fillSlots(d.videos || []);
+  if (sample && d.videos.length === 1) document.querySelector('.w-hero h1').textContent = 'We crafted this commercial just for you, with no obligation.';
   const P = d.offer, live = P.live, end = P.end ? new Date(P.end) : null;
   const vids = d.videos || [], wide = vids.filter((v) => v.shape !== 'tall'), tall = vids.filter((v) => v.shape === 'tall');
   const anyPaid = vids.some((v) => v.paid), unpaid = vids.filter((v) => !v.paid);
@@ -134,13 +153,13 @@ function render(d) {
   if (d.logo) { const cl = $('client-logo'); cl.onload = () => { cl.hidden = false; document.body.classList.add('has-client-logo'); }; cl.alt = d.business || ''; cl.src = d.logo; }
   $('thanks').hidden = !d.justPaid;
   // Pete and Ross are only in the plumber commercial (a video with a timeline), so other trades never see their names
-  $('plumber-rights').hidden = !vids.some((v) => v.timeline);
+  $('plumber-rights').hidden = !vids.some((v) => v.timeline && !isFilm(v));
   $('pkg-clock').hidden = $('bar-clock').hidden = !live;
 
   for (const x of document.querySelectorAll('.off-pct')) x.textContent = off(P);
   // the offer box (the end time comes from the server, which is what decides the price). It ends at midnight Hawaii
   // time, so the last day is named in Hawaii time too (elsewhere in the U.S. that is the same calendar day).
-  $('deal').hidden = !(live && end && unpaid.length);
+  $('deal').hidden = !(live && end && unpaid.length) || sample;
   if (!$('deal').hidden) {
     $('deal-text').innerHTML = `Order by <strong>${new Date(end - 1000).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Pacific/Honolulu' })}</strong> to get the introductory price.`;
     // one countdown, shown the same way everywhere there is a .clock (deal box, each video, the full set, the bar)
@@ -156,7 +175,7 @@ function render(d) {
   }
 
   // the package: everything on the page (only while nothing on it was bought one by one, from before 2026-12-03)
-  data = d; pkgOn = vids.length >= 2 && !anyPaid;
+  data = d; pkgOn = vids.length >= 2 && !anyPaid && !sample;
   checks();
   $('pkg-wrap').hidden = !pkgOn;
   if (pkgOn) {
