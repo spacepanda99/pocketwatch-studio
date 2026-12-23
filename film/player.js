@@ -19,13 +19,17 @@ function fit() {
   Object.assign(screenBox.style, { width: bw + 'px', height: bh + 'px', left: (w - bw) / 2 + 'px', top: (h - bh) / 2 + 'px' });
   const rw = Math.max(320, Math.round(Math.min(bw * (devicePixelRatio || 1), 1920) * quality / 16) * 16), rh = rw * 9 / 16;
   film.style.width = rw + 'px'; film.style.height = rh + 'px'; film.style.transform = `scale(${bw / rw}, ${bh / rh})`;
+  if (win) { win.now = now; win.dispatchEvent(new win.Event('resize')); }   // redraw at the new size at once: waiting for the browser's own resize event shows one wrong frame
 }
 function draw(t) { if (!win) return; win.now = t; win.renderAt(t); }
 
 // ---- the clock: the sound's own time, smoothed because some browsers report it in coarse steps ----
-let baseT = 0, baseAt = 0;
+// The sound takes a moment to start after a tap. The picture waits for it (running ahead and snapping back made the fade-in flash), and never steps back while playing.
+let baseT = 0, baseAt = 0, begun = false;
 function clock() {
   const a = sound.currentTime, at = performance.now(), guess = baseT + (at - baseAt) / 1000;
+  if (!begun) { if (a <= baseT + .001) return baseT; begun = true; baseT = a; baseAt = at; return a; }
+  if (guess - a > .12 && baseT - a < 1 && !sound.paused) { baseAt = at; return baseT; }
   if (sound.paused || sound.readyState < 3 || Math.abs(a - guess) > .12) { baseT = a; baseAt = at; return a; }
   baseT = guess + (a - guess) * .05; baseAt = at; return baseT;
 }
@@ -52,11 +56,11 @@ async function play() {
   if (!win || state === 'playing') return;
   if (now >= dur - .05) seek(0);
   try { await sound.play(); } catch (e) { console.warn('play:', e.name, e.message); window.playError = e.name + ': ' + e.message; return; }          // the browser wants a tap first
-  baseT = sound.currentTime; baseAt = last = performance.now(); slow = []; settle = baseAt + 500;
+  baseT = now; begun = false; baseAt = last = performance.now(); slow = []; settle = baseAt + 500;
   setState('playing'); tellParent({ pwPlay: true }); requestAnimationFrame(frame);
 }
 function pause() { if (state !== 'playing') return; sound.pause(); now = clamp(sound.currentTime, 0, dur); setState('paused'); draw(now); showTime(); }
-function seek(t) { now = clamp(t, 0, dur); sound.currentTime = Math.min(now, dur - .01); baseT = now; baseAt = performance.now(); if (state === 'stopped' && now > 0) setState('paused'); if (state !== 'playing') draw(now); showTime(); }
+function seek(t) { now = clamp(t, 0, dur); sound.currentTime = Math.min(now, dur - .01); baseT = now; begun = false; baseAt = performance.now(); if (state === 'stopped' && now > 0) setState('paused'); if (state !== 'playing') draw(now); showTime(); }
 function toggle(show) { const p = state === 'playing'; if (p) pause(); else play(); if (show && state !== 'stopped') { const f = $('flash'); f.innerHTML = p ? I.pause : I.play; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
 sound.addEventListener('ended', () => { now = 0; sound.currentTime = 0; setState('stopped'); draw(0); showTime(); });
 
@@ -139,7 +143,11 @@ async function load() {
     while (!w.filmReady) { if (lost || performance.now() > until) throw new Error('film did not start'); await new Promise((k) => setTimeout(k, 60)); }
     await w.filmReady; await heard; dur = w.duration || 30;
     const stop = performance.now() + 5000; for (let t = .5; t < dur && performance.now() < stop; t += 1) { w.renderAt(t); await new Promise((k) => setTimeout(k)); }
-    win = w; draw(0);
+    // see how fast this device draws, and pick the sharpness now: changing it during the first seconds would show
+    const gl = w.document.querySelector('canvas').getContext('webgl2'), px = new Uint8Array(4), took = [];
+    for (const t of [6, 12, 6.5, 12.5, 18]) { const a = performance.now(); w.renderAt(t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); took.push(performance.now() - a); await new Promise((k) => setTimeout(k)); }
+    const ms = took.sort((a, b) => a - b)[2]; if (ms > 28) quality = clamp(Math.sqrt(28 / ms), .45, 1);
+    win = w; fit(); draw(0);
     w.document.querySelector('canvas').addEventListener('webglcontextlost', () => { pause(); body.classList.remove('ready'); fail('The picture stopped. Please reload the page.'); });
   } catch (e) { console.error(e); return fail('This video didn’t load. Please reload the page.'); } finally { clearInterval(arc); }
   $('prog').setAttribute('aria-valuemax', dur); showTime(); $('lArc').style.strokeDashoffset = 0; body.classList.add('ready');
