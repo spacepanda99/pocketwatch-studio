@@ -1,53 +1,53 @@
 {
  "title": "The Pop-Up Book",
- "page": "p/ecbb644742a7/index.html",
- "poster": "poster.jpg?v=my1yklb0",
- "sound": "sound.m4a?v=my1yklb0",
+ "page": "p/33608c4e332c/index.html",
+ "poster": "poster.jpg?v=my1zsimh",
+ "sound": "sound.m4a?v=my1zsimh",
  "music": [
   {
    "id": "playful",
    "name": "Playful",
-   "sound": "sound.m4a?v=my1yklb0",
-   "part": "part-playful.m4a?v=my1yklb0"
+   "sound": "sound.m4a?v=my1zsimh",
+   "part": "part-playful.m4a?v=my1zsimh"
   },
   {
    "id": "country-porch",
    "name": "Country porch",
-   "sound": "sound-2.m4a?v=my1yklb0",
-   "part": "part-country-porch.m4a?v=my1yklb0"
+   "sound": "sound-2.m4a?v=my1zsimh",
+   "part": "part-country-porch.m4a?v=my1zsimh"
   },
   {
    "id": "breezy-guitar",
    "name": "Breezy guitar",
-   "sound": "sound-3.m4a?v=my1yklb0",
-   "part": "part-breezy-guitar.m4a?v=my1yklb0"
+   "sound": "sound-3.m4a?v=my1zsimh",
+   "part": "part-breezy-guitar.m4a?v=my1zsimh"
   },
   {
    "id": "happy-handclaps",
    "name": "Happy handclaps",
-   "sound": "sound-4.m4a?v=my1yklb0",
-   "part": "part-happy-handclaps.m4a?v=my1yklb0"
+   "sound": "sound-4.m4a?v=my1zsimh",
+   "part": "part-happy-handclaps.m4a?v=my1zsimh"
   },
   {
    "id": "sunny-whistle",
    "name": "Sunny whistle",
-   "sound": "sound-5.m4a?v=my1yklb0",
-   "part": "part-sunny-whistle.m4a?v=my1yklb0"
+   "sound": "sound-5.m4a?v=my1zsimh",
+   "part": "part-sunny-whistle.m4a?v=my1zsimh"
   },
   {
    "id": "first-version",
    "name": "First version",
-   "sound": "sound-6.m4a?v=my1yklb0",
-   "part": "part-first-version.m4a?v=my1yklb0"
+   "sound": "sound-6.m4a?v=my1zsimh",
+   "part": "part-first-version.m4a?v=my1zsimh"
   }
  ],
  "parts": {
-  "voice": "part-voice.m4a?v=my1yklb0",
-  "effects": "part-effects.m4a?v=my1yklb0"
+  "voice": "part-voice.m4a?v=my1zsimh",
+  "effects": "part-effects.m4a?v=my1zsimh"
  },
  "pack": {
-  "url": "p/ecbb644742a7/pack.bin",
-  "bytes": 5922947
+  "url": "p/33608c4e332c/pack.bin",
+  "bytes": 5554686
  },
  "seconds": 30,
  "takes": {
@@ -62,28 +62,28 @@
      "id": 1,
      "name": "Take 1",
      "note": "the first recording",
-     "at": 0.06,
-     "from": 0.1,
-     "to": 3.08,
-     "sound": "take-1-1.m4a?v=my1ykdwg"
+     "at": 1.16,
+     "from": 1.2,
+     "to": 4.18,
+     "sound": "take-1-1.m4a?v=my1zshsr"
     },
     {
      "id": 2,
      "name": "Take 2",
      "note": "soft and natural",
-     "at": 0.06,
-     "from": 0.1,
-     "to": 3.55,
-     "sound": "take-1-2.m4a?v=my1ykdwg"
+     "at": 1.16,
+     "from": 1.2,
+     "to": 4.65,
+     "sound": "take-1-2.m4a?v=my1zshsr"
     },
     {
      "id": 3,
      "name": "Take 3",
      "note": "emphasis on \"view\"",
-     "at": 0.06,
-     "from": 0.1,
-     "to": 4.07,
-     "sound": "take-1-3.m4a?v=my1ykdwg"
+     "at": 1.16,
+     "from": 1.2,
+     "to": 5.17,
+     "sound": "take-1-3.m4a?v=my1zshsr"
     }
    ]
   }
