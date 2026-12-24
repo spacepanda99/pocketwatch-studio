@@ -9,8 +9,8 @@
  "lines": [
   {
    "who": "announcer",
-   "from": 3.2,
-   "to": 6.65,
+   "from": 1.8,
+   "to": 5.25,
    "text": "Thirty years ago, we bought this house for the view.",
    "wordTimes": [
     {
@@ -62,26 +62,26 @@
   },
   {
    "who": "client",
-   "from": 8.3,
-   "to": 13.31,
+   "from": 6.9,
+   "to": 11.91,
    "text": "Western Hemlock Tree and Stump Service brings scenic views back in Snohomish and King Counties."
   },
   {
    "who": "client",
-   "from": 13.55,
-   "to": 19.16,
+   "from": 12.15,
+   "to": 17.76,
    "text": "An ISA Certified Arborist and local crews handle pruning, removal, stumps and cleanup."
   },
   {
    "who": "client",
-   "from": 19.4,
-   "to": 22.35,
+   "from": 18,
+   "to": 20.95,
    "text": "Licensed, bonded and insured, with free estimates."
   },
   {
    "who": "client",
-   "from": 22.9,
-   "to": 29.71,
+   "from": 21.5,
+   "to": 28.31,
    "text": "Call 425-374-8996, or visit westernhemlockts.com."
   }
  ],
@@ -135,5 +135,5 @@
   }
  ],
  "voice": "../voice/voice.wav",
- "lead": 2.6
+ "lead": 1.2
 }

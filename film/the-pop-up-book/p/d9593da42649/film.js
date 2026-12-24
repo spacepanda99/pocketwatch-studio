@@ -21,14 +21,14 @@ const story = t => { for (let i = 1; i < MAP.length; i++) if (t <= MAP[i][0]) re
 const E = 430, V = S.view, out = {};
 const add = (d, name, o = {}, z) => { const g = layer(scene, d, z); return Object.assign(new Piece(g, name, o), { g }); };
 out.sky = add(900, V.sky, { ext: E }); const sun = add(860, 'sun', {}); sun.g.ord = 0;
-out.far = add(260, V.far, { ext: E, sh: [5, 8, 14, .28] }); 
-const clouds = [['cloud1', 420, 1], ['cloud2', 420, -.6], ['cloud3', 420, .7]].map(([n, d, v]) => Object.assign(add(d, n, { sh: [7, 10, 12, .3] }), { v }));
-out.mid = add(170, V.mid, { ext: E, sh: [7, 9, 16, .36] });
+out.far2 = add(330, V.far, { ext: E, x: 1600, y: -34, sx: -1, sh: [9, 14, 22, .26] }).rec(.55, '#9dc0d2', '#f3f8fa'); out.far = add(260, V.far, { ext: E, sh: [9, 15, 24, .36] }).rec(.22, '#8fb4c8', '#f6fafb'); 
+const clouds = [['cloud1', 420, 1], ['cloud2', 420, -.6], ['cloud3', 420, .7]].map(([n, d, v]) => Object.assign(add(d, n, { sh: [11, 16, 16, .36] }), { v }));
+out.mid = add(170, V.mid, { ext: E, sh: [12, 16, 26, .46] });
 const birds = [[1010, 122, 1], [1090, 92, .8]].map(([x, y, s], i) => { const g = group(layer(scene, 150), { x, y, s }); return { g, x, y, w1: new Piece(g, 'birdw1', {}), b: new Piece(g, 'birdb', {}), w2: new Piece(g, 'birdw2', {}) }; });
-out.t2 = add(120, V.trees2, { ext: E, sh: [4, 5, 10, .3] }); out.t1 = add(104, V.trees1, { ext: E, sh: [5, 7, 11, .36] }); out.lake = add(90, V.water, { ext: E });
+out.t3 = add(134, V.trees2, { ext: E, x: 1600, y: -15, sx: -1, sh: [7, 9, 15, .34] }); out.t2 = add(120, V.trees2, { ext: E, sh: [8, 10, 16, .4] }); out.t1 = add(104, V.trees1, { ext: E, sh: [10, 13, 18, .46] }); out.lake = add(90, V.water, { ext: E });
 const roadFar = add(65.7, 'road_far', {}); roadFar.renderOrder = 0;
-out.rf = roadFar; out.hb = add(66, 'hills_back', { ext: E, sh: [3, -5, 12, .3] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
-out.hf = add(50, 'hills_front', { ext: E, sh: [3, -6, 12, .32] }); out.road = add(40, 'road', { ext: E, sh: [2, -7, 14, .34] });
+out.rf = roadFar; out.hb = add(66, 'hills_back', { ext: E, sh: [4, -8, 16, .4] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
+out.hf = add(50, 'hills_front', { ext: E, sh: [5, -9, 16, .42] }); out.road = add(40, 'road', { ext: E, sh: [2, -7, 14, .34] });
 
 /* truck: 1 unit = half a picture pixel at distance 40, its wheels at y=440 */
 const TX = 1330, TY = 625; let truck;
@@ -57,7 +57,7 @@ function signLine(par, str, font, fill, x, base, width, px, each = true, res = 4
 const tG = layer(scene, 40), loader = person(tG, 2, 'b', .25), tidy = [person(tG, 0, 'a', .25), person(tG, 1, 'b', .25)];
 truck = makeTruck(tG);
 
-out.knoll = add(33, 'knoll', { ext: E, sh: [2, -6, 12, .3] }); const crawl = add(30.2, 'dot', { rect: [-160, -7, 320, 14], map: blob() });
+out.knoll = add(33, 'knoll', { ext: E, sh: [4, -9, 16, .4] }); const crawl = add(30.2, 'dot', { rect: [-160, -7, 320, 14], map: blob() });
 const stump = add(27, 'stump', { x: 385, y: 632, s: .8 });
 function blob() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(4,22,28,1)'); g.addColorStop(.5, 'rgba(4,22,28,.55)'); g.addColorStop(1, 'rgba(4,22,28,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.premultiplyAlpha = true; return t; }
 
@@ -134,9 +134,13 @@ const young = couple('y'), blanket = new Piece(PG, 'blanket', { x: 676, y: 500, 
 const chairs = [478, 672].map(x => ({ s: foot(x, 884, 230), p: new Piece(PG, 'chair', { x, y: 886, s: 1.08, sh: [5, 5, 8, .35] }), x }));
 
 /* ---------- camera: [time, x, y, forward, zoom, tilt] ---------- */
-const CAM = [[0, 0, 0, -.75, 1.12, -2.5], [1.3, -.5, .02, -.35, 1.12, -2.55], [3, .3, .04, .7, 1.12, -2.75], [7.9, .35, .1, 2.5, 1.12, -2.4], [8.5, 1.6, .1, 6.5, 1.1, -2], [9.0, 4.2, 0, 11.7, 1.0, -1], [9.9, 9.2, -.5, 12.2, .8, 1.5], [11.6, 9.45, -.4, 12, .8, 6.2], [13.4, 9.5, -.4, 11.9, .8, 5.6], [14.9, 9.3, -.4, 12, .82, 1.5], [15.5, 8.6, -.4, 12.3, .84, -.4],
+const CAM = [[0, 0, 0, -.75, 1.12, -2.5], [1.5, -.95, .03, -.35, 1.12, -2.55], [3.6, .95, .06, .7, 1.12, -2.75], [5.8, .1, .08, 1.6, 1.12, -2.6], [7.9, .35, .1, 2.5, 1.12, -2.4], [8.5, 1.6, .1, 6.5, 1.1, -2], [9.0, 4.2, 0, 11.7, 1.0, -1], [9.9, 9.2, -.5, 12.2, .8, 1.5], [11.6, 9.45, -.4, 12, .8, 6.2], [13.4, 9.5, -.4, 11.9, .8, 5.6], [14.9, 9.3, -.4, 12, .82, 1.5], [15.5, 8.6, -.4, 12.3, .84, -.4],
   [16.05, 4.3, -.2, 11.8, .95, -1.6], [16.35, 2.2, 0, 7.5, 1.05, -2.6], [16.85, .1, 0, 1.2, 1.12, -2.97], [17.4, -.45, 0, .2, 1.12, -2.97], [19.6, -.45, 0, .95, 1.12, -2.9], [19.92, 1.7, .5, 7.5, 1.12, -1.4], [20.1, 4.6, .6, 13, 1.12, .8], [20.45, 13.6, -2.6, 22.4, 1.12, .25], [20.85, 19.4, -4.2, 26.6, 1.12, 0], [21.35, 21.05, -4.58, 27.6, 1.12, 0], [27, 21.05, -4.6, 27.85, 1.12, 0], [28.4, 21.05, -4.58, 28.0, 1.12, 0], [30, 21.0, -3.6, 30.4, 1.12, -.5]];
-function camera(t) { const g = i => path(t, CAM, i); cam.position.set(g(1), g(2), -g(3)); cam.fov = 2 * Math.atan(.45 / g(4)) / deg; cam.rotation.set(g(5) * deg, 0, 0); cam.updateProjectionMatrix(); }
+function camera(t) { const g = i => path(t, CAM, i); cam.position.set(g(1), g(2), -g(3)); cam.fov = 2 * Math.atan(.45 / g(4)) / deg; cam.rotation.set(g(5) * deg, Math.atan(g(1) * .62 / 12) * (1 - ss(4.6, 7, t)), 0, 'YXZ'); cam.updateProjectionMatrix(); }
+/* The first shot keeps the pop-up book's depth: hills, lake and trees stand nearer than in the rest of the film, spread between the window and the far mountains, so they slide past
+   each other as the camera drifts. Each layer is scaled about the first camera position, so the first frame looks exactly the same. They ease back while the tree hides the view. */
+const NEARER = [[33, 33], [40, 37], [50, 42], [66, 50], [90, 59], [104, 67], [120, 76], [134, 86], [150, 104], [170, 128], [260, 240], [330, 320], [420, 420], [900, 900]], lays = scene.children.filter(g => g.d > 33 && g.d < 420); let bookDepth = 0;
+function spread(t) { const w = bookDepth * (1 - ss(5.8, 7.8, t)); for (const g of lays) { const D = lerp(g.d, kf(g.d, NEARER), w), k = (D + .75) / (g.d + .75), s = g.d * .001 * k; g.position.set(-800 * s, 400 * s, -D); g.scale.set(s, -s, s); } }
 
 const dark = new T.Scene(); { const m = new T.Mesh(quad, mat(white(), 'gfx')); m.material.uniforms.tint.value.set(0, 0, 0); m.scale.set(W, H, 1); dark.add(m); }
 /* ---------- one moment ---------- */
@@ -150,7 +154,7 @@ function world(t) {
   const shade = ss(4.5, 8, t) * (t < 16 ? 1 : 0); zones.room.value.copy(t < 12 ? mix3(N, [.60, .68, .70], shade * (1 - .5 * w)) : mix3([1.05, .97, .87], [1.12, .995, .84], ss(16.6, 18.4, t)));
   sun.at(lerp(560, 1230, day), 400 - Math.sin(lerp(.28, 2.62, day) ) * 520, tw(t, 8) * .3); sun.visible = t > 9 && t < 17; sun.k(.8);
   // snow and autumn on the land
-  for (const [k, a] of [['knoll', 1], ['hf', .95], ['hb', .8], ['road', .9], ['t1', .45], ['t2', .3]]) w > 0 ? out[k].rec(w * a, '#8fb3c4', '#fcfdfb') : au > 0 ? out[k].rec(au * .5 * a, '#6d5a2c', '#e0b04c') : out[k].rec(0);
+  for (const [k, a] of [['knoll', 1], ['hf', .95], ['hb', .8], ['road', .9], ['t1', .45], ['t2', .3], ['t3', .25]]) w > 0 ? out[k].rec(w * a, '#8fb3c4', '#fcfdfb') : au > 0 ? out[k].rec(au * .5 * a, '#6d5a2c', '#e0b04c') : k === 't3' ? out[k].rec(.38, '#5d979c', '#cfe5e2') : out[k].rec(0);
   clouds.forEach((c, i) => c.at(c.v * (q8 * 7 + ss(9.6, 16, t) * 160), Math.sin(q8 * .7 + i) * 2)); birds.forEach((b, i) => { const f = Math.sin(tw(t, 8) * 9 + i * 2) * .35; b.w1.rotation.z = f; b.w2.rotation.z = -f; b.g.position.set(b.x + q8 * 26 - (t > 9 ? 480 : 0), b.y - q8 * 5 + Math.sin(q8 + i) * 5 + (t > 9 ? 90 : 0), 0); });
   // sapling -> tree
   { let k = 0; for (let i = 0; i < SEAS.length; i++) if (q >= SEAS[i][0]) k = i; const season = k ? [SEAS[k - 1][1], SEAS[k][1], lin(0, .42, q - SEAS[k][0] + .08)] : ['g', 'g', 1], cut = {}; for (const c of cutT) if (q8 >= CUTS[c]) cut[c] = 1;
@@ -238,10 +242,10 @@ function family(t, q) {
   kid.g.visible = late; if (late) { const j = q > 16.6 && q < 17.5 ? Math.abs(Math.sin((q - 16.6) * 10)) * 20 : 0; kid.g.position.set(880, 866 - j, 0); kid.g.scale.set(1, 1, 1); kid.h.rotation.z = t < 17.8 ? .08 * Math.sin(q * 6) : -.10; }
 }
 /** the exact picture at t seconds */
-window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); world(s); openLine(Q.get('graphics') === '0' ? 99 : t); G.at(t, s); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam); const f = lin(28.8, 29.8, t); if (f > 0) { dark.children[0].material.uniforms.op.value = f; R.render(dark, ocam); } };
+window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); spread(s); world(s); openLine(Q.get('graphics') === '0' ? 99 : t); G.at(t, s); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam); const f = lin(28.8, 29.8, t); if (f > 0) { dark.children[0].material.uniforms.op.value = f; R.render(dark, ocam); } };
 window.duration = 30; const size = () => { const w = innerWidth, h = innerHeight, k = Math.min(w / 16, h / 9); R.setPixelRatio(+(Q.get('dpr') || window.devicePixelRatio || 1)); R.setSize(Math.round(k * 16), Math.round(k * 9)); };
 size(); window.warm = () => warmers(R); const filmAt = window.renderAt; let P; window.renderAt = t => { t = +t; if (P && t < POP) P.draw(t); else filmAt(Math.max(0, t - POP)); }; window.duration = 30 + POP;
-window.filmReady = loaded().then(() => { filmAt(0); P = popup({ R, scene, cam }); window.renderAt(+(Q.get('t') || 0)); });
+window.filmReady = loaded().then(() => { filmAt(0); P = popup({ R, scene, cam }); bookDepth = 1; window.renderAt(+(Q.get('t') || 0)); });
 await window.filmReady; addEventListener('resize', () => { size(); window.renderAt(window.now || 0); });
 if (Q.get('sheet')) { const [tt, cw, cols] = [Q.get('sheet').split('_').map(Number), +(Q.get('w') || 480), +(Q.get('cols') || 3)], ch = cw * 9 / 16, c = document.createElement('canvas'); c.width = cw * Math.min(cols, tt.length); c.height = ch * Math.ceil(tt.length / cols); const x = c.getContext('2d'); R.setPixelRatio(1); R.setSize(cw, ch);
   tt.forEach((t, i) => { window.renderAt(t); x.drawImage(R.domElement, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch); x.font = '15px sans-serif'; x.fillStyle = '#fff'; x.strokeText(t, (i % cols) * cw + 6, Math.floor(i / cols) * ch + 17); x.fillText(t, (i % cols) * cw + 6, Math.floor(i / cols) * ch + 17); }); await fetch('/save', { method: 'POST', body: c.toDataURL('image/jpeg', .86) }); }
