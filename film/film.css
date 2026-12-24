@@ -5,7 +5,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #screen { position: absolute; overflow: hidden; }
 #film { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
 #poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.playing #poster, .paused #poster { opacity: 0; transition: opacity .2s; }
+.playing #poster, .paused #poster { opacity: 0; }
+#shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }   /* the fade from and to black */
 #still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }   /* where it was, while the picture is rebuilt */
 body.still #still { display: block; }
 #ui { position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; transition: opacity .25s; }

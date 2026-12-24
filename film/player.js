@@ -28,7 +28,10 @@ function fit() {
   film.style.width = rw + 'px'; film.style.height = rh + 'px'; film.style.transform = `scale(${bw / rw}, ${bh / rh})`;
   if (win) { win.now = now; win.dispatchEvent(new win.Event('resize')); }   // redraw at the new size at once: waiting for the browser's own resize event shows one wrong frame
 }
-function draw(t) { if (!win) return; win.now = t; win.renderAt(t); }
+// a very quick fade from black at the start and to black at the end (the user, 2026-12-24); after the last moment it stays black until played again
+const FADE = .25; let over = false;
+function shade(t) { $('shade').style.opacity = over ? 1 : state === 'stopped' && t <= 0 ? 0 : clamp(Math.max(1 - t / FADE, 1 - (dur - .05 - t) / FADE), 0, 1); }
+function draw(t) { if (!win) return; win.now = t; win.renderAt(t); shade(t); }
 
 // ---- the clock: the sound's own time, smoothed because some browsers report it in coarse steps ----
 // The sound takes a moment to start after a tap. The picture waits for it (running ahead and snapping back made the fade-in flash), and never steps back while playing.
@@ -79,23 +82,25 @@ async function play() {
   const turn = ++turns; try { await sound.play(); } catch (e) { if (turn !== turns) return; console.warn('play:', e.name, e.message); window.playError = e.name + ': ' + e.message; return; }          // the browser wants a tap first
   if (turn !== turns || !win) { if (!win) sound.pause(); return; }
   baseT = now; begun = false; baseAt = last = performance.now(); slow = []; settle = baseAt + 500;
-  setState('playing'); tellParent({ pwPlay: true }); requestAnimationFrame(frame);
+  over = false; setState('playing'); shade(now); if (FULL) hush(); tellParent({ pwPlay: true }); requestAnimationFrame(frame);
 }
 // one sentence on its own (the admin's numbered list): plays from its start and stops at its end. Any other press of play, pause or the bar ends it.
 let segTo = null, segN = 0, segAsk = 0;   // segAsk: only the newest press counts while a new sound is being made
 function segDone() { if (segTo === null) return; segTo = null; tellParent({ pwSegmentEnd: segN }); }
 async function segment({ n, from, to }) { if (!win && to > from) return ask(() => segment({ n, from, to })); if (!win || !(to > from)) return tellParent({ pwSegmentEnd: n }); const turn = ++segAsk; pause(); await hearing; if (turn !== segAsk) return tellParent({ pwSegmentEnd: n }); pause(); seek(from); segTo = Math.min(to, dur - .02); segN = n; await play(); if (state !== 'playing' && segN === n) segDone(); }
 function pause() { segDone(); turns++; if (state !== 'playing') { if (!sound.paused && !asked) sound.pause(); return; } sound.pause(); now = clamp(sound.currentTime, 0, dur); setState('paused'); draw(now); showTime(); }
-function seek(t) { segDone(); now = clamp(t, 0, dur); sound.currentTime = Math.min(now, dur - .01); baseT = now; begun = false; baseAt = performance.now(); if (state === 'stopped' && now > 0) setState('paused'); if (state !== 'playing') draw(now); showTime(); }
+function seek(t) { segDone(); over = false; now = clamp(t, 0, dur); sound.currentTime = Math.min(now, dur - .01); baseT = now; begun = false; baseAt = performance.now(); if (state === 'stopped' && now > 0) setState('paused'); if (state !== 'playing') draw(now); showTime(); }
 function toggle(show) { const p = state === 'playing'; if (p) pause(); else play(); if (show && state !== 'stopped') { const f = $('flash'); f.innerHTML = p ? I.pause : I.play; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
-sound.addEventListener('ended', () => { if (state !== 'playing') return; segDone(); now = 0; sound.currentTime = 0; setState('stopped'); draw(0); showTime(); });
+sound.addEventListener('ended', () => { if (state !== 'playing') return; segDone(); over = true; now = 0; sound.currentTime = 0; setState('stopped'); draw(0); showTime(); if (FULL && (native() || expanded)) fullscreen(); });
 
 sound.addEventListener('pause', () => { if (state === 'playing' && sound.paused && !sound.ended) pause(); });   // a phone call or another app took the sound: the picture stops with it
 
 // ---- controls ----
-let idleTimer = 0, touch = false;
+// The admin's player (?full=1, the user, 2026-12-24): pressing play fills the screen with no controls; a touch brings them up.
+const FULL = Q.get('full') === '1'; let idleTimer = 0, touch = false, hushed = 0;
+function hush() { clearTimeout(idleTimer); player.classList.add('idle'); hushed = performance.now() + 800; }   // the pointer "moving" as the screen grows doesn't count
 function wake() { player.classList.remove('idle'); clearTimeout(idleTimer); if (state === 'playing') idleTimer = setTimeout(() => player.classList.add('idle'), touch ? 3500 : 2500); }
-stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') wake(); });
+stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && performance.now() > hushed) wake(); });
 stage.addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; if (!player.classList.contains('idle')) wake(); }, true);
 // A press on the bar belongs to the bar. It must never reach the picture as well: pausing swaps the button's icon, and the same press then started the film again.
 for (const n of ['click', 'dblclick']) $('ui').addEventListener(n, (e) => { e.stopPropagation(); wake(); });
@@ -103,8 +108,9 @@ const onto = (e, b, pad) => { const r = b.getBoundingClientRect(); return e.clie
 let tapT = 0;
 stage.addEventListener('click', (e) => {
   if (body.classList.contains('final')) return;
+  if (FULL && state !== 'playing' && !native() && !expanded) fullscreen();   // asked for inside the press, the only time a browser allows it
   if (!win) { if (!asked) play(); return; }
-  if (touch && state === 'playing' && player.classList.contains('idle')) { if (onto(e, $('uPlay'), 6)) toggle(); return wake(); }   // on a phone the first tap brings the controls up; where the pause button is, it pauses at once
+  if ((touch || FULL) && state === 'playing' && player.classList.contains('idle')) { if (onto(e, $('uPlay'), 6)) toggle(); return wake(); }   // on a phone the first tap brings the controls up; where the pause button is, it pauses at once
   const at = performance.now(); if (!touch && at - tapT < 300) { tapT = 0; return; } tapT = at;
   toggle(!e.target.closest('#bigPlay'));
 });
