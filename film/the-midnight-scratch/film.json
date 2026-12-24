@@ -1,0 +1,46 @@
+{
+ "title": "The Midnight Scratch",
+ "page": "p/a6b9e9907100/index.html",
+ "pack": {
+  "url": "p/a6b9e9907100/pack.bin",
+  "bytes": 3448130
+ },
+ "poster": "poster.jpg?v=my1dq7id",
+ "sound": "sound.m4a?v=my1dq7id",
+ "music": [
+  {
+   "id": "playful",
+   "name": "Playful",
+   "sound": "sound.m4a?v=my1dq7id",
+   "part": "part-playful.m4a?v=my1dq7id"
+  },
+  {
+   "id": "breezy-guitar",
+   "name": "Breezy guitar",
+   "sound": "sound-2.m4a?v=my1dq7id",
+   "part": "part-breezy-guitar.m4a?v=my1dq7id"
+  },
+  {
+   "id": "country-porch",
+   "name": "Country porch",
+   "sound": "sound-3.m4a?v=my1dq7id",
+   "part": "part-country-porch.m4a?v=my1dq7id"
+  },
+  {
+   "id": "sunny-whistle",
+   "name": "Sunny whistle",
+   "sound": "sound-4.m4a?v=my1dq7id",
+   "part": "part-sunny-whistle.m4a?v=my1dq7id"
+  },
+  {
+   "id": "happy-handclaps",
+   "name": "Happy handclaps",
+   "sound": "sound-5.m4a?v=my1dq7id",
+   "part": "part-happy-handclaps.m4a?v=my1dq7id"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=my1dq7id",
+  "effects": "part-effects.m4a?v=my1dq7id"
+ }
+}

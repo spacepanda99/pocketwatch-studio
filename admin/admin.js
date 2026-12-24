@@ -705,6 +705,7 @@ const AD_LIST = [
   { id: 'film-western-hemlock', film: 'western-hemlock', quote: 'The View', tag: 'The View', industry: 'tree-service' },
   { id: 'film-the-storm', film: 'the-storm', quote: 'The Storm', tag: 'The Storm', industry: 'tree-service' },
   { id: 'film-the-kite-eater', film: 'the-kite-eater', quote: 'The Kite Eater', tag: 'The Kite Eater', industry: 'tree-service' },
+  { id: 'film-the-midnight-scratch', film: 'the-midnight-scratch', quote: 'The Midnight Scratch', tag: 'The Midnight Scratch', industry: 'tree-service' },
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)
