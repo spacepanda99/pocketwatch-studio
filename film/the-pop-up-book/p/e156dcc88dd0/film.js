@@ -4,7 +4,7 @@ import S from './settings.js';
 import { graphics } from './gfx.js';
 import { PaperTree } from './tree.js';
 import { opening } from './opening.js';
-import { popup, POP } from './popup.js';
+import { popup, POP, CLOSE } from './popup.js';
 const Q = new URLSearchParams(location.search), W = 1600, H = 900, deg = Math.PI / 180;
 const [C, idx, TREE, CUTT, LITTLE] = await Promise.all([getJ(S.client), getJ('tex/index.json'), getJ(S.tree), getJ(S.cuttings), getJ(S.little)]); setIndex(idx);
 await Promise.all([font('Lilita', 'lilita-one-latin-400-normal.woff2'), font('NunitoB', 'nunito-latin-900-normal.woff2')]);
@@ -133,6 +133,8 @@ function couple(a) { const m = group(PG), w = group(PG), A = { m, w }, M = group
 const young = couple('y'), blanket = new Piece(PG, 'blanket', { x: 676, y: 500, s: 1, sh: [3, 4, 5, .35] }), old = couple('o');
 const chairs = [478, 672].map(x => ({ s: foot(x, 884, 230), p: new Piece(PG, 'chair', { x, y: 886, s: 1.08, sh: [5, 5, 8, .35] }), x }));
 
+for (const o of [...truck.name, ...truck.small, ...truck.phone, ...truck.web, truck.logo]) o.userData.pop = 'sign'; for (const o of [pile, loader.g]) o.userData.pop = 'load'; out.road.userData.pop = 'road';   // sheets of their own when the book closes
+
 /* ---------- camera: [time, x, y, forward, zoom, tilt] ---------- */
 const CAM = [[0, 0, 0, -.75, 1.12, -2.5], [1.5, -.95, .03, -.35, 1.12, -2.55], [3.6, .95, .06, .7, 1.12, -2.75], [5.8, .1, .08, 1.6, 1.12, -2.6], [7.9, .35, .1, 2.5, 1.12, -2.4], [8.5, 1.6, .1, 6.5, 1.1, -2], [9.0, 4.2, 0, 11.7, 1.0, -1], [9.9, 9.2, -.5, 12.2, .8, 1.5], [11.6, 9.45, -.4, 12, .8, 6.2], [13.4, 9.5, -.4, 11.9, .8, 5.6], [14.9, 9.3, -.4, 12, .82, 1.5], [15.5, 8.6, -.4, 12.3, .84, -.4],
   [16.05, 4.3, -.2, 11.8, .95, -1.6], [16.35, 2.2, 0, 7.5, 1.05, -2.6], [16.85, .1, 0, 1.2, 1.12, -2.97], [17.4, -.45, 0, .2, 1.12, -2.97], [19.6, -.45, 0, .95, 1.12, -2.9], [19.92, 1.7, .5, 7.5, 1.12, -1.4], [20.1, 4.6, .6, 13, 1.12, .8], [20.45, 13.6, -2.6, 22.4, 1.12, .25], [20.85, 19.4, -4.2, 26.6, 1.12, 0], [21.35, 21.05, -4.58, 27.6, 1.12, 0], [27, 21.05, -4.6, 27.85, 1.12, 0], [28.4, 21.05, -4.58, 28.0, 1.12, 0], [30, 21.0, -3.6, 30.4, 1.12, -.5]];
@@ -244,9 +246,10 @@ function family(t, q) {
 /** the exact picture at t seconds */
 window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); spread(s); world(s); openLine(Q.get('graphics') === '0' ? 99 : t); G.at(t, s); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam); const f = lin(28.8, 29.8, t); if (f > 0) { dark.children[0].material.uniforms.op.value = f; R.render(dark, ocam); } };
 window.duration = 30; const size = () => { const w = innerWidth, h = innerHeight, k = Math.min(w / 16, h / 9); R.setPixelRatio(+(Q.get('dpr') || window.devicePixelRatio || 1)); R.setSize(Math.round(k * 16), Math.round(k * 9)); };
-size(); window.warm = () => warmers(R); const filmAt = window.renderAt; let P; window.renderAt = t => { t = +t; if (P && t < POP) P.draw(t); else filmAt(Math.max(0, t - POP)); }; window.duration = 30 + POP;
-window.filmReady = loaded().then(() => { filmAt(0); P = popup({ R, scene, cam }); bookDepth = 1; window.renderAt(+(Q.get('t') || 0)); });
+size(); window.warm = () => warmers(R); const filmAt = window.renderAt, SHUT = 27.75; let P;   // SHUT: the book starts to close here, with the truck and its phone number still on the page
+ window.renderAt = t => { t = +t; if (P && t < POP) P.draw(t); else if (P && t >= POP + SHUT) P.close(t - POP - SHUT); else filmAt(clamp(t - POP, 0, SHUT)); }; window.duration = 30 + POP;
+window.filmReady = loaded().then(() => { filmAt(0); P = popup({ R, scene, cam }); filmAt(SHUT); P.last(); P.close(.5); bookDepth = 1; window.renderAt(+(Q.get('t') || 0)); });
 await window.filmReady; addEventListener('resize', () => { size(); window.renderAt(window.now || 0); });
 if (Q.get('sheet')) { const [tt, cw, cols] = [Q.get('sheet').split('_').map(Number), +(Q.get('w') || 480), +(Q.get('cols') || 3)], ch = cw * 9 / 16, c = document.createElement('canvas'); c.width = cw * Math.min(cols, tt.length); c.height = ch * Math.ceil(tt.length / cols); const x = c.getContext('2d'); R.setPixelRatio(1); R.setSize(cw, ch);
   tt.forEach((t, i) => { window.renderAt(t); x.drawImage(R.domElement, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch); x.font = '15px sans-serif'; x.fillStyle = '#fff'; x.strokeText(t, (i % cols) * cw + 6, Math.floor(i / cols) * ch + 17); x.fillText(t, (i % cols) * cw + 6, Math.floor(i / cols) * ch + 17); }); await fetch('/save', { method: 'POST', body: c.toDataURL('image/jpeg', .86) }); }
-else if (Q.get('play') !== null) { const a = performance.now(); (function f() { window.now = ((performance.now() - a) / 1000) % 30; window.renderAt(window.now); requestAnimationFrame(f); })(); }
+else if (Q.get('play') !== null) { const a = performance.now(); (function f() { window.now = ((performance.now() - a) / 1000) % window.duration; window.renderAt(window.now); requestAnimationFrame(f); })(); }
