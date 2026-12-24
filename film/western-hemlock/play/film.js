@@ -3,6 +3,7 @@ import { T, clamp, lerp, ss, lin, pop, tw, rnd, kf, path, hex, index, setIndex, 
 import S from './settings.js';
 import { graphics } from './gfx.js';
 import { PaperTree } from './tree.js';
+import { opening } from './opening.js';
 const Q = new URLSearchParams(location.search), W = 1600, H = 900, deg = Math.PI / 180;
 const getJ = u => fetch(u).then(r => r.json());
 const [C, idx, TREE, CUTT, LITTLE] = await Promise.all([getJ(S.client), getJ('tex/index.json'), getJ(S.tree), getJ(S.cuttings), getJ(S.little)]); setIndex(idx);
@@ -134,7 +135,7 @@ function camera(t) { const g = i => path(t, CAM, i); cam.position.set(g(1), g(2)
 
 const dark = new T.Scene(); { const m = new T.Mesh(quad, mat(white(), 'gfx')); m.material.uniforms.tint.value.set(0, 0, 0); m.scale.set(W, H, 1); dark.add(m); }
 /* ---------- one moment ---------- */
-const LOAD = 21.75, LEAVE = 28.4, v3 = (...a) => new T.Vector3(...a), G = graphics({ over, C, S, signLine, truck, Q });
+const LOAD = 21.75, LEAVE = 28.4, v3 = (...a) => new T.Vector3(...a), G = graphics({ over, C, S, signLine, truck, Q }), openLine = opening({ scene, C, winter });
 function world(t) {
   const q = tw(t), q8 = tw(t, 8), w = winter(q), au = autumn(q), room = t < 14 ? t < 9.05 : t > 15.85 && t < 20.1, inside = room;
   // light: a whole day passes while the crew works, and stops at golden hour
@@ -232,7 +233,7 @@ function family(t, q) {
   kid.g.visible = late; if (late) { const j = q > 16.6 && q < 17.5 ? Math.abs(Math.sin((q - 16.6) * 10)) * 20 : 0; kid.g.position.set(880, 866 - j, 0); kid.g.scale.set(1, 1, 1); kid.h.rotation.z = t < 17.8 ? .08 * Math.sin(q * 6) : -.10; }
 }
 /** the exact picture at t seconds */
-window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); world(s); G.at(t, s); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam); const f = Math.max(1 - lin(0, .2, t), lin(28.8, 29.8, t)); if (f > 0) { dark.children[0].material.uniforms.op.value = f; R.render(dark, ocam); } };
+window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); world(s); openLine(Q.get('graphics') === '0' ? 99 : t); G.at(t, s); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam); const f = Math.max(1 - lin(0, .2, t), lin(28.8, 29.8, t)); if (f > 0) { dark.children[0].material.uniforms.op.value = f; R.render(dark, ocam); } };
 window.duration = 30; const size = () => { const w = innerWidth, h = innerHeight, k = Math.min(w / 16, h / 9); R.setPixelRatio(+(Q.get('dpr') || window.devicePixelRatio || 1)); R.setSize(Math.round(k * 16), Math.round(k * 9)); };
 size(); window.filmReady = loaded().then(() => { window.renderAt(+(Q.get('t') || 0)); });
 await window.filmReady; addEventListener('resize', () => { size(); window.renderAt(window.now || 0); });

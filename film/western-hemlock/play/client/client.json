@@ -11,7 +11,54 @@
       "who": "announcer",
       "from": 0.6,
       "to": 4.05,
-      "text": "Thirty years ago, we bought this house for the view."
+      "text": "Thirty years ago, we bought this house for the view.",
+      "wordTimes": [
+        {
+          "to": 3.58,
+          "at": [
+            0.62,
+            0.97,
+            1.31,
+            1.73,
+            1.81,
+            2.27,
+            2.56,
+            3.09,
+            3.12,
+            3.28
+          ]
+        },
+        {
+          "to": 4.05,
+          "at": [
+            0.63,
+            1.07,
+            1.54,
+            1.75,
+            1.92,
+            2.43,
+            2.77,
+            3.33,
+            3.49,
+            3.74
+          ]
+        },
+        {
+          "to": 4.57,
+          "at": [
+            0.61,
+            0.98,
+            1.35,
+            1.72,
+            1.9,
+            2.46,
+            2.83,
+            3.47,
+            3.63,
+            3.98
+          ]
+        }
+      ]
     },
     {
       "who": "client",
