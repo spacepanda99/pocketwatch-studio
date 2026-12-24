@@ -1,0 +1,27 @@
+{
+  "name": "Western Hemlock Tree & Stump Service",
+  "phone": "425-374-8996",
+  "website": "westernhemlockts.com",
+  "logo": "logo.png",
+  "logoNote": "black silhouette tree and lettering on clear; needs a cream or white paper plate or truck door behind it. Any shape works: the film reads its proportions from the picture",
+  "area": "Snohomish and King Counties, Washington (Cascade mountains)",
+  "timingNote": "Real times, measured from the recording (voice/place.mjs)",
+  "lines": [
+    {"who":"announcer","from":0.6,"to":2.63,"text":"The storm hit at two in the morning."},
+    {"who":"client","from":4.4,"to":9.49,"text":"Western Hemlock Tree and Stump Service cleans up storm damage in Snohomish and King Counties."},
+    {"who":"client","from":9.69,"to":14.76,"text":"ISA Certified Arborists and experienced crews remove broken limbs and haul the debris away."},
+    {"who":"client","from":14.96,"to":19.66,"text":"Licensed, bonded and insured, with free estimates and help with insurance documentation."},
+    {"who":"client","from":19.86,"to":27.6,"text":"Call Western Hemlock at 425-374-8996, or visit westernhemlockts.com.","phone":[21.27,24.62],"website":[25.6,27.6]}
+  ],
+  "graphics": [
+    {"kind":"name plate","from":4.5,"to":9.5,"text":"Western Hemlock","small":"Tree & Stump Service"},
+    {"kind":"badge","from":7,"to":9.4,"text":"Storm Cleanup"},
+    {"kind":"contact bar","from":10.2,"to":19.5},
+    {"kind":"logo","from":10.2,"to":19.5},
+    {"kind":"badge","from":10.1,"to":12.8,"text":"ISA Certified Arborists"},
+    {"kind":"badge","from":13.1,"to":14.9,"text":"Debris Hauled Away"},
+    {"kind":"badge","from":15,"to":16.9,"text":"Licensed, Bonded & Insured"},
+    {"kind":"badge","from":17,"to":19.5,"text":"Free Estimates"},
+    {"kind":"end card","from":19.7,"to":30}
+  ]
+}

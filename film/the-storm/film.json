@@ -1,0 +1,49 @@
+{
+ "title": "The Storm",
+ "page": "play/index.html",
+ "poster": "poster.jpg?v=my0umfnm",
+ "sound": "sound.m4a?v=my0umfnm",
+ "music": [
+  {
+   "id": "music-box-guitar",
+   "name": "Music box, then guitar",
+   "sound": "sound.m4a?v=my0umfnm",
+   "part": "part-music-box-guitar.m4a?v=my0umfnm"
+  },
+  {
+   "id": "breezy-guitar",
+   "name": "Breezy guitar",
+   "sound": "sound-2.m4a?v=my0umfnm",
+   "part": "part-breezy-guitar.m4a?v=my0umfnm"
+  },
+  {
+   "id": "country-porch",
+   "name": "Country porch",
+   "sound": "sound-3.m4a?v=my0umfnm",
+   "part": "part-country-porch.m4a?v=my0umfnm"
+  },
+  {
+   "id": "sunny-whistle",
+   "name": "Sunny whistle",
+   "sound": "sound-4.m4a?v=my0umfnm",
+   "part": "part-sunny-whistle.m4a?v=my0umfnm"
+  },
+  {
+   "id": "playful",
+   "name": "Playful",
+   "sound": "sound-5.m4a?v=my0umfnm",
+   "part": "part-playful.m4a?v=my0umfnm"
+  },
+  {
+   "id": "happy-handclaps",
+   "name": "Happy handclaps",
+   "sound": "sound-6.m4a?v=my0umfnm",
+   "part": "part-happy-handclaps.m4a?v=my0umfnm"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=my0umfnm",
+  "effects": "part-effects.m4a?v=my0umfnm"
+ },
+ "files": 78
+}
