@@ -1,0 +1,103 @@
+{
+ "name": "Western Hemlock Tree & Stump Service",
+ "phone": "425-374-8996",
+ "website": "westernhemlockts.com",
+ "logo": "logo.png",
+ "logoNote": "black silhouette tree and lettering on clear; needs a cream or white paper plate or truck door behind it. Any shape works: the film reads its proportions from the picture",
+ "area": "Snohomish and King Counties, Washington (Cascade mountains)",
+ "timingNote": "Real times of the recorded voice (The Sunny Room).",
+ "lines": [
+  {
+   "who": "announcer",
+   "from": 0.35,
+   "to": 4.29,
+   "text": "Grandma always said this was the sunniest room in the house."
+  },
+  {
+   "who": "client",
+   "from": 5.4,
+   "to": 10.68,
+   "text": "Western Hemlock Tree and Stump Service thins heavy, overgrown trees across Snohomish and King Counties."
+  },
+  {
+   "who": "client",
+   "from": 10.88,
+   "to": 16.54,
+   "text": "ISA Certified Arborists and experienced crews let more sunlight through, keeping each tree's natural shape."
+  },
+  {
+   "who": "client",
+   "from": 16.74,
+   "to": 20.2,
+   "text": "Licensed, bonded and insured, with free, no-obligation estimates."
+  },
+  {
+   "who": "client",
+   "from": 20.4,
+   "to": 27.6,
+   "text": "Call Western Hemlock at 425-374-8996, or visit westernhemlockts.com.",
+   "phone": [
+    21.81,
+    25.03
+   ],
+   "website": [
+    25.73,
+    27.6
+   ]
+  }
+ ],
+ "graphics": [
+  {
+   "kind": "name plate",
+   "from": 5.45,
+   "to": 9.6,
+   "text": "Western Hemlock",
+   "small": "Tree & Stump Service"
+  },
+  {
+   "kind": "badge",
+   "from": 7,
+   "to": 9.3,
+   "text": "Crown Thinning"
+  },
+  {
+   "kind": "contact bar",
+   "from": 10.85,
+   "to": 15.75
+  },
+  {
+   "kind": "logo",
+   "from": 10.85,
+   "to": 15.75
+  },
+  {
+   "kind": "badge",
+   "from": 10.9,
+   "to": 12.75,
+   "text": "ISA Certified Arborists"
+  },
+  {
+   "kind": "badge",
+   "from": 12.95,
+   "to": 15.75,
+   "text": "Experienced Crews"
+  },
+  {
+   "kind": "badge",
+   "from": 16.9,
+   "to": 18.5,
+   "text": "Licensed, Bonded & Insured"
+  },
+  {
+   "kind": "badge",
+   "from": 18.65,
+   "to": 20.3,
+   "text": "Free Estimates"
+  },
+  {
+   "kind": "end card",
+   "from": 20.4,
+   "to": 30
+  }
+ ]
+}
