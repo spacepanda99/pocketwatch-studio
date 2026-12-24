@@ -46,7 +46,8 @@ export async function setupFilm(card, ad, esc, api) {
   const f = card.querySelector('iframe'), list = card.querySelector('[data-lines]'), s = { ready: false, ask: null, ask_n: 0, active: 0, picks: null, paint() {} };
   frames.set(f, s);
   let lines, film, saved; try {
-    [{ lines }, film, saved] = await Promise.all([json(FILM(ad.film) + 'play/client/client.json', { cache: 'no-cache' }), json(FILM(ad.film) + 'film.json', { cache: 'no-cache' }), json(`${LOOKS}${filmId(ad)}/look.json?t=${Date.now()}`, { cache: 'no-store' }).catch(() => ({}))]);
+    [film, saved] = await Promise.all([json(FILM(ad.film) + 'film.json', { cache: 'no-cache' }), json(`${LOOKS}${filmId(ad)}/look.json?t=${Date.now()}`, { cache: 'no-store' }).catch(() => ({}))]);
+    ({ lines } = await json(FILM(ad.film) + film.page.replace(/[^/]*$/, '') + 'client/client.json'));   // beside the film's own page (film.json says where; it moves with every version)
   } catch { list.innerHTML = '<li class="small soft">Could not load the sentences. Refresh the page to try again.</li>'; return; }
   const takes = film.takes || {}, pick = {}; for (const [n, t] of Object.entries(takes)) pick[n] = t.list.some((x) => x.id === saved.takes?.[n]) ? saved.takes[n] : t.made;
   if (Object.keys(pick).length) s.picks = pick;   // sent when the player is ready, in case a take was picked before then

@@ -433,7 +433,7 @@ const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
 import {editShots} from './horizontal/plumber-one.js?v=4';
-import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=2';
+import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=3';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
@@ -704,6 +704,7 @@ const AD_LIST = [
   // Papercraft films, drawn live by film/ (film-ads.js). The number a film is called by is its place inside its industry.
   { id: 'film-western-hemlock', film: 'western-hemlock', quote: 'The View', tag: 'The View', industry: 'tree-service' },
   { id: 'film-the-storm', film: 'the-storm', quote: 'The Storm', tag: 'The Storm', industry: 'tree-service' },
+  { id: 'film-the-kite-eater', film: 'the-kite-eater', quote: 'The Kite Eater', tag: 'The Kite Eater', industry: 'tree-service' },
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)

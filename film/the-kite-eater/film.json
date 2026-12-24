@@ -1,0 +1,46 @@
+{
+ "title": "The Kite Eater",
+ "page": "p/2086f3e9d4ad/index.html",
+ "pack": {
+  "url": "p/2086f3e9d4ad/pack.bin",
+  "bytes": 1805535
+ },
+ "poster": "poster.jpg?v=my1danvz",
+ "sound": "sound.m4a?v=my1danvz",
+ "music": [
+  {
+   "id": "playful",
+   "name": "Playful",
+   "sound": "sound.m4a?v=my1danvz",
+   "part": "part-playful.m4a?v=my1danvz"
+  },
+  {
+   "id": "breezy-guitar",
+   "name": "Breezy guitar",
+   "sound": "sound-2.m4a?v=my1danvz",
+   "part": "part-breezy-guitar.m4a?v=my1danvz"
+  },
+  {
+   "id": "country-porch",
+   "name": "Country porch",
+   "sound": "sound-3.m4a?v=my1danvz",
+   "part": "part-country-porch.m4a?v=my1danvz"
+  },
+  {
+   "id": "sunny-whistle",
+   "name": "Sunny whistle",
+   "sound": "sound-4.m4a?v=my1danvz",
+   "part": "part-sunny-whistle.m4a?v=my1danvz"
+  },
+  {
+   "id": "happy-handclaps",
+   "name": "Happy handclaps",
+   "sound": "sound-5.m4a?v=my1danvz",
+   "part": "part-happy-handclaps.m4a?v=my1danvz"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=my1danvz",
+  "effects": "part-effects.m4a?v=my1danvz"
+ }
+}

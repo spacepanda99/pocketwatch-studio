@@ -28,11 +28,11 @@ const ih = path.join(page, "index.html"), html = fs.readFileSync(ih, "utf8"); fs
 const pack = { url: at + "/pack.bin", bytes: 4 + head.length + o };
 const list = path.join(src, "music", "choices.json"), choices = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, "utf8")) : [], squeeze = (from, to) => execFileSync(ff, ["-v", "error", "-y", "-i", from, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", path.join(out, to)]);
 const v = Date.now().toString(36), had = keep ? JSON.parse(fs.readFileSync(path.join(out, "film.json"), "utf8")) : null;
+const parts = choices.length > 1 && choices.every((c) => c.id && c.part);
 if (!keep) {
 for (const f of fs.readdirSync(out)) if (/^(sound|part)(-[a-z0-9-]+)?\.m4a$/.test(f)) fs.rmSync(path.join(out, f));
 squeeze(choices.length ? path.join(src, "out", choices[0].file) : wav, "sound.m4a");
 choices.slice(1).forEach((c, i) => squeeze(path.join(src, "out", c.file), `sound-${i + 2}.m4a`));
-const parts = choices.length > 1 && choices.every((c) => c.id && c.part);
 if (parts) { for (const k of ["voice", "effects"]) squeeze(path.join(src, "out", `stem-${k}.wav`), `part-${k}.m4a`); for (const c of choices) squeeze(path.join(src, "out", c.part), `part-${c.id}.m4a`); }
 fs.copyFileSync(poster, path.join(out, "poster.jpg"));
 }
