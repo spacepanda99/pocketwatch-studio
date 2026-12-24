@@ -6,31 +6,35 @@
 <meta name="robots" content="noindex">
 <title>Commercial</title>
 <!-- LIVE FILM PLAYER (2026-12-23). Plays a film that the browser draws itself, so changing words, logo, colours or timing needs no rendering.
-     film/?c=<film> loads film/<film>/film.json: { title, page, poster, sound, music, parts, files }. The film page must give window.duration, window.filmReady and
+     film/?c=<film> loads film/<film>/film.json: { title, page, poster, sound, music, parts, pack }. The film page must give window.duration, window.filmReady and
      window.renderAt(seconds), which draws exactly that moment whatever was drawn before. The sound file is the clock. Looks and acts like admin/horizontal
      in customer mode, and speaks the same pwPlay / pwFs / pwPause messages with the client page (watch/watch.js). The admin (Creative > Production) also
      sends pwSegment {n, from, to} (play one sentence) and pwLook (options changed); what it saved is read from timelines/film-<film>/look.json. -->
-<link rel="stylesheet" href="film.css?v=2">
+<link rel="modulepreload" href="player.js?v=6"><link rel="stylesheet" href="film.css?v=3">
+<script>/* asked for before anything else, so nothing waits in line (used by player.js files()) */
+(function (id) { if (!/^[a-z0-9-]{1,40}$/.test(id)) return; var e = window.early = { film: fetch(id + '/film.json', { cache: 'no-cache' }), look: fetch('https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/film-' + id + '/look.json?t=' + Date.now(), { cache: 'no-store' }) };
+  e.film.catch(function () {}); e.look.catch(function () {}); })(new URLSearchParams(location.search).get('c') || '');</script>
 </head>
 <body>
 <div id="player">
   <div id="stage">
-    <div id="screen"><iframe id="film" title="Commercial" tabindex="-1" aria-hidden="true"></iframe><img id="poster" alt="" hidden></div>
+    <div id="screen"><iframe id="film" title="Commercial" tabindex="-1" aria-hidden="true"></iframe><img id="poster" alt="" hidden><img id="still" alt=""></div>
     <button id="bigPlay" type="button" aria-label="Play"></button>
     <div id="flash" aria-hidden="true"></div>
-    <div id="loader" role="status"><svg viewBox="0 0 400 495" aria-hidden="true">
+    <div id="loader" role="status"><div id="watch"><svg viewBox="0 0 400 495" aria-hidden="true">
       <ellipse cx="188" cy="45" rx="48" ry="35" fill="none" stroke="#c0161a" stroke-width="22"/>
       <rect x="152" y="54" width="76" height="40" rx="10" fill="#c0161a"/><rect x="166" y="88" width="48" height="40" fill="#c0161a"/>
       <g transform="rotate(-35 80 140)"><rect x="48" y="124" width="64" height="26" rx="7" fill="#c0161a"/><rect x="68" y="146" width="24" height="30" fill="#c0161a"/></g>
       <circle cx="200" cy="300" r="174" fill="none" stroke="#c0161a" stroke-width="44" pathLength="360" stroke-dasharray="188 360" transform="rotate(98 200 300)"/>
       <circle cx="200" cy="300" r="174" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="44" pathLength="360" stroke-dasharray="163 360" transform="rotate(-71 200 300)"/>
-      <circle id="lArc" cx="200" cy="300" r="174" fill="none" stroke="#fff" stroke-width="44" pathLength="360" stroke-dasharray="163 1000" stroke-dashoffset="163" transform="rotate(-71 200 300)"/>
       <circle cx="200" cy="300" r="126" fill="#c0161a"/>
       <g stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".85"><line x1="200" y1="188" x2="200" y2="204"/><line x1="312" y1="300" x2="296" y2="300"/><line x1="200" y1="412" x2="200" y2="396"/><line x1="88" y1="300" x2="104" y2="300"/></g>
-      <line class="lw-hand lw-hour" x1="200" y1="300" x2="200" y2="238" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
-      <line class="lw-hand" x1="200" y1="300" x2="200" y2="200" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
-      <circle cx="200" cy="300" r="15" fill="#fff"/>
-    </svg><p id="lText">Loading...</p></div>
+    </svg>
+      <!-- the moving parts are pieces of their own, so the browser can keep them moving while the page is busy -->
+      <div id="lHalf"><svg id="lArc" viewBox="0 0 400 400"><circle cx="200" cy="200" r="174" fill="none" stroke="#fff" stroke-width="44" pathLength="360" stroke-dasharray="163 360" transform="rotate(-90 200 200)"/></svg></div>
+      <svg class="lw-hand lw-hour" viewBox="0 0 400 400"><line x1="200" y1="200" x2="200" y2="138" stroke="#fff" stroke-width="18" stroke-linecap="round"/></svg>
+      <svg class="lw-hand" viewBox="0 0 400 400"><line x1="200" y1="200" x2="200" y2="100" stroke="#fff" stroke-width="12" stroke-linecap="round"/><circle cx="200" cy="200" r="15" fill="#fff"/></svg>
+    </div><p id="lText">Loading...</p></div>
     <div id="ui"><div id="bar">
       <div id="prog" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0"><div id="pTrack"><div id="pPlayed"></div></div><div id="pThumb"></div></div>
       <div id="btns"><button id="uPlay" type="button"></button><button id="uMute" type="button"></button><input id="uVol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"><span id="clock">0:00 / 0:30</span><span class="sp"></span><button id="uFs" type="button"></button></div>
@@ -38,6 +42,6 @@
   </div>
 </div>
 <audio id="sound" preload="auto"></audio>
-<script type="module" src="player.js?v=5"></script>
+<script type="module" src="player.js?v=6"></script>
 </body>
 </html>

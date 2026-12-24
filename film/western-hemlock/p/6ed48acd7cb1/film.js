@@ -1,13 +1,12 @@
 // THE VIEW - renderAt(seconds) draws exactly that moment. Nothing here depends on playing in order.
-import { T, clamp, lerp, ss, lin, pop, tw, rnd, kf, path, hex, index, setIndex, loaded, zones, Piece, group, layer, quad, mat, cut, letters, measure, tex } from './engine.js';
+import { T, clamp, lerp, ss, lin, pop, tw, rnd, kf, path, hex, index, setIndex, loaded, zones, Piece, group, layer, quad, mat, cut, letters, measure, tex, getJ, picture, font, warmers } from './engine.js';
 import S from './settings.js';
 import { graphics } from './gfx.js';
 import { PaperTree } from './tree.js';
 import { opening } from './opening.js';
 const Q = new URLSearchParams(location.search), W = 1600, H = 900, deg = Math.PI / 180;
-const getJ = u => fetch(u).then(r => r.json());
 const [C, idx, TREE, CUTT, LITTLE] = await Promise.all([getJ(S.client), getJ('tex/index.json'), getJ(S.tree), getJ(S.cuttings), getJ(S.little)]); setIndex(idx);
-await Promise.all([new FontFace('Lilita', 'url(lilita-one-latin-400-normal.woff2)').load(), new FontFace('NunitoB', 'url(nunito-latin-900-normal.woff2)').load()].map(p => p.then(f => document.fonts.add(f))));
+await Promise.all([font('Lilita', 'lilita-one-latin-400-normal.woff2'), font('NunitoB', 'nunito-latin-900-normal.woff2')]);
 const R = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false; R.sortObjects = true;
 const scene = new T.Scene(), over = new T.Scene(), cam = new T.PerspectiveCamera(43, 16 / 9, .05, 2000), ocam = new T.OrthographicCamera(0, W, 0, H, -10, 10);
 
@@ -235,7 +234,7 @@ function family(t, q) {
 /** the exact picture at t seconds */
 window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); world(s); openLine(Q.get('graphics') === '0' ? 99 : t); G.at(t, s); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam); const f = Math.max(1 - lin(0, .2, t), lin(28.8, 29.8, t)); if (f > 0) { dark.children[0].material.uniforms.op.value = f; R.render(dark, ocam); } };
 window.duration = 30; const size = () => { const w = innerWidth, h = innerHeight, k = Math.min(w / 16, h / 9); R.setPixelRatio(+(Q.get('dpr') || window.devicePixelRatio || 1)); R.setSize(Math.round(k * 16), Math.round(k * 9)); };
-size(); window.filmReady = loaded().then(() => { window.renderAt(+(Q.get('t') || 0)); });
+size(); window.warm = () => warmers(R); window.filmReady = loaded().then(() => { window.renderAt(+(Q.get('t') || 0)); });
 await window.filmReady; addEventListener('resize', () => { size(); window.renderAt(window.now || 0); });
 if (Q.get('sheet')) { const [tt, cw, cols] = [Q.get('sheet').split('_').map(Number), +(Q.get('w') || 480), +(Q.get('cols') || 3)], ch = cw * 9 / 16, c = document.createElement('canvas'); c.width = cw * Math.min(cols, tt.length); c.height = ch * Math.ceil(tt.length / cols); const x = c.getContext('2d'); R.setPixelRatio(1); R.setSize(cw, ch);
   tt.forEach((t, i) => { window.renderAt(t); x.drawImage(R.domElement, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch); x.font = '15px sans-serif'; x.fillStyle = '#fff'; x.strokeText(t, (i % cols) * cw + 6, Math.floor(i / cols) * ch + 17); x.fillText(t, (i % cols) * cw + 6, Math.floor(i / cols) * ch + 17); }); await fetch('/save', { method: 'POST', body: c.toDataURL('image/jpeg', .86) }); }

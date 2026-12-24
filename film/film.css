@@ -6,9 +6,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #film { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
 #poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .playing #poster, .paused #poster { opacity: 0; transition: opacity .2s; }
+#still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }   /* where it was, while the picture is rebuilt */
+body.still #still { display: block; }
 #ui { position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; transition: opacity .25s; }
 #ui::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,.32) 55%, rgba(0,0,0,0)); pointer-events: none; }
-#player.idle #ui { opacity: 0; } #player.idle #ui * { pointer-events: none; }
+#player.idle #ui { opacity: 0; } #player.idle #ui, #player.idle #ui * { pointer-events: none; }
 #bar { position: relative; padding: 0 12px; }
 #prog { position: relative; height: 18px; margin-bottom: -2px; cursor: pointer; touch-action: none; outline: none; }
 #pTrack { position: absolute; left: 0; right: 0; bottom: 6px; height: 3px; background: rgba(255,255,255,.25); transition: height .1s, bottom .1s; }
@@ -20,7 +22,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #btns button { flex: none; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; opacity: .92; display: grid; place-items: center; }
 #btns button:hover { opacity: 1; }
 #btns button:focus-visible, #prog:focus-visible, #bigPlay:focus-visible { outline: 2px solid rgba(255,255,255,.85); outline-offset: -2px; border-radius: 4px; }
-#btns svg { width: 36px; height: 36px; fill: currentColor; filter: drop-shadow(0 0 2px rgba(0,0,0,.35)); }
+#btns svg { pointer-events: none; width: 36px; height: 36px; fill: currentColor; filter: drop-shadow(0 0 2px rgba(0,0,0,.35)); }
 #uVol { width: 60px; margin: 0 8px 0 2px; accent-color: #fff; cursor: pointer; }
 #clock { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: 4px; }
 .sp { flex: 1; }
@@ -33,21 +35,29 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #flash svg { width: 32px; height: 32px; fill: currentColor; }
 #flash.go { animation: flash .5s ease-out; }
 @keyframes flash { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.8); } }
-#loader { display: flex; position: absolute; inset: 0; z-index: 60; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle at 50% 45%, #202024, #000 72%); color: #b9b9c0; font-size: 13px; cursor: default; text-align: center; }
-body.ready #loader { opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+#loader { display: flex; position: absolute; inset: 0; z-index: 60; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(8,8,10,.72); color: #e6e6ea; font-size: 13px; text-align: center; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+/* the watch shows only when somebody pressed play before the film was ready, or when it can't load */
+body.waiting #loader, body.failed #loader { opacity: 1; visibility: visible; transition-duration: .1s; }
 /* before it starts: only the play button, so the opening words under the picture can be read */
 body:not(.playing):not(.paused) #ui { opacity: 0; visibility: hidden; }
-body:not(.ready) #bigPlay, body:not(.ready) #ui { visibility: hidden; }
-#loader svg { width: min(16%, 80px); min-width: 44px; overflow: visible; }
-.lw-hand { transform-box: view-box; transform-origin: 200px 300px; animation: spin 1.6s linear infinite; }
+body:not(.ready) #ui, body.waiting #bigPlay, body.failed #bigPlay { visibility: hidden; }
+body.paused:not(.ready) #bigPlay { display: grid; }
+#watch { position: relative; width: min(18%, 80px); min-width: 56px; aspect-ratio: 400 / 495; }
+#watch > svg:first-child { display: block; width: 100%; overflow: visible; }
+/* over the dial: a square as wide as the watch, its middle on the dial's middle. The ring is a turning arc seen through a half window. */
+.lw-hand, #lHalf { position: absolute; left: 0; bottom: -1.01%; width: 100%; aspect-ratio: 1; }
+.lw-hand { will-change: transform; animation: spin 1.6s linear infinite; }
+#lHalf { transform: rotate(19deg); clip-path: inset(0 0 0 50%); }
+#lArc { display: block; width: 100%; will-change: transform; transform: rotate(-163deg); }
 .lw-hour { animation-duration: 19.2s; animation-delay: -6.4s; }
-#lArc { transition: stroke-dashoffset .35s ease-out; }
 #loader p { margin: 0; padding: 0 16px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-body.failed .lw-hand { animation: none; }
-@media (hover: none) { #uVol { display: none; } }
+body.failed .lw-hand { animation-play-state: paused; }
 @media (max-width: 520px) {
   #bar { padding: 0 6px; } #btns { height: 40px; } #btns button { width: 40px; height: 40px; } #btns svg { width: 28px; height: 28px; }
   #bigPlay { width: 60px; height: 60px; } #bigPlay svg { width: 36px; height: 36px; } #uVol { width: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { #flash.go, .lw-hand { animation: none; } #ui { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #flash.go { animation: none; } #ui { transition: none; } }
+/* fingers: bigger buttons, and the bar kept clear of them */
+@media (hover: none) { #uVol { display: none; } }
+@media (pointer: coarse) { #bar { padding: 0 4px; } #btns { height: 50px; } #btns button { width: 52px; height: 50px; } #btns svg { width: 32px; height: 32px; } #prog { height: 24px; margin: 0 8px 2px; } #pTrack { height: 4px; } #pThumb { bottom: 1px; transform: scale(1); } #bigPlay { width: 68px; height: 68px; } }

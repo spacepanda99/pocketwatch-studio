@@ -17,12 +17,19 @@ export const path = (t, K, i = 1) => {
 };
 export const hex = c => { const n = parseInt(c.slice(1), 16); return new T.Vector3((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
 
+// The website's player downloads all of a film's files as one pack and hands them over here (window.filmPack on the page around this one: name -> Blob or nothing).
+// Without that page (recording, tests, opened by itself) every file is simply read from its own address.
+const held = async u => { try { return parent !== window && parent.filmPack ? await parent.filmPack(u) : null; } catch { return null; } };
+export const getJ = async u => { const b = await held(u); return b ? JSON.parse(await b.text()) : (await fetch(u)).json(); };
+export const picture = async u => { const b = await held(u), im = new Image(), src = b ? URL.createObjectURL(b) : u; await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error('missing ' + u)); im.src = src; }); if (b) URL.revokeObjectURL(src); return im; };
+export const font = async (name, u) => { const b = await held(u), f = new FontFace(name, b ? await b.arrayBuffer() : `url(${u})`); await f.load(); document.fonts.add(f); };
 const loads = [], texs = {}; export let index = {}; export const setIndex = i => index = i;
 export function tex(url) {
   if (texs[url]) return texs[url]; const t = new T.Texture(); t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.wrapS = T.MirroredRepeatWrapping;
-  loads.push(new Promise((ok, no) => { const im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; ok(); }; im.onerror = () => no(new Error('missing ' + url)); im.src = url; })); return texs[url] = t;
+  loads.push(picture(url).then(im => { t.image = im; t.needsUpdate = true; })); return texs[url] = t;
 }
 export const loaded = () => Promise.all(loads);
+export const warmers = R => Object.values(texs).map(t => () => R.initTexture(t));   // one small step per picture: puts it on the graphics chip before it is first seen
 const VS = 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 const FS = `precision highp float; varying vec2 u; uniform sampler2D map; uniform vec3 tint, light, rd, rl; uniform float op, rec, lod;
 void main(){ vec4 c=texture2D(map,u,lod-.35); if(c.a<.004) discard; vec3 p=c.rgb/c.a;

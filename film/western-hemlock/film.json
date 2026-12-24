@@ -1,7 +1,7 @@
 {
  "title": "The View",
- "page": "play/index.html",
- "poster": "poster.jpg?v=my0urtql",
+ "page": "p/6ed48acd7cb1/index.html",
+ "poster": "poster.jpg?v=db6b3eb2",
  "sound": "sound.m4a?v=my0urtql",
  "music": [
   {
@@ -45,7 +45,10 @@
   "voice": "part-voice.m4a?v=my0urtql",
   "effects": "part-effects.m4a?v=my0urtql"
  },
- "files": 106,
+ "pack": {
+  "url": "p/6ed48acd7cb1/pack.bin",
+  "bytes": 3238052
+ },
  "takes": {
   "1": {
    "made": 2,
@@ -61,7 +64,7 @@
      "at": 0.56,
      "from": 0.6,
      "to": 3.58,
-     "sound": "take-1-1.m4a?v=my0wq4uw"
+     "sound": "take-1-1.m4a?v=my0xjwc3"
     },
     {
      "id": 2,
@@ -70,7 +73,7 @@
      "at": 0.56,
      "from": 0.6,
      "to": 4.05,
-     "sound": "take-1-2.m4a?v=my0wq4uw"
+     "sound": "take-1-2.m4a?v=my0xjwc3"
     },
     {
      "id": 3,
@@ -79,7 +82,7 @@
      "at": 0.56,
      "from": 0.6,
      "to": 4.57,
-     "sound": "take-1-3.m4a?v=my0wq4uw"
+     "sound": "take-1-3.m4a?v=my0xjwc3"
     }
    ]
   }

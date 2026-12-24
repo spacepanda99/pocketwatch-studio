@@ -2,16 +2,16 @@
 // Story: 2 a.m., a storm. A limb of the old maple crashes down outside the nursery window, by the crib. The parents take the baby up.
 // Dawn: the crew cuts the limb into sections and carries it away. The sun breaks through, and the couple plants a tiny sapling where it fell:
 // the very tree of "The View" (same skeleton, same seed, same spot). The end card is the side of the truck.
-import { T, clamp, lerp, ss, lin, pop, tw, rnd, kf, path, hex, index, setIndex, loaded, zones, Piece, group, layer, quad, mat, cut, letters, measure, tex } from './engine.js';
+import { T, clamp, lerp, ss, lin, pop, tw, rnd, kf, path, hex, index, setIndex, loaded, zones, Piece, group, layer, quad, mat, cut, letters, measure, tex, getJ, picture, font, warmers } from './engine.js';
 import S from './settings.js';
 import { graphics } from './gfx.js';
+import { opening } from './opening.js';
 import { PaperTree } from './tree.js';
 const Q = new URLSearchParams(location.search), W = 1600, H = 900, deg = Math.PI / 180;
-const getJ = u => fetch(u).then(r => r.json());
 const [C, idx, TREE, CUTT, MAPLE] = await Promise.all([getJ(S.client), getJ('tex/index.json'), getJ(S.tree), getJ(S.cuttings), getJ(S.maple)]); setIndex(idx);
-await Promise.all([new FontFace('Lilita', 'url(lilita-one-latin-400-normal.woff2)').load(), new FontFace('NunitoB', 'url(nunito-latin-900-normal.woff2)').load()].map(p => p.then(f => document.fonts.add(f))));
+await Promise.all([font('Lilita', 'lilita-one-latin-400-normal.woff2'), font('NunitoB', 'nunito-latin-900-normal.woff2')]);
 // the logo's own shape, read from the picture, so any client's logo keeps its proportions
-const LOGO = await new Promise(ok => { const im = new Image(); im.onload = () => ok(im.naturalWidth / im.naturalHeight); im.onerror = () => ok(398 / 327); im.src = S.logoFolder + C.logo; });
+const LOGO = await picture(S.logoFolder + C.logo).then(im => im.naturalWidth / im.naturalHeight, () => 398 / 327);
 const R = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false; R.sortObjects = true;
 const scene = new T.Scene(), over = new T.Scene(), cam = new T.PerspectiveCamera(43, 16 / 9, .05, 2000), ocam = new T.OrthographicCamera(0, W, 0, H, -10, 10);
 
@@ -36,7 +36,7 @@ const birds = [[1010, 122, 1], [1090, 92, .8]].map(([x, y, s], i) => { const g =
 out.t2 = add(120, V.trees2, { ext: E, sh: [4, 5, 10, .3] }); out.t1 = add(104, V.trees1, { ext: E, sh: [5, 7, 11, .36] }); out.lake = add(90, V.water, { ext: E });
 const roadFar = add(65.7, 'road_far', {}); roadFar.renderOrder = 0;
 out.rf = roadFar; out.hb = add(66, 'hills_back', { ext: E, sh: [3, -5, 12, .3] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
-out.hf = add(50, 'hills_front', { ext: E, sh: [3, -6, 12, .32] }); out.road = add(40, 'road', { ext: E, sh: [2, -7, 14, .34] });
+out.hf = add(50, 'hills_front', { ext: 1000, sh: [3, -6, 12, .32] }); /* wide enough to run on under the parked truck */ out.road = add(40, 'road', { ext: 1000, sh: [2, -7, 14, .34] });
 // storm clouds: the same paper clouds, bigger and dyed with the night; they clear off to both sides when the sun comes
 const storm = [['cloud1', 380, 1.0, 420, 70, 2.4, -1], ['cloud2', 360, .8, 1180, 40, 2.6, 1], ['cloud3', 340, 1.1, 820, 120, 2.2, -1], ['cloud1', 320, .9, 160, 150, 2.0, -1], ['cloud2', 300, 1.2, 1450, 160, 2.1, 1], ['cloud3', 290, .7, 640, 30, 2.8, 1]]
   .map(([n, d, v, x, y, s, side], i) => { const g = layer(scene, d); const r = index[n], cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2; const p = new Piece(g, n, { rect: [r[0] - cx, r[1] - cy, r[2], r[3]], x, y, s, sh: [9, 12, 16, .32] }); return Object.assign(p, { g, v, x0: x, y0: y, side, i }); });
@@ -163,7 +163,7 @@ const ex = (TX - 1330) * .04;   // the end card follows the truck wherever it pa
 const CAM = [[0, 2.35, -.95, 5.0, 1.12, -7], [.9, 2.2, -.85, 4.6, 1.12, -6.4], [2.5, .3, 0, .6, 1.12, -3.1], [3.3, .3, 0, 1.0, 1.12, -2.9], [6.3, .2, 0, 1.9, 1.12, -2.8], [7.6, -.3, .5, 2.6, 1.12, -3.2],
   [8.25, -1.0, 1.9, 7.6, 1.08, -4.5], [8.75, 9.0, -.1, 12.4, .9, -1], [9.5, 34.0, -.3, 12.8, .86, -1], [10.15, 2.8, -.3, 12.3, .62, -4], [14.9, 2.6, -.3, 12.5, .64, -4],
   [15.35, 1.0, -.2, 12.0, .8, -3], [15.85, -1.4, 0, 7.2, 1.06, -2.6], [16.3, -.5, 1.3, 2.0, 1.12, -6.8], [19.0, -.45, 1.3, 2.7, 1.12, -6.6],
-  [19.32, 1.7, .5, 7.5, 1.12, -1.4], [19.5, 4.6 + ex * .3, .6, 13, 1.12, .8], [19.75, 15 + ex, -3, 24, 1.12, .2], [20.05, 24.2 + ex, -4.3, 30.0, 1.12, 0], [20.4, 24.4 + ex, -4.28, 30.2, 1.12, 0], [20.9, 21.1 + ex, -4.5, 27.5, 1.12, 0], [27, 21.05 + ex, -4.6, 27.85, 1.12, 0], [28.4, 21.05 + ex, -4.58, 28.0, 1.12, 0], [30, 21.0 + ex, -3.6, 30.4, 1.12, -.5]];
+  [19.32, 1.7, .5, 7.5, 1.12, -1.4], [19.5, 4.6 + ex * .3, .6, 13, 1.12, .8], [19.85, 13.6 + ex, -2.6, 22.4, 1.12, .25], [20.25, 19.4 + ex, -4.2, 26.6, 1.12, 0], [20.75, 21.05 + ex, -4.58, 27.6, 1.12, 0], [27, 21.05 + ex, -4.6, 27.85, 1.12, 0], [28.4, 21.05 + ex, -4.58, 28.0, 1.12, 0], [30, 21.0 + ex, -3.6, 30.4, 1.12, -.5]];
 const shake = t => { const e = t - B.land; return e > 0 && e < .5 ? Math.sin(e * 70) * .05 * (1 - e / .5) : 0; };
 function camera(t) { const g = i => path(t, CAM, i); cam.position.set(g(1) + shake(t), g(2) + shake(t + .3) * .6, -g(3)); cam.fov = 2 * Math.atan(.45 / g(4)) / deg; cam.rotation.set(g(5) * deg, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); }
 const dark = new T.Scene(); { const m = new T.Mesh(quad, mat(white(), 'gfx')); m.material.uniforms.tint.value.set(0, 0, 0); m.scale.set(W, H, 1); dark.add(m); }
@@ -171,6 +171,7 @@ const dark = new T.Scene(); { const m = new T.Mesh(quad, mat(white(), 'gfx')); m
 /* ---------- one moment ---------- */
 const LOAD = 20.9, LEAVE = 28.4, v3 = (...a) => new T.Vector3(...a), G = graphics({ over, C, S, signLine, truck, Q, logoAspect: LOGO });
 const flashAt = t => Math.max(...[[B.flash1, 1], [B.flash1 + .16, .6], [B.flash2, .45], [B.snap, 1.15], [B.snap + .13, .8]].map(([a, k]) => { const e = t - a; return e >= 0 && e < .5 ? k * Math.exp(-e * 11) : 0; }));
+const openLine = opening({ scene, C, flash: flashAt, snap: B.snap, joint: [MX + B0.x * MS, MY + B0.y * MS] });
 const NIGHT = { sky: ['#0c1a30', '#3d5888'], far: ['#122338', '#5b7aa6'], mid: ['#101f33', '#4a6a8e'], t2: ['#0b1a29', '#3a5672'], t1: ['#0a1827', '#36526e'], lake: ['#0b1c2c', '#4f78a0'], hb: ['#0d1f26', '#40665e'], hf: ['#0d1f26', '#436c60'], road: ['#132024', '#5c6e6c'], knoll: ['#0d1f18', '#416e56'], rf: ['#132024', '#5c6e6c'], lawn: ['#0d1f18', '#416e56'] };
 const DAWN = ['#3e4256', '#f1d6c4'];
 function world(t) {
@@ -288,8 +289,8 @@ function planting(t, q) {
 }
 /** the exact picture at t seconds */
 R.info.autoReset = false; window.stats = () => ({ calls: R.info.render.calls, triangles: R.info.render.triangles, textures: R.info.memory.textures });   // for checking the budgets
-window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); world(s); G.at(t, s); R.info.reset(); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam); const f = Math.max(1 - lin(0, .2, t), lin(28.8, 29.8, t)); if (f > 0) { dark.children[0].material.uniforms.op.value = f; R.render(dark, ocam); } };
+window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); world(s); openLine(Q.get('graphics') === '0' ? 99 : s); G.at(t, s); R.info.reset(); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam); const f = Math.max(1 - lin(0, .2, t), lin(28.8, 29.8, t)); if (f > 0) { dark.children[0].material.uniforms.op.value = f; R.render(dark, ocam); } };
 window.duration = 30; const size = () => { const w = innerWidth, h = innerHeight, k = Math.min(w / 16, h / 9); R.setPixelRatio(+(Q.get('dpr') || window.devicePixelRatio || 1)); R.setSize(Math.round(k * 16), Math.round(k * 9)); };
-size(); window.filmReady = loaded().then(() => { window.renderAt(+(Q.get('t') || 0)); });
+size(); window.warm = () => warmers(R); window.filmReady = loaded().then(() => { window.renderAt(+(Q.get('t') || 0)); });
 await window.filmReady; addEventListener('resize', () => { size(); window.renderAt(window.now || 0); });
 if (Q.get('play') !== null) { const a = performance.now(); (function f() { window.now = ((performance.now() - a) / 1000) % 30; window.renderAt(window.now); requestAnimationFrame(f); })(); }
