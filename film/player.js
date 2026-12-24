@@ -36,6 +36,10 @@ function clock() {
 let last = 0, slow = [], settle = 0;
 function frame(at) {
   if (state !== 'playing') return;
+  if (segTo !== null) {   // a sentence on its own ends on the sound's own clock: the last picture is left out when drawing it would take longer than what is left
+    const left = segTo - sound.currentTime, one = Math.min(1.5, Math.max(16, at - last) / 1000) * 1.3;
+    if (left <= one) { const n = segN, end = segTo; setTimeout(() => { if (segTo === end && segN === n && state === 'playing') pause(); }, Math.max(0, left * 1000)); return; }
+  }
   requestAnimationFrame(frame);
   now = clamp(clock(), 0, dur); draw(now); showTime();
   // a slow phone gets a softer picture instead of a jerky one: under about 24 pictures a second, draw fewer dots
@@ -59,10 +63,14 @@ async function play() {
   baseT = now; begun = false; baseAt = last = performance.now(); slow = []; settle = baseAt + 500;
   setState('playing'); tellParent({ pwPlay: true }); requestAnimationFrame(frame);
 }
-function pause() { if (state !== 'playing') return; sound.pause(); now = clamp(sound.currentTime, 0, dur); setState('paused'); draw(now); showTime(); }
-function seek(t) { now = clamp(t, 0, dur); sound.currentTime = Math.min(now, dur - .01); baseT = now; begun = false; baseAt = performance.now(); if (state === 'stopped' && now > 0) setState('paused'); if (state !== 'playing') draw(now); showTime(); }
+// one sentence on its own (the admin's numbered list): plays from its start and stops at its end. Any other press of play, pause or the bar ends it.
+let segTo = null, segN = 0;
+function segDone() { if (segTo === null) return; segTo = null; tellParent({ pwSegmentEnd: segN }); }
+async function segment({ n, from, to }) { if (!win || !(to > from)) return tellParent({ pwSegmentEnd: n }); pause(); seek(from); segTo = Math.min(to, dur - .02); segN = n; await play(); if (state !== 'playing') segDone(); }
+function pause() { segDone(); if (state !== 'playing') return; sound.pause(); now = clamp(sound.currentTime, 0, dur); setState('paused'); draw(now); showTime(); }
+function seek(t) { segDone(); now = clamp(t, 0, dur); sound.currentTime = Math.min(now, dur - .01); baseT = now; begun = false; baseAt = performance.now(); if (state === 'stopped' && now > 0) setState('paused'); if (state !== 'playing') draw(now); showTime(); }
 function toggle(show) { const p = state === 'playing'; if (p) pause(); else play(); if (show && state !== 'stopped') { const f = $('flash'); f.innerHTML = p ? I.pause : I.play; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
-sound.addEventListener('ended', () => { now = 0; sound.currentTime = 0; setState('stopped'); draw(0); showTime(); });
+sound.addEventListener('ended', () => { segDone(); now = 0; sound.currentTime = 0; setState('stopped'); draw(0); showTime(); });
 
 // ---- controls ----
 let idleTimer = 0;
@@ -107,36 +115,61 @@ addEventListener('keydown', (e) => {
   const a = { ' ': toggle, k: toggle, f: fullscreen, m: () => $('uMute').click(), arrowleft: () => seek(now - 5), arrowright: () => seek(now + 5), j: () => seek(now - 10), l: () => seek(now + 10), arrowup: () => volume(sound.volume + .1), arrowdown: () => volume(sound.volume - .1), home: () => seek(0), end: () => seek(dur), escape: () => expanded && fullscreen() }[k] || (/^[0-9]$/.test(k) && (() => seek(dur * k / 10)));
   if (a) { e.preventDefault(); a(); wake(); }
 });
-addEventListener('message', (e) => { if (e.source !== parent || e.origin !== location.origin) return; if (e.data?.pwPause) pause(); if (Number.isInteger(e.data?.pwMusic)) music(e.data.pwMusic); });
+addEventListener('message', (e) => { if (e.source !== parent || e.origin !== location.origin) return; if (e.data?.pwPause) pause(); if (Number.isInteger(e.data?.pwMusic) && F?.music?.[e.data.pwMusic]) hear({ ...look, music: F.music[e.data.pwMusic].id });
+  if (e.data?.pwSegment) segment(e.data.pwSegment); if (e.data?.pwLook) setLook(e.data.pwLook); });
 
-// ---- trying different music (the page's ?preview=1 only): the same moment carries on with the other sound ----
-let tunes = [], tuneNow = 0, tuneAsk = 0; const blobs = {};
-const getSound = (i) => blobs[i] ||= fetch(tunes[i]).then((r) => { if (!r.ok) throw new Error('no sound'); return r.arrayBuffer(); }).then((b) => URL.createObjectURL(new Blob([b], { type: 'audio/mp4' }))).catch((e) => { delete blobs[i]; throw e; });
-async function music(i) {
-  if (!win || !tunes[i]) return; const ask = ++tuneAsk;
-  let url; try { url = await getSound(i); } catch { return tellParent({ pwMusicNow: tuneNow }); }
-  if (ask !== tuneAsk || i === tuneNow) return tellParent({ pwMusicNow: tuneNow });
-  const on = state === 'playing'; pause(); const t = now;
-  await new Promise((ok) => { sound.addEventListener('loadedmetadata', ok, { once: true }); setTimeout(ok, 3000); sound.src = url; sound.load(); });
-  tuneNow = i; sound.currentTime = Math.min(t, dur - .01); if (on) play(); tellParent({ pwMusicNow: i });
+// ---- the look and the sound: what the admin's Details saved (timelines/film-<name>/look.json), or the film as made ----
+// look: { music: <id in film.json> | 'none', musicVol, voiceVol, sfxVol (1 = as made), colour, phoneFx, webFx, and 'off' for a sign }
+const LOOKS = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
+let F = null, base = null, look = {}, heardNow = '', soundAsk = 0; const files = {};
+async function savedLook(id) {   // the film as made if it can't be read in time
+  try { const r = await fetch(`${LOOKS}film-${id}/look.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout?.(3000) }); return r.ok ? await r.json() : {}; } catch { return {}; }
 }
+const tune = (l) => l.music === 'none' ? -1 : Math.max(0, (F.music || []).findIndex((m) => m.id === l.music));
+const vol = (v) => (Number.isFinite(+v) && v !== '' && v != null ? clamp(+v, 0, 3) : 1);
+const getFile = (u) => files[u] ||= fetch(new URL(u, base)).then((r) => { if (!r.ok) throw new Error('no sound'); return r.arrayBuffer(); }).catch((e) => { delete files[u]; throw e; });
+// the ready-made sound when nothing was turned up or down; otherwise voice, effects and music are added together here
+async function soundOf(l) {
+  const i = tune(l), g = { music: vol(l.musicVol), voice: vol(l.voiceVol), effects: vol(l.sfxVol) };
+  if (!F.parts || (i >= 0 && g.music === 1 && g.voice === 1 && g.effects === 1)) return new Blob([await getFile(F.music ? F.music[Math.max(0, i)].sound : F.sound)], { type: 'audio/mp4' });
+  const list = [[F.parts.voice, g.voice], [F.parts.effects, g.effects]]; if (i >= 0) list.push([F.music[i].part, g.music]);
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext, rate = 48000, ac = new Ctx(2, rate * 30, rate);
+  for (const [u, k] of list) { if (!k) continue; const s = ac.createBufferSource(), v = ac.createGain(); s.buffer = await ac.decodeAudioData((await getFile(u)).slice(0)); v.gain.value = k; s.connect(v); v.connect(ac.destination); s.start(); }
+  const out = await ac.startRendering(), ch = [out.getChannelData(0), out.getChannelData(1)], n = out.length;
+  let peak = 0; for (const c of ch) for (let k = 0; k < n; k++) { const x = Math.abs(c[k]); if (x > peak) peak = x; }
+  const s = 32767 * (peak > .98 ? .98 / peak : 1), v = new DataView(new ArrayBuffer(44 + n * 4)), str = (o, t) => { for (let k = 0; k < t.length; k++) v.setUint8(o + k, t.charCodeAt(k)); };   // too loud together: the whole sound comes down a little
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 4, true);
+  for (let k = 0, o = 44; k < n; k++) for (const c of ch) { v.setInt16(o, c[k] * s, true); o += 2; }
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
+// swap the sound and carry on from the same moment
+async function hear(l) {
+  const ask = ++soundAsk; let blob; try { blob = await soundOf(l); } catch (e) { console.warn('sound:', e); return tellParent({ pwMusicNow: tune(look) }); }
+  if (ask !== soundAsk) return;
+  look = l; if (!win) return;
+  const on = state === 'playing', stopped = state === 'stopped'; pause(); const t = now, old = heardNow; heardNow = URL.createObjectURL(blob);
+  await new Promise((ok) => { sound.addEventListener('loadedmetadata', ok, { once: true }); setTimeout(ok, 3000); sound.src = heardNow; sound.load(); });
+  if (old) URL.revokeObjectURL(old);
+  sound.currentTime = stopped ? 0 : Math.min(t, dur - .01); if (on) play(); tellParent({ pwMusicNow: tune(l) });
+}
+// a change saved in the admin: signs and hopping show at once, the sound swaps, a new colour repaints the film (the admin reloads this page for that)
+function setLook(l) { if (!win) { look = l; return; } win.filmLook = l; draw(now); const same = ['music', 'musicVol', 'voiceVol', 'sfxVol'].every((k) => (l[k] ?? '') === (look[k] ?? '')); if (same) look = l; else hear(l); }
 addEventListener('pagehide', pause);
 
 // ---- loading: the film's files, then one quick hidden pass so nothing stutters the first time it appears ----
 async function load() {
   $('bigPlay').innerHTML = I.play; setState('stopped'); mute(false); fsIcon(); fit();
   const id = Q.get('c') || ''; if (!/^[a-z0-9-]{1,40}$/.test(id)) return fail('This video isn’t here.');
-  const r = await fetch(`${id}/film.json`, { cache: 'no-cache' }); if (!r.ok) return fail('This video isn’t here.');
-  const F = await r.json(), base = new URL(`${id}/`, location.href); document.title = film.title = F.title || 'Commercial';
+  const [r, saved] = await Promise.all([fetch(`${id}/film.json`, { cache: 'no-cache' }), savedLook(id)]); if (!r.ok) return fail('This video isn’t here.');
+  F = await r.json(); look = saved; base = new URL(`${id}/`, location.href); document.title = film.title = F.title || 'Commercial';
   poster.src = new URL(F.poster, base); poster.hidden = false;
   const c = document.createElement('canvas'); if (!c.getContext('webgl2')) return fail('This browser can’t draw this video. Please try another browser.');
   // the whole sound is fetched first (about 600 KB), so it never stops to buffer and jumping about is instant
-  tunes = (F.music || [{ sound: F.sound }]).map((m) => new URL(m.sound, base).href);
-  const heard = getSound(0).then((u) => { sound.src = u; });
+  const heard = soundOf(look).catch((e) => { console.warn('sound:', e); look = { ...look, music: '', musicVol: 1, voiceVol: 1, sfxVol: 1 }; return soundOf(look); }).then((b) => { sound.src = heardNow = URL.createObjectURL(b); });
   heard.catch(() => {});
   let lost = false; const arc = setInterval(() => { let n = 0; try { n = film.contentWindow.performance.getEntriesByType('resource').length; } catch { /* not there yet */ } $('lArc').style.strokeDashoffset = 163 * (1 - Math.min(n / (F.files || 60), .92)); }, 250);
   try {
-    film.src = new URL(F.page + (F.page.includes('?') ? '&' : '?') + 'dpr=1', base);
+    film.src = new URL(F.page + (F.page.includes('?') ? '&' : '?') + 'dpr=1' + (/^[a-z]{1,20}$/.test(look.colour || '') ? '&colour=' + look.colour : ''), base);
     await new Promise((ok, no) => { film.onload = ok; film.onerror = no; });
     const w = film.contentWindow; w.addEventListener('error', () => { lost = true; }); w.addEventListener('unhandledrejection', () => { lost = true; });
     const until = performance.now() + 60000;
@@ -147,10 +180,10 @@ async function load() {
     const gl = w.document.querySelector('canvas').getContext('webgl2'), px = new Uint8Array(4), took = [];
     for (const t of [6, 12, 6.5, 12.5, 18]) { const a = performance.now(); w.renderAt(t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); took.push(performance.now() - a); await new Promise((k) => setTimeout(k)); }
     const ms = took.sort((a, b) => a - b)[2]; if (ms > 28) quality = clamp(Math.sqrt(28 / ms), .45, 1);
-    win = w; fit(); draw(0);
+    win = w; w.filmLook = look; fit(); draw(0);
     w.document.querySelector('canvas').addEventListener('webglcontextlost', () => { pause(); body.classList.remove('ready'); fail('The picture stopped. Please reload the page.'); });
   } catch (e) { console.error(e); return fail('This video didn’t load. Please reload the page.'); } finally { clearInterval(arc); }
   $('prog').setAttribute('aria-valuemax', dur); showTime(); $('lArc').style.strokeDashoffset = 0; body.classList.add('ready');
-  if (F.music) tellParent({ pwTunes: F.music.map((m) => m.name) });
+  tellParent({ pwReady: true }); if (F.music) { tellParent({ pwTunes: F.music.map((m) => m.name) }); tellParent({ pwMusicNow: tune(look) }); }
 }
 load().catch((e) => { console.error(e); fail('This video didn’t load. Please reload the page.'); });

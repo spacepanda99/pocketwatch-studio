@@ -433,6 +433,7 @@ const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
 import {editShots} from './horizontal/plumber-one.js?v=4';
+import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=1';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
@@ -700,6 +701,8 @@ const AD_LIST = [
   { id: AD_SAMPLE3, quote: 'Plumbing Problems Are Nothing to Lose Sleep Over', tag: 'plumber ad 3', industry: 'plumbing' },
   // Plumber 4's title (the user, 2026-12-07)
   { id: AD_SAMPLE4, quote: 'Is your water heater giving you the cold shoulder?', tag: 'plumber ad 4', industry: 'plumbing' },
+  // Papercraft films, drawn live by film/ (film-ads.js). The number a film is called by is its place inside its industry.
+  { id: 'film-western-hemlock', film: 'western-hemlock', quote: 'The View', tag: 'The View', industry: 'tree-service' },
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)
@@ -747,7 +750,7 @@ const FX_GROUPS = () => [
 const LOOK_DEFAULT = { digitFx: 'flash', webFx: 'bounce', nameFx: 'fade', graphics: 'original', lowerThirdFx: 'original', headlineFx: 'original', badgeFx: 'original', logoFx: 'original' };
 const GFX_SEC = (title, n, sub, inner) => `<details style="margin:14px 0"><summary style="cursor:pointer;font-size:1.05rem;font-weight:600">${esc(title)} <span class="small soft">(${n})</span></summary>${sub ? `<p class="small soft" style="margin:4px 0 8px">${esc(sub)}</p>` : '<div style="height:8px"></div>'}${inner}</details>`;
 views.graphics = async (el) => {
-  const inds = [...new Set(AD_LIST.map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
+  const inds = [...new Set(AD_LIST.filter((a) => !a.film).map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (!inds.includes(gfxIndustry)) gfxIndustry = inds[0];
   el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px"><label style="min-width:220px">Industry<select id="gfx-ind">${inds.map((i) => `<option value="${esc(i)}"${i === gfxIndustry ? ' selected' : ''}>${esc(tradeName(i))}</option>`).join('')}</select></label></div>
     <div id="gfx-body"></div>`;
@@ -755,7 +758,7 @@ views.graphics = async (el) => {
   $('#gfx-ind', el).onchange = (e) => { gfxIndustry = e.target.value; fill(); };
   async function fill() {
     body.innerHTML = panelLoader('motion graphics');
-    const ads = AD_LIST.filter((a) => a.industry === gfxIndustry), sh = SHARED_LOOK[gfxIndustry];
+    const ads = AD_LIST.filter((a) => a.industry === gfxIndustry && !a.film), sh = SHARED_LOOK[gfxIndustry];
     const [got, gal, savedLook] = await Promise.all([Promise.all(ads.map(async (a) => [a, await gfxOf(a.id)])),
       sh ? getPublic(TL_BUCKET + 'shared/' + sh.key + '-gfx-concepts.json') : null, sh ? getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json') : null]);
     const look = { ...(savedLook || {}) }; delete look.at;
@@ -930,7 +933,7 @@ const lookHtml = (look, tl) => {
       ${VOLS.map(([k, t]) => `<label>${t}: <b data-out="${k}">${pct(look[k])}%</b><input type="range" min="0" max="200" step="10" value="${pct(look[k])}" data-k="${k}"></label>`).join('')}`;
 };
 // the look controls in "body" (its .ad-look, [data-status] and [data-reset]): every change saves to "saveId", then reload() refreshes the players
-function wireLook(body, look, tl, saveId, reload, savedMsg) {
+function wireLook(body, look, tl, saveId, reload, savedMsg, html = lookHtml) {
   const status = $('[data-status]', body);
   let timer, revision = 0, pending = Promise.resolve();
   // Serialize writes so a slow response cannot overwrite a newer control change.
@@ -961,7 +964,7 @@ function wireLook(body, look, tl, saveId, reload, savedMsg) {
     else look[k] = e.target.value;
     if (k === 'graphics') $$('[data-orig]', body).forEach((l) => { l.style.display = look.graphics === 'remotion-1' ? 'none' : ''; });
     save(); });
-  $('[data-reset]', body).onclick = () => { for (const k of Object.keys(look)) delete look[k]; $('.ad-look', body).innerHTML = lookHtml(look, tl); save(); };
+  $('[data-reset]', body).onclick = () => { for (const k of Object.keys(look)) delete look[k]; $('.ad-look', body).innerHTML = html(look, tl); save(); };
 }
 const reloadAd = (id) => { const fr = document.querySelector(`iframe[data-ad-frame="${CSS.escape(id)}"]`); if (fr) fr.src = `${previewUrl(id)}&t=${Date.now()}`; };
 // The four plumber cuts share the same hanging signs. Use the graphic's
@@ -1036,7 +1039,7 @@ async function openSharedLook(holder, industry) {
 // shots.json carries it (video-editor/ad-factory/ad-details.mjs, from the ad factory's cost log): costs = what this ad paid for, by kind,
 // models and regenerations, plus "borrowed" shots another ad paid for (the shared plumber template); shots[].cost = the clip and the
 // pictures it was made from, every try counted. Spend before 2026-12-05 was added from the old generation logs and given to an ad by date.
-const COST_KIND = { video: 'AI video', image: 'Pictures', voice: 'Voice', music: 'Music', sfx: 'Sound effects', script: 'Script' };
+const COST_KIND = { video: 'AI video', image: 'Pictures', voice: 'Voice', music: 'Music', sfx: 'Sound effects', script: 'Script', cloud: 'Cloud test pictures and recordings' };
 const MODEL_NAME = (m) => String(m)
   .replace('bytedance/seedance-2.0/mini/reference-to-video', 'Seedance 2.0 mini').replace('bytedance/seedance-2.0/reference-to-video', 'Seedance 2.0')
   .replace('fal-ai/bytedance/seedream/v4.5/text-to-image', 'Seedream 4.5').replace('fal-ai/bytedance/seedream/v4.5/edit', 'Seedream 4.5 edit')
@@ -1067,6 +1070,7 @@ function shotCost(sc) {
 async function openAdDetails(box) {
   const id = box.dataset.ad, body = $('.ad-det-body', box), ad = AD_LIST.find((x) => x.id === id) || {}, shared = SHARED_LOOK[ad.industry];
   body.innerHTML = panelLoader('ad details');
+  if (ad.film) return openFilmDetails(box, body, ad);
   const [tl, shotsDoc, saved, costsNow] = await Promise.all([getPublic(TL_BUCKET + id + '/timeline.json'), getPublic(TL_BUCKET + id + '/shots.json'), shared ? null : getPublic(TL_BUCKET + id + '/look.json'), getPublic(TL_BUCKET + id + '/costs.json')]);
   if (!tl) { body.innerHTML = '<p class="small soft">This ad has no timeline yet.</p>'; return; }
   const look = looks[id] = { ...(saved || {}) }; delete look.at;
@@ -1092,6 +1096,26 @@ async function openAdDetails(box) {
   if (!shared) wireLook(body, look, tl, id, () => reloadAd(id), 'Saved. The player above has the new look.');
   body.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (!b) return; const sh = shots[Number(b.dataset.copy)];
     navigator.clipboard.writeText(sh.prompt).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy prompt'), 1500); }, () => { b.textContent = 'Copy failed'; }); });
+}
+// a papercraft film's Details: the same panel with the options a film really has
+const filmName = (ad) => `${tradeName(ad.industry)} · Horizontal video ${AD_LIST.filter((x) => x.industry === ad.industry).indexOf(ad) + 1} · ${ad.quote}`;
+async function openFilmDetails(box, body, ad) {
+  const card = box.closest('[data-film-card]'), id = ad.id;
+  const [film, doc, saved] = await Promise.all([getPublic(`/film/${ad.film}/film.json`), getPublic(TL_BUCKET + id + '/shots.json'), getPublic(TL_BUCKET + id + '/look.json')]);
+  if (!film) throw new Error('the film did not answer.');
+  const look = looks[id] = { ...(saved || {}) }; delete look.at; let colour = look.colour || '';
+  const html = filmLookHtml(film, esc, pct, VOLS), shots = (doc && doc.shots) || [];
+  body.innerHTML = `<h3 style="margin:10px 0 8px;font-size:15px">Look and sound</h3>
+    <div class="ad-look">${html(look)}</div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px"><span class="small soft grow" data-status>Changes save by themselves and show in the player above.</span>
+      <button class="btn ghost" data-reset style="padding:8px 14px">Back to the ad as made</button></div>
+    <h3 style="margin:18px 0 8px;font-size:15px">Cost</h3>
+    ${costHtml(doc && doc.costs)}
+    <h3 style="margin:18px 0 8px;font-size:15px">Shots (${shots.length})</h3>
+    ${shots.map((sh, n) => `<div class="ad-shot"><img src="${esc(sh.thumb)}?v=${doc.version || 0}" alt="" loading="lazy">
+      <div style="min-width:0"><p style="font-weight:600;margin:0 0 2px">${n + 1}. ${esc(sh.label)}</p><p class="small soft" style="margin:0 0 6px">${sh.from.toFixed(1)}–${sh.to.toFixed(1)} s</p><p class="small" style="margin:0">${esc(sh.text)}</p></div></div>`).join('')}`;
+  // a new colour repaints every paper piece, so the film loads again; everything else changes in place
+  wireLook(body, look, null, id, () => { if ((look.colour || '') !== colour) { colour = look.colour || ''; reloadFilm(card); } else tellFilm(card, look); }, 'Saved. The player above has the new look.', html);
 }
 // Production remembers one format per browser. Older "both" preferences open the editor.
 const AD_SHAPES = [['horizontal', 'Horizontal'], ['vertical', 'Vertical']];
@@ -1326,12 +1350,16 @@ views.production = (el) => {
     el.scrollIntoView({block:'start'});
   };
   function fillIndustries() {
+    if (shape === 'vertical' && !AD_VERTICAL_SLOTS[adFilter]) adFilter = '';
     const counts = shape === 'vertical' ? {...AD_VERTICAL_SLOTS} : {};
     if (shape === 'horizontal') for (const {industry:c} of AD_LIST) counts[c]=(counts[c]||0)+1;
     const cats=Object.keys(counts).sort((a,b)=>tradeName(a).localeCompare(tradeName(b)));
+    // an industry that only has horizontal videos is still in the vertical menu; picking it switches the format
+    const wideOnly = shape === 'vertical' ? [...new Set(AD_LIST.map(a=>a.industry))].filter(c=>!counts[c]) : [];
     if (!cats.includes(adFilter)) adFilter='';
     industry.replaceChildren(new Option(`Every industry (${Object.values(counts).reduce((n,v)=>n+v,0)})`,''),
-      ...cats.map(c=>new Option(`${tradeName(c)} (${counts[c]})`,c)));
+      ...cats.map(c=>new Option(`${tradeName(c)} (${counts[c]})`,c)),
+      ...wideOnly.map(c=>new Option(`${tradeName(c)} (horizontal)`,c)));
     industry.value=adFilter;
   }
   function paint() {
@@ -1351,14 +1379,23 @@ views.production = (el) => {
         openSharedLook(target,c).catch(e=>{ target.textContent=errText(e); });
       }
     }
-    $('#ad-list', el).innerHTML = shown.map(adCard).join('') || (shape === 'vertical' ? '' : '<p class="soft">No ads for this industry yet.</p>');
+    $('#ad-list', el).innerHTML = shown.map((ad) => ad.film ? filmCard(ad, filmName(ad), esc) : adCard(ad)).join('') || (shape === 'vertical' ? '' : '<p class="soft">No ads for this industry yet.</p>');
+    for (const c of el.querySelectorAll('[data-film-card]')) setupFilm(c, shown.find((ad) => ad.film === c.dataset.filmCard), esc);
     for (const d of el.querySelectorAll('#ad-list details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
     $('#ad-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adPage + 1} of ${pages}</span><button class="btn ghost" id="ad-prev"${adPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="ad-next"${adPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
     const go = (n) => { adPage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#ad-prev', el)) $('#ad-prev', el).onclick = () => go(adPage - 1);
     if ($('#ad-next', el)) $('#ad-next', el).onclick = () => go(adPage + 1);
   };
-  industry.onchange = () => { adFilter=industry.value; adPage=0; paint(); };
+  industry.onchange = () => {
+    adFilter=industry.value; adPage=0;
+    if (shape==='vertical' && adFilter && !AD_VERTICAL_SLOTS[adFilter]) {
+      shape=format.value='horizontal';
+      try { localStorage.setItem('pwAdShape',shape); } catch {}
+      fillIndustries();
+    }
+    paint();
+  };
   format.onchange = () => {
     shape=format.value;
     try { localStorage.setItem('pwAdShape',shape); } catch {}

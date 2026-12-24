@@ -6,9 +6,10 @@
 <meta name="robots" content="noindex">
 <title>Commercial</title>
 <!-- LIVE FILM PLAYER (2026-12-23). Plays a film that the browser draws itself, so changing words, logo, colours or timing needs no rendering.
-     film/?c=<film> loads film/<film>/film.json: { title, page, poster, sound, files }. The film page must give window.duration, window.filmReady and
+     film/?c=<film> loads film/<film>/film.json: { title, page, poster, sound, music, parts, files }. The film page must give window.duration, window.filmReady and
      window.renderAt(seconds), which draws exactly that moment whatever was drawn before. The sound file is the clock. Looks and acts like admin/horizontal
-     in customer mode, and speaks the same pwPlay / pwFs / pwPause messages with the client page (watch/watch.js). -->
+     in customer mode, and speaks the same pwPlay / pwFs / pwPause messages with the client page (watch/watch.js). The admin (Creative > Production) also
+     sends pwSegment {n, from, to} (play one sentence) and pwLook (options changed); what it saved is read from timelines/film-<film>/look.json. -->
 <link rel="stylesheet" href="film.css?v=2">
 </head>
 <body>
@@ -37,6 +38,6 @@
   </div>
 </div>
 <audio id="sound" preload="auto"></audio>
-<script type="module" src="player.js?v=2"></script>
+<script type="module" src="player.js?v=4"></script>
 </body>
 </html>

@@ -17,29 +17,31 @@ export function graphics({ over, C, S, signLine, truck }) {
   const card = (par, w, h, col, o = {}) => { const i = ++n; return shape(par, w, h, col, z => { plate(z, w, h, o.r ?? 15, i); z.fill(); }, o); };
   const star = (par, col, r) => shape(par, r * 2, r * 2, col, z => { z.beginPath(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8 - Math.PI / 2, q = i % 2 ? r * .3 : r * .95; z.lineTo(r + Math.cos(a) * q, r + Math.sin(a) * q); } z.closePath(); z.fill(); }, { sh: [1.5, 2, 3, .35], edge: r * .05 });
   const line = (par, s, font, col, x, y, w, px) => signLine(par, s, font, col, x, y, w, px, true, 2), get = k => C.graphics.filter(g => g.kind === k), items = [];
+  // the look options (window.filmLook, set by the player from the admin's Details): a sign set to 'off' is not drawn, phoneFx / webFx 'none' stop the hopping
+  const tag = (g, k) => { g.tag = k; return g; }, look = k => (window.filmLook || {})[k];
   // slides in from the left like a drawer, leaves the same way
   const slide = (g, a, b, x, y, off, t) => { const q = tw(t, 24), u = lin(a, a + .5, q), v = lin(b - .3, b, q); g.visible = t >= a && t < b; g.position.set(x + off * ((1 - pop(u)) + v * v), y, 0); g.rotation.z = -.05 * (1 - u) * Math.sign(-off); };
   const hop = (p, u, h, turn = 0) => { const k = u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0; p.position.y = p.by - h * k; p.rotation.z = turn * k; p.k(1 + .16 * k); };
 
   { // the opening line, one word at a time, as it is said
-    const L = C.lines[0], str = L.text || L.line || L.say || '', words = str.split(' '), px0 = 52, w0 = measure(str, px0, 'Lilita'), px = Math.min(px0, px0 * 1330 / w0), w = w0 * px / px0 + 84, g = group(root), under = card(g, w + 14, 92, K.band, { x: 4, y: 5, rot: .004 }), top = card(g, w, 84, K.paper, { sh: [2, 3, 5, .35] });
+    const L = C.lines[0], str = L.text || L.line || L.say || '', words = str.split(' '), px0 = 52, w0 = measure(str, px0, 'Lilita'), px = Math.min(px0, px0 * 1330 / w0), w = w0 * px / px0 + 84, g = tag(group(root), 'openingWords'), under = card(g, w + 14, 92, K.band, { x: 4, y: 5, rot: .004 }), top = card(g, w, 84, K.paper, { sh: [2, 3, 5, .35] });
     const ls = line(g, str, 'Lilita', K.ink, -w / 2 + 42, 18, w - 84, px); let i = 0, c = 0; const total = str.length, at = []; for (const wd of words) { for (let k = 0; k < wd.length; k++) at[i++] = L.from + (L.to - L.from) * .93 * c / total; c += wd.length + (/[,.]$/.test(wd) ? 3 : 1); }
     items.push(t => { const a = L.from - .3, b = L.to + .55; const q = tw(t, 24), u = pop(lin(a, a + .4, q)), v = lin(b - .28, b, q); g.visible = t > a && t < b; g.position.set(800, 826 + 150 * (1 - u + v * v), 0); ls.forEach((p, j) => { const e = pop(lin(at[j] - .06, at[j] + .2, q)); p.visible = e > 0; p.k(e); p.position.y = p.by + 10 * (1 - e); }); });
   }
   for (const G of get('name plate')) {
-    const g = group(root); card(g, 676, 150, K.band, { rot: -.012, x: 3, y: 4 }); card(g, 664, 138, K.base, { sh: [3, 4, 7, .4] }); const a = line(g, G.text, 'Lilita', K.paper, -302, 14, 604, 82), b = G.small ? line(g, G.small, 'NunitoB', K.band, -302, 52, 604, 35) : [];
+    const g = tag(group(root), 'nameSign'); card(g, 676, 150, K.band, { rot: -.012, x: 3, y: 4 }); card(g, 664, 138, K.base, { sh: [3, 4, 7, .4] }); const a = line(g, G.text, 'Lilita', K.paper, -302, 14, 604, 82), b = G.small ? line(g, G.small, 'NunitoB', K.band, -302, 52, 604, 35) : [];
     items.push(t => { slide(g, G.from, G.to, 416, 772, -820, t); a.forEach((p, i) => hop(p, (t - G.from - .45 - i * .03) / .3, 9)); b.forEach(p => p.position.y = p.by); });
   }
   for (const G of get('contact bar')) {
-    const g = group(root); card(g, 676, 150, K.base, { rot: .01, x: 3, y: 4 }); card(g, 664, 138, K.paper, { sh: [3, 4, 7, .4] }); const a = line(g, C.phone, 'Lilita', K.base, -302, 16, 604, 98), b = line(g, C.website, 'NunitoB', K.accent, -302, 54, 604, 37);
+    const g = tag(group(root), 'contactSign'); card(g, 676, 150, K.base, { rot: .01, x: 3, y: 4 }); card(g, 664, 138, K.paper, { sh: [3, 4, 7, .4] }); const a = line(g, C.phone, 'Lilita', K.base, -302, 16, 604, 98), b = line(g, C.website, 'NunitoB', K.accent, -302, 54, 604, 37);
     items.push(t => { slide(g, G.from, G.to, 416, 772, -820, t); a.forEach((p, i) => hop(p, Math.max((t - G.from - .5 - i * .07) / .34, 0) % (4.2 / .34), 20, (i % 2 ? .08 : -.08))); b.forEach((p, i) => hop(p, (t - G.from - 1.7 - i * .03) / .3, 7)); });
   }
   for (const G of get('logo')) {
-    const g = group(root); card(g, 262, 176, K.base, { rot: -.02, x: 3, y: 4 }); card(g, 252, 166, K.paper, { sh: [3, 4, 7, .4] }); const h = 138, w = h * 398 / 327; new Piece(g, 'logo', { rect: [-w / 2, -h / 2, w, h], map: tex(S.logoFolder + C.logo), y: 1, sh: [1.6, 2.2, 2.4, .4], res: 2 });
+    const g = tag(group(root), 'logoSign'); card(g, 262, 176, K.base, { rot: -.02, x: 3, y: 4 }); card(g, 252, 166, K.paper, { sh: [3, 4, 7, .4] }); const h = 138, w = h * 398 / 327; new Piece(g, 'logo', { rect: [-w / 2, -h / 2, w, h], map: tex(S.logoFolder + C.logo), y: 1, sh: [1.6, 2.2, 2.4, .4], res: 2 });
     items.push(t => { slide(g, G.from + .15, G.to, 1430, 780, 420, t); });
   }
   for (const G of get('badge')) {
-    const g = group(root), ws = G.text.split(' '); let best = [G.text]; if (measure(G.text, 40, 'Lilita') > 250) { let m = 1e9; for (let i = 1; i < ws.length; i++) { const l = [ws.slice(0, i).join(' '), ws.slice(i).join(' ')], w = Math.max(...l.map(x => measure(x, 40, 'Lilita'))); if (w < m) { m = w; best = l; } } }
+    const g = tag(group(root), 'badges'), ws = G.text.split(' '); let best = [G.text]; if (measure(G.text, 40, 'Lilita') > 250) { let m = 1e9; for (let i = 1; i < ws.length; i++) { const l = [ws.slice(0, i).join(' '), ws.slice(i).join(' ')], w = Math.max(...l.map(x => measure(x, 40, 'Lilita'))); if (w < m) { m = w; best = l; } } }
     const px = Math.min(best.length > 1 ? 47 : 56, ...best.map(x => 40 * 290 / measure(x, 40, 'Lilita'))), tw_ = Math.max(...best.map(x => measure(x, px, 'Lilita'))), w = tw_ + 134, h = 128; const dx = 236 - w / 2; // keeps to the right edge
     card(g, w + 10, h + 10, K.band, { x: dx + 3, y: 4, rot: .012 }); card(g, w, h, K.base, { x: dx, sh: [3, 4, 7, .4] }); const mx = dx - w / 2 + 26, m = group(g, { x: mx, y: 0 });
     const scal = (r, k) => z => { z.beginPath(); for (let i = 0; i <= 160; i++) { const a = i / 160 * TAU, q = r + k * Math.cos(a * 16); z.lineTo(90 + Math.cos(a) * q, 90 + Math.sin(a) * q); } z.fill(); };
@@ -49,6 +51,6 @@ export function graphics({ over, C, S, signLine, truck }) {
   }
   // the end card is the truck itself: digits hop and a wave runs along the website as they are said
   const e = C.lines[C.lines.length - 1], d = e.to - e.from, pt = e.phone || [e.from + .135 * d, e.from + .617 * d], wt = e.website || [e.from + .675 * d, e.from + .97 * d], hops = truck.phone.filter(p => /\d/.test(p.ch));   // no stars or sparkles on the phone or website: the user's rule for every ad
-  return { at(t) { root.position.set(0, 0, 0); for (const f of items) f(t); const q = tw(t, 24);
-    hops.forEach((p, i) => hop(p, (q - lerp(pt[0], pt[1] - .3, i / (hops.length - 1))) / .4, 15, i % 2 ? .07 : -.07)); truck.web.forEach((p, i) => hop(p, (q - lerp(wt[0], wt[1] - .5, i / truck.web.length)) / .4, 8)); } };
+  return { at(t) { root.position.set(0, 0, 0); for (const f of items) f(t); for (const g of root.children) if (g.tag && look(g.tag) === 'off') g.visible = false; const q = tw(t, 24);
+    hops.forEach((p, i) => hop(p, look('phoneFx') === 'none' ? 0 : (q - lerp(pt[0], pt[1] - .3, i / (hops.length - 1))) / .4, 15, i % 2 ? .07 : -.07)); truck.web.forEach((p, i) => hop(p, look('webFx') === 'none' ? 0 : (q - lerp(wt[0], wt[1] - .5, i / truck.web.length)) / .4, 8)); } };
 }
