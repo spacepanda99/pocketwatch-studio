@@ -41,8 +41,8 @@ export function opening({ scene, C, winter }) {
     hung.push({ g, i: r ? cutAt + j : j, side: (r * 3 + j) % 2 ? 1 : -1 }); x += ww + (measure(' ', P, F) + 12) * k;
   }); });
 
-  return t => {
-    const on = t < 8 && (window.filmLook || {}).openingWords !== 'off'; vG.visible = hG.visible = on; if (!on) return;
+  const say = t => {
+    const on = t < 8 && !say.off && (window.filmLook || {}).openingWords !== 'off'; vG.visible = hG.visible = on; if (!on) return;
     const at = times(), q = tw(t, 24), v0 = at[at.length - 1], out = v0 - .12;
     for (const h of hung) {
       const e = q - (at[h.i] - .16), l = q - out - h.i * .02, up = l > 0 ? clamp(l / .36) : 0; h.g.visible = e > 0 && up < 1; if (!h.g.visible) continue;
@@ -56,4 +56,5 @@ export function opening({ scene, C, winter }) {
       s.g.scale.set(lerp(.8, 1, clamp(a * 1.6)), Math.max(.001, y), 1); s.g.position.y = FLOAT.base + bob; s.g.rotation.z = (1 - a) * .12 * (i < n / 2 ? -1 : 1) + bob * .003; s.snow.op(w);
     });
   };
+  say.words = hG; return say;
 }
