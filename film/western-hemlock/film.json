@@ -1,6 +1,6 @@
 {
  "title": "The View",
- "page": "p/6ed48acd7cb1/index.html",
+ "page": "p/2ca0ef03b25c/index.html",
  "poster": "poster.jpg?v=db6b3eb2",
  "sound": "sound.m4a?v=my0urtql",
  "music": [
@@ -46,8 +46,8 @@
   "effects": "part-effects.m4a?v=my0urtql"
  },
  "pack": {
-  "url": "p/6ed48acd7cb1/pack.bin",
-  "bytes": 3238052
+  "url": "p/2ca0ef03b25c/pack.bin",
+  "bytes": 3238101
  },
  "takes": {
   "1": {
@@ -64,7 +64,7 @@
      "at": 0.56,
      "from": 0.6,
      "to": 3.58,
-     "sound": "take-1-1.m4a?v=my0xjwc3"
+     "sound": "take-1-1.m4a?v=my23pzet"
     },
     {
      "id": 2,
@@ -73,16 +73,25 @@
      "at": 0.56,
      "from": 0.6,
      "to": 4.05,
-     "sound": "take-1-2.m4a?v=my0xjwc3"
+     "sound": "take-1-2.m4a?v=my23pzet"
     },
     {
      "id": 3,
      "name": "Take 3",
-     "note": "emphasis on \"view\"",
+     "note": "quicker, emphasis on \"view\"",
+     "at": 0.56,
+     "from": 0.6,
+     "to": 3.98,
+     "sound": "take-1-3.m4a?v=my23pzet"
+    },
+    {
+     "id": 4,
+     "name": "Take 4",
+     "note": "emphasis on \"view\", slower",
      "at": 0.56,
      "from": 0.6,
      "to": 4.57,
-     "sound": "take-1-3.m4a?v=my0xjwc3"
+     "sound": "take-1-4.m4a?v=my23pzet"
     }
    ]
   }

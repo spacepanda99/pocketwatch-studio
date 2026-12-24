@@ -12,7 +12,7 @@
       "from": 0.6,
       "to": 4.05,
       "text": "Thirty years ago, we bought this house for the view.",
-      "wordTimes": [
+      "wordTimes": [{"to":3.98,"at":[0.61,1.03,1.27,1.92,2.18,2.48,2.65,3.2,3.44,3.64]},
         {
           "to": 3.58,
           "at": [

@@ -1,6 +1,6 @@
 {
  "title": "The Pop-Up Book",
- "page": "p/33608c4e332c/index.html",
+ "page": "p/e9697e31d553/index.html",
  "poster": "poster.jpg?v=my1zsimh",
  "sound": "sound.m4a?v=my1zsimh",
  "music": [
@@ -46,8 +46,8 @@
   "effects": "part-effects.m4a?v=my1zsimh"
  },
  "pack": {
-  "url": "p/33608c4e332c/pack.bin",
-  "bytes": 5554686
+  "url": "p/e9697e31d553/pack.bin",
+  "bytes": 5554736
  },
  "seconds": 30,
  "takes": {
@@ -65,7 +65,7 @@
      "at": 1.16,
      "from": 1.2,
      "to": 4.18,
-     "sound": "take-1-1.m4a?v=my1zshsr"
+     "sound": "take-1-1.m4a?v=my23q0e1"
     },
     {
      "id": 2,
@@ -74,16 +74,25 @@
      "at": 1.16,
      "from": 1.2,
      "to": 4.65,
-     "sound": "take-1-2.m4a?v=my1zshsr"
+     "sound": "take-1-2.m4a?v=my23q0e1"
     },
     {
      "id": 3,
      "name": "Take 3",
-     "note": "emphasis on \"view\"",
+     "note": "quicker, emphasis on \"view\"",
+     "at": 1.16,
+     "from": 1.2,
+     "to": 4.58,
+     "sound": "take-1-3.m4a?v=my23q0e1"
+    },
+    {
+     "id": 4,
+     "name": "Take 4",
+     "note": "emphasis on \"view\", slower",
      "at": 1.16,
      "from": 1.2,
      "to": 5.17,
-     "sound": "take-1-3.m4a?v=my1zshsr"
+     "sound": "take-1-4.m4a?v=my23q0e1"
     }
    ]
   }
