@@ -76,6 +76,7 @@ function unlock() {
 let turns = 0;   // only the newest press counts: two quick ones must not start the picture twice
 async function play() {
   if (state === 'playing') return;
+  if (FULL) hush();   // the controls go the moment it is asked to play
   if (!win) return ask(play);
   if (unlocking) { await unlocking; if (!win || state === 'playing') return; }
   if (now >= dur - .05) seek(0);
@@ -96,25 +97,26 @@ sound.addEventListener('ended', () => { if (state !== 'playing') return; segDone
 sound.addEventListener('pause', () => { if (state === 'playing' && sound.paused && !sound.ended) pause(); });   // a phone call or another app took the sound: the picture stops with it
 
 // ---- controls ----
-// The admin's player (?full=1, the user, 2026-12-24): pressing play fills the screen with no controls; a touch brings them up.
+// The admin's player (?full=1, the user, 2026-12-24): the first press fills the screen and waits; the next one plays with no controls; a touch brings them up.
 const FULL = Q.get('full') === '1'; let idleTimer = 0, touch = false, hushed = 0;
-function hush() { clearTimeout(idleTimer); player.classList.add('idle'); hushed = performance.now() + 800; }   // the pointer "moving" as the screen grows doesn't count
-function wake() { player.classList.remove('idle'); clearTimeout(idleTimer); if (state === 'playing') idleTimer = setTimeout(() => player.classList.add('idle'), touch ? 3500 : 2500); }
+function hush() { clearTimeout(idleTimer); player.classList.add('idle'); $('ui').style.transition = 'none'; hushed = performance.now() + 800; }   // the pointer "moving" as the screen grows doesn't count
+function wake() { player.classList.remove('idle'); $('ui').style.transition = ''; clearTimeout(idleTimer); if (state === 'playing') idleTimer = setTimeout(() => player.classList.add('idle'), touch ? 3500 : 2500); }
 stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && performance.now() > hushed) wake(); });
 stage.addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; if (!player.classList.contains('idle')) wake(); }, true);
 // A press on the bar belongs to the bar. It must never reach the picture as well: pausing swaps the button's icon, and the same press then started the film again.
 for (const n of ['click', 'dblclick']) $('ui').addEventListener(n, (e) => { e.stopPropagation(); wake(); });
 const onto = (e, b, pad) => { const r = b.getBoundingClientRect(); return e.clientX > r.left - pad && e.clientX < r.right + pad && e.clientY > r.top - pad && e.clientY < r.bottom + pad; };
 let tapT = 0;
+const loadOnly = () => warmRest(win);
 stage.addEventListener('click', (e) => {
   if (body.classList.contains('final')) return;
-  if (FULL && state !== 'playing' && !native() && !expanded) fullscreen();   // asked for inside the press, the only time a browser allows it
-  if (!win) { if (!asked) play(); return; }
+  if (FULL && state !== 'playing' && !native() && !expanded) { fullscreen(); if (!win && !asked) ask(loadOnly); return; }   // asked for inside the press, the only time a browser allows it
+  if (!win) { if (!asked || asked === loadOnly) play(); return; }
   if ((touch || FULL) && state === 'playing' && player.classList.contains('idle')) { if (onto(e, $('uPlay'), 6)) toggle(); return wake(); }   // on a phone the first tap brings the controls up; where the pause button is, it pauses at once
   const at = performance.now(); if (!touch && at - tapT < 300) { tapT = 0; return; } tapT = at;
   toggle(!e.target.closest('#bigPlay'));
 });
-stage.addEventListener('dblclick', () => { if (win && !touch) { toggle(); fullscreen(); } });
+stage.addEventListener('dblclick', () => { if (win && !touch && !FULL) { toggle(); fullscreen(); } });
 $('uPlay').onclick = () => toggle();
 function mute(m) { sound.muted = m; $('uMute').innerHTML = m || !sound.volume ? I.muted : I.loud; $('uMute').title = m ? 'Unmute (m)' : 'Mute (m)'; $('uMute').setAttribute('aria-label', $('uMute').title); $('uVol').value = m ? 0 : sound.volume; }
 $('uMute').onclick = () => { if (!sound.volume) sound.volume = 1; mute(!sound.muted); };

@@ -10,7 +10,7 @@
      window.renderAt(seconds), which draws exactly that moment whatever was drawn before. The sound file is the clock. Looks and acts like admin/horizontal
      in customer mode, and speaks the same pwPlay / pwFs / pwPause messages with the client page (watch/watch.js). The admin (Creative > Production) also
      sends pwSegment {n, from, to} (play one sentence) and pwLook (options changed); what it saved is read from timelines/film-<film>/look.json. -->
-<link rel="modulepreload" href="player.js?v=8"><link rel="stylesheet" href="film.css?v=4">
+<link rel="modulepreload" href="player.js?v=9"><link rel="stylesheet" href="film.css?v=4">
 <script>/* asked for before anything else, so nothing waits in line (used by player.js files()) */
 (function (id) { if (!/^[a-z0-9-]{1,40}$/.test(id)) return; var e = window.early = { film: fetch(id + '/film.json', { cache: 'no-cache' }), look: fetch('https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/film-' + id + '/look.json?t=' + Date.now(), { cache: 'no-store' }) };
   e.film.catch(function () {}); e.look.catch(function () {}); })(new URLSearchParams(location.search).get('c') || '');</script>
@@ -42,6 +42,6 @@
   </div>
 </div>
 <audio id="sound" preload="auto"></audio>
-<script type="module" src="player.js?v=8"></script>
+<script type="module" src="player.js?v=9"></script>
 </body>
 </html>
