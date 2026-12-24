@@ -167,7 +167,7 @@ async function soundOf(l) {
   const i = tune(l), other = swaps(l), g = { music: vol(l.musicVol), voice: vol(l.voiceVol), effects: vol(l.sfxVol) };
   if (!F.parts || (!other.length && i >= 0 && g.music === 1 && g.voice === 1 && g.effects === 1)) return new Blob([await getFile(F.music ? F.music[Math.max(0, i)].sound : F.sound)], { type: 'audio/mp4' });
   const list = [[F.parts.voice, g.voice], [F.parts.effects, g.effects]]; if (i >= 0) list.push([F.music[i].part, g.music]);
-  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext, rate = 48000, ac = new Ctx(2, rate * 30, rate);
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext, rate = 48000, ac = new Ctx(2, Math.round(rate * (F.seconds || 30)), rate);
   for (const t of other) list.push([t.sound, g.voice, t.at]);
   for (const [u, k, from = 0] of list) {
     if (!k) continue; const s = ac.createBufferSource(), v = ac.createGain(), d = await ac.decodeAudioData((await getFile(u)).slice(0));
