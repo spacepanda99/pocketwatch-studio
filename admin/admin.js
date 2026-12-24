@@ -433,7 +433,7 @@ const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
 import {editShots} from './horizontal/plumber-one.js?v=4';
-import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=1';
+import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=2';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
@@ -1381,7 +1381,7 @@ views.production = (el) => {
       }
     }
     $('#ad-list', el).innerHTML = shown.map((ad) => ad.film ? filmCard(ad, filmName(ad), esc) : adCard(ad)).join('') || (shape === 'vertical' ? '' : '<p class="soft">No ads for this industry yet.</p>');
-    for (const c of el.querySelectorAll('[data-film-card]')) setupFilm(c, shown.find((ad) => ad.film === c.dataset.filmCard), esc);
+    for (const c of el.querySelectorAll('[data-film-card]')) setupFilm(c, shown.find((ad) => ad.film === c.dataset.filmCard), esc, api);
     for (const d of el.querySelectorAll('#ad-list details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
     $('#ad-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adPage + 1} of ${pages}</span><button class="btn ghost" id="ad-prev"${adPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="ad-next"${adPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
     const go = (n) => { adPage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };

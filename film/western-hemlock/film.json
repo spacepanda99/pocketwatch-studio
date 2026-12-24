@@ -45,5 +45,43 @@
   "voice": "part-voice.m4a?v=my0urtql",
   "effects": "part-effects.m4a?v=my0urtql"
  },
- "files": 105
+ "files": 105,
+ "takes": {
+  "1": {
+   "made": 2,
+   "clear": [
+    0,
+    5.6
+   ],
+   "list": [
+    {
+     "id": 1,
+     "name": "Take 1",
+     "note": "the first recording",
+     "at": 0.56,
+     "from": 0.6,
+     "to": 3.58,
+     "sound": "take-1-1.m4a?v=my0vjak4"
+    },
+    {
+     "id": 2,
+     "name": "Take 2",
+     "note": "soft and natural",
+     "at": 0.56,
+     "from": 0.6,
+     "to": 4.05,
+     "sound": "take-1-2.m4a?v=my0vjak4"
+    },
+    {
+     "id": 3,
+     "name": "Take 3",
+     "note": "emphasis on \"view\"",
+     "at": 0.56,
+     "from": 0.6,
+     "to": 4.57,
+     "sound": "take-1-3.m4a?v=my0vjak4"
+    }
+   ]
+  }
+ }
 }

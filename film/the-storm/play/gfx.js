@@ -27,8 +27,9 @@ export function graphics({ over, C, S, signLine, truck, logoAspect = 398 / 327 }
 
   { // the opening line, one word at a time, as it is said
     const L = C.lines[0], str = L.text || L.line || L.say || '', words = str.split(' '), px0 = 52, w0 = measure(str, px0, 'Lilita'), px = Math.min(px0, px0 * 1330 / w0), w = w0 * px / px0 + 84, g = tag(group(root), 'openingWords'), under = card(g, w + 14, 92, K.band, { x: 4, y: 5, rot: .004 }), top = card(g, w, 84, K.paper, { sh: [2, 3, 5, .35] });
-    const ls = line(g, str, 'Lilita', K.ink, -w / 2 + 42, 18, w - 84, px); let i = 0, c = 0; const total = str.length, at = []; for (const wd of words) { for (let k = 0; k < wd.length; k++) at[i++] = L.from + (L.to - L.from) * .93 * c / total; c += wd.length + (/[,.]$/.test(wd) ? 3 : 1); }
-    items.push(t => { const a = L.from - .3, b = L.to + .55; const q = tw(t, 24), u = pop(lin(a, a + .4, q)), v = lin(b - .28, b, q); g.visible = t > a && t < b; g.position.set(800, 826 + 150 * (1 - u + v * v), 0); ls.forEach((p, j) => { const e = pop(lin(at[j] - .06, at[j] + .2, q)); p.visible = e > 0; p.k(e); p.position.y = p.by + 10 * (1 - e); }); });
+    const ls = line(g, str, 'Lilita', K.ink, -w / 2 + 42, 18, w - 84, px); let i = 0, c = 0; const total = str.length, at = []; for (const wd of words) { for (let k = 0; k < wd.length; k++) at[i++] = .93 * c / total; c += wd.length + (/[,.]$/.test(wd) ? 3 : 1); }
+    items.push(t => { const [from, to] = look('lines')?.[1] || [L.from, L.to], a = from - .3, b = to + .55;   // the picked take's own times
+       const q = tw(t, 24), u = pop(lin(a, a + .4, q)), v = lin(b - .28, b, q); g.visible = t > a && t < b; g.position.set(800, 826 + 150 * (1 - u + v * v), 0); ls.forEach((p, j) => { const e = pop(lin(from + (to - from) * at[j] - .06, from + (to - from) * at[j] + .2, q)); p.visible = e > 0; p.k(e); p.position.y = p.by + 10 * (1 - e); }); });
   }
   for (const G of get('name plate')) {
     const g = tag(group(root), 'nameSign'); card(g, 676, 150, K.band, { rot: -.012, x: 3, y: 4 }); card(g, 664, 138, K.base, { sh: [3, 4, 7, .4] }); const a = line(g, G.text, 'Lilita', K.paper, -302, 14, 604, 82), b = G.small ? line(g, G.small, 'NunitoB', K.band, -302, 52, 604, 35) : [];

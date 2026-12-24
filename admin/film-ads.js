@@ -1,7 +1,7 @@
 // FILM ADS IN PRODUCTION (the user, 2026-12-23): the papercraft films (film/, drawn live) listed beside the clay ads on Creative > Production.
 // Each film is a horizontal video with a number inside its industry, and every spoken sentence has a number and its own Play button, so
 // "redo sentence 2 in tree service horizontal video 1" points at exactly one recording. The words and times come from the film's own
-// client/client.json; the look is saved by pwAdmin saveAdLook to timelines/film-<name>/look.json, which film/player.js reads everywhere it plays.
+// client/client.json. A sentence recorded more than once shows its takes (film.json "takes"): picking one plays it and saves it for everywhere the film plays; the look is saved by pwAdmin saveAdLook to timelines/film-<name>/look.json, which film/player.js reads everywhere it plays.
 const FILM = (name) => `/film/${name}/`;
 export const filmId = (ad) => 'film-' + ad.film;
 const SIGNS = [['openingWords', 'Opening words'], ['nameSign', 'Business name sign'], ['contactSign', 'Phone and website sign'], ['logoSign', 'Logo sign'], ['badges', 'Badges']];
@@ -32,26 +32,45 @@ addEventListener('message', (e) => {
   for (const [f, s] of frames) {
     if (!f.isConnected) { frames.delete(f); continue; }
     if (f.contentWindow !== e.source) continue;
-    if (e.data.pwReady) { s.ready = true; if (s.ask) { post(f, s.ask); s.ask = null; } }
-    if ('pwSegmentEnd' in e.data && e.data.pwSegmentEnd === s.active) { s.active = 0; s.paint(); }
+    if (e.data.pwReady) { s.ready = true; if (s.picks) post(f, { pwTakes: s.picks }); if (s.ask) { post(f, s.ask); s.ask = null; } }
+    if ('pwSegmentEnd' in e.data && e.data.pwSegmentEnd === s.ask_n) { s.active = 0; s.paint(); }
   }
 });
 export function reloadFilm(card) { const f = card.querySelector('iframe'), s = frames.get(f); if (s) { s.ready = false; s.ask = null; s.active = 0; s.paint(); } f.contentWindow.location.reload(); }
-export const tellFilm = (card, look) => post(card.querySelector('iframe'), { pwLook: { ...look } });
+export const tellFilm = (card, look) => { const f = card.querySelector('iframe'), picks = frames.get(f)?.picks; post(f, { pwLook: { ...look, ...(picks ? { takes: { ...picks } } : {}) } }); };   // the takes always come from the numbered list
 
-export async function setupFilm(card, ad, esc) {
-  const f = card.querySelector('iframe'), list = card.querySelector('[data-lines]'), s = { ready: false, ask: null, active: 0, paint() {} };
+const LOOKS = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
+const json = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error('not there'); return r.json(); };
+let asks = 0;   // every press gets its own number, so the end of an earlier one can't stop the button of a newer one
+export async function setupFilm(card, ad, esc, api) {
+  const f = card.querySelector('iframe'), list = card.querySelector('[data-lines]'), s = { ready: false, ask: null, ask_n: 0, active: 0, picks: null, paint() {} };
   frames.set(f, s);
-  let lines; try { const r = await fetch(FILM(ad.film) + 'play/client/client.json', { cache: 'no-cache' }); if (!r.ok) throw 0; lines = (await r.json()).lines; } catch { list.innerHTML = '<li class="small soft">Could not load the sentences. Refresh the page to try again.</li>'; return; }
+  let lines, film, saved; try {
+    [{ lines }, film, saved] = await Promise.all([json(FILM(ad.film) + 'play/client/client.json', { cache: 'no-cache' }), json(FILM(ad.film) + 'film.json', { cache: 'no-cache' }), json(`${LOOKS}${filmId(ad)}/look.json?t=${Date.now()}`, { cache: 'no-store' }).catch(() => ({}))]);
+  } catch { list.innerHTML = '<li class="small soft">Could not load the sentences. Refresh the page to try again.</li>'; return; }
+  const takes = film.takes || {}, pick = {}; for (const [n, t] of Object.entries(takes)) pick[n] = t.list.some((x) => x.id === saved.takes?.[n]) ? saved.takes[n] : t.made;
+  if (Object.keys(pick).length) s.picks = pick;   // sent when the player is ready, in case a take was picked before then
+  const line = (n) => takes[n]?.list.find((x) => x.id === pick[n]) || lines[n - 1];   // the picked take's own times
   list.innerHTML = lines.map((l, i) => `<li data-n="${i + 1}"><button type="button" class="btn ghost" data-seg="${i + 1}"></button><b class="film-n">${i + 1}</b>
-    <span>${esc(l.text)} <span class="small soft">${l.from.toFixed(1)}–${l.to.toFixed(1)} s</span></span></li>`).join('');
-  s.paint = () => { for (const li of list.children) { const n = +li.dataset.n, on = n === s.active, b = li.querySelector('button'); li.classList.toggle('on', on); b.textContent = on ? 'Stop' : 'Play'; b.setAttribute('aria-label', `${on ? 'Stop' : 'Play'} sentence ${n}`); } };
+    <span>${esc(l.text)} <span class="small soft" data-time></span>${takes[i + 1] ? `<span class="film-takes" role="group" aria-label="Takes of sentence ${i + 1}">${takes[i + 1].list.map((t) => `<button type="button" data-take="${t.id}" title="${esc(t.note || '')}">${esc(t.name)}</button>`).join('')}<span class="small soft" data-said role="status"></span></span>` : ''}</span></li>`).join('');
+  s.paint = () => { for (const li of list.children) { const n = +li.dataset.n, on = n === s.active, b = li.querySelector('[data-seg]'), l = line(n); li.querySelector('[data-time]').textContent = `${l.from.toFixed(1)}–${l.to.toFixed(1)} s`;
+    for (const k of li.querySelectorAll('[data-take]')) k.setAttribute('aria-pressed', +k.dataset.take === pick[n]); li.classList.toggle('on', on); b.textContent = on ? 'Stop' : 'Play'; b.setAttribute('aria-label', `${on ? 'Stop' : 'Play'} sentence ${n}`); } };
   s.paint();
+  // one save at a time, always of the newest pick
+  let saving = Promise.resolve(); const kept = { ...pick };
+  const save = (n) => {
+    const said = list.querySelector(`li[data-n="${n}"] [data-said]`), id = pick[n]; said.textContent = 'Saving…';
+    saving = saving.then(async () => { if (pick[n] !== id) return;
+      try { await api('saveAdLook', { id: filmId(ad), look: { takes: { [n]: id } } }); kept[n] = id; if (pick[n] === id) said.textContent = 'Saved. This take now plays everywhere.'; }
+      catch (e) { if (pick[n] === id) { pick[n] = kept[n]; if (s.ready) post(f, { pwTakes: { [n]: kept[n] } }); s.active = 0; s.paint(); said.textContent = 'Not saved: ' + (e.message || e); } } });
+  };
   list.onclick = (e) => {
-    const b = e.target.closest('[data-seg]'); if (!b) return; const n = +b.dataset.seg, l = lines[n - 1];
-    if (n === s.active) { s.active = 0; s.ask = null; s.paint(); return post(f, { pwPause: true }); }
+    const k = e.target.closest('[data-take]'), b = k || e.target.closest('[data-seg]'); if (!b) return; const n = +b.closest('li').dataset.n;
+    if (k) { const id = +k.dataset.take, changed = pick[n] !== id; pick[n] = id; if (changed) { if (s.ready) post(f, { pwTakes: { [n]: id } }); save(n); } }
+    const l = line(n);
+    if (!k && n === s.active) { s.active = 0; s.ask = null; s.paint(); return post(f, { pwPause: true }); }
     // a touch of room before and after, without running into the next sentence
-    const next = lines[n], m = { pwSegment: { n, from: Math.max(0, l.from - .12), to: Math.min(l.to + .25, next ? next.from - .02 : 1e9) } };
+    const next = lines[n], m = { pwSegment: { n: s.ask_n = ++asks, from: Math.max(0, l.from - .12), to: Math.min(l.to + .25, next ? next.from - .02 : 1e9) } };
     s.active = n; s.paint();
     if (s.ready) post(f, m); else { s.ask = m; f.loading = 'eager'; }
   };
