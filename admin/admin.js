@@ -2506,9 +2506,9 @@ views.analysis = async (el) => {
 // ---------------------------------------------------------------- factory
 const openLogs = new Set();
 // ---------------------------------------------------------------- factory diagram
-// The live factory: the academy, one character per job, every screen fed by pwAdmin factoryLive (factory.js).
+// The live factory: the pixel-art office, one worker per job, every screen fed by pwAdmin factoryLive (factory.js).
 views.diagram = async (el) => {
-  const { mountFactory } = await import('./factory.js?v=13');
+  const { mountFactory } = await import('./factory.js?v=14');
   window.scrollTo(0, 0);
   if (view === 'diagram') mountFactory(el, { api, isOn: () => view === 'diagram' && !!auth.currentUser });
 };
