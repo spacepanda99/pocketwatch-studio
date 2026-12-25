@@ -1,0 +1,95 @@
+{
+ "title": "The View Rendered",
+ "page": "p/053e13dc7443/index.html",
+ "poster": "poster.jpg?v=db6b3eb2",
+ "sound": "sound.m4a?v=my0urtql",
+ "music": [
+  {
+   "id": "playful",
+   "name": "Playful",
+   "sound": "sound.m4a?v=my0urtql",
+   "part": "part-playful.m4a?v=my0urtql"
+  },
+  {
+   "id": "country-porch",
+   "name": "Country porch",
+   "sound": "sound-2.m4a?v=my0urtql",
+   "part": "part-country-porch.m4a?v=my0urtql"
+  },
+  {
+   "id": "breezy-guitar",
+   "name": "Breezy guitar",
+   "sound": "sound-3.m4a?v=my0urtql",
+   "part": "part-breezy-guitar.m4a?v=my0urtql"
+  },
+  {
+   "id": "happy-handclaps",
+   "name": "Happy handclaps",
+   "sound": "sound-4.m4a?v=my0urtql",
+   "part": "part-happy-handclaps.m4a?v=my0urtql"
+  },
+  {
+   "id": "sunny-whistle",
+   "name": "Sunny whistle",
+   "sound": "sound-5.m4a?v=my0urtql",
+   "part": "part-sunny-whistle.m4a?v=my0urtql"
+  },
+  {
+   "id": "first-version",
+   "name": "First version",
+   "sound": "sound-6.m4a?v=my0urtql",
+   "part": "part-first-version.m4a?v=my0urtql"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=my0urtql",
+  "effects": "part-effects.m4a?v=my0urtql"
+ },
+ "takes": {
+  "1": {
+   "made": 2,
+   "clear": [
+    0,
+    5.6
+   ],
+   "list": [
+    {
+     "id": 1,
+     "name": "Take 1",
+     "note": "the first recording",
+     "at": 0.56,
+     "from": 0.6,
+     "to": 3.58,
+     "sound": "take-1-1.m4a?v=my23pzet"
+    },
+    {
+     "id": 2,
+     "name": "Take 2",
+     "note": "soft and natural",
+     "at": 0.56,
+     "from": 0.6,
+     "to": 4.05,
+     "sound": "take-1-2.m4a?v=my23pzet"
+    },
+    {
+     "id": 3,
+     "name": "Take 3",
+     "note": "quicker, emphasis on \"view\"",
+     "at": 0.56,
+     "from": 0.6,
+     "to": 3.98,
+     "sound": "take-1-3.m4a?v=my23pzet"
+    },
+    {
+     "id": 4,
+     "name": "Take 4",
+     "note": "emphasis on \"view\", slower",
+     "at": 0.56,
+     "from": 0.6,
+     "to": 4.57,
+     "sound": "take-1-4.m4a?v=my23pzet"
+    }
+   ]
+  }
+ }
+}

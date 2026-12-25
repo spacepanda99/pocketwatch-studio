@@ -243,8 +243,9 @@ async function build() {
   const canvas = w.document.querySelector('canvas'), gl = canvas.getContext('webgl2'), gone = () => { if (gl.isContextLost()) throw new Error('picture lost'); };
   // put every picture on the graphics chip, in small bites so the page stays alive, then draw the next few seconds once: nothing stutters when it first appears
   let bite = performance.now(); for (const step of w.warm?.() || []) { step(); if (performance.now() - bite > 24) { await sleep(); gone(); bite = performance.now(); } }
-  meter(.95, 1.5); for (const t of [.1, .8, 1.6, 2.6, 4]) { w.renderAt(Math.min(now + t, dur)); await sleep(); }
-  if (!sized) {   // see how fast this device draws, and pick the sharpness now: changing it during the first seconds would show
+  meter(.95, 1.5);   // a film that is a video underneath (noWarm) skips the practice drawing: jumping around it would only fetch more of it
+  if (!w.noWarm) for (const t of [.1, .8, 1.6, 2.6, 4]) { w.renderAt(Math.min(now + t, dur)); await sleep(); }
+  if (!sized && !w.noWarm) {   // see how fast this device draws, and pick the sharpness now: changing it during the first seconds would show
     const px = new Uint8Array(4), took = []; for (const t of [12, 18, 2, 12, 18]) { const a = performance.now(); w.renderAt(t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); took.push(performance.now() - a); await sleep(); }
     const ms = took.slice(2).sort((a, b) => a - b)[1]; if (ms > 28) quality = clamp(Math.sqrt(28 / ms), .45, 1); sized = true;
   }
@@ -263,7 +264,7 @@ function start() {
   })().finally(() => { starting = null; });
 }
 // while nobody has pressed play, quietly draw the rest of the film once behind the poster
-async function warmRest(w) { for (let t = 5; t < dur; t++) { await sleep(120); if (win !== w || state !== 'stopped' || document.hidden) return; w.renderAt(t); } if (win === w && state === 'stopped') draw(now); }
+async function warmRest(w) { if (w.noWarm) return; for (let t = 5; t < dur; t++) { await sleep(120); if (win !== w || state !== 'stopped' || document.hidden) return; w.renderAt(t); } if (win === w && state === 'stopped') draw(now); }
 
 // ---- leaving and coming back: a phone throws the picture away when the page is out of sight. It is rebuilt by itself, at the same moment, behind a photo of where it was. ----
 let losses = 0;

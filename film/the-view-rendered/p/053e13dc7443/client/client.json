@@ -1,0 +1,138 @@
+{
+  "name": "Western Hemlock Tree & Stump Service",
+  "phone": "425-374-8996",
+  "website": "westernhemlockts.com",
+  "logo": "logo.png",
+  "logoNote": "black silhouette tree and lettering on clear, 398x327; needs a cream or white paper plate or truck door behind it",
+  "area": "Snohomish and King Counties, Washington (Cascade mountains)",
+  "timingNote": "real times from voice/voice.wav (new female announcer, Gemini voice Sulafat); read these from here, never hard-code them",
+  "lines": [
+    {
+      "who": "announcer",
+      "from": 0.6,
+      "to": 4.05,
+      "text": "Thirty years ago, we bought this house for the view.",
+      "wordTimes": [{"to":3.98,"at":[0.61,1.03,1.27,1.92,2.18,2.48,2.65,3.2,3.44,3.64]},
+        {
+          "to": 3.58,
+          "at": [
+            0.62,
+            0.97,
+            1.31,
+            1.73,
+            1.81,
+            2.27,
+            2.56,
+            3.09,
+            3.12,
+            3.28
+          ]
+        },
+        {
+          "to": 4.05,
+          "at": [
+            0.63,
+            1.07,
+            1.54,
+            1.75,
+            1.92,
+            2.43,
+            2.77,
+            3.33,
+            3.49,
+            3.74
+          ]
+        },
+        {
+          "to": 4.57,
+          "at": [
+            0.61,
+            0.98,
+            1.35,
+            1.72,
+            1.9,
+            2.46,
+            2.83,
+            3.47,
+            3.63,
+            3.98
+          ]
+        }
+      ]
+    },
+    {
+      "who": "client",
+      "from": 5.7,
+      "to": 10.71,
+      "text": "Western Hemlock Tree and Stump Service brings scenic views back in Snohomish and King Counties."
+    },
+    {
+      "who": "client",
+      "from": 10.95,
+      "to": 16.56,
+      "text": "An ISA Certified Arborist and local crews handle pruning, removal, stumps and cleanup."
+    },
+    {
+      "who": "client",
+      "from": 16.8,
+      "to": 19.75,
+      "text": "Licensed, bonded and insured, with free estimates."
+    },
+    {
+      "who": "client",
+      "from": 20.3,
+      "to": 27.11,
+      "text": "Call 425-374-8996, or visit westernhemlockts.com."
+    }
+  ],
+  "graphics": [
+    {
+      "kind": "name plate",
+      "from": 5.8,
+      "to": 9.9,
+      "text": "Western Hemlock",
+      "small": "Tree & Stump Service"
+    },
+    {
+      "kind": "contact bar",
+      "from": 10.5,
+      "to": 18.6
+    },
+    {
+      "kind": "logo",
+      "from": 10.5,
+      "to": 18.6
+    },
+    {
+      "kind": "badge",
+      "from": 10.95,
+      "to": 13.3,
+      "text": "ISA Certified Arborist"
+    },
+    {
+      "kind": "badge",
+      "from": 13.6,
+      "to": 16.4,
+      "text": "Local Crews"
+    },
+    {
+      "kind": "badge",
+      "from": 16.8,
+      "to": 18.7,
+      "text": "Licensed, Bonded & Insured"
+    },
+    {
+      "kind": "badge",
+      "from": 18.9,
+      "to": 22.5,
+      "text": "Free Estimates",
+      "note": "carries over onto the end card"
+    },
+    {
+      "kind": "end card",
+      "from": 20.3,
+      "to": 30
+    }
+  ],
+  "voice": "../voice/voice.wav"
+}

@@ -703,6 +703,7 @@ const AD_LIST = [
   { id: AD_SAMPLE4, quote: 'Is your water heater giving you the cold shoulder?', tag: 'plumber ad 4', industry: 'plumbing' },
   // Papercraft films, drawn live by film/ (film-ads.js). The number a film is called by is its place inside its industry.
   { id: 'film-western-hemlock', film: 'western-hemlock', quote: 'The View', tag: 'The View', industry: 'tree-service' },
+  { id: 'film-the-view-rendered', film: 'the-view-rendered', quote: 'The View Rendered', tag: 'The View Rendered', industry: 'tree-service' },
   { id: 'film-the-storm', film: 'the-storm', quote: 'The Storm', tag: 'The Storm', industry: 'tree-service' },
   { id: 'film-the-kite-eater', film: 'the-kite-eater', quote: 'The Kite Eater', tag: 'The Kite Eater', industry: 'tree-service' },
   { id: 'film-the-midnight-scratch', film: 'the-midnight-scratch', quote: 'The Midnight Scratch', tag: 'The Midnight Scratch', industry: 'tree-service' },
