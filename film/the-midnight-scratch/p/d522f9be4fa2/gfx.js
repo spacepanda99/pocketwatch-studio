@@ -25,7 +25,7 @@ export function graphics({ over, C, S, signLine, truck, logoAspect = 398 / 327 }
   const slide = (g, a, b, x, y, off, t) => { const q = tw(t, 24), u = lin(a, a + .5, q), v = lin(b - .3, b, q); g.visible = t >= a && t < b; g.position.set(x + off * ((1 - pop(u)) + v * v), y, 0); g.rotation.z = -.05 * (1 - u) * Math.sign(-off); };
   const hop = (p, u, h, turn = 0) => { const k = u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0; p.position.y = p.by - h * k; p.rotation.z = turn * k; p.k(1 + .16 * k); };
 
-  { // the opening line, one word at a time, as it is said
+  if (S.openingCard !== false) { // the opening line, one word at a time, as it is said (this film scratches it into the window instead: opening.js)
     const L = C.lines[0], str = L.text || L.line || L.say || '', words = str.split(' '), px0 = 52, w0 = measure(str, px0, 'Lilita'), px = Math.min(px0, px0 * 1330 / w0), w = w0 * px / px0 + 84, g = group(root), under = card(g, w + 14, 92, K.band, { x: 4, y: 5, rot: .004 }), top = card(g, w, 84, K.paper, { sh: [2, 3, 5, .35] });
     const ls = line(g, str, 'Lilita', K.ink, -w / 2 + 42, 18, w - 84, px); let i = 0, c = 0; const total = str.length, at = []; for (const wd of words) { for (let k = 0; k < wd.length; k++) at[i++] = L.from + (L.to - L.from) * .93 * c / total; c += wd.length + (/[,.]$/.test(wd) ? 3 : 1); }
     items.push(t => { const a = L.from - .3, b = L.to + .55; const q = tw(t, 24), u = pop(lin(a, a + .4, q)), v = lin(b - .28, b, q); g.visible = t > a && t < b; g.position.set(800, 826 + 150 * (1 - u + v * v), 0); ls.forEach((p, j) => { const e = pop(lin(at[j] - .06, at[j] + .2, q)); p.visible = e > 0; p.k(e); p.position.y = p.by + 10 * (1 - e); }); });

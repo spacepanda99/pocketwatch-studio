@@ -7,9 +7,10 @@ import { T, clamp, lerp, ss, lin, pop, tw, rnd, path, hex, index, setIndex, load
 import S from './settings.js';
 import { graphics } from './gfx.js';
 import { PaperTree } from './tree.js';
+import { opening } from './opening.js';
 const Q = new URLSearchParams(location.search), W = 1600, H = 900, deg = Math.PI / 180;
 const [C, idx, TREE, CUTT, MAPLE] = await Promise.all([getJ(S.client), getJ('tex/index.json'), getJ(S.tree), getJ(S.cuttings), getJ(S.maple)]); setIndex(idx);
-await Promise.all([font('Lilita', 'lilita-one-latin-400-normal.woff2'), font('NunitoB', 'nunito-latin-900-normal.woff2')]);
+await Promise.all([font('Lilita', 'lilita-one-latin-400-normal.woff2'), font('NunitoB', 'nunito-latin-900-normal.woff2'), font('Scrawl', 'rock-salt-latin-400-normal.woff2')]);
 // the logo's own shape, read from the picture, so any client's logo keeps its proportions
 const LOGO = await picture(S.logoFolder + C.logo).then(im => im.naturalWidth / im.naturalHeight, () => 398 / 327);
 const R = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false; R.sortObjects = true;
@@ -23,7 +24,7 @@ const P0 = clamp(C.lines[0].to, 3.12, 5);   // the big gust waits until she has 
 const MAP = [[0, 0], [P0, 3.12], [9, 9], [A0, A0], [endAt - .5, 19.1], [endAt + .3, 19.9], [clamp(lastWord, endAt + 4, 27.6), 27.4], [30, 30]];
 const story = t => { for (let i = 1; i < MAP.length; i++) if (t <= MAP[i][0]) return lerp(MAP[i - 1][1], MAP[i][1], lin(MAP[i - 1][0], MAP[i][0], t)); return 30; };
 // story beats (story seconds)
-const B = { gust: 3.15, duck: 3.32, torch: 3.72, hide: 3.45, dad: 4.75, look: 5.7, back: 6.25, dawn0: 6.6, dawn1: 8.0, swap: 8.8,
+const B = { gust: 3.15, duck: 3.32, torch: 3.72, hide: 3.45, peek1: 4.05, peek2: 5.95, dad: 4.75, look: 5.7, back: 6.25, dawn0: 6.6, dawn1: 8.0, swap: 8.8,
   crew: 9.0, cuts: [10.3, 11.1, 11.9, 12.95, 13.75], wave: 14.25, dusk0: 15.0, dusk1: 15.85, inside: 16.0, out: 19.25 };
 const onStage = t => t >= B.swap && t < B.inside;
 const inRoom = t => !onStage(t) && -cam.position.z < 11.6 && (t < B.swap || t >= B.inside) && t < 20;   // the room shows while the camera is on this side of her glass
@@ -49,13 +50,13 @@ function snowing(sheets, t, amt, wind) { for (const r of sheets) { r.visible = a
 const endTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), o = (r, f) => { x.fillStyle = f; x.beginPath(); x.ellipse(32, 64, 30 * r, 62 * r, 0, 0, 7); x.fill(); };
   o(1, '#4a2f1e'); o(.88, '#e6c08a'); o(.68, '#d0a067'); o(.62, '#e9c794'); o(.42, '#d0a067'); o(.35, '#edcf9f'); o(.12, '#b98650'); return new T.CanvasTexture(c); })(), endGeo = new T.PlaneGeometry(1, 1);
 function mapleSet(par, ord, light) {
-  const main = new PaperTree(par, MAPLE, { T, base, light, ord, step: 1e-3 }); main.pose({ age: 1, season: ['b', 'b', 1], snow: 0 });
-  const copies = S.houseLimbs.map((id, k) => { const g = group(par.parent, { x: par.position.x, y: par.position.y }); g.scale.copy(par.scale); const clip = { value: OFF }, tr = new PaperTree(g, MAPLE, { T, base, light, ord: ord + .3 + k * .1, step: 1e-3, clip }); tr.pose({ age: 1, season: ['b', 'b', 1], snow: 0 });
+  const main = new PaperTree(par, MAPLE, { T, base, light, ord, step: 1e-3 }); main.pose({ age: 1, season: SEASON, snow: 0 });
+  const copies = S.houseLimbs.map((id, k) => { const g = group(par.parent, { x: par.position.x, y: par.position.y }); g.scale.copy(par.scale); const clip = { value: OFF }, tr = new PaperTree(g, MAPLE, { T, base, light, ord: ord + .3 + k * .1, step: 1e-3, clip }); tr.pose({ age: 1, season: SEASON, snow: 0 });
     tr.trunkMesh.m.visible = tr.discs.m.visible = false; const L = tr.low[id]; for (const m of tr.limbs) m.g.visible = m === L; main.low[id].g.visible = false;
     const end = new T.Mesh(endGeo, mat(endTex, light === zones.stage ? 'stage' : 'out')); end.renderOrder = ord + .3 + k * .1 + .09; end.visible = false; L.g.add(end); return { id, g, tr, L, clip, end, left: 1 }; });
   return { main, copies, par };
 }
-const bare = tr => { for (const m of tr.limbs) for (const F of [m.back, m.front]) F.m.visible = false; return tr; };
+const SEASON = S.season ?? ['a', 'b', .55], bare = tr => tr;   // late autumn: the tree maker's own leaves, half of them already down
 const pv = new T.Vector3(), OFF = new T.Vector3(0, 0, 1e6);
 /** the point a share u along a limb, in world space */
 function limbPoint(L, u) { const b = L.b, f = clamp(u) * (b.n - 1), j = Math.min(b.n - 2, Math.floor(f)), k = f - j; L.g.updateWorldMatrix(true, false); return new T.Vector3(lerp(b.x[j], b.x[j + 1], k) * b.gx, lerp(b.y[j], b.y[j + 1], k) * b.g, 0).applyMatrix4(L.g.matrixWorld); }
@@ -68,7 +69,7 @@ function trimTo(cp, u) { cp.left = u; cp.end.visible = u < .999; if (u >= .999) 
   const b = cp.L.b, at = v => { const f = clamp(v) * (b.n - 1), j = Math.min(b.n - 2, Math.floor(f)), k = f - j; return [lerp(b.x[j], b.x[j + 1], k) * b.gx, lerp(b.y[j], b.y[j + 1], k) * b.g, lerp(b.r[j], b.r[j + 1], k)]; }, q = at(u), q0 = at(u - .03), r = q[2] * (b.w ?? 1);
   cp.end.position.set(q[0], q[1], 0); cp.end.rotation.z = Math.atan2(q[1] - q0[1], q[0] - q0[0]); cp.end.scale.set(r * .9, r * 2.05, 1); }
 function poseSet(M, sway, snow) {
-  const P = { age: 1, season: ['b', 'b', 1], snow: +snow.toFixed(2) }; bare(M.main.pose(P)); M.par.rotation.z = sway.root; for (const m of M.main.limbs) { m.g.rotation.z = sway.limb(m.b.i); m.g.position.set(m.b.X, m.b.Y, 0); }
+  const P = { age: 1, season: SEASON, snow: +snow.toFixed(2) }; bare(M.main.pose(P)); M.par.rotation.z = sway.root; for (const m of M.main.limbs) { m.g.rotation.z = sway.limb(m.b.i); m.g.position.set(m.b.X, m.b.Y, 0); }
   for (const c of M.copies) { bare(c.tr.pose(P)); c.g.rotation.z = M.par.rotation.z; c.g.position.copy(M.par.position); for (const m of c.tr.limbs) { m.g.rotation.z = sway.limb(m.b.i); m.g.position.set(m.b.X, m.b.Y, 0); } }
 }
 
@@ -150,6 +151,7 @@ const bedB = new Piece(layer(scene, 10.5, 'room'), 'bed_back', {}), bedF = new P
 const bedSh = new Piece(layer(scene, 10.55, 'room'), 'dot', { rect: [-230, -16, 460, 32], map: bb, x: 1090, y: 866 }); bedSh.op(.55);
 const HL = layer(scene, 10.46, 'room'), girl = group(HL, { x: 1192, y: 684, s: .78 }), gFace = new Piece(girl, 'gface', {}), gEyes = new Piece(girl, 'geyes', { y: 2 }), gShut = new Piece(girl, 'gshut', { y: 2 }), gSmile = new Piece(girl, 'gsmile', { y: 31 });
 const quilt = new Piece(layer(scene, 10.43, 'room'), 'quilt', { sh: [3, 4, 8, .35] });
+const quiltUp = (() => { const r = index.quilt_up, cx = 1170, cy = 724; return new Piece(layer(scene, 10.428, 'room'), 'quilt_up', { rect: [r[0] - cx, r[1] - cy, r[2], r[3]], x: cx, y: cy, sh: [3, 4, 8, .35] }); })();
 // the flashlight under the quilt: its glow through the patchwork, and the beam she points at the window
 const torchGlow = new Piece(layer(scene, 10.42, 'room'), 'dot', { rect: [-160, -70, 320, 140], map: blob('rgba(255,214,140,1)'), x: 1150, y: 730 });
 const beam = (() => { const g = layer(scene, 10.4, 'room'), m = cut(z => { const gr = z.createLinearGradient(0, 0, 700, 0); gr.addColorStop(0, 'rgba(255,236,180,.85)'); gr.addColorStop(1, 'rgba(255,236,180,0)'); z.fillStyle = gr; z.beginPath(); z.moveTo(0, 90); z.lineTo(700, 0); z.lineTo(700, 180); z.closePath(); z.fill(); }, 700, 180, 1, { edge: 0, grain: 0 }); return new Piece(g, 'beam', { rect: [0, -90, 700, 180], map: m.map, x: 1150, y: 690, rot: Math.PI + .5 }); })();
@@ -166,11 +168,13 @@ const nightL = (() => { const g = layer(scene, 11.6, 'room'), m = cut(z => { z.f
 // moonlight through the window, with the shadow of the twigs crawling over the bed
 const moonPatch = new Piece(layer(scene, 10.34, 'room'), 'dot', { rect: [-330, -120, 660, 240], map: blob('rgba(190,214,255,1)'), x: 1060, y: 720 });
 // the twig spray at her glass: the very end of the regrown limb (a little grown branch of its own), and its moon shadow
-const CLW = layer(scene, 12.25), clawO = group(CLW, { x: 430, y: -50, s: 2.5 }), clawL = { value: new T.Vector3(.3, .32, .42) }, claw = new PaperTree(clawO, CUTT, { T, base, light: clawL, ord: CLW.ord, step: 1e-3 }); bare(claw.pose({ age: 1, season: ['b', 'b', 1], snow: 0 }));
-const SHL = layer(scene, 10.33, 'room'), shO = group(SHL, { x: 860, y: 520, s: 1.0 }), dark0 = { value: new T.Vector3(0, 0, 0) }, clawSh = new PaperTree(shO, CUTT, { T, base, light: dark0, ord: SHL.ord, step: 1e-3 }); bare(clawSh.pose({ age: 1, season: ['b', 'b', 1], snow: 0 }));
+const CLW = layer(scene, 12.25), clawO = group(CLW, { x: 430, y: -50, s: 2.5 }), clawL = { value: new T.Vector3(.3, .32, .42) }, claw = new PaperTree(clawO, CUTT, { T, base, light: clawL, ord: CLW.ord, step: 1e-3 }); bare(claw.pose({ age: 1, season: SEASON, snow: 0 }));
+const SHL = layer(scene, 10.33, 'room'), shO = group(SHL, { x: 860, y: 520, s: 1.0 }), dark0 = { value: new T.Vector3(0, 0, 0) }, clawSh = new PaperTree(shO, CUTT, { T, base, light: dark0, ord: SHL.ord, step: 1e-3 }); clawSh.pose({ age: 1, season: ['b', 'b', 1], snow: 0 }); for (const m of clawSh.limbs) for (const F of [m.back, m.front]) F.m.visible = false;
 // fine scratches the twigs leave on the glass
 const scratches = (() => { const g = layer(scene, 11.85, 'room'), m = cut(z => { z.strokeStyle = 'rgba(235,245,255,.75)'; z.lineCap = 'round'; for (let i = 0; i < 14; i++) { z.lineWidth = .8 + rnd(i * 3) * 1.4; z.beginPath(); const x = 40 + rnd(i) * 320, y = 40 + rnd(i * 7) * 220; z.moveTo(x, y); z.bezierCurveTo(x + 30, y + 10, x + 60, y + 30, x + 90 + rnd(i * 5) * 60, y + 34 + rnd(i * 2) * 30); z.stroke(); } }, 520, 330, 1.5, { edge: 0, grain: 0 }); return new Piece(g, 'scr', { rect: [0, 0, 520, 330], map: m.map, x: 230, y: 110 }); })();
-ROOM.push(gR, glass.g, snowSill.g, ...winDepth, fLit, marks.parent, bedB.parent, bedF.parent, bedSh.parent, HL, quilt.parent, torchGlow.parent, beam.parent, torch.parent, DGL, curl.parent, PG, nightL.parent, nightL.glow.parent, moonPatch.parent, CLW, SHL, scratches.parent);
+const openLine = opening({ scene, C, under: gR.ord - .2 });
+const GUST = (() => { let a = 0, b = 30; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (story(m) < B.gust) a = m; else b = m; } return b; })();   // the moment of the big scrape, on the film's clock
+ROOM.push(quiltUp.parent, gR, glass.g, snowSill.g, ...winDepth, fLit, marks.parent, bedB.parent, bedF.parent, bedSh.parent, HL, quilt.parent, torchGlow.parent, beam.parent, torch.parent, DGL, curl.parent, PG, nightL.parent, nightL.glow.parent, moonPatch.parent, CLW, SHL, scratches.parent);
 
 /* ======================= THE SIDE OF THE HOUSE: where the work is done ======================= */
 // a stage of its own, off to the side. Its cards are laid out for a camera at the stage's own origin, like every other layer.
@@ -200,16 +204,17 @@ const cones = [1440, 1580].map(x => new Piece(CG, 'cone', { x, y: GY + 4, s: .42
 const pole = (() => { const m = cut(z => { z.fillStyle = '#e9b44a'; z.fillRect(0, 2, 400, 6); z.fillStyle = '#d9563a'; for (let x = 20; x < 400; x += 90) z.fillRect(x, 2, 12, 6); z.fillStyle = '#2a2a2a'; z.fillRect(0, 1, 50, 8); }, 400, 10, 2, { edge: .6 }); return new Piece(CG, 'pole', { rect: [0, -5, 400, 10], map: m.map, sh: [2, 3, 3, .3] }); })();
 const sawHead = (() => { const m = cut(z => { z.fillStyle = '#c9cfd4'; z.beginPath(); z.moveTo(0, 12); z.quadraticCurveTo(40, 2, 86, 6); z.lineTo(88, 14); z.quadraticCurveTo(40, 12, 0, 22); z.closePath(); z.fill(); z.fillStyle = '#8b939a'; for (let x = 8; x < 84; x += 6) { z.beginPath(); z.moveTo(x, 18 - x * .05); z.lineTo(x + 3, 24 - x * .05); z.lineTo(x + 6, 18 - x * .05); z.fill(); } z.fillStyle = '#2a2a2a'; z.fillRect(-6, 10, 12, 14); }, 92, 28, 3, { edge: .8 }); return new Piece(CG, 'sawh', { rect: [-4, -16, 92, 28], map: m.map, sh: [2, 3, 3, .3] }); })();
 // the sections that come off: little bare branches of their own, grown by the tree system
-const SEC = new PaperTree(group(CG), CUTT, { T, base, light: zones.stage, ord: CG.ord + .3, step: 1e-3 }); bare(SEC.pose({ age: 1, season: ['b', 'b', 1], snow: 0, cut: { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 } })); SEC.trunkMesh.m.visible = SEC.discs.m.visible = false;
+const SEC = new PaperTree(group(CG), CUTT, { T, base, light: zones.stage, ord: CG.ord + .3, step: 1e-3 }); bare(SEC.pose({ age: 1, season: SEASON, snow: 0, cut: { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 } })); SEC.trunkMesh.m.visible = SEC.discs.m.visible = false;
 const chips = Array.from({ length: 14 }, (_, i) => Object.assign(new Piece(CG, 'dot', { rect: [-3, -3, 6, 6], map: blob('rgba(222,196,150,1)') }), { i }));
 const stSnow = [snowSheet(layerS(20), .30, 2.6, .55, 'stage'), snowSheet(layerS(28), .22, 3.4, .45, 'stage')];
 
 /* ---------- camera: [time, x, y, forward, zoom, tilt] (story seconds). Two runs: up to the dark glass, and from her sleeping face on ---------- */
 const ex = (TX - 1330) * .04;   // the end card follows the truck wherever it parks
 const WINX = (1180 - 800) * .0345, WINY = -(352 - 400) * .0345;   // her window, from outside
-const CAM1 = [[0, 3.75, -2.25, 6.55, 1.12, -6], [.8, 3.65, -2.15, 6.35, 1.12, -5.8], [2.6, 1.5, -1.0, 2.0, 1.12, -4.4], [3.2, 1.4, -.95, 2.25, 1.12, -4.3], [4.6, 1.2, -.9, 2.4, 1.12, -4.2], [6.3, .4, -.1, 2.5, 1.12, -3.0], [7.4, -.1, .45, 4.4, 1.12, -3.4],
-  [8.2, -.6, 1.2, 9.6, 1.08, -3.2], [8.55, -2.6, .4, 13.2, 1.0, -1.5], [8.8, -12, .2, 13.6, 1, -1], [9.15, SX + 2.4, -.4, 6.8, 1, 0], [10.2, SX + 3.0, -.9, 9, 1, 0], [13.9, SX + 3.5, -.7, 11.2, 1, 0],
-  [15.0, SX + 4.4, 1.3, 15.5, 1.04, 0], [15.95, SX + WINX, WINY, 30.6, 1.12, 0]];
+const CAM1 = [[0, 2.2, -1.25, 3.6, 1.12, -4.4], [.8, 2.05, -1.2, 3.3, 1.12, -4.4], [2.6, 1.5, -1.0, 2.0, 1.12, -4.4], [3.12, 1.55, -1.05, 2.2, 1.12, -4.4],
+  /* the scrape, and she hides: the camera leans in on the quilt */ [3.45, 3.15, -1.8, 4.6, 1.35, -11], [4.55, 3.2, -1.85, 4.9, 1.35, -11], [5.3, 1.3, -.85, 2.4, 1.12, -3.8], [6.3, .4, -.1, 2.5, 1.12, -3.0], [7.4, -.1, .45, 4.4, 1.12, -3.4],
+  [8.2, -.6, 1.2, 9.6, 1.08, -3.2], [8.55, -2.6, .4, 13.2, 1.0, -1.5], [8.8, -12, .2, 13.6, 1, -1], [9.15, SX + 2.1, -.2, 3.2, 1, 0], [10.2, SX + 2.4, -.35, 4.2, 1, 0], [13.9, SX + 2.8, -.3, 5.8, 1, 0],
+  [15.0, SX + 3.8, .8, 12, 1.04, 0], [15.95, SX + WINX, WINY, 30.6, 1.12, 0]];
 const CAM2 = [[16.0, 3.85, -2.3, 6.9, 1.12, -6.2], [16.6, 3.75, -2.2, 6.6, 1.12, -6], [18.2, 2.1, -1.35, 3.8, 1.12, -4.9], [18.95, 1.9, -1.35, 3.5, 1.12, -4.9],
   /* straight out through the glass, never through the wall beside it */ [19.25, .1, .6, 7.6, 1.12, -1.6], [19.45, .9, .6, 12.4, 1.12, .8], [19.85, 13.6 + ex, -2.6, 22.4, 1.12, .25], [20.25, 19.4 + ex, -4.2, 26.6, 1.12, 0], [20.75, 21.05 + ex, -4.58, 27.6, 1.12, 0], [27, 21.05 + ex, -4.6, 27.85, 1.12, 0], [28.4, 21.05 + ex, -4.58, 28.0, 1.12, 0], [30, 21.0 + ex, -3.6, 30.4, 1.12, -.5]];
 const jolt = t => { const e = t - B.gust; return e > 0 && e < .45 ? Math.sin(e * 60) * .02 * (1 - e / .45) : 0; };
@@ -242,7 +247,7 @@ function world(t) {
     const gale = windy, sway = { root: (Math.sin(q8 * 3.1) * .014 + Math.sin(q8 * 7.7) * .006) * gale, limb: i => Math.sin(q8 * 2.3 + i) * .02 * gale };
     poseSet(rwM, sway, snow * .9);
     const trimmed = t > 12; for (const c of rwM.copies) trimTo(c, trimmed ? Math.min(...S.cuts.filter(k => k[0] === c.id).map(k => k[1])) : 1);
-    bare(sapling.pose({ age: S.saplingAge ?? .27, season: ['b', 'b', 1], snow: +(snow * .9).toFixed(2) })); saplingO.rotation.z = Math.sin(q8 * 2) * .02 * gale;
+    bare(sapling.pose({ age: S.saplingAge ?? .27, season: SEASON, snow: +(snow * .9).toFixed(2) })); saplingO.rotation.z = Math.sin(q8 * 2) * .02 * gale;
     // truck: it pulls up in the snowy morning, idles, and drives away
     { const go = Math.max(0, t - LEAVE), x = 1400 * (1 - ss(19.3, 20.15, q)) + go * go * 800, roll = x / 25; truck.g.position.set(TX + x, TY, 0); truck.g.visible = t > 19.2 && x < 1800; truck.wheels.forEach(o => o.rotation.z = roll);
       const run = t < 20.2 || t > LEAVE - .15, spring = [20.15, 23.4].reduce((a, k) => { const e = q - k; return e > 0 && e < 1.4 ? a + Math.sin(e * 15) * Math.exp(-e * 3.6) * 4.5 : a; }, 0);
@@ -261,12 +266,14 @@ function crewOnTruck(t, q, dx, x) {
 /** her room: the first night (the scratching, the flashlight, the dog under the bed, Dad at the window) and the second (asleep through the storm) */
 function bedroom(t, q, q8, night, second, falling) {
   // the girl's face
-  const awake = !second, duck = awake ? ss(B.duck, B.duck + .22, q) : 0, peek = awake && q > 5.9 ? ss(5.9, 6.2, q) * .55 : 0, d = duck * (1 - peek);
+  const awake = !second, up = awake ? ss(B.duck, B.duck + .16, q) : 0, pk = t => ss(t, t + .14, q) * (1 - ss(t + .5, t + .64, q)), peek = awake ? Math.max(pk(B.peek1), pk(B.peek2)) : 0, d = up * .3;
+  const shake = up > .5 && peek < .2 ? (Math.floor(q * 12) % 2 ? 1 : -1) * (q < B.duck + 1.1 ? .022 : .01) : 0;
+  quiltUp.visible = up > .01; quiltUp.at(1170 + 6 * shake * 40, 724 + 34 * (1 - up) + 30 * peek, shake); quiltUp.k(1 + shake * .6, Math.max(.05, up) * (1 - .1 * peek));
   girl.position.set(1192 - 8 * d, 684 + 62 * d - (second ? 6 : 0), 0); girl.rotation.z = -.32 + d * .1; girl.visible = d < .99;
-  const look = awake ? (q < 1.0 ? 1 : q > 2.2 ? -1 : lerp(1, -1, ss(1.0, 2.2, q))) : 0, blink = awake && ((q > 1.55 && q < 1.62) || (q > 5.0 && q < 5.07));
+  const look = awake ? (q < 1.0 ? 1 : q > 2.2 ? -1 : lerp(1, -1, ss(1.0, 2.2, q))) : 0, blink = awake && q > 1.9 && q < 1.96;
   gEyes.visible = awake && !blink; gShut.visible = !awake || blink; gEyes.position.x = look * 1.5; gSmile.visible = second;
   // the flashlight: on under the quilt from the gust until the morning, off and lying on the quilt in the second night
-  const torchOn = awake && q > B.torch && q < B.dawn1 - .2, fl = torchOn ? .78 + Math.sin(q * 30) * .04 : 0; torchGlow.op(fl * .6); beam.op(fl * (q > 5.9 ? .5 : .9)); beam.rotation.z = Math.PI + .46 + Math.sin(q8 * 5) * .04 - (q > 5.9 ? .15 : 0);
+  const torchOn = awake && q > B.torch && q < B.dawn1 - .2, fl = torchOn ? .78 + Math.sin(q * 30) * .04 : 0; torchGlow.op(fl * .7); torchGlow.at(1176, 676 + 30 * peek); beam.op(fl * (up > .5 && peek < .3 ? 0 : .8)); beam.rotation.z = Math.PI + .46 + Math.sin(q8 * 5) * .04 - (q > 5.9 ? .15 : 0);
   torch.visible = second; torch.at(1086, 690, -.12);
   // the dog: brave on the rug, then under the bed with its tail out; asleep curled up on the second night
   if (!second) { const h = ss(B.hide, B.hide + .7, q), out2 = q > B.dawn0 + .5 ? ss(B.dawn0 + .5, B.dawn0 + 1.2, q) : 0, hd = h * (1 - out2), wag = Math.floor(q * 8) % 2;
@@ -341,7 +348,7 @@ function sideOfHouse(t, q, q8, night, falling) {
 window.limbDebug = () => stM.copies.map(c => [0, .2, .4, .5, .6, .7, .8, .9, 1].map(u => { const p = onLayer(limbPoint(c.L, u), CG); return [u, Math.round(p.x), Math.round(p.y)]; }));
 /** the exact picture at t seconds */
 R.info.autoReset = false; window.stats = () => ({ calls: R.info.render.calls, triangles: R.info.render.triangles, textures: R.info.memory.textures });   // for checking the budgets
-window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); world(s); G.at(t, s); R.info.reset(); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam);
+window.renderAt = (t, w) => { t = clamp(+t, 0, 30); const s = story(t); camera(s); world(s); G.at(t, s); openLine(t, s, GUST); R.info.reset(); R.clear(); R.render(scene, cam); if (Q.get('graphics') !== '0') R.render(over, ocam);
   const dip = s > 15.7 && s < 16.35 ? ss(15.7, 15.98, s) * (1 - ss(16.0, 16.35, s)) * .9 : 0, f = Math.max(1 - lin(0, .2, t), lin(28.8, 29.8, t), dip);
   if (f > 0) { dark.children[0].material.uniforms.op.value = f; R.render(dark, ocam); } };
 window.duration = 30; const size = () => { const w = innerWidth, h = innerHeight, k = Math.min(w / 16, h / 9); R.setPixelRatio(+(Q.get('dpr') || window.devicePixelRatio || 1)); R.setSize(Math.round(k * 16), Math.round(k * 9)); };

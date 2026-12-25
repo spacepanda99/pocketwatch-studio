@@ -15,5 +15,7 @@ export default {
   cuts: [[0, .86], [0, .68], [0, .47], [3, .8], [3, .62]],   // the pole saw's cuts, in order: [limb, share of the limb left after the cut]
   cuttings: 'tree-cuttings.json',   // the bare sections that drop to the lawn, and the twig spray at her window
   stage: { mapleX: 560, mapleDepth: 32, mapleSize: .52 },   // the side of the house, where the work is done
+  season: ['a', 'b', .55],    // late autumn: the tree maker's leaves, about half of them already down
+  openingCard: false,          // the opening line is scratched into her window (opening.js), not a caption card
   truckX: 2000,                // where the truck parks: far enough right that the window never shows part of its lettering
 };

@@ -1,0 +1,118 @@
+{
+  "name": "Western Hemlock Tree & Stump Service",
+  "phone": "425-374-8996",
+  "website": "westernhemlockts.com",
+  "logo": "logo.png",
+  "logoNote": "black silhouette tree and lettering on clear; needs a cream or white paper plate or truck door behind it. Any shape works: the film reads its proportions from the picture",
+  "area": "Snohomish and King Counties, Washington (Cascade mountains)",
+  "timingNote": "Real times from the recording (Sulafat, one take, 2026-12-24)",
+  "lines": [
+    {
+      "who": "announcer",
+      "from": 0.35,
+      "to": 4.02,
+      "text": "Every windy night, something scratched at her window.",
+      "wordTimes": [
+        {
+          "to": 4.02,
+          "at": [
+            0.35,
+            0.67,
+            1.1,
+            1.96,
+            2.44,
+            3.22,
+            3.4,
+            3.55
+          ]
+        }
+      ]
+    },
+    {
+      "who": "client",
+      "from": 5,
+      "to": 9.77,
+      "text": "Western Hemlock Tree and Stump Service prunes trees for clearance in Snohomish and King Counties."
+    },
+    {
+      "who": "client",
+      "from": 9.97,
+      "to": 16.21,
+      "text": "ISA Certified Arborists and experienced crews trim branches back from your home, reducing the risk of falling limbs."
+    },
+    {
+      "who": "client",
+      "from": 16.41,
+      "to": 20.26,
+      "text": "Licensed, bonded and insured, with free, no-obligation estimates."
+    },
+    {
+      "who": "client",
+      "from": 20.46,
+      "to": 27.6,
+      "text": "Call Western Hemlock at 425-374-8996, or visit westernhemlockts.com.",
+      "phone": [
+        21.98,
+        25.22
+      ],
+      "website": [
+        25.84,
+        27.59
+      ]
+    }
+  ],
+  "graphics": [
+    {
+      "kind": "name plate",
+      "from": 5.1,
+      "to": 9.75,
+      "text": "Western Hemlock",
+      "small": "Tree & Stump Service"
+    },
+    {
+      "kind": "badge",
+      "from": 6.9,
+      "to": 9.65,
+      "text": "Pruning for Clearance"
+    },
+    {
+      "kind": "contact bar",
+      "from": 10.05,
+      "to": 16.05
+    },
+    {
+      "kind": "logo",
+      "from": 10.05,
+      "to": 16.05
+    },
+    {
+      "kind": "badge",
+      "from": 10.05,
+      "to": 12.2,
+      "text": "ISA Certified Arborists"
+    },
+    {
+      "kind": "badge",
+      "from": 12.4,
+      "to": 15.9,
+      "text": "Experienced Crews"
+    },
+    {
+      "kind": "badge",
+      "from": 16.5,
+      "to": 18.5,
+      "text": "Licensed, Bonded & Insured"
+    },
+    {
+      "kind": "badge",
+      "from": 18.65,
+      "to": 20.9,
+      "text": "Free Estimates"
+    },
+    {
+      "kind": "end card",
+      "from": 20.46,
+      "to": 30
+    }
+  ]
+}
