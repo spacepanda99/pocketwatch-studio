@@ -60,7 +60,7 @@ export function graphics({ over, C, S, signLine, truck, logoAspect = 398 / 327 }
     items.push(t => { const q = tw(t, 24), u = lin(G.from, G.from + .42, q), v = lin(G.to - .28, G.to, q); g.visible = t >= G.from && t < G.to; g.position.set(1322, 112 - 190 * v * v, 0); g.scale.setScalar(Math.max(.001, .25 + .75 * pop(u))); g.rotation.z = (1 - u) * -.35 + Math.sin(clamp((t - G.from - .3) / .6) * 9) * .03 * (1 - clamp((t - G.from - .3) / .6)); m.rotation.z = -.5 * (1 - pop(lin(G.from + .1, G.from + .6, q))); });
   }
   // the end card is the truck itself: digits hop and a wave runs along the website as they are said
-  const e = C.lines[C.lines.length - 1], d = e.to - e.from, pt = e.phone || [e.from + .135 * d, e.from + .617 * d], wt = e.website || [e.from + .675 * d, e.from + .97 * d], hops = truck.phone.filter(p => /\d/.test(p.ch));   // no stars or sparkles on the phone or website: the user's rule for every ad
+  const e = C.lines[C.lines.length - 1], d = e.to - e.from, pt = e.phone || [e.from + .135 * d, e.from + .617 * d], wt = e.website || [e.from + .675 * d, e.from + .97 * d], hops = truck.phone.filter(p => /\d/.test(p.ch)); // no stars or sparkles on the phone or website: the user's rule for every ad
   return { at(t) { root.position.set(0, 0, 0); for (const f of items) f(t); for (const g of root.children) if (g.tag && look(g.tag) === 'off') g.visible = false; const q = tw(t, 24);
     hops.forEach((p, i) => hop(p, look('phoneFx') === 'none' ? 0 : (q - lerp(pt[0], pt[1] - .3, i / (hops.length - 1))) / .4, 15, i % 2 ? .07 : -.07)); truck.web.forEach((p, i) => hop(p, look('webFx') === 'none' ? 0 : (q - lerp(wt[0], wt[1] - .5, i / truck.web.length)) / .4, 8)); } };
 }

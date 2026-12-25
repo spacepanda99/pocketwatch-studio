@@ -1,0 +1,15 @@
+// Everything that changes from client to client, besides client/client.json (name, phone, website, words, times) and client/logo.png.
+export default {
+  client: 'client/client.json',
+  logoFolder: 'client/',
+  truck: { body: '#2f6a48', cab: '#2f6a48', door: '#fbf4e2', letters: '#fff6df', phone: '#ffd45e' },
+  crew: { helmet: ['#f3efe2', '#f08a2c', '#f3d04a'], sleeve: '#2f6a48' },
+  plate: { base: '#1d4a38', band: '#e9b44a', paper: '#fbf4e2', ink: '#1d3b30', accent: '#d9563a' },
+  // The distant view: swap these files (same size, same horizon) for a sea, a desert, a city...
+  view: { sky: 'sky', far: 'mountains_far', mid: 'mountains_mid', trees2: 'forest_back', trees1: 'forest_mid', water: 'lake' },
+  truckX: 2000,                // where the truck parks: far enough right that the window never shows part of its lettering
+  oak: 'tree-oak.json', oakSize: .84,   // the big tree that crowds her window, grown by ../tree-system (node gen/grow.mjs oak)
+  // the oak's own leafy limbs, grown by the same tree system (node gen/grow.mjs reach1 reach2 reach3): oak bark and oak leaves.
+  // They press on her glass as the years go by, and they are the branches the climber takes out.
+  reach: ['tree-reach1.json', 'tree-reach2.json', 'tree-reach3.json'],
+};

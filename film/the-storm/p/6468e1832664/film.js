@@ -1,14 +1,15 @@
 // THE STORM - Pocket Watch tree service series, film 1. renderAt(seconds) draws exactly that moment; nothing depends on playing in order.
-// Story: 2 a.m., a storm. A limb of the old maple crashes down outside the nursery window, by the crib. The parents take the baby up.
-// Dawn: the crew cuts the limb into sections and carries it away. The sun breaks through, and the couple plants a tiny sapling where it fell:
-// the very tree of "The View" (same skeleton, same seed, same spot). The end card is the side of the truck.
+// Story: 2 a.m., a storm. A limb of the old maple crashes down outside the nursery window, by the crib, and the same gust tears a limb off the oak across the yard.
+// The parents take the baby up. Dawn: the crew saws both limbs into sections and carries them to the truck (every piece is the grown limb itself, cut up).
+// The sun breaks through, and the family pushes the baby's pram up the stone path across the lawn where the limbs lay, to the little tree: the very tree of "The View".
+// The end card is the side of the truck.
 import { T, clamp, lerp, ss, lin, pop, tw, rnd, kf, path, hex, index, setIndex, loaded, zones, Piece, group, layer, quad, mat, cut, letters, measure, tex, getJ, picture, font, warmers } from './engine.js';
 import S from './settings.js';
 import { graphics } from './gfx.js';
 import { opening } from './opening.js';
 import { PaperTree } from './tree.js';
 const Q = new URLSearchParams(location.search), W = 1600, H = 900, deg = Math.PI / 180;
-const [C, idx, TREE, CUTT, MAPLE] = await Promise.all([getJ(S.client), getJ('tex/index.json'), getJ(S.tree), getJ(S.cuttings), getJ(S.maple)]); setIndex(idx);
+const [C, idx, TREE, MAPLE, OAK] = await Promise.all([getJ(S.client), getJ('tex/index.json'), getJ(S.tree), getJ(S.maple), getJ(S.oak)]); setIndex(idx);
 await Promise.all([font('Lilita', 'lilita-one-latin-400-normal.woff2'), font('NunitoB', 'nunito-latin-900-normal.woff2')]);
 // the logo's own shape, read from the picture, so any client's logo keeps its proportions
 const LOGO = await picture(S.logoFolder + C.logo).then(im => im.naturalWidth / im.naturalHeight, () => 398 / 327);
@@ -23,12 +24,12 @@ const MAP = [[0, 0], [A0, A0], [endAt - .5, 19.0], [endAt + .3, 19.8], [clamp(la
 const story = t => { for (let i = 1; i < MAP.length; i++) if (t <= MAP[i][0]) return lerp(MAP[i - 1][1], MAP[i][1], lin(MAP[i - 1][0], MAP[i][0], t)); return 30; };
 // story beats (story seconds)
 const B = { flash1: 1.15, flash2: 2.45, snap: 3.35, land: 3.92, wake: 4.02, rush: 4.35, lift: 5.35, hug: 6.25, dawn0: 6.6, dawn1: 8.4, out: 8.0, truck: 8.7, park: 9.65,
-  cuts: [10.25, 11.05, 11.85, 12.65, 13.45, 14.2], wave: 14.75, back: 15.6, sun: 16.3, pat: 16.7, stand: 17.75, hold: 18.15 };
+  cuts: [10.25, 11.05, 11.85, 12.65, 13.45, 14.2], wave: 14.75, back: 15.6, sun: 16.3, pat: 16.7, fam: 15.7, stop: 18.7 };
 
 /* ---------- the world, back to front ---------- */
 const E = 430, V = S.view, out = {};
 const add = (d, name, o = {}, z) => { const g = layer(scene, d, z); return Object.assign(new Piece(g, name, o), { g }); };
-out.sky = add(900, V.sky, { ext: E }); const sun = add(860, 'sun', {}); sun.g.ord = 0;
+out.sky = add(900, V.sky, { ext: 1000 }); const sun = add(860, 'sun', {}); sun.g.ord = 0;
 out.far = add(260, V.far, { ext: E, sh: [5, 8, 14, .28] }); 
 const clouds = [['cloud1', 420, 1], ['cloud2', 420, -.6], ['cloud3', 420, .7]].map(([n, d, v]) => Object.assign(add(d, n, { sh: [7, 10, 12, .3] }), { v }));
 out.mid = add(170, V.mid, { ext: E, sh: [7, 9, 16, .36] });
@@ -72,7 +73,7 @@ function signLine(par, str, font, fill, x, base, width, px, each = true, res = 4
 const tG = layer(scene, 40), loader = person(tG, 2, 'b', .25);
 truck = makeTruck(tG);
 
-out.knoll = add(33, 'knoll', { ext: E, sh: [2, -6, 12, .3] });
+out.knoll = add(33, 'yard', { ext: E, sh: [2, -6, 12, .3] });
 // the lawn runs on under the camera when it looks down from outside the window
 out.lawn = (() => { const m = cut(z => { z.fillStyle = '#5f9a4c'; z.fillRect(0, 0, 400, 200); z.fillStyle = 'rgba(40,90,40,.25)'; for (let i = 0; i < 90; i++) z.fillRect(rnd(i) * 400, rnd(i * 3) * 200, 3, 9); }, 400, 200, 1, { edge: 0 }); const g = layer(scene, 31.5); return Object.assign(new Piece(g, 'lawn', { rect: [-900, 640, 3400, 1200], map: m.map }), { g }); })();
 function blob(col = 'rgba(4,22,28,1)') { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, col); g.addColorStop(.5, col.replace(/,1\)$/, ',.55)')); g.addColorStop(1, col.replace(/,1\)$/, ',0)')); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.premultiplyAlpha = true; return t; }
@@ -80,17 +81,54 @@ function blob(col = 'rgba(4,22,28,1)') { const c = document.createElement('canva
 /* ---------- the trees ---------- */
 // all grown by ../tree-system: the old maple by the house, its broken limb, and the sapling, which is The View's tree at the age it has on move-in day
 const base = { transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };
-let lowT = 1e9; truck.g.traverse(o => { if (o.isMesh) lowT = Math.min(lowT, o.renderOrder); }); const pile = group(tG), heap = new PaperTree(pile, CUTT, { T, base, light: zones.out, ord: lowT - .4, step: 1e-3 }); heap.pose({ age: 1, season: ['a', 'a', 1], cut: { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 } }); heap.trunkMesh.m.visible = heap.discs.m.visible = false; heap.low.forEach((m, i) => { m.g.scale.set(.36, .36, 1); m.g.position.z = 0; });
+let lowT = 1e9; truck.g.traverse(o => { if (o.isMesh) lowT = Math.min(lowT, o.renderOrder); }); const pile = group(tG);
 const MX = 385, MY = 632, MD = 27, MS = S.mapleSize ?? 1.1, ML = S.brokenLimb ?? 0;
 const ML_ = layer(scene, MD), mapleO = group(ML_, { x: MX, y: MY, s: MS }), maple = new PaperTree(mapleO, MAPLE, { T, base, light: zones.out, ord: ML_.ord, step: 1e-3 });
 // the fallen limb is drawn by its own copy of the maple, so the saw can take it away a section at a time without touching the tree
-const clipX = { value: 1e6 }, FL = layer(scene, MD - .3), fallO = group(FL, { x: MX, y: MY, s: MS }), fall = new PaperTree(fallO, MAPLE, { T, base, light: zones.out, ord: ML_.ord + .5, step: 1e-3, clip: clipX });
-maple.pose({ age: 1, season: ['a', 'a', 1] }); fall.pose({ age: 1, season: ['a', 'a', 1] });
-fall.trunkMesh.m.visible = fall.discs.m.visible = false; const brk = fall.low[ML], brkM = maple.low[ML];
-for (const m of fall.limbs) if (m !== brk) m.g.visible = false;
-const B0 = { x: brk.b.X, y: brk.b.Y }, A_0 = Math.atan2(brk.dir[1], brk.dir[0]);
+const clipX = { value: 1e6 };
+maple.pose({ age: 1, season: ['a', 'a', 1] });
+// the second tree of the yard: an oak, grown by ../tree-system like the maple. The same gust tears a limb off it too
+const OX = S.oakX ?? 1470, OY = S.oakY ?? 630, OD = S.oakDepth ?? 31, OS = S.oakSize ?? .46, OSEA = ['g', 'a', .6];
+const OL_ = layer(scene, OD), oakO = group(OL_, { x: OX, y: OY, s: OS }), oak = new PaperTree(oakO, OAK, { T, base, light: zones.out, ord: OL_.ord, step: 1e-3 }); oak.pose({ age: 1, season: OSEA });
+/** A limb that breaks off one of the grown trees. Every copy of it (falling, lying on the lawn, each sawn section, each piece in the truck) is that same grown limb, cut out of the tree's own skeleton, with the same leaves */
+function limbOnly(d, bi) { const keep = new Map([[0, 0]]); d.b.forEach((b, i) => { if (i === bi || (b[0] > 0 && keep.has(b[0]))) keep.set(i, keep.size); }); const ks = [...keep.keys()];
+  return { ...d, b: d.b.filter((b, i) => keep.has(i)).map((b, i0) => [keep.get(b[0]) ?? -1, b[1], b[2], b[3], b[4], ks[i0]]), l: d.l.map((l, i) => [l, i]).filter(([l]) => keep.has(l[0])).map(([l, i]) => [keep.get(l[0]), l[1], l[2], l[3], l[4], i]) }; }
+/** a stretch of that limb, from f0 to f1 along it (0 = where it broke off, 1 = its tip), as a person would saw it: the side branches go with the stretch they grow from, whole */
+function slice(d, f0, f1) {
+  const q = d.b[1][4], n = q.length / 4, pt = f => { const x = clamp(f) * (n - 1), i = Math.min(n - 2, Math.floor(x)), u = x - i; return [0, 1, 2, 3].map(c => lerp(q[i * 4 + c], q[(i + 1) * 4 + c], u)); };
+  const P = [f0], nq = [...pt(f0)]; for (let k = 1; k < n - 1; k++) { const u = k / (n - 1); if (u > f0 + 1e-4 && u < f1 - 1e-4) { P.push(u); nq.push(...q.slice(k * 4, k * 4 + 4)); } } P.push(f1); nq.push(...pt(f1));
+  const re = f => { let j = 0; while (j < P.length - 2 && f > P[j + 1]) j++; return (j + clamp((f - P[j]) / (P[j + 1] - P[j]))) / (P.length - 1); }, inside = at => at >= f0 && (at < f1 || f1 >= 1);
+  const keep = new Map([[0, 0], [1, 1]]); d.b.forEach((b, i) => { if (i > 1 && keep.has(b[0]) && (b[0] !== 1 || inside(b[1]))) keep.set(i, keep.size); });
+  return { ...d, b: d.b.filter((b, i) => keep.has(i)).map((b, i0) => i0 === 1 ? [b[0], b[1], b[2], b[3], nq, b[5]] : [keep.get(b[0]) ?? -1, b[0] === 1 ? +re(b[1]).toFixed(4) : b[1], b[2], b[3], b[4], b[5]]),
+    l: d.l.filter(l => keep.has(l[0]) && (l[0] !== 1 || inside(l[1]))).map(l => [keep.get(l[0]), l[0] === 1 ? re(l[1]) : l[1], l[2], l[3], l[4], l[5]]), mid: pt((f0 + Math.min(f1, 1)) / 2) };
+}
+function faller(o) {
+  const src = o.tree.low[o.k], dir = src.dir, lim = limbOnly(o.data, src.b.i), mk = (par, ord, d) => { const t = new PaperTree(par, d, { T, base, light: zones.out, ord, step: 1e-3 }); t.pose({ age: 1, season: o.season }); t.trunkMesh.m.visible = t.discs.m.visible = false; return t; };
+  const F = { o, src, dir, A0: Math.atan2(dir[1], dir[0]), B0: { x: src.b.X, y: src.b.Y }, rest: { x: src.b.X, y: src.b.Y, rot: 0 } }, FR = o.FR, N = FR.length;
+  F.L = layer(scene, o.d - .3); F.og = group(F.L, { x: o.x, y: o.y, s: o.s });
+  /* on the lawn: the whole limb, then what is left of it each time a section has been carried off */
+  F.states = Array.from({ length: N }, (_, k) => { const t = mk(F.og, o.ord, k ? slice(lim, 0, FR[k - 1]) : lim); t.low[0].g.visible = !k; return t; }); F.m = F.states[0].low[0];
+  F.pieces = FR.map((f, i) => slice(lim, f, i ? FR[i - 1] : 1));
+  /* one sawn section as its own piece: its middle sits at x, y */
+  F.copy = (par, ord, i) => { const c = group(par), t = mk(c, ord, F.pieces[i]); return { c, t, m: t.low[0], i, F, mid: F.pieces[i].mid }; };
+  F.set = (p, x, y, r, k) => { p.c.position.set(x, y, 0); p.c.rotation.z = r; p.c.scale.set(k, k, 1); p.m.g.position.set(-p.mid[0] / 10, p.mid[1] / 10, 0); p.m.g.rotation.z = 0; };
+  F.show = k => F.states.forEach((t, i) => { const g = t.low[0].g; g.visible = i === k; g.position.copy(F.m.g.position); g.rotation.z = F.m.g.rotation.z; });
+  return F;
+}
+/** where the limb is at t: on the tree, breaking, falling onto the lawn, then lying there */
+function fallAt(F, t, snap, land, sway) {
+  const o = F.o, gone = t >= snap, u = lin(snap, land, t), uu = u * u, bounce = t > land ? Math.sin((t - land) * 26) * Math.exp(-(t - land) * 7) * .05 : 0;
+  F.og.rotation.z = sway; const rot = (o.ang - F.A0) * (u < 1 ? ss(0, 1, Math.min(1, u * 1.15)) : 1) + bounce, gx = lerp(F.B0.x, o.rest[0], ss(0, 1, u)), gy = lerp(F.B0.y, o.rest[1], uu);
+  const fd = lerp(o.d - .3, o.restD, ss(0, 1, u)), fs = fd * .001; F.L.position.set(-800 * fs, 400 * fs, -fd); F.L.scale.set(fs, -fs, fs); F.L.d = fd;
+  F.m.g.rotation.z = rot; F.m.g.position.set(gx, gy, 0); F.rest = { x: gx, y: gy, rot }; return gone;
+}
+const MAPLE_F = faller({ tree: maple, data: MAPLE, k: ML, d: MD, x: MX, y: MY, s: MS, season: ['a', 'a', 1], ord: ML_.ord + .5, rest: S.fallBase ?? [150, -70], ang: S.fallAngle ?? .05, restD: S.fallDepth ?? 34, FR: S.cutAt ?? [.68, .45, .22, 0] });
+const OAK_F = faller({ tree: oak, data: OAK, k: S.oakLimb ?? 0, d: OD, x: OX, y: OY, s: OS, season: OSEA, ord: OL_.ord + .5, rest: S.oakRest ?? [-70, -16], ang: S.oakAngle ?? -Math.PI + .1, restD: S.oakRestDepth ?? 32.6, FR: S.oakCutAt ?? [.5, 0] });
+const FALLS = [OAK_F, MAPLE_F], brkM = maple.low[ML], B0 = MAPLE_F.B0;
+// the sections in the order they are sawn: the oak's limb first (the crew comes in from that side), then the maple's from its tip back to the trunk
+const SEC = [...OAK_F.pieces.map((p, i) => ({ F: OAK_F, i })), ...MAPLE_F.pieces.map((p, i) => ({ F: MAPLE_F, i }))];
 const saplingO = group(layer(scene, 30), { x: 1040, y: 602, s: S.treeSize }), sapling = new PaperTree(saplingO, TREE, { T, base, light: zones.out, ord: 10000 - 300, step: 1e-3 }); sapling.pose({ age: .098, season: ['a', 'a', 1] });
-const mound = new Piece(layer(scene, 30.1), 'dot', { rect: [-46, -9, 92, 18], map: blob('rgba(60,34,20,1)'), x: 1040, y: 604 });
+
 const cutFace = new Piece(layer(scene, MD - .35), 'cutface', { s: .55 });
 
 /* ---------- rain, leaves in the wind ---------- */
@@ -119,8 +157,8 @@ const saw = person(CG, 0, 'a', .5), carry1 = person(CG, 1, 'b', .52), carry2 = p
 const cones = [1290, 1480].map(x => new Piece(CG, 'cone', { x, y: 616, s: .42, sh: [3, 3, 4, .3] }));
 const chips = Array.from({ length: 16 }, (_, i) => Object.assign(new Piece(CG, 'leaf' + i % 2, {}), { i }));
 // what is carried away: the leafy tip sections are branches of a little skeleton of their own, the thick ones are logs
-const carried = new PaperTree(group(CG), CUTT, { T, base, light: zones.out, ord: CG.ord + .3, step: 1e-3 }); carried.pose({ age: 1, season: ['a', 'a', 1], cut: { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 } }); carried.trunkMesh.m.visible = carried.discs.m.visible = false;
-const logs = ['log_b', 'log_b', 'log_a'].map((n, i) => new Piece(CG, n, { s: .62 + i * .06, sh: [3, 4, 5, .35] }));
+SEC.forEach(q => q.cp = q.F.copy(CG, CG.ord + .3, q.i));   /* each sawn section, as the carriers lift it */
+const HEAP = [[MAPLE_F, 0], [OAK_F, 0], [MAPLE_F, 1], [OAK_F, 1], [MAPLE_F, 2], [MAPLE_F, 3]].map(([F, i]) => F.copy(pile, lowT - .4, i));   /* the same sections, in the truck */
 /** pose a jointed person: y = hips, or with ground = true y is where the lower foot stands. Angles: minus swings forward. Returns where the hands are. */
 function setP(P, x, y, f, a, ground) {
   const c = Math.cos, n = Math.sin, z = P.size, ft = (l, k) => [-n(l) * 86 - n(l + k) * 128, -8 + c(l) * 86 + c(l + k) * 128], F = [ft(a.l1 || 0, a.k1 || 0), ft(a.l2 || 0, a.k2 || 0)]; if (ground) y -= Math.max(F[0][1], F[1][1]) * z;
@@ -153,17 +191,29 @@ function couple(par, zone) {
   A.body = P(M, 'man', 505, 600); A.arm = P(M, 'manarm', 594, 452); A.head = P(M, 'manhead', 510, 418); A.hug = P(M, 'hug', 600, 530);
   A.wbody = P(F, 'woman', 640, 620); A.warm = P(F, 'womanarm', 610, 508); A.whead = P(F, 'womanhead', 620, 486); return A; }
 const inC = couple(PG, 'room');
-// outside, at the sapling: the same couple at their true size for that distance, with the baby and a shovel
-const OL = layer(scene, 29.2), OK_ = 10 / 29.2, outG = group(OL, { s: OK_ }), outC = couple(outG, 'out');
-const oBaby = new Piece(outC.F, 'baby', { s: .62 }), oEyes = new Piece(oBaby, 'babyeyes', { x: -2, y: -76 }), oBlanket = new Piece(outC.F, 'blanket', { sh: [3, 4, 5, .35] });
-const shovel = new Piece(outC.M, 'shovel', { s: 1.05, sh: [3, 4, 5, .35] });
+/* ---------- the ending: the lawn is clear again. A path of flat stones crosses it where the limbs lay, and the family comes up it with the baby in a pram ---------- */
+const gy = d => 400 + 6330 / d;   /* where the lawn is at depth d, in that layer's own picture units (the crew stand on it at 29.6) */
+const PX = d => lerp(S.pathFrom ?? 1160, S.pathTo ?? 975, ss(19, 31.5, d)) + 26 * Math.sin(d * .42);   /* the path's middle at depth d */
+const stoneTex = [0, 1, 2, 3].map(v => cut(z => { const n = 11; z.fillStyle = ['#c9bfae', '#bdb4a4', '#d3cab9', '#b7ae9e'][v]; z.beginPath(); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, r = 1 - .16 * rnd(v * 13 + i % n); const x = 60 + Math.cos(a) * 52 * r, y = 30 + Math.sin(a) * 24 * r; i ? z.lineTo(x, y) : z.moveTo(x, y); } z.fill(); z.fillStyle = 'rgba(255,255,255,.18)'; z.beginPath(); z.ellipse(52, 24, 30, 9, -.1, 0, 7); z.fill(); }, 120, 60, 1.5, { edge: 1.4, dark: 'rgba(40,50,30,.5)' }).map);
+const stones = []; for (let d = 19.2, i = 0; d < 31.3; d += .62 + d * .012, i++) { const g = layer(scene, d, 'out', 9686 + i * .01), k = 20 / d; stones.push(new Piece(g, 'stone', { rect: [-60, -30, 120, 60], map: stoneTex[i % 4], x: PX(d) + (rnd(i * 3.3) - .5) * 36, y: gy(d) - 2, sx: .9 + rnd(i * 1.7) * .25, sy: .62 * k, rot: (rnd(i * 5.1) - .5) * .3 })); }
+// the family: the same couple cards as The View and the nursery, seen from behind; the pram between them, both pushing. Their layer moves back as they walk, so they get smaller as people do
+const FAM = layer(scene, 20, 'out', 9760), famG = group(FAM), fam = couple(famG, 'out');
+const pram = (() => { const g = group(famG), o = FAM.ord - .02, P = (n, w, h, x, y, draw, sh) => new Piece(g, n, { rect: [-w / 2, -h / 2, w, h], map: cut(draw, w, h, 2, { edge: 1.6 }).map, x, y, ord: o, sh });
+  const shade = new Piece(g, 'dot', { rect: [-120, -12, 240, 24], map: bb, x: 0, y: -4, ord: o - .01 }); shade.op(.6);
+  const wheel = x => P('pram_wheel', 22, 62, x, -31, z => { z.fillStyle = '#2b2f33'; z.beginPath(); z.ellipse(11, 31, 10, 30, 0, 0, 7); z.fill(); z.fillStyle = '#8d949c'; z.fillRect(8, 26, 6, 10); });
+  const axle = P('pram_axle', 170, 10, 0, -34, z => { z.fillStyle = '#9aa1a9'; z.fillRect(0, 2, 170, 6); });
+  const w1 = wheel(-78), w2 = wheel(78), body = P('pram_body', 176, 112, 0, -110, z => { z.fillStyle = '#2f5470'; z.beginPath(); z.moveTo(8, 10); z.lineTo(168, 10); z.quadraticCurveTo(170, 96, 120, 108); z.lineTo(56, 108); z.quadraticCurveTo(6, 96, 8, 10); z.fill(); z.fillStyle = '#f2e6cc'; z.fillRect(8, 22, 160, 9); }, [3, 4, 6, .35]);
+  const hood = P('pram_hood', 184, 120, 0, -210, z => { z.fillStyle = '#244560'; z.beginPath(); z.moveTo(4, 118); z.bezierCurveTo(4, 10, 180, 10, 180, 118); z.fill(); z.strokeStyle = 'rgba(255,255,255,.22)'; z.lineWidth = 3; for (const k of [.35, .62]) { z.beginPath(); z.moveTo(4 + 88 * (1 - k), 118); z.bezierCurveTo(4 + 88 * (1 - k), 118 - 100 * k, 180 - 88 * (1 - k), 118 - 100 * k, 180 - 88 * (1 - k), 118); z.stroke(); } }, [3, 4, 6, .3]);
+  const handle = P('pram_handle', 150, 120, 0, -232, z => { z.strokeStyle = '#c6ccd3'; z.lineWidth = 8; z.lineCap = 'round'; z.beginPath(); z.moveTo(16, 116); z.lineTo(24, 14); z.lineTo(126, 14); z.lineTo(134, 116); z.stroke(); z.strokeStyle = '#3b3f44'; z.lineWidth = 12; z.beginPath(); z.moveTo(44, 14); z.lineTo(106, 14); z.stroke(); });
+  return { g, w1, w2, body, hood, handle }; })();
+
 
 /* ---------- camera: [time, x, y, forward, zoom, tilt] (story seconds) ---------- */
 const ex = (TX - 1330) * .04;   // the end card follows the truck wherever it parks
 const CAM = [[0, 2.35, -.95, 5.0, 1.12, -7], [.9, 2.2, -.85, 4.6, 1.12, -6.4], [2.5, .3, 0, .6, 1.12, -3.1], [3.3, .3, 0, 1.0, 1.12, -2.9], [6.3, .2, 0, 1.9, 1.12, -2.8], [7.6, -.3, .5, 2.6, 1.12, -3.2],
   [8.25, -1.0, 1.9, 7.6, 1.08, -4.5], [8.75, 9.0, -.1, 12.4, .9, -1], [9.5, 34.0, -.3, 12.8, .86, -1], [10.15, 2.8, -.3, 12.3, .62, -4], [14.9, 2.6, -.3, 12.5, .64, -4],
-  [15.35, 1.0, -.2, 12.0, .8, -3], [15.85, -1.4, 0, 7.2, 1.06, -2.6], [16.3, -.5, 1.3, 2.0, 1.12, -6.8], [19.0, -.45, 1.3, 2.7, 1.12, -6.6],
-  [19.32, 1.7, .5, 7.5, 1.12, -1.4], [19.5, 4.6 + ex * .3, .6, 13, 1.12, .8], [19.85, 13.6 + ex, -2.6, 22.4, 1.12, .25], [20.25, 19.4 + ex, -4.2, 26.6, 1.12, 0], [20.75, 21.05 + ex, -4.58, 27.6, 1.12, 0], [27, 21.05 + ex, -4.6, 27.85, 1.12, 0], [28.4, 21.05 + ex, -4.58, 28.0, 1.12, 0], [30, 21.0 + ex, -3.6, 30.4, 1.12, -.5]];
+  [15.6, 2.4, -.5, 11.6, .64, -4.6], [19.0, 2.3, -.55, 12.4, .66, -4.4],
+  [19.42, 6.6 + ex * .3, -1.5, 16.6, .9, -1.4], [19.85, 13.6 + ex, -2.6, 22.4, 1.12, .25], [20.25, 19.4 + ex, -4.2, 26.6, 1.12, 0], [20.75, 21.05 + ex, -4.58, 27.6, 1.12, 0], [27, 21.05 + ex, -4.6, 27.85, 1.12, 0], [28.4, 21.05 + ex, -4.58, 28.0, 1.12, 0], [30, 21.0 + ex, -3.6, 30.4, 1.12, -.5]];
 const shake = t => { const e = t - B.land; return e > 0 && e < .5 ? Math.sin(e * 70) * .05 * (1 - e / .5) : 0; };
 function camera(t) { const g = i => path(t, CAM, i); cam.position.set(g(1) + shake(t), g(2) + shake(t + .3) * .6, -g(3)); cam.fov = 2 * Math.atan(.45 / g(4)) / deg; cam.rotation.set(g(5) * deg, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); }
 const dark = new T.Scene(); { const m = new T.Mesh(quad, mat(white(), 'gfx')); m.material.uniforms.tint.value.set(0, 0, 0); m.scale.set(W, H, 1); dark.add(m); }
@@ -176,7 +226,7 @@ const NIGHT = { sky: ['#0c1a30', '#3d5888'], far: ['#122338', '#5b7aa6'], mid: [
 const DAWN = ['#3e4256', '#f1d6c4'];
 function world(t) {
   const q = tw(t), q8 = tw(t, 8), fl = flashAt(t), night = 1 - ss(B.dawn0, B.dawn1, t), dawn = ss(B.dawn0, B.dawn1, t) * (1 - ss(B.sun - .2, B.sun + 1.1, t)), sunny = ss(B.sun - .2, B.sun + 1.1, t), rain = 1 - ss(6.4, 7.4, t);
-  const inside = t < 8.62 || (t > 15.72 && t < 19.42);
+  const inside = t < 8.62;
   // light: storm night, flashes, a grey dawn, then the sun
   const arr = a => a.isVector3 ? a.toArray() : a, mix3 = (a, b, u) => { a = arr(a); b = arr(b); return v3(...a.map((x, i) => lerp(x, b[i], u))); };
   let L = mix3([.95, .97, 1.02], [1.06, .99, .9], sunny); L = mix3(L, [.36, .4, .6], night); L.add(v3(.6, .65, .8).multiplyScalar(fl)); zones.out.value.copy(L);
@@ -192,15 +242,14 @@ function world(t) {
   wind(t, q8, t < B.snap ? .55 : rain * .35);
   // the old maple in the wind; the limb snaps, falls and lies across the lawn
   { const gale = rain * (1 - ss(5.5, 7.5, t)), sway = Math.sin(q8 * 3.1) * .018 + Math.sin(q8 * 7.7) * .008; mapleO.rotation.z = sway * gale; for (const m of maple.limbs) { m.g.rotation.z = Math.sin(q8 * 2.3 + m.b.i) * .02 * gale; m.g.position.set(m.b.X, m.b.Y, 0); }
-    const gone = t >= B.snap + .1; maple.pose({ age: 1, season: ['a', 'a', 1], cut: gone ? { [ML]: 1 } : {} }); brkM.g.visible = !gone;
-    // before it goes, the limb shakes harder than the rest
-    fallO.visible = gone && t < B.cuts[B.cuts.length - 1] + .02; /* the last section is the butt end: once it is lifted the lawn is clear */ fallO.rotation.z = mapleO.rotation.z; const g = brk.g; g.visible = gone; const u = lin(B.snap + .1, B.land, t), uu = u * u, bounce = t > B.land ? Math.sin((t - B.land) * 26) * Math.exp(-(t - B.land) * 7) * .05 : 0;
-    const AF = S.fallAngle ?? .05, rot = (AF - A_0) * (u < 1 ? ss(0, 1, Math.min(1, u * 1.15)) : 1) + bounce, gx = lerp(B0.x, (S.fallBase ?? [150, -70])[0], ss(0, 1, u)), gy = lerp(B0.y, (S.fallBase ?? [150, -70])[1], uu);
-    const fd = lerp(MD - .3, S.fallDepth ?? 34, ss(0, 1, u)), fs = fd * .001; FL.position.set(-800 * fs, 400 * fs, -fd); FL.scale.set(fs, -fs, fs);   // it falls away from the trunk, onto the lawn beyond the window
-    g.rotation.z = rot; g.position.set(gx, gy, 0); brk.rest = { x: gx, y: gy, rot }; if (!gone) brkM.g.rotation.z += Math.floor(q * 24) % 2 && t > B.snap - .2 ? .02 : 0;
+    const gone = t >= B.snap + .1; maple.pose({ age: 1, season: ['a', 'a', 1], cut: gone ? { [ML]: 1 } : {} }); brkM.g.visible = !gone; if (!gone) brkM.g.rotation.z += Math.floor(q * 24) % 2 && t > B.snap - .2 ? .02 : 0;   /* before it goes, the limb shakes harder than the rest */
+    const oSway = Math.sin(q8 * 2.7 + 1) * .016 * gale; oakO.rotation.z = oSway; for (const m of oak.limbs) { m.g.rotation.z = Math.sin(q8 * 2.1 + m.b.i) * .022 * gale; m.g.position.set(m.b.X, m.b.Y, 0); }
+    const oGone = t >= B.snap + .22; oak.pose({ age: 1, season: OSEA, cut: oGone ? { [OAK_F.o.k]: 1 } : {} }); OAK_F.src.g.visible = !oGone;
+    fallAt(MAPLE_F, t, B.snap + .1, B.land, mapleO.rotation.z); fallAt(OAK_F, t, B.snap + .22, B.land + .12, oSway);
+    /* on the lawn until the carriers have lifted every section */ for (const F of FALLS) { const mine = SEC.map((q, s) => q.F === F ? s : -1).filter(s => s >= 0), lifted = mine.filter(s => q >= B.cuts[s] + .15).length; F.og.visible = (F === MAPLE_F ? gone : oGone) && lifted < mine.length; F.show(Math.min(lifted, mine.length - 1)); }
     cutFace.visible = false; }
-  // the sapling, planted where the limb fell
-  { const up = pop(lin(B.pat - .1, B.pat + .35, q8)); saplingO.visible = mound.visible = t > B.pat - .1 && t < 19.6; saplingO.scale.set(S.treeSize, S.treeSize * Math.max(.02, up), 1); saplingO.rotation.z = Math.sin(q8 * 2) * .02; }
+  // the little tree by the path: The View's tree, young
+  { saplingO.visible = !inside && t < 19.6; saplingO.scale.set(S.treeSize, S.treeSize, 1); saplingO.rotation.z = Math.sin(q8 * 2) * .02; }
   // truck
   { const go = Math.max(0, t - LEAVE), x = 1400 * (1 - ss(B.truck, B.park, q)) + go * go * 800, roll = x / 25; truck.g.position.set(TX + x, TY, 0); truck.g.visible = t > B.truck && x < 1800; truck.wheels.forEach(o => o.rotation.z = roll);
     const run = t < B.park + .1 || t > LEAVE - .15, spring = [B.park, LOAD + .55, LOAD + 2.75].reduce((a, k) => { const e = q - k; return e > 0 && e < 1.4 ? a + Math.sin(e * 15) * Math.exp(-e * 3.6) * 5.5 : a; }, 0);
@@ -208,14 +257,14 @@ function world(t) {
   const crewOn = t > 9.0 && t < 15.9; CG.visible = crewOn; if (crewOn) crew(t, q8); else clipX.value = 1e6;
   // room
   for (const o of [wall, frame, glass, fDim, fLit, PG, ...out.rev, cribB, cribF, cribSh, BL, mobile]) o.visible = inside; out.lawn.visible = !inside;
-  outG.visible = t > 15.5 && t < 19.6;
-  if (inside) nursery(t, q); if (outG.visible) planting(t, q);
+  for (const p of stones) p.visible = !inside && t < 19.6; FAM.visible = t > B.fam && t < 19.6;
+  if (inside) nursery(t, q); if (FAM.visible) family(t, q);
 }
 /** the last branch goes in the box, the truck rocks on its springs, he waves */
 function loadUp(t, q, dx) {
   const on = t > 20.2; pile.visible = on; loader.g.visible = on && q < 28.2; if (!on) return; const second = q >= LOAD + 1, e = q - LOAD - (second ? 2.2 : 0), u0 = lin(-.35, .5, e), lift = second ? lin(-1.2, -.5, e) : 1, u = second && e < -.35 ? 1 - lift : u0, busy = q < LOAD + 2.75, st = Math.floor(q * 8) % 2 ? 1 : -1, X = 1212 + dx, x = X - 34, wave = q > 25.2 && (q < 26.4 || q > 27.2);
   setP(loader, x, 476 + 78 * ss(27.8, 28.15, q) - (u0 > 0 && u0 < 1 ? 3 : 0), 1, wave ? { t: -.04, h: .05, la: -2.45, lf: -.1 + st * .3, ra: -.5, rf: -1.3 } : busy ? { t: .1 + .2 * u, h: .08, la: lerp(-2.2, -1.1, u), lf: -.3, ra: lerp(-2.4, -1.2, u), rf: -.25 } : { t: .02, h: .1, la: -.9 - st * .12, lf: -1.5, ra: -.9 + st * .12, rf: -1.5 });
-  const lay = (k, x, y, r, v = true) => { const g = heap.low[k].g; g.visible = v; g.position.set(x + dx, y, 0); g.rotation.z = r; }, by = 484 + truck.body.position.y * .5;
+  const lay = (k, x, y, r, v = true) => { const h = HEAP[k]; h.c.visible = v; h.F.set(h, x + dx, y, r - h.F.A0 + (h.F === OAK_F ? Math.PI : 0), S.heapSize ?? .12); }, by = 484 + truck.body.position.y * .5;
   lay(0, 1262, by, -.38); lay(1, 1340, by - 2, -2.72); lay(2, 1284, by, -.62); lay(3, 1326, by + 2, -2.35);
   const k = second ? 5 : 4, sh = e < -.35 && lift === 1 ? st * 1.5 : 0; lay(9 - k, 0, 0, 0, false); lay(k, 1210 + 14 * u * u, lerp(434, 488, u * u) + sh, lerp(-.62, -.12, u), busy && u0 < 1 && lift > 0);
 }
@@ -223,13 +272,11 @@ function loadUp(t, q, dx) {
 function crew(t, q) {
   const st = Math.floor(q * 8) % 2 ? 1 : -1, sq = Math.sin(q * 14) * .5, WALK = { t: .08, h: 0, la: -sq * .8, lf: -.4, ra: sq * .8, rf: -.4, l1: sq, k1: Math.max(0, sq), l2: -sq, k2: Math.max(0, -sq) }, GY = 614;
   // the cuts are measured along the fallen limb itself and carried onto the crew's ground, so the saw always meets the wood
-  const lim = brk.b, v = new T.Vector3(); brk.g.updateWorldMatrix(true, false); CG.updateWorldMatrix(true, false);
-  const along = fr => { const f = clamp(fr) * (lim.n - 1), j = Math.min(lim.n - 2, Math.floor(f)), u = f - j; v.set(lerp(lim.x[j], lim.x[j + 1], u) * lim.gx, lerp(lim.y[j], lim.y[j + 1], u) * lim.g, 0).applyMatrix4(brk.g.matrixWorld);
+  const v = new T.Vector3(); CG.updateWorldMatrix(true, false);
+  const along = (F, fr) => { const lim = F.m.b; F.m.g.updateWorldMatrix(true, false); const f = clamp(fr) * (lim.n - 1), j = Math.min(lim.n - 2, Math.floor(f)), u = f - j; v.set(lerp(lim.x[j], lim.x[j + 1], u) * lim.gx, lerp(lim.y[j], lim.y[j + 1], u) * lim.g, 0).applyMatrix4(F.m.g.matrixWorld);
     const z = -CG.d, k = (z - cam.position.z) / (v.z - cam.position.z); v.set(lerp(cam.position.x, v.x, k), lerp(cam.position.y, v.y, k), z); CG.worldToLocal(v); return { x: v.x, y: v.y }; };
-  const FR = S.cutAt ?? [.86, .72, .58, .44, .3, 0], CXp = FR.map(along), CX = CXp.map(p => p.x), tip = along(1), tipX = tip.x, n = CX.length, k = B.cuts.filter(c => q >= c).length;   // k sections are off
-  const mid = s => along((FR[s] + (s ? FR[s - 1] : 1)) / 2);
-  // where the cut is on screen: everything of the limb to its right is gone
-  const at = k ? CX[k - 1] : tipX + 400; { v.set(at, GY - 20, 0).applyMatrix4(CG.matrixWorld).project(cam); const bw = R.getDrawingBufferSize(new T.Vector2()); clipX.value = k ? (v.x + 1) / 2 * bw.x : 1e6; }
+  const fr = s => SEC[s].F.o.FR[SEC[s].i], CXp = SEC.map((q, s) => along(q.F, fr(s))), CX = CXp.map(p => p.x), MID = SEC.map((q, s) => along(q.F, (fr(s) + (q.i ? SEC[s - 1].F === q.F ? fr(s - 1) : 1 : 1)) / 2)), tipX = along(SEC[0].F, 0).x + 260, n = CX.length, k = B.cuts.filter(c => q >= c).length;   // k sections are off
+  const mid = s => MID[s];
   cutFace.visible = false;
   // the sawyer walks in, then at each cut: kneels at the line, saws, steps back
   const walkIn = lin(9.1, 9.95, q), next = Math.min(k, n - 1), cx = CX[next] + 70, prev = k ? CX[k - 1] + 70 : cx, moving = k < n && q > (k ? B.cuts[k - 1] + .15 : 0) && q < B.cuts[next] - .45;
@@ -249,9 +296,10 @@ function crew(t, q) {
       if (q >= e && s + 2 >= n) { x = EXIT + 200; } }
     const hands = setP(P, x, GY + 4 + j * 6, f, pose, true); P.hands = hands; });
   // the sections: lying where they were cut until someone lifts them
-  for (let s = 0; s < n; s++) { const leafy = s < 3, gp = leafy ? carried.low[s].g : logs[s - 3]; const c = B.cuts[s], m = mid(s), px = m.x; let vis = q >= c, x = px, y = m.y + (leafy ? -6 : 4), r = leafy ? -.1 : 0;
-    const j = s % 2, P = ppl[j]; if (held[j] === s && P.hands) { const hx = (P.hands.l[0] + P.hands.r[0]) / 2, hy = (P.hands.l[1] + P.hands.r[1]) / 2; x = hx; y = hy + (leafy ? -6 : 0); r = leafy ? -.25 : .05; }
-    if (q > c + 1.15) vis = false; if (leafy) { gp.visible = vis; gp.position.set(x, y, 0); gp.rotation.z = r + Math.PI * .0; gp.scale.set(.62, .62, 1); } else { gp.visible = vis; gp.at(x, y, r); } }
+  const Fw = -cam.position.z;
+  for (let s = 0; s < n; s++) { const Q_ = SEC[s], F = Q_.F, c = B.cuts[s], a = c + .15, m = mid(s), j = s % 2, P = ppl[j]; let x = m.x, y = m.y, r = F.rest.rot; const vis = q >= a && q <= c + 1.15;
+    if (held[j] === s && P.hands) { const hx = (P.hands.l[0] + P.hands.r[0]) / 2, hy = (P.hands.l[1] + P.hands.r[1]) / 2, u = ss(0, 1, lin(a, a + .3, q)); x = lerp(m.x, hx, u); y = lerp(m.y, hy - 4, u); r += u * (F === OAK_F ? .12 : -.12); }
+    const kk = F.o.s * (F.o.restD / (F.o.restD - Fw)) * ((CG.d - Fw) / CG.d); F.set(Q_.cp, x, y, r, kk); Q_.cp.c.visible = vis; }
   // sawdust and leaves at each cut
   for (const p of chips) { const s = p.i % n, e = q - B.cuts[s] + .35 - rnd(p.i) * .3; p.visible = e > 0 && e < .6; if (p.visible) { p.at(CX[s] + (rnd(p.i * 5) - .5) * 60, CXp[s].y - 10 - Math.sin(e * 5) * 50, e * 8 + p.i); p.k(.5); } }
   [saw, carry1, carry2].forEach((P, j) => { const F = P === saw ? null : P.hands; }); feet.forEach(f => f.visible = false);
@@ -277,15 +325,14 @@ function nursery(t, q) {
   else { for (const p of [baby, blanket]) { p.mesh.renderOrder = BL.ord + (p === blanket ? .01 : 0); if (p.shadow) p.shadow.renderOrder = BL.ord - .01; } bEyes.mesh.renderOrder = BL.ord + .005; }
   if (t > 15) A.root.visible = false;
 }
-/** outside, at the payoff: he pats down the soil, they stand together by the little tree and look at the view */
-function planting(t, q) {
-  const A = outC, pat = q > B.pat && q < B.stand, st = Math.floor(q * 8) % 2, X0 = S.coupleX ?? 915, lean = pat ? 1 : 1 - lin(B.stand, B.stand + .3, q);
-  const walk = 1 - ss(B.back + .2, B.pat - .05, q), bob = walk > 0 && walk < 1 ? Math.abs(Math.sin(q * 13)) * 12 : 0;
-  outG.position.set(X0 - 505 * OK_ - 330 * walk, 605 - 875 * OK_, 0); A.m.position.set(505, 875 - bob, 0); A.w.position.set(640, 875 - bob * .8, 0); A.m.rotation.z = -.06 * lean;
-  // the shovel: its blade pressing the soil down beside the sapling, then he leans on it
-  const tipX = 505 + (1040 - 22 - X0) / OK_; shovel.at(tipX, 872 + (pat && st ? -14 : 0), -.95 + .12 * (1 - lean)); A.arm.rotation.z = -.5 * lean - (pat && st ? .08 : 0);
-  const hold = q > B.hold; A.hug.visible = hold; A.arm.visible = !hold; A.warm.visible = false; A.head.rotation.z = hold ? .12 : .05 + .1 * lean; A.whead.rotation.z = hold ? -.2 : .06;
-  oBaby.at(702, 520, .1 + Math.sin(q * 6) * .04); oBaby.k(.74); oEyes.visible = true; oBlanket.at(686, 503, -.1); oBlanket.k(.62, .5); A.shM.at(505, 872); A.shW.at(640, 874);
+/** the ending: they come up the path pushing the pram, where the limbs lay, and stop by the little tree */
+function family(t, q) {
+  const A = fam, u = ss(B.fam, B.stop, q), d = lerp(S.famFrom ?? 20.6, S.famTo ?? 29.6, u), fs = d * .001, k = 10 / d, step = u > 0 && u < .97 ? 1 - ss(B.stop - .5, B.stop, q) : 0, ph = q * 9.5;
+  FAM.position.set(-800 * fs, 400 * fs, -d); FAM.scale.set(fs, -fs, fs); FAM.d = d;
+  const bob = Math.abs(Math.sin(ph)) * 10 * step; famG.scale.set(k, k, 1); famG.position.set(PX(d) - 572 * k, gy(d) - 875 * k, 0);
+  A.m.position.set(486, 875 - bob, 0); A.w.position.set(664, 875 - Math.abs(Math.sin(ph + 1.6)) * 8 * step, 0); A.m.rotation.z = Math.sin(ph) * .025 * step; A.w.rotation.z = Math.sin(ph + 1.6) * .025 * step;
+  A.hug.visible = false; A.arm.visible = A.warm.visible = true; A.arm.rotation.z = .2; A.warm.rotation.z = -.22; A.head.rotation.z = q > B.stop - .2 ? .16 : .04; A.whead.rotation.z = q > B.stop ? -.14 : -.04;
+  A.shM.at(486, 872); A.shW.at(664, 874); pram.g.position.set(575, 866 - bob * .3, 0); pram.g.rotation.z = Math.sin(ph * 2) * .006 * step;
 }
 /** the exact picture at t seconds */
 R.info.autoReset = false; window.stats = () => ({ calls: R.info.render.calls, triangles: R.info.render.triangles, textures: R.info.memory.textures });   // for checking the budgets

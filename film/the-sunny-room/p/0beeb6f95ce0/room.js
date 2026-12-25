@@ -1,24 +1,29 @@
 // The sunny room: a window seat, the light that lives in it, and the leaves that slowly take it away.
-import { Piece, group, layer, zones, cut, rnd, ss, lin, lerp, clamp, tw, pop, hex } from './engine.js';
+import { T, Piece, group, layer, zones, cut, rnd, ss, lin, lerp, clamp, tw, pop, hex } from './engine.js';
 import { art, head, sitter, book } from './people.js';
-export const WIN = [370, 120, 860, 440];   // the window opening on the wall's layer: x, y, width, height
+import { PaperTree } from './tree.js';
+export const WIN = [370, 120, 860, 440]; // the window opening on the wall's layer: x, y, width, height
 const RR = (z, x, y, w, h, r) => { z.beginPath(); z.roundRect(x, y, w, h, r); };
 const fillR = (z, c, x, y, w, h, r = 0) => { z.fillStyle = c; RR(z, x, y, w, h, r); z.fill(); };
+const base = { transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };
 
-/** a clump of paper leaves; three shapes shared by every clump in the film */
-const LEAF = [0, 1, 2].map(k => cut(z => { const G = [['#2f6f3c', '#3f8a46', '#5aa651'], ['#2a6538', '#397d3f', '#4e9a49'], ['#37793d', '#4a9447', '#6db457']][k];
-  for (let i = 0; i < 46; i++) { const a = rnd(i * 3.7 + k * 91) * 6.283, r = Math.sqrt(rnd(i * 1.9 + k * 17)) * 96 * (1 - i / 90), x = 150 + Math.cos(a) * r * 1.12, y = 130 + Math.sin(a) * r * .9, s = 25 + rnd(i * 7.1 + k) * 13, t = a + (rnd(i * 2.3) - .5) * 1.3; z.save(); z.translate(x, y); z.rotate(t);
-    z.shadowColor = 'rgba(8,34,22,.5)'; z.shadowBlur = 6; z.shadowOffsetX = 2; z.shadowOffsetY = 3; z.fillStyle = G[i % 3]; z.beginPath(); z.moveTo(-s * .55, 0); z.quadraticCurveTo(0, -s * .62, s, 0); z.quadraticCurveTo(0, s * .62, -s * .55, 0); z.fill(); z.shadowColor = 'transparent'; z.strokeStyle = 'rgba(255,255,220,.22)'; z.lineWidth = 1.6; z.beginPath(); z.moveTo(-s * .4, 0); z.lineTo(s * .75, 0); z.stroke(); z.restore(); } }, 300, 260, 1.5, { edge: 1 }));
-export const clump = (par, k, x, y, s, rot = 0, sh = [5, 8, 12, .34]) => new Piece(par, 'leaves', { rect: [-150, -130, 300, 260], map: LEAF[k % 3].map, x, y, s, rot, sh, res: 1.5 });
 /** a soft slanting shaft of light, w wide at the top and w2 at the foot */
 export const shaft = (par, x, y, w, w2, dx, h, a = 1, o = {}) => { const X0 = Math.min(0, dx) - 30, X1 = Math.max(w, dx + w2) + 30; return art(par, X0, 0, X1 - X0, h, z => { const g = z.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `rgba(255,238,178,${.62 * a})`); g.addColorStop(.7, `rgba(255,232,160,${.34 * a})`); g.addColorStop(1, 'rgba(255,230,150,0)'); z.filter = 'blur(7px)'; z.fillStyle = g; z.beginPath(); z.moveTo(0, 0); z.lineTo(w, 0); z.lineTo(dx + w2, h); z.lineTo(dx, h); z.fill(); }, { x, y, res: .5, edge: 0, grain: 0, sh: null, ...o }); };
 
-export function makeRoom(scene, blob) {
+/** the oak's leafy limbs at her glass, grown by the tree system (one of the reach trees, posed at any age) */
+// [depth, x and y on the wall's layer where the limb comes in from, which way it reaches (0 up, +PI/2 right, PI down), size, which grown limb, when it arrives (share of the years), stays after the thinning]
+const REACH = [
+  [14.6, 860, 10, 3.14, 1.7, 0, .05, 0], [14.6, 560, 30, 2.55, 1.5, 1, .18, 0], [14.6, 1160, 40, -2.5, 1.55, 2, .3, 0],
+  [13.9, 300, 300, 1.75, 1.45, 2, .38, 0], [13.9, 1300, 330, -1.65, 1.5, 0, .5, 0], [13.9, 700, 20, 2.95, 1.35, 2, .6, 0],
+  [13.2, 290, 560, 1.15, 1.3, 1, .68, 0], [13.2, 1310, 560, -1.2, 1.35, 1, .76, 0], [13.2, 1010, 0, -2.95, 1.3, 0, .84, 0],
+  [13.2, 280, 70, 2.3, 1.05, 1, 0, 1], [13.2, 1320, 80, -2.3, 1.0, 2, 0, 1]];
+
+export function makeRoom(scene, blob, REACHES) {
   const L = d => { const g = layer(scene, d, 'room'); all.push(g); return g; }, all = [], [wx, wy, ww, wh] = WIN, r = { all };
-  // ---- the leaves outside the glass
-  const lay = [14.6, 13.9, 13.2].map(d => { const g = layer(scene, d, 'out'); all.push(g); return g; });
-  r.leaves = []; for (let j = 0; j < 6; j++) for (let i = 0; i < 8; i++) { const n = j * 8 + i, x = wx - 30 + (i + .5 + (rnd(n * 3.1) - .5) * .7) * (ww + 60) / 8, y = wy - 20 + (j + .5 + (rnd(n * 5.3) - .5) * .7) * (wh + 30) / 6, k = n % 3, d = [14.6, 13.9, 13.2][k], f = d / 12;
-    const cx = Math.abs(i - 3.5) / 3.5, top = 1 - j / 5, p = clamp(1 - (cx * .55 + top * .6) + rnd(n) * .16, 0, 1), c = clump(lay[k], n, 800 + (x - 800) / f * 1.02, 400 + (y - 400) / f * 1.02, 1e-4, rnd(n * 2.2) * 6); r.leaves.push(Object.assign(c, { p, n, size: .5 + rnd(n * 8.1) * .2, keep: j === 0 && (i < 2 || i > 5) || (j === 1 && (i === 0 || i === 7)) })); }
+  // ---- the leaves outside the glass: real limbs of the oak, reaching in a little more every year
+  r.leafLight = { value: new T.Vector3(.8, .86, .8) };
+  r.leaves = REACH.map(([d, x, y, a, s, k, p, keep], n) => { const g = layer(scene, d, 'out'); all.push(g); const f = d / 12, o = group(g, { x: 800 + (x - 800) / f * 1.02, y: 400 + (y - 400) / f * 1.02, s }); o.rotation.z = a;
+    const tr = new PaperTree(o, REACHES[k], { T, base, light: r.leafLight, ord: g.ord, step: 1e-4 }); return { g, o, tr, p, keep, n, a, key: '' }; });
   // ---- wall and window
   const gW = L(12), wall = art(gW, -500, -400, 2600, 1700, z => { z.fillStyle = '#f1cd7e'; z.fillRect(-500, -400, 2600, 1700); for (let x = -500; x < 2100; x += 64) { z.fillStyle = 'rgba(255,240,196,.5)'; z.fillRect(x, -400, 24, 1700); }
     for (let i = 0; i < 42; i++) for (let j = 0; j < 26; j++) { const x = -456 + i * 64, y = -380 + j * 64 + (i % 2) * 32; z.fillStyle = '#e08a5a'; for (let a = 0; a < 5; a++) { z.beginPath(); z.arc(x + Math.cos(a * 1.257) * 4, y + Math.sin(a * 1.257) * 4, 2.8, 0, 7); z.fill(); } z.fillStyle = '#fff3cf'; z.beginPath(); z.arc(x, y, 2.4, 0, 7); z.fill(); }
@@ -65,7 +70,11 @@ export function makeRoom(scene, blob) {
   r.at = o => { const { t, sun } = o, q = tw(t), two = Math.floor(t * 12), lamp = o.lamp;
     const c = [lerp(.42, 1.05, sun), lerp(.48, 1.0, sun), lerp(.58, .9, sun)]; zones.room.value.set(c[0] + lamp * .2 * (1 - sun), c[1] + lamp * .11 * (1 - sun), c[2] - lamp * .02);
     r.casts.forEach((g, i) => { g.visible = i === o.cast; g.scale.set(1, 1, 1); });
-    r.leaves.forEach(l => { let u; if (o.thin) u = l.keep ? .8 : 0; else u = pop(lin(l.p * .82, l.p * .82 + .16, o.grow)); l.k(l.size * u); l.visible = u > .01; l.rotation.z = l.o.rot + Math.sin(q * 1.6 + l.n) * .025; l.tint(o.thin ? '#ffffff' : '#c4d2c6', o.thin ? 1.1 : 1); });
+    // the limbs grow in year by year (held on twos of the years, so they are not regrown every frame); after the thinning only the two small corner limbs stay
+    r.leafLight.value.set(...(o.thin ? [1.08, 1.06, 1.0] : [.8, .86, .8]));
+    r.leaves.forEach(l => { let age; if (o.thin) age = l.keep ? 1 : 0; else age = l.keep ? 1 : Math.round(clamp((o.grow - l.p) / .42) * 30) / 30; const show = age > .12; l.o.visible = show; if (!show) return;
+      const P = { age: +lerp(.12, 1, age).toFixed(3), season: ['g', 'g', 1], amount: o.thin ? .55 : 1 }, key = JSON.stringify(P); if (key !== l.key) { l.tr.pose(P); l.key = key; }
+      l.o.rotation.z = l.a + Math.sin(q * 1.6 + l.n) * .02; });
     r.mh.rotation.z = o.hour * Math.PI * 2; r.hh.rotation.z = o.hour * Math.PI * 2 / 12; r.photo.visible = o.photo; r.photoGlow.op(o.glow || 0);
     r.lampG.op(lamp * .85); r.shadeOn.op(lamp);
     r.beams.forEach((b, i) => { b.op(clamp(sun * 1.25 - .2, 0, 1) * (.62 + .06 * Math.sin(t * .9 + i * 2))); b.position.x = [372, 652, 930][i] + (o.patchX || 0) * .4; }); r.patch.op(clamp(sun * 1.3 - .3, 0, 1)); r.patch.position.x = 830 + (o.patchX || 0);

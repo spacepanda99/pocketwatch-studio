@@ -15,10 +15,13 @@ export default {
   plate: { base: paint.base, band: '#e9b44a', paper: '#fbf4e2', ink: '#1d3b30', accent: paint.accent },
   // The distant view: swap these files (same size, same horizon) for a sea, a desert, a city...
   view: { sky: 'sky', far: 'mountains_far', mid: 'mountains_mid', trees2: 'forest_back', trees1: 'forest_mid', water: 'lake' },
-  tree: 'tree-view.json',      // The View's own tree: here it is the sapling the couple plants (drawn at age .098, as on The View's move-in day)
+  tree: 'tree-view.json',      // The View's own tree: here the little tree by the stone path the family walks up at the end (age .098, as on The View's move-in day)
   treeSize: 1.38,
   maple: 'tree-maple.json',    // the old maple by the house, grown by ../tree-system (node gen/grow.mjs maple)
   mapleSize: .5, brokenLimb: 0, // which of the maple's limbs (counted up the trunk) the storm brings down
-  cuttings: 'tree-cuttings.json',   // the leafy sections that are carried off and loaded on the truck
+  oak: 'tree-oak.json',        // the second tree of the yard, an oak, grown the same way (node gen/grow.mjs oak); the storm takes a limb off it too
+  oakX: 1470, oakSize: .46,
+  pathFrom: 1160, pathTo: 975,  // the stone path across the lawn: where it starts near us and where it ends by the little tree
+  famFrom: 20.6, famTo: 29.6,  // how near the family starts and how far up the path they walk (depth)
   truckX: 2000,                // where the truck parks: far enough right that the window never shows part of its lettering
 };

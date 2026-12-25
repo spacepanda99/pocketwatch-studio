@@ -29,7 +29,7 @@ export function tex(url) {
   loads.push(picture(url).then(im => { t.image = im; t.needsUpdate = true; })); return texs[url] = t;
 }
 export const loaded = () => Promise.all(loads);
-export const warmers = R => Object.values(texs).map(t => () => R.initTexture(t));   // one small step per picture: puts it on the graphics chip before it is first seen
+export const warmers = R => Object.values(texs).map(t => () => R.initTexture(t)); // one small step per picture: puts it on the graphics chip before it is first seen
 const VS = 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 const FS = `precision highp float; varying vec2 u; uniform sampler2D map; uniform vec3 tint, light, rd, rl; uniform float op, rec, lod;
 void main(){ vec4 c=texture2D(map,u,lod-.35); if(c.a<.004) discard; vec3 p=c.rgb/c.a;
