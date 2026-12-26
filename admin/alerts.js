@@ -31,6 +31,73 @@ function video(x) {
     ${all.length ? `<div class="al-times">${[...all, 0].map((t) => `<button class="btn ghost" data-do="at" data-at="${t}" aria-pressed="${t === at}">${t ? `${t}s` : 'From the start'}</button>`).join('')}</div><p>It starts one second before the moment the manager named.</p>` : ''}</details>`;
 }
 
+// THE LINE IT IS ABOUT (the user, 2026-12-26: "It should ideally just give me the snippet that it's talking about in context ... it should give translations
+// of each line and tell me what the English is"). The factory PC saves progress.lines when a run stops (ProfilePilot video-editor/ad-factory/alert-lines.mjs):
+// every line of the ad in the language of the step that stopped, a Spanish line with its English, its own take or its place in the voice, and which line the
+// reason is about. An alert from before that has only the English script: its line is found here the same way, without sound.
+const plainText = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export function flagOf(rows, reason) {
+  const r = String(reason || ''), low = r.toLowerCase();
+  for (const q of r.match(/["“«']([^"”»']{8,})["”»']?/g) || []) {
+    const w = plainText(q).split(' ').slice(0, 6).join(' '), i = w.length >= 8 ? rows.findIndex((x) => plainText(x.text).includes(w) || plainText(x.en).includes(w)) : -1;
+    if (i >= 0) return i;
+  }
+  const n = low.match(/\b(?:sentence|line|oraci[oó]n|l[ií]nea)\s*(\d{1,2})\b/), part = (p) => rows.findIndex((x) => x.part === p), last = rows.length - 1;
+  if (n) { const i = part('sentence ' + n[1]); if (i >= 0) return i; }
+  if (/\b(website|web address|web line|url|domain|sitio|visite|punto com|dot com)\b/.test(low)) return part('website') >= 0 ? part('website') : last;
+  if (/\b(phone|number|digits?|n[uú]mero)\b/.test(low)) return part('number') >= 0 ? part('number') : last;
+  if (/\bhook\b/.test(low)) return part('hook');
+  return -1;
+}
+export function alertLines(x) {
+  const pr = x.progress || {}, L = pr.lines;
+  if (L && Array.isArray(L.rows) && L.rows.length) return { ...L, voice: pr.voiceUrl || '' };
+  const script = x.script || [];
+  if (!script.length) return null;
+  const rows = script.map((t, i) => ({ part: 'sentence ' + (i + 1), text: t }));
+  return { lang: 'en', rows, flag: flagOf(rows, [x.why, x.manager].join(' ')), voice: pr.voiceUrl || '', old: true };
+}
+const LANG = { es: 'Spanish', en: 'English' };
+const canPlay = (L, r) => !!(r && (r.url || (L.voice && r.start != null)));
+const rowHtml = (L, r, i, { here = false } = {}) => `<li class="al-row${i === L.flag ? ' flag' : ''}"${here ? '' : ` data-row="${i}"`}>
+    <div class="al-said"><span class="al-part">${esc(r.part === 'website' ? 'Website' : r.part === 'number' ? 'Phone number' : r.part === 'call' ? 'Call' : r.part === 'hook' ? 'Opening line' : r.part.replace(/^s/, 'S'))}</span>
+      <p lang="${L.lang}">${esc(r.text)}</p>${L.lang !== 'en' && r.en ? `<p class="al-en" lang="en"><b>English:</b> ${esc(r.en)}</p>` : ''}</div>
+    ${canPlay(L, r) ? `<button class="btn ghost al-play" data-play="${i}" aria-label="Play this line">Play</button>` : ''}</li>`;
+// on the card: only the line it is about, with the one before and after it to play it in context
+export function lineHtml(x) {
+  const L = alertLines(x); if (!L || L.flag < 0 || !L.rows[L.flag]) return '';
+  const r = L.rows[L.flag], ctx = [L.flag - 1, L.flag, L.flag + 1].filter((i) => canPlay(L, L.rows[i]));
+  return `<div class="al-line-box" data-lines><p class="al-lh">The ${LANG[L.lang] || ''} line it is about${L.old ? '' : ` (${esc(r.part)})`}</p>
+    <ul class="al-rows">${rowHtml(L, r, L.flag, { here: true })}</ul>
+    ${ctx.length ? `<div class="al-pick"><button class="btn" data-ctx="${ctx.join(',')}">Play it in context</button><span>The line before it, this line, and the line after.</span></div>` : `<p class="al-note">${!L.voice ? 'No voice was recorded before it stopped, so there is nothing to play yet.' : L.old ? 'This alert was saved before each line had its own sound. Listen to the voice plays the whole voice.' : 'This line has no recording yet.'}</p>`}
+    ${L.note ? `<p class="al-note">${esc(L.note)}</p>` : ''}</div>`;
+}
+// in the panel: every line, each with its English and its own Play
+export function allLinesHtml(x) {
+  const L = alertLines(x); if (!L) return '';
+  return `<div data-lines><h3>${L.lang === 'es' ? 'The Spanish lines, with the English they come from' : 'The lines'}</h3>${L.note ? `<p class="small soft">${esc(L.note)}</p>` : ''}
+    <ul class="al-rows">${L.rows.map((r, i) => rowHtml(L, r, i)).join('')}</ul></div>`;
+}
+// one player for the whole page: a line's own take, or its stretch of the voice; "in context" plays the lines one after another
+let playing = null;
+export function wireLines(el, x) {
+  const L = alertLines(x); if (!el || !L) return;
+  const stop = () => { if (playing) { playing.cancel = true; playing.audio.pause(); playing = null; } };
+  const one = (r, job) => new Promise((done) => {
+    const a = new Audio(r.url || L.voice); job.audio = a;
+    const end = () => { a.removeEventListener('timeupdate', tick); done(); }, tick = () => { if (r.url == null && a.currentTime >= r.end + 0.05) { a.pause(); end(); } };
+    a.addEventListener('ended', end); a.addEventListener('error', end); a.addEventListener('timeupdate', tick);
+    if (r.url == null) a.addEventListener('loadedmetadata', () => { a.currentTime = Math.max(0, r.start - 0.05); a.play().catch(end); }, { once: true }); else a.play().catch(end);
+  });
+  const play = async (list, b) => {
+    stop(); const job = { cancel: false }; playing = job; for (const o of el.querySelectorAll('[data-play],[data-ctx]')) o.removeAttribute('aria-pressed'); if (b) b.setAttribute('aria-pressed', 'true');
+    for (const i of list) { if (job.cancel) break; const row = el.querySelector(`[data-row="${i}"]`); if (row) row.classList.add('now'); await one(L.rows[i], job); if (row) row.classList.remove('now'); if (!job.cancel) await new Promise((ok) => setTimeout(ok, 250)); }
+    if (b) b.removeAttribute('aria-pressed'); if (playing === job) playing = null;
+  };
+  for (const b of el.querySelectorAll('[data-play]')) b.addEventListener('click', () => play([Number(b.dataset.play)], b));
+  for (const b of el.querySelectorAll('[data-ctx]')) b.addEventListener('click', () => play(b.dataset.ctx.split(',').map(Number), b));
+}
+
 // tells a new alert from the ones you have already seen and folded away
 export const signature = (al) => [...(al.pc || []).map((p) => p.key), ...al.items.map((x) => `${keyOf(x)}@${x.at}`)].sort().join('|');
 export function showCount(el, al) {
@@ -62,17 +129,17 @@ const count = (x) => { const a = newScript(x), was = wordsIn(x.script || []); re
 
 function card(x, { stepFile, when, pageUrl }) {
   const k = esc(keyOf(x)), d = draft(x), step = x.step && ((stepFile && [...stepFile.steps, ...(stepFile.recordSteps || [])].find((s) => s.key === x.step)) || {}).label;
-  const pr = x.progress || {}, has = pr.voiceUrl || pr.cuts || (x.script || []).length;
+  const pr = x.progress || {}, has = pr.voiceUrl || pr.cuts || (x.script || []).length || (pr.lines && pr.lines.rows && pr.lines.rows.length);
   const says = x.manager && !x.why.includes(x.manager) && !x.manager.includes(x.why) ? `<p class="al-mgr"><b>Manager:</b> ${esc(x.manager)}</p>` : '';
   const place = [x.city, x.state].filter(Boolean).join(', ');
   const name = x.kind === 'job' ? `<strong>${esc(x.business)}</strong>` : `<button class="link" data-open="${esc(x.id)}">${esc(x.business)}</button>`;
   return `<article class="al" data-al="${k}">
     <header>${name}${place ? `<span>${esc(place)}</span>` : ''}<time>${esc(when(x.at))}</time></header>
-    <p class="al-why">${step ? `<b>Stopped at: ${esc(step)}.</b> ` : x.kind === 'note' ? '<b>From your note.</b> ' : ''}${esc(x.why)}</p>${says}${told(x.told)}${video(x)}
+    <p class="al-why">${step ? `<b>Stopped at: ${esc(step)}.</b> ` : x.kind === 'note' ? '<b>From your note.</b> ' : ''}${esc(x.why)}</p>${says}${told(x.told)}${x.kind === 'stopped' ? lineHtml(x) : ''}${video(x)}
     ${x.kind === 'job' ? '' : `<label for="al-${k}">Tell the manager how to fix it</label>
     <textarea id="al-${k}" data-f="note" rows="2" maxlength="1000" placeholder="For example: put a black box behind the logo">${esc(d.note)}</textarea>${tools(x, k)}`}
     <div class="al-do">${x.kind === 'job' ? (x.order ? '<a class="btn" href="#orders">Open Orders</a>' : '') : `<button class="btn" data-do="send"${changed(x) ? '' : ' disabled'}>Return to manager</button>`}
-      ${x.kind === 'stopped' ? `<button class="btn ghost" data-do="again"${changed(x) ? ' disabled' : ''}>Try again</button><button class="btn ghost" data-do="anyway">Use it anyway</button>${has ? '<button class="btn ghost" data-do="look">Listen to the voice</button>' : ''}` : ''}
+      ${x.kind === 'stopped' ? `<button class="btn ghost" data-do="again"${changed(x) ? ' disabled' : ''}>Try again</button><button class="btn ghost" data-do="anyway">Use it anyway</button>${has ? `<button class="btn ghost" data-do="look">${(pr.lines || {}).lang === 'es' ? 'All the Spanish lines' : 'Listen to the voice'}</button>` : ''}` : ''}
       ${x.kind === 'note' && x.slug ? `<a class="btn ghost" href="${esc(pageUrl(x.slug))}" target="_blank" rel="noopener">See the page</a>` : ''}
       <span class="al-end"><button class="link" data-do="dismiss">Dismiss</button>${x.kind === 'stopped' ? '<button class="link bad" data-do="reject">Reject business</button>' : ''}</span></div></article>`;
 }
@@ -136,6 +203,7 @@ export function wireAlerts(el, al, { api, act, on, redraw, openDrawer, toPng, to
       q('[data-logo]').addEventListener('change', (e) => { if (e.target.files[0]) take(e.target.files[0]); });
       box.addEventListener('paste', (e) => { const f = [...((e.clipboardData || {}).files || [])].find((y) => y.type.startsWith('image/')); if (f) { e.preventDefault(); e.stopPropagation(); take(f); } });
     }
+    wireLines(q('[data-lines]'), x);
     const run = {
       send: make(x, {}, 'Returned to the manager. It starts when this business is next in line.'),
       again: make(x, {}, 'Trying again. It carries on where it stopped.'),

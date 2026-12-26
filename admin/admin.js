@@ -7,7 +7,7 @@ import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10
 import { castSpellEffect } from './spell.js?v=1';
 import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=8';
 import { scriptsCard, wireScripts } from './claude-scripts.js?v=3';
-import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature } from './alerts.js?v=4';
+import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature, allLinesHtml, wireLines } from './alerts.js?v=5';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim
 const app = initializeApp({ apiKey: 'AIzaSyBR6Y178cCWBqsF3mpLIbH_SWpDlU_VThU', authDomain: 'skillsprouts-f2787.firebaseapp.com', projectId: 'skillsprouts-f2787', storageBucket: 'skillsprouts-f2787.firebasestorage.app', appId: '1:672662248930:web:acabdf8ad026f80d0cadbb' });
@@ -2734,13 +2734,14 @@ const cutsHtml = (c) => !c || !c.options || !c.options.length ? '' : `<h3>Cut to
 function openFailed(x) {
   const pr = x.progress, body = $('#drawer-body'), script = failedScriptOf(pr) || x.script || [];
   body.innerHTML = `<h2>${esc(x.business)}</h2><p class="warn">${esc(pr.failed)}</p>
-    ${web(pr.voiceUrl) ? `<audio controls preload="metadata" src="${esc(pr.voiceUrl)}" style="width:100%"></audio><p class="small"><a href="${esc(pr.voiceUrl)}" target="_blank" rel="noopener">Open the audio file</a></p>` : '<p class="soft">No voice was made before it stopped.</p>'}
-    ${cutsHtml(pr.cuts)}<h3>Script</h3>${script && script.length ? `<p class="small soft">Change any line, or empty a line to drop it. Only changed lines are recorded again, which costs about a cent.</p>${script.map((l, i) => `<textarea class="al-line" rows="2" maxlength="300" data-line="${i}" aria-label="Line ${i + 1}">${esc(l)}</textarea>`).join('')}
+    ${(pr.lines || {}).lang === 'es' && web(pr.voiceUrl) ? '<p class="small soft">The whole English voice:</p>' : ''}${web(pr.voiceUrl) ? `<audio controls preload="metadata" src="${esc(pr.voiceUrl)}" style="width:100%"></audio><p class="small"><a href="${esc(pr.voiceUrl)}" target="_blank" rel="noopener">Open the audio file</a></p>` : '<p class="soft">No voice was made before it stopped.</p>'}
+    ${allLinesHtml(x)}${cutsHtml(pr.cuts)}<h3>${(pr.lines || {}).lang === 'es' ? 'English script' : 'Script'}</h3>${script && script.length ? `<p class="small soft">Change any line, or empty a line to drop it. Only changed lines are recorded again, which costs about a cent.</p>${script.map((l, i) => `<textarea class="al-line" rows="2" maxlength="300" data-line="${i}" aria-label="Line ${i + 1}">${esc(l)}</textarea>`).join('')}
       <button class="btn" data-f="words" disabled>Use these words</button>` : '<p class="soft">No script saved.</p>'}
     <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:14px"><button class="btn" data-f="accept">Accept</button><button class="btn ghost" data-f="reject">Reject</button><button class="btn ghost" data-f="close" style="margin-left:auto">Close</button></div>`;
   // Accept / Reject (2026-12-02, the user): Accept reruns it with acceptVoice (pw-worker re-lays a short voice free, then phone-sync may place
   // the number by its spot in the sentence); Reject sets the business gone. Either one moves straight on to the next failed run, or closes.
   const next = () => { failedList = failedList.filter((y) => y.id !== x.id); const n = failedList[0]; if (n) openFailed(n); else { drawer.close(); if (view === 'factory') draw(false); } };
+  wireLines($('[data-lines]', body), x);
   on(body, '[data-f="close"]', () => drawer.close());
   const lines = () => $$('[data-line]', body).map((t) => t.value.replace(/\s+/g, ' ').trim()).filter(Boolean);
   on(body, '[data-line]', () => { const l = lines(); $('[data-f="words"]', body).disabled = !l.length || l.join('\n') === script.join('\n'); }, 'input');

@@ -616,6 +616,18 @@ button.cs-line em {color:#8cdec5}
 .al-rules ul {list-style:none;margin:0;padding:0}
 .al-rules li {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 0;border-top:1px solid var(--line)}
 .al-rules li p {margin:0;overflow-wrap:anywhere} .al-rules li small {grid-row:2;color:var(--soft)} .al-rules li .link {grid-column:2;grid-row:1/3}
+.al-line-box {margin:10px 0;padding:8px 12px;background:#0d1016;border:1px solid #47484c}
+.al-line-box .al-lh {margin:2px 0 6px;font-weight:700;color:#8cdec5}
+.al-rows {list-style:none;margin:0;padding:0}
+.al-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:8px 0;border-top:1px solid #2c2e33}
+.al-line-box .al-row {border-top:0;padding:0}
+.al-row.flag {border-left:4px solid #ff8c34;padding-left:8px} .al-line-box .al-row.flag {border-left:0;padding-left:0}
+.al-row.now {background:#232a33}
+.al-said p {margin:2px 0} .al-said .al-en {color:#b8bdc6;font-size:13px}
+.al-part {display:block;font-size:12px;font-weight:700;color:#ffcf73;text-transform:uppercase;letter-spacing:.04em}
+.al-play[aria-pressed=true],[data-ctx][aria-pressed=true] {outline:2px solid #ffcf73}
+.al-note {font-size:13px;color:#b8bdc6}
+#drawer-body .al-rows {margin:0 0 14px} #drawer-body .al-said p {color:inherit}
 .al-line {width:100%;margin:0 0 6px;font:16px/1.4 Arial,sans-serif;box-sizing:border-box}
 #alert-count {padding:3px 9px;border-radius:4px;background:#ff8c34;color:#1c0d02;font:700 13px Arial,sans-serif;text-decoration:none;white-space:nowrap}
 #alert-count[hidden] {display:none}
