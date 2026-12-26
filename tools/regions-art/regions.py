@@ -333,13 +333,13 @@ def desert_mid(S):
         x = g.uniform(0, 1600); y = 412 + g.uniform(0, 26); r = g.uniform(3, 6)
         L.piece(circle(x, y, r, r * .7, 12), mul('#6f7d55', g.uniform(.85, 1.1)), 1.2, core=.4, pillow=.1)
     return L
-def roofs(L, y, n, s, g, pal, gap=(760, 1000), palms=0, pc='#3f7f55', fan=.7):
+def roofs(L, y, n, s, g, pal, gap=(760, 1000), palms=0, pc='#3f7f55', fan=.7, spread=1.0, hskip=None):
     """One row of neighbours' houses across the view: tile roofs and stucco, here and there a palm above them."""
     x = -40
     while x < 1660:
         w = g.uniform(70, 120) * s; h = g.uniform(24, 34) * s; wall, roof = g.choice(pal)
-        house(L, x + w / 2, y + g.uniform(-2, 2) * s, w, h, wall, roof, g, hip=g.random() < .6, s=s, chimney=g.random() < .15)
-        x += w + g.uniform(8, 26) * s
+        if not (hskip and hskip[0] < x + w / 2 < hskip[1]): house(L, x + w / 2, y + g.uniform(-2, 2) * s, w, h, wall, roof, g, hip=g.random() < .6, s=s, chimney=g.random() < .15)
+        x += w + g.uniform(8, 26) * s * spread
     for i in range(palms):
         px = g.uniform(0, 1600)
         if gap[0] < px < gap[1]: continue
@@ -382,3 +382,68 @@ REGIONS = {
     'south': [south_far, south_mid, south_trees2, south_trees1, south_water, south_hills_back, south_hills_front],
     'desert': [desert_far, desert_mid, desert_trees2, desert_trees1, desert_water, desert_hills_back, desert_hills_front],
 }
+
+# ======================================================================================== 6 COASTAL HILLS (Southern California) and 7 the same with a glimpse of the ocean
+def hill_houses(L, top, y1, g, s0, s1, pal, step=(14, 30), skip=None, palms=0):
+    """Houses stepping up a hillside: a row every few pixels from the crest down to y1, each smaller the higher it sits, here and there a palm or a round tree."""
+    xs = np.array([p[0] for p in top]); ys = np.array([p[1] for p in top])
+    y = float(ys.min()) + 6; rows = []
+    while y < y1:
+        rows.append(y); y += g.uniform(*step) * (s0 + (s1 - s0) * (y - ys.min()) / max(1, y1 - ys.min()))
+    for y in rows:
+        u = (y - ys.min()) / max(1, y1 - ys.min()); s = s0 + (s1 - s0) * u; x = -30 + g.uniform(0, 40)
+        while x < 1640:
+            w = g.uniform(70, 110) * s
+            if np.interp(x, xs, ys) + 10 * s < y and not (skip and skip[0] < x < skip[1]):
+                wall, roof = g.choice(pal); house(L, x, y, w, g.uniform(24, 32) * s, wall, roof, g, hip=g.random() < .6, s=s)
+                if g.random() < .16: near_broadleaf(L, x + w * .6, y + 2 * s, 46 * s, 50 * s, ('#3c6a4a', '#7c9e5e'), g, clump=.24, lift=1.4)
+            x += w + g.uniform(4, 30) * s
+        for i in range(palms):
+            px = g.uniform(0, 1600)
+            if np.interp(px, xs, ys) + 14 * s < y and not (skip and skip[0] < px < skip[1]) and g.random() < .35: palm(L, px, y + 3 * s, g.uniform(110, 160) * s, g, c='#4a835c', fan=g.random() < .6, s=s)
+CPAL = [('#efe3cf', '#c46e4c'), ('#e9dcc4', '#b8603f'), ('#f4ecdc', '#cc7a53'), ('#dfe3e0', '#8c8a86'), ('#efe6d6', '#9a7f6c'), ('#f1e7d8', '#c06a48'), ('#e2e8e6', '#6f7f86')]
+GOLD = ['#c9c08a', '#b5b77c', '#9fae70', '#8fa86a']
+def coast_far(S, sea=False):
+    L = Layer('far', S, 613); g = random.Random(7)
+    if sea:   # a strip of sea on the horizon, a headland running into it on the right
+        L.piece(np.array([(x, 404) for x in range(-40, 1650, 40)] + [(1650, 520), (-40, 520)]), '#5fa9c0', 3, grad=(1.0, 1.06), gdir=(0, 1), core=.6)
+        for i, c in enumerate(['#6db3c7', '#80bfcf', '#5aa3bb']):
+            yy = 410 + i * 6; L.piece(np.array([(x, yy + 1.2 * math.sin(x / 60 + i)) for x in range(-40, 1650, 10)] + [(1650, 520), (-40, 520)]), c, 1, core=.6, bevel=1, pillow=0)
+        ridges(L, [([(1040, 424), (1160, 386), (1300, 366), (1460, 372), (1660, 352)], '#7fa190', 4)], g)
+    else:
+        ridges(L, [([(-60, 352), (160, 326), (360, 342), (560, 316), (760, 334), (900, 312), (1080, 330), (1300, 306), (1480, 328), (1660, 318)], '#a6bfae', 5),
+                   ([(-60, 384), (200, 362), (420, 378), (640, 356), (860, 372), (1060, 352), (1280, 370), (1480, 352), (1660, 366)], '#a4bea6', 5)], g)
+    return L
+def coast_mid(S, sea=False):
+    L = Layer('mid', S, 614); g = random.Random(23)
+    a = [(-60, 330), (120, 290), (300, 306), (480, 270), (660, 322)] + ([(800, 420), (960, 436), (1100, 414)] if sea else [(840, 300), (1010, 282)]) + [(1200, 300), (1380, 266), (1540, 290), (1660, 300)]
+    ridges(L, [(a, GOLD[0], 6)], g)
+    for i in range(70):   # dark oak and sage clumps on the bare upper slopes
+        x = g.uniform(0, 1600); yt = float(np.interp(x, [p[0] for p in a], [p[1] for p in a])); y = yt + g.uniform(8, 60); r = g.uniform(4, 8)
+        if not (sea and 760 < x < 1140): L.piece(circle(x, y, r, r * .7, 14), mul('#5f7a4f', g.uniform(.85, 1.1)), 1.4, core=.4, pillow=.12)
+    hill_houses(L, [(x, y + 52) for x, y in a], 420, g, .24, .3, [(mul(w, .97), mul(r, .95)) for w, r in CPAL], step=(22, 34), skip=(740, 1140) if sea else None, palms=3)
+    b = [(-60, 400), (200, 380), (420, 394), (620, 388)] + ([(740, 438), (1000, 446), (1140, 432)] if sea else [(880, 398), (1060, 384)]) + [(1300, 392), (1660, 384)]
+    ridges(L, [(b, GOLD[1], 5)], g)
+    hill_houses(L, [(x, y + 14) for x, y in b], 440, g, .34, .4, CPAL, step=(20, 30), skip=(720, 1160) if sea else None, palms=4)
+    return L
+def coast_trees2(S, sea=False):
+    L = Layer('trees2', S, 615); g = random.Random(3)
+    dip = (lambda x: 34 * max(0, 1 - abs(x - 930) / 190) ** .7) if sea else (lambda x: 0)
+    L.piece(np.array([(x, 432 + 3 * math.sin(x / 160) + dip(x)) for x in range(-40, 1650, 10)] + [(1650, 520), (-40, 520)]), '#9aa870', 3)
+    if sea: L.piece(np.array([(x, 430 + 3 * math.sin(x / 160) + dip(x) - 3) for x in range(720, 1150, 10)] + [(1150, 520), (720, 520)]), '#e6d6ae', 2, core=.6)   # a strip of beach where the hills part
+    roofs(L, 436, 0, .5, g, CPAL, gap=(760, 1100), palms=12, pc='#4f8460', spread=2.4, hskip=(760, 1100) if sea else None)
+    return L
+def coast_trees1(S, sea=False):
+    L = Layer('trees1', S, 616); g = random.Random(9)
+    roofs(L, 450, 0, .7, g, CPAL, palms=10, pc='#3f7f58', spread=1.6, hskip=(800, 1060) if sea else None)
+    return L
+def coast_water(S, sea=False):
+    L = Layer('water', S, 617); g = random.Random(5)
+    dip = (lambda x: 14 * max(0, 1 - abs(x - 930) / 160)) if sea else (lambda x: 0)
+    L.piece(np.array([(x, 464 + dip(x)) for x in range(-40, 1650, 10)] + [(1650, 640), (-40, 640)]), '#7fa16a', 3, grad=(1.04, .92), gdir=(0, 1))
+    roofs(L, 480, 0, .95, g, CPAL, palms=6, pc='#3a7a55', fan=.5, hskip=(840, 1020) if sea else None)
+    return L
+REGIONS['coast'] = [coast_far, coast_mid, coast_trees2, coast_trees1, coast_water, desert_hills_back, desert_hills_front]
+def _sea(f): 
+    q = lambda S: f(S, True); q.__name__ = f.__name__; return q
+REGIONS['ocean'] = [_sea(f) for f in (coast_far, coast_mid, coast_trees2, coast_trees1, coast_water)] + [desert_hills_back, desert_hills_front]

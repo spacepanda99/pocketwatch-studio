@@ -10,7 +10,8 @@ const Q = new URLSearchParams(location.search), paint = COLOURS[Q.get('colour')]
 // The view out of the window, by kind of country (picked in the admin, Creative > Production, or ?region= on this page). "mountains" is the film as made.
 // The other views live in film/regions/<id>/ (index.json and one picture per layer), shared by every film that looks out over the land.
 // snow: false turns the winter beats brown and grey instead of white (no falling snow, no snow on the sill, the tree or the opening word).
-const REGIONS = { mountains: {}, leafy: { dir: '../../../regions/leafy/' }, plains: { dir: '../../../regions/plains/' }, south: { dir: '../../../regions/south/', snow: false }, desert: { dir: '../../../regions/desert/', snow: false } };
+const REGIONS = { mountains: {}, leafy: { dir: '../../../regions/leafy/' }, plains: { dir: '../../../regions/plains/' }, south: { dir: '../../../regions/south/', snow: false }, desert: { dir: '../../../regions/desert/', snow: false },
+  coast: { dir: '../../../regions/coast/', snow: false }, ocean: { dir: '../../../regions/ocean/', snow: false } };
 const region = REGIONS[Q.get('region')] ? Q.get('region') : 'mountains';
 export default {
   client: 'client/client.json',

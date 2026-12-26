@@ -1,6 +1,6 @@
 {
  "title": "The View",
- "page": "p/2b45689e71dd/index.html",
+ "page": "p/8d1c02cc9a0d/index.html",
  "poster": "poster.jpg?v=db6b3eb2",
  "sound": "sound.m4a?v=my0urtql",
  "music": [
@@ -46,7 +46,7 @@
   "effects": "part-effects.m4a?v=my0urtql"
  },
  "pack": {
-  "url": "p/2b45689e71dd/pack.bin",
+  "url": "p/8d1c02cc9a0d/pack.bin",
   "bytes": 3238101
  },
  "takes": {
@@ -118,8 +118,18 @@
   },
   {
    "id": "desert",
-   "name": "Desert and palms, no snow (Arizona, Southern California, Florida, Gulf)",
+   "name": "Desert and palms, no snow (Arizona, Nevada, inland valleys)",
    "poster": "poster-desert.jpg?v=rg1226"
+  },
+  {
+   "id": "coast",
+   "name": "Coastal hills, no snow (Southern California)",
+   "poster": "poster-coast.jpg?v=rg1226"
+  },
+  {
+   "id": "ocean",
+   "name": "Coast with an ocean glimpse, no snow (Southern California coast)",
+   "poster": "poster-ocean.jpg?v=rg1226"
   }
  ]
 }
