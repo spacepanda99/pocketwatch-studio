@@ -1,0 +1,46 @@
+{
+ "title": "The Red Door",
+ "page": "p/1d907073c570/index.html",
+ "pack": {
+  "url": "p/1d907073c570/pack.bin",
+  "bytes": 1216286
+ },
+ "poster": "poster.jpg?v=my4kkry1",
+ "sound": "sound.m4a?v=my4kkry1",
+ "music": [
+  {
+   "id": "playful",
+   "name": "Playful",
+   "sound": "sound.m4a?v=my4kkry1",
+   "part": "part-playful.m4a?v=my4kkry1"
+  },
+  {
+   "id": "breezy-guitar",
+   "name": "Breezy guitar",
+   "sound": "sound-2.m4a?v=my4kkry1",
+   "part": "part-breezy-guitar.m4a?v=my4kkry1"
+  },
+  {
+   "id": "country-porch",
+   "name": "Country porch",
+   "sound": "sound-3.m4a?v=my4kkry1",
+   "part": "part-country-porch.m4a?v=my4kkry1"
+  },
+  {
+   "id": "sunny-whistle",
+   "name": "Sunny whistle",
+   "sound": "sound-4.m4a?v=my4kkry1",
+   "part": "part-sunny-whistle.m4a?v=my4kkry1"
+  },
+  {
+   "id": "happy-handclaps",
+   "name": "Happy handclaps",
+   "sound": "sound-5.m4a?v=my4kkry1",
+   "part": "part-happy-handclaps.m4a?v=my4kkry1"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=my4kkry1",
+  "effects": "part-effects.m4a?v=my4kkry1"
+ }
+}
