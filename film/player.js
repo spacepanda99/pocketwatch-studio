@@ -240,12 +240,12 @@ async function build() {
   watch(); await packing; meter(.72, 4);
   while (!w.filmReady) { watch(); if (broke || performance.now() > until) throw new Error('film did not start'); await sleep(40); }
   await Promise.race([w.filmReady, sleep(30000).then(() => { throw new Error('film did not finish'); })]); meter(.85, 2.5); await heard; dur = w.duration || 30; w.filmLook = lookFor(look);
-  const canvas = w.document.querySelector('canvas'), gl = canvas.getContext('webgl2'), gone = () => { if (gl.isContextLost()) throw new Error('picture lost'); };
+  const canvas = w.document.querySelector('canvas'), gl = canvas.getContext('webgl2'), gone = () => { if (gl?.isContextLost()) throw new Error('picture lost'); };
   // put every picture on the graphics chip, in small bites so the page stays alive, then draw the next few seconds once: nothing stutters when it first appears
   let bite = performance.now(); for (const step of w.warm?.() || []) { step(); if (performance.now() - bite > 24) { await sleep(); gone(); bite = performance.now(); } }
   meter(.95, 1.5);   // a film that is a video underneath (noWarm) skips the practice drawing: jumping around it would only fetch more of it
   if (!w.noWarm) for (const t of [.1, .8, 1.6, 2.6, 4]) { w.renderAt(Math.min(now + t, dur)); await sleep(); }
-  if (!sized && !w.noWarm) {   // see how fast this device draws, and pick the sharpness now: changing it during the first seconds would show
+  if (!sized && gl && !w.noWarm) {   // see how fast this device draws, and pick the sharpness now: changing it during the first seconds would show
     const px = new Uint8Array(4), took = []; for (const t of [12, 18, 2, 12, 18]) { const a = performance.now(); w.renderAt(t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); took.push(performance.now() - a); await sleep(); }
     const ms = took.slice(2).sort((a, b) => a - b)[1]; if (ms > 28) quality = clamp(Math.sqrt(28 / ms), .45, 1); sized = true;
   }
@@ -278,7 +278,7 @@ document.addEventListener('visibilitychange', () => {
   if (asked) { asked = null; body.classList.remove('waiting'); } pause();
   if (win && state === 'paused') try { const c = document.createElement('canvas'); c.width = 960; c.height = 540; c.getContext('2d').drawImage(win.document.querySelector('canvas'), 0, 0, 960, 540); $('still').src = c.toDataURL('image/jpeg', .85); } catch { /* the poster does */ }
 });
-function check() { if (win) { if (win.document.querySelector('canvas').getContext('webgl2').isContextLost()) lose(win); else draw(now); } else if (!body.classList.contains('final')) start(); }
+function check() { if (win) { if (win.document.querySelector('canvas').getContext('webgl2')?.isContextLost()) lose(win); else draw(now); } else if (!body.classList.contains('final')) start(); }
 addEventListener('pagehide', pause); addEventListener('pageshow', (e) => { if (e.persisted) check(); }); addEventListener('online', () => { if (body.classList.contains('failed') && !body.classList.contains('final')) start(); });
 
 $('bigPlay').innerHTML = I.play; setState('stopped'); mute(false); fsIcon(); fit(); start();

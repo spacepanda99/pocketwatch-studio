@@ -433,7 +433,7 @@ const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
 import {editShots} from './horizontal/plumber-one.js?v=4';
-import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=4';
+import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=5';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
@@ -709,6 +709,7 @@ const AD_LIST = [
   { id: 'film-the-midnight-scratch', film: 'the-midnight-scratch', quote: 'The Midnight Scratch', tag: 'The Midnight Scratch', industry: 'tree-service' },
   { id: 'film-the-sunny-room', film: 'the-sunny-room', quote: 'The Sunny Room', tag: 'The Sunny Room', industry: 'tree-service' },
   { id: 'film-the-pop-up-book', film: 'the-pop-up-book', quote: 'The Pop-Up Book', tag: 'The Pop-Up Book', industry: 'tree-service' },
+  { id: 'film-the-red-door', film: 'the-red-door', quote: 'The Red Door', tag: 'The Red Door', industry: 'landscaping', soundOnly: true },
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)
@@ -1110,7 +1111,7 @@ async function openFilmDetails(box, body, ad) {
   const [film, doc, saved] = await Promise.all([getPublic(`/film/${ad.film}/film.json`), getPublic(TL_BUCKET + id + '/shots.json'), getPublic(TL_BUCKET + id + '/look.json')]);
   if (!film) throw new Error('the film did not answer.');
   const look = looks[id] = { ...(saved || {}) }; delete look.at; let colour = look.colour || '';
-  const html = filmLookHtml(film, esc, pct, VOLS), shots = (doc && doc.shots) || [];
+  const html = filmLookHtml({ ...film, soundOnly: ad.soundOnly }, esc, pct, ad.soundOnly ? VOLS.filter(([k]) => k !== 'sfxVol') : VOLS), shots = (doc && doc.shots) || [];
   body.innerHTML = `<h3 style="margin:10px 0 8px;font-size:15px">Look and sound</h3>
     <div class="ad-look">${html(look)}</div>
     <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px"><span class="small soft grow" data-status>Changes save by themselves and show in the player above.</span>

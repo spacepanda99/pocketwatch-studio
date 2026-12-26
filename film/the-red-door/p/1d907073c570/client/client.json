@@ -1,0 +1,102 @@
+{
+  "name": "Gibbs Landscape Company",
+  "phone": "770-432-7761",
+  "website": "GibbsLandscape.com",
+  "logo": "logo.png",
+  "area": "Atlanta, Georgia",
+  "lang": "en",
+  "lines": [
+    {
+      "role": "announcer",
+      "from": 0.45,
+      "to": 2.74,
+      "text": "We used to be the house with the red door."
+    },
+    {
+      "role": "client",
+      "from": 3.3,
+      "to": 8.67,
+      "text": "Gibbs Landscape Company has been caring for Atlanta gardens since 1964."
+    },
+    {
+      "role": "client",
+      "from": 8.92,
+      "to": 14.28,
+      "text": "We prune shrubs by hand, edge your lawn, and fill your beds with seasonal color."
+    },
+    {
+      "role": "client",
+      "from": 14.52,
+      "to": 18.69,
+      "text": "Choose weekly care or a seasonal cleanup. Request a quote today."
+    },
+    {
+      "role": "client",
+      "from": 18.93,
+      "to": 27.22,
+      "text": "Call Gibbs Landscape Company at 770-432-7761, or visit GibbsLandscape.com."
+    }
+  ],
+  "ribbon": [
+    "We used to be the house with the",
+    "red door."
+  ],
+  "graphics": [
+    {
+      "type": "name plate",
+      "from": 5.2,
+      "to": 9.42,
+      "text": "Gibbs",
+      "small": "Landscape Company"
+    },
+    {
+      "type": "contact bar",
+      "from": 9.72,
+      "to": 16.57
+    },
+    {
+      "type": "logo",
+      "from": 9.72,
+      "to": 16.57
+    },
+    {
+      "type": "badge",
+      "from": 6.75,
+      "to": 9.3,
+      "text": "Since 1964"
+    },
+    {
+      "type": "badge",
+      "from": 10.7,
+      "to": 12.96,
+      "text": "Lawn Edging"
+    },
+    {
+      "type": "badge",
+      "from": 13.88,
+      "to": 16.51,
+      "text": "Seasonal Care"
+    },
+    {
+      "type": "end card",
+      "from": 20.52,
+      "to": 30
+    }
+  ],
+  "digits": [
+    20.73,
+    21.07,
+    21.4,
+    22.07,
+    22.34,
+    22.61,
+    23.08,
+    23.56,
+    24.08,
+    24.26
+  ],
+  "urlTimes": [
+    25.63,
+    27.04
+  ]
+}

@@ -17,10 +17,10 @@ export const filmLookHtml = (film, esc, pct, vols) => (look) => {
   const opt = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${v === (cur || '') ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const music = (film.music || []).map((m, i) => [i ? m.id : '', m.name + (i ? '' : ' · default')]).concat([['none', 'No music']]);
   return `<label>Music<select data-k="music">${opt(music, look.music)}</select></label>
-    <label>Truck and sign colour<select data-k="colour">${opt(COLOURS, look.colour)}</select></label>
+    ${film.soundOnly ? '' : `<label>Truck and sign colour<select data-k="colour">${opt(COLOURS, look.colour)}</select></label>
     <label>Phone number effect<select data-k="phoneFx">${opt([['', 'Hop (each digit as it is said) · default'], ['none', 'None']], look.phoneFx)}</select></label>
     <label>Website effect<select data-k="webFx">${opt([['', 'Hop (letters left to right) · default'], ['none', 'None']], look.webFx)}</select></label>
-    ${SIGNS.map(([k, t]) => `<label>${t}<select data-k="${k}">${opt([['', 'Show · default'], ['off', 'Hide']], look[k])}</select></label>`).join('')}
+    ${SIGNS.map(([k, t]) => `<label>${t}<select data-k="${k}">${opt([['', 'Show · default'], ['off', 'Hide']], look[k])}</select></label>`).join('')}`}
     ${vols.map(([k, t]) => `<label>${t}: <b data-out="${k}">${pct(look[k])}%</b><input type="range" min="0" max="200" step="10" value="${pct(look[k])}" data-k="${k}"></label>`).join('')}`;
 };
 
