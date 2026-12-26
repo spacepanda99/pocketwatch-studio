@@ -326,6 +326,10 @@ a.w-secure[hidden] { display: none; }
 /* the composite player (watch/player.js) */
 /* a timeline ad: just the 16:9 picture (the client player shows no control bar until full screen, 2026-12-04) */
 .vid-tl { position: relative; width: 100%; padding-top: 56.25%; background: #000; }
+/* a video that hasn't started loading yet shows the mark (watch.js, "one player at a time") */
+.vid-tl-off { background: radial-gradient(circle at 50% 45%, #202024, #000 72%); cursor: pointer; }
+.vid-tl-off iframe { visibility: hidden; }
+.vid-tl-off::after { content: ""; position: absolute; left: 50%; top: 50%; width: 56px; height: 70px; margin: -35px 0 0 -28px; background: url(assets/logo-mark.png?v=2) center / contain no-repeat; opacity: .8; }
 .vid-tl.tall:not(.vid-tl-fs) { padding-top: 177.78%; }   /* a vertical timeline ad (2026-12-21) */
 .vid-logo { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; background: #fff; padding: 24px; }   /* download page: the logo we made (2026-12-09) */
 .vid-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }

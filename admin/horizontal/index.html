@@ -134,8 +134,10 @@
   #loader { display: none; }
   body.embed #loader { display: flex; position: absolute; inset: 0; z-index: 60; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle at 50% 45%, #202024, #000 72%); color: #b9b9c0; font: 500 13px/1.2 Roboto, "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: .3px; pointer-events: none; transition: opacity .45s ease, visibility 0s linear .45s; }
   body.embed.ready #loader { opacity: 0; visibility: hidden; }
-  #loader svg { width: min(16%, 80px); min-width: 44px; height: auto; overflow: visible; filter: drop-shadow(0 4px 14px rgba(0,0,0,.5)); }
-  #loader .lw-hand { transform-box: view-box; transform-origin: 200px 300px; animation: spin 1.6s linear infinite; }
+  #loader .lw { position: relative; width: min(16%, 80px); min-width: 44px; }
+  #loader .lw svg { display: block; width: 100%; height: auto; overflow: visible; }
+  #loader .lw > svg { filter: drop-shadow(0 4px 14px rgba(0,0,0,.5)); }
+  #loader .lw-turn { position: absolute; inset: 0; transform-origin: 50% 60.606%; animation: spin 1.6s linear infinite; will-change: transform; }   /* a layer per hand: keeps turning while the page is busy (2026-12-26) */
   #loader .lw-hour { animation-duration: 19.2s; animation-delay: -6.4s; }   /* starts at 4 o'clock, not hidden under the minute hand */
   #loader #lArc { transition: stroke-dashoffset .35s ease-out; }   /* 163 = empty, 0 = full */
   #loader p { margin: 0; }
@@ -145,7 +147,7 @@
   body.embed.ready #bigPlay { animation: popIn .5s cubic-bezier(.2, 1.5, .4, 1) .2s backwards; }
   @keyframes popIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.55); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
   @media (max-width: 360px) { #loader p { display: none; } }
-  @media (prefers-reduced-motion: reduce) { #ui, #pTrack, #pThumb, #uVol, body.embed #bigPlay { transition: none; } body.embed #flash.go, #loader .lw-hand, #loader p span, body.embed.ready #bigPlay { animation: none; } #loader .lw-hour { transform: rotate(120deg); } }
+  @media (prefers-reduced-motion: reduce) { #ui, #pTrack, #pThumb, #uVol, body.embed #bigPlay { transition: none; } body.embed #flash.go, #loader .lw-turn, #loader p span, body.embed.ready #bigPlay { animation: none; } #loader .lw-hour { transform: rotate(120deg); } }
   body.presentation #readout { display:none; }
   body.standalone #player:not(.fs) { max-width:calc((100dvh - 32px) * 16 / 9); margin:auto; }
   html:has(body.review) { overflow-y:auto }
@@ -169,7 +171,7 @@
 <script>if (/[?&]embed=1(&|$)/.test(location.search)) document.body.classList.add("embed");   // at once, so the loader is the first thing painted</script>
 <div id="player">
 <div id="stage"><div id="fade"></div><button id="bigPlay" type="button" aria-label="Play"></button><div id="flash" aria-hidden="true"></div><div id="spin" aria-hidden="true"></div>
-<div id="loader" role="status"><svg viewBox="0 0 400 495" aria-hidden="true">
+<div id="loader" role="status"><div class="lw" aria-hidden="true"><svg viewBox="0 0 400 495">
   <!-- the Pocket Watch Studio mark (assets/logo-mark.png) with its play button swapped for turning hands; its right-hand arc fills as the ad loads -->
   <ellipse cx="188" cy="45" rx="48" ry="35" fill="none" stroke="#c0161a" stroke-width="22"/>
   <rect x="152" y="54" width="76" height="40" rx="10" fill="#c0161a"/><rect x="166" y="88" width="48" height="40" fill="#c0161a"/>
@@ -179,10 +181,9 @@
   <circle id="lArc" cx="200" cy="300" r="174" fill="none" stroke="#fff" stroke-width="44" pathLength="360" stroke-dasharray="163 1000" stroke-dashoffset="163" transform="rotate(-71 200 300)"/>
   <circle cx="200" cy="300" r="126" fill="#c0161a"/>
   <g stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".85"><line x1="200" y1="188" x2="200" y2="204"/><line x1="312" y1="300" x2="296" y2="300"/><line x1="200" y1="412" x2="200" y2="396"/><line x1="88" y1="300" x2="104" y2="300"/></g>
-  <line class="lw-hand lw-hour" x1="200" y1="300" x2="200" y2="238" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
-  <line class="lw-hand" x1="200" y1="300" x2="200" y2="200" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
-  <circle cx="200" cy="300" r="15" fill="#fff"/>
-</svg><p>Loading<span>.</span><span>.</span><span>.</span></p></div>
+</svg>
+<div class="lw-turn lw-hour"><svg viewBox="0 0 400 495"><line x1="200" y1="300" x2="200" y2="238" stroke="#fff" stroke-width="18" stroke-linecap="round"/></svg></div>
+<div class="lw-turn"><svg viewBox="0 0 400 495"><line x1="200" y1="300" x2="200" y2="200" stroke="#fff" stroke-width="12" stroke-linecap="round"/><circle cx="200" cy="300" r="15" fill="#fff"/></svg></div></div><p>Loading<span>.</span><span>.</span><span>.</span></p></div>
 <div id="ui"><div id="bar">
   <div id="prog" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div id="pTrack"><div id="pHover"></div><div id="pPlayed"></div></div><div id="pThumb"></div></div>
   <div id="btns"><button id="uPlay" type="button" aria-label="Play (k)" title="Play (k)"></button><div id="uVolWrap"><button id="uMute" type="button" aria-label="Mute (m)" title="Mute (m)"></button><input id="uVol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></div><span class="sp"></span><button id="uFs" type="button" aria-label="Full screen (f)" title="Full screen (f)"></button></div>
@@ -289,10 +290,13 @@
       } } catch (e) {} }
   const hasTap = segs.some((s) => s.type === "phone-tap");
   const tap = hasTap ? await PhoneTap(segs.find((s) => s.type === "phone-tap").base, tl.version) : null;
+  // ON A CLIENT'S PAGE THE OPENING CLIP DOWNLOADS FIRST (2026-12-26): all eight at once, it was the last one in and held Play back.
+  // Then those on screen in the first 12 s, then the rest, each group after the one before can play through (or 5 s: a phone that won't buffer ahead).
+  let lead = null; const held = [];
   for (const s of segs) {
     if (s.type === "phone-tap") s.duration = tap.duration;
     s.start = total; total += s.duration;
-    if (s.type === "video") { const v = document.createElement("video"); v.muted = true; v.defaultMuted = true; v.setAttribute("muted", ""); v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.disablePictureInPicture = true; v.disableRemotePlayback = true; v.setAttribute("disableremoteplayback", ""); v.preload = "auto"; const hdOk = (() => { const c = navigator.connection; return !(c && (c.saveData || /2g|3g/.test(c.effectiveType || ""))); })(); v.src = (s.hd && hdOk ? s.hd : s.src) + "?v=" + (s.version || tl.version); v.style.zIndex = 1;
+    if (s.type === "video") { const v = document.createElement("video"); v.muted = true; v.defaultMuted = true; v.setAttribute("muted", ""); v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.disablePictureInPicture = true; v.disableRemotePlayback = true; v.setAttribute("disableremoteplayback", ""); v.preload = "auto"; const hdOk = (() => { const c = navigator.connection; return !(c && (c.saveData || /2g|3g/.test(c.effectiveType || ""))); })(); const from = (s.hd && hdOk ? s.hd : s.src) + "?v=" + (s.version || tl.version); if (lead && !s.cut) held.push([v, from, s.start]); else { v.src = from; if (!s.cut && (window.parent !== window)) lead = v; } v.style.zIndex = 1;
       // a clip that fails to load (a dropped connection) is asked for once more; if it fails again the ad goes on, sound and graphics included
       v.addEventListener("error", () => { if (s.cut) return; if (s.hd && v.src.startsWith(s.hd)) { v.src = s.src + "?v=" + (s.version || tl.version); v.load(); return; } if (v.dataset.retried) { v.dataset.gaveUp = "1"; return; } v.dataset.retried = "1"; setTimeout(() => { v.src = s.src + "?v=" + (s.version || tl.version) + "&r=1"; v.load(); }, 800); });
       stage.insertBefore(v, fade); s.el = v; }
@@ -759,6 +763,15 @@
   // every sound fetched and decoded, every picture and graphic loaded, the first clip buffered enough to play through and every other clip started.
   // The logo's right-hand arc fills as each piece arrives. Capped at 15 s (a phone that won't fetch video before a tap, a very slow line): then Play shows
   // anyway and the player's own buffering (spinner) covers the rest.
+  // a clip is "in" when it is all downloaded or can play through. While it is still arriving, wait; give up only once nothing more is coming
+  // (an iPhone stops short until the first tap, a dropped line).
+  const enough = (v) => new Promise((res) => { let at = 0, since = performance.now(); const id = setInterval(() => {
+    const end = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0, now = performance.now(); if (end > at + 0.01) { at = end; since = now; }
+    if (v.dataset.gaveUp || (v.duration > 0 && end >= v.duration - 0.3) || (v.readyState >= 1 && v.networkState === 1 && now - since > 2500) || (v.src && now - since > 8000)) { clearInterval(id); res(); } }, 200); });
+  if (held.length) {
+    const send = (list) => { for (const [v, from] of list) v.src = from; return Promise.all(list.map((h) => enough(h[0]))); };
+    enough(lead).then(() => send(held.filter((h) => h[2] < 12))).then(() => send(held.filter((h) => h[2] >= 12)));
+  }
   if (embed) {
     const arc = document.getElementById("lArc"), jobs = []; let done = 0;
     const t0 = performance.now(), when = (el, ok, evs) => new Promise((res) => { if (ok()) return res(); const f = () => { if (!ok()) return; evs.forEach((n) => el.removeEventListener(n, f)); res(); }; evs.forEach((n) => el.addEventListener(n, f)); });
@@ -767,12 +780,14 @@
     for (const s of segs) for (const im of s.ovEls || []) track(when(im, () => im.complete, ["load", "error"]));
     for (const g of gfx) track(g.ld);
     const first = segs.find((s) => s.type === "video" && !s.cut);
-    for (const s of segs) if (s.type === "video" && !s.cut) { const v = s.el, need = s === first ? 4 : 2; // an error counts as done only once the clip has given up: the 720p one failing first falls back to 496p, then one retry (2026-12-06 review)
-      // the first clip: buffered to play through, or after 6 s just playable (iPhones may not buffer ahead before a tap)
-      const ok = () => v.readyState >= need || !!v.dataset.gaveUp || (need === 4 && v.readyState >= 2 && performance.now() - t0 > 6000);
-      if (need === 4) track(Promise.race([when(v, ok, ["canplaythrough", "error"]), new Promise((r) => setTimeout(() => when(v, ok, ["loadeddata", "canplay", "canplaythrough", "error"]).then(r), 6000))]));
-      else track(when(v, ok, ["loadeddata", "error"])); }
-    const finish = () => { if (isReady) return; isReady = true; arc.style.strokeDashoffset = "0"; document.getElementById("loader").setAttribute("aria-label", "Ready to play"); setTimeout(() => { document.body.classList.add("ready"); onState(); }, 250); };
+    for (const s of segs) if (s.type === "video" && !s.cut && (s === first || window.parent === window || s.start < 12)) { const v = s.el; // an error counts as done only once the clip has given up: the 720p one failing first falls back to 496p, then one retry (2026-12-06)
+      if (s === first || window.parent !== window) track(enough(v));
+      else track(when(v, () => v.readyState >= 2 || !!v.dataset.gaveUp, ["loadeddata", "error"])); }
+    const finish = () => { if (isReady) return; isReady = true; arc.style.strokeDashoffset = "0"; document.getElementById("loader").setAttribute("aria-label", "Ready to play"); setTimeout(() => { document.body.classList.add("ready"); onState(); if (window.parent === window) return;
+      // tell the client page: Play is there (pwReady), and later that every clip is down (pwLoaded), so it only then loads the next video
+      const say = (m) => { try { parent.postMessage(m, "*"); } catch (e) {} };
+      say({ pwReady: true, more: true });
+      Promise.all(segs.filter((s) => s.type === "video" && !s.cut).map((s) => enough(s.el))).then(() => say({ pwLoaded: true })); }, 250); };
     Promise.all(jobs).then(finish); setTimeout(finish, 15000);
   }
   set(fromAt);   // 0, or ?from= (above)

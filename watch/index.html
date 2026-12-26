@@ -7,7 +7,15 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="../assets/favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="../styles.css?v=35">
+  <link rel="preconnect" href="https://us-central1-skillsprouts-f2787.cloudfunctions.net" crossorigin>
+  <link rel="preconnect" href="https://profilepilot-e9d73.web.app">
+  <link rel="preconnect" href="https://storage.googleapis.com">
+  <!-- the page's data is asked for first thing, so the first video can start sooner; watch.js picks it up (2026-12-26) -->
+  <script>(function () { var q = new URLSearchParams(location.search), t = (window.PW_ID || q.get('id') || '').replace(/[^A-Za-z0-9_-]/g, ''), s = (q.get('session_id') || '').replace(/[^A-Za-z0-9_]/g, '');
+    if (!t) return;
+    window.PW_EARLY = fetch('https://us-central1-skillsprouts-f2787.cloudfunctions.net/pwGetOffer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { token: t, sessionId: s || undefined, preview: q.get('preview') === '1' || undefined } }) });
+    window.PW_EARLY.catch(function () {}); })();</script>
+  <link rel="stylesheet" href="../styles.css?v=36">
 </head>
 <body class="watch-page">
   <header class="top">
@@ -131,6 +139,6 @@
     </div>
   </div>
   <script src="player.js?v=3"></script>
-  <script type="module" src="watch.js?v=33"></script>
+  <script type="module" src="watch.js?v=34"></script>
 </body>
 </html>

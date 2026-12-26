@@ -37,13 +37,51 @@ function timelineUrl(id, record) {
 window.addEventListener('message', (e) => {
   if (!e.data || typeof e.data !== 'object') return;
   const frames = [...document.querySelectorAll('.vid-tl iframe')], f = frames.find((x) => x.contentWindow === e.source);
-  if (!f || e.origin !== new URL(f.src).origin) return;
+  if (!f || !f.src || e.origin !== new URL(f.src).origin) return;
+  if (e.data.pwReady) players.ready(f, e.data.more);
+  if (e.data.pwLoaded) players.ready(f);
   if (e.data.pwPlay) {
     for (const x of frames) if (x !== f) { try { x.contentWindow.postMessage({ pwPause: true }, '*'); } catch (err) {} }
     if (window.PWPlayer && PWPlayer.pauseAll) PWPlayer.pauseAll();
   }
   if ('pwFs' in e.data) { const on = !!e.data.pwFs; f.parentElement.classList.toggle('vid-tl-fs', on); document.documentElement.classList.toggle('vid-fs-open', on); }
 });
+// ONE PLAYER AT A TIME (2026-12-26): every video used to start loading at once (8 players, 54 MB), so the first one took about a minute on a
+// phone. Now the first loads alone; each of the others starts when it is near the screen and the one before it has all it needs (pwLoaded,
+// or pwReady from players with nothing more to fetch, or a time limit), or at once when someone scrolls to it or taps it.
+const players = (() => {
+  const near = new Set(), seen = new Set(), waiters = [];
+  let busy = null, timer = 0, started = false;
+  const frameOf = (box) => box.querySelector('iframe');
+  const onScreen = (f) => { const r = f.parentElement.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+  const firstDone = () => { if (started) return; started = true; for (const run of waiters.splice(0)) run(); };
+  function start(f) {
+    if (!f.dataset.src) return;
+    busy = f; f.src = f.dataset.src; delete f.dataset.src; f.parentElement.classList.remove('vid-tl-off');
+    clearTimeout(timer); timer = setTimeout(() => ready(f), 25000);
+  }
+  function pump() {
+    if (busy) return;
+    const next = [...document.querySelectorAll('.vid-tl iframe[data-src]')].find((f) => near.has(f.parentElement));
+    if (next) start(next);
+  }
+  // more: Play is there but clips are still arriving, so the next one waits for them (20 s at most: a phone may not fetch them all before a tap)
+  function ready(f, more) { if (busy !== f) return; clearTimeout(timer); if (more) { timer = setTimeout(() => ready(f), 20000); return; } busy = null; firstDone(); pump(); }
+  return {
+    ready,
+    // runs once the first video can play (or 12 s have passed): for things that would slow it down
+    after(run) { if (started) run(); else waiters.push(run); },
+    watch() {
+      const boxes = [...document.querySelectorAll('.vid-tl')];
+      if (!boxes.length) return firstDone();
+      const close = new IntersectionObserver((list) => { for (const e of list) near[e.isIntersecting ? 'add' : 'delete'](e.target); pump(); }, { rootMargin: '400px 0px' });
+      // someone is looking at one that hasn't started, and the one loading is off screen: it goes now
+      const looking = new IntersectionObserver((list) => { for (const e of list) { const f = frameOf(e.target); seen[e.isIntersecting ? 'add' : 'delete'](f); if (e.isIntersecting && f.dataset.src && busy && !onScreen(busy)) start(f); } }, { threshold: .6 });
+      start(frameOf(boxes[0]));
+      for (const box of boxes) { close.observe(box); looking.observe(box); box.addEventListener('click', () => start(frameOf(box))); }
+    },
+  };
+})();
 const $ = (id) => document.getElementById(id);
 const money = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -59,8 +97,8 @@ let near = false, typed = false, paidNow = false, stripeJs = null, timer = 0;
 let opening = Promise.resolve();   // Stripe allows one form at a time, so they are made one after another
 
 // Firebase callable functions over plain fetch (no SDK needed): POST {data}, answer {result} or {error}.
-async function call(name, data) {
-  const r = await fetch(API + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data }) });
+async function call(name, data, begun) {
+  const r = await (begun || fetch(API + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data }) }));
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) { const e = new Error((j.error && j.error.message) || 'Something went wrong.'); e.status = j.error && j.error.status; throw e; }
   return j.result;
@@ -79,7 +117,7 @@ function card(v) {
   el.innerHTML = `
     ${v.timeline
       // a timeline ad plays in ProfilePilot's player (customer mode), so there is one player for it and the admin
-      ? `<div class="vid-tl${v.shape === 'tall' ? ' tall' : ''}"><iframe src="${timelineUrl(v.timeline, isRec(v))}" title="${esc(v.title || 'Commercial')}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
+      ? `<div class="vid-tl vid-tl-off${v.shape === 'tall' ? ' tall' : ''}"><iframe data-src="${timelineUrl(v.timeline, isRec(v))}" title="${esc(v.title || 'Commercial')}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`
       : `<div class="vid-frame ${v.shape}">${v.composite ? '' : `<div class="vid-soon"><span>Preview coming soon</span></div>`}</div>`}
     <div class="vid-info">
       <h3>${esc(v.title || 'Commercial')}${v.lang ? ` <span>· ${esc(v.lang)}</span>` : ''}</h3>
@@ -121,6 +159,7 @@ function langToggle(el, tl, record) {
     wrap.classList.add('vid-tl-wait');
     const done = () => { wrap.classList.remove('vid-tl-wait'); f.removeEventListener('load', done); };
     f.addEventListener('load', done); setTimeout(done, 15000);
+    delete f.dataset.src; wrap.classList.remove('vid-tl-off');
     f.src = timelineUrl(tl + b.dataset.lang, record);
   });
 }
@@ -211,7 +250,13 @@ function render(d) {
 
   // the full set is selected and its checkout is open as soon as the page loads (the user, 2026-12-02)
   near = pkgOn;
-  refresh();
+  heading(order());
+  players.watch();
+  // Stripe's script and form are heavy, so they come after the first video, or at once if someone goes to the checkout (2026-12-26)
+  let asked = false;
+  const openCheckout = () => { if (asked) return; asked = true; refresh(); };
+  players.after(openCheckout);
+  new IntersectionObserver(([en], io) => { if (en.isIntersecting) { io.disconnect(); openCheckout(); } }, { rootMargin: '300px 0px' }).observe($('checkout'));
 }
 
 function changed() { refresh(); bar(); }
@@ -435,7 +480,14 @@ addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 (async () => {
   if (!token) return missing();
   try {
-    const d = await call('pwGetOffer', { token, sessionId: sessionId || undefined, preview: preview || undefined });
+    const ask = { token, sessionId: sessionId || undefined, preview: preview || undefined };
+    let d, begun = window.PW_EARLY;   // index.html asks for the page's data before this file has even loaded
+    for (let tries = 1; !d; tries++) {
+      // a dropped connection used to show "We couldn't find this page": it is asked again twice first (2026-12-26)
+      try { d = await call('pwGetOffer', ask, begun); }
+      catch (e) { if (tries >= 3 || e.status === 'NOT_FOUND' || e.status === 'INVALID_ARGUMENT') throw e; await new Promise((r) => setTimeout(r, tries * 1500)); }
+      begun = null;
+    }
     if (sessionId) history.replaceState(null, '', window.PW_ID ? location.pathname : location.pathname + '?id=' + encodeURIComponent(token));
     render(d);
   } catch (e) { missing(); }

@@ -76,6 +76,7 @@ const bellGain=Math.max(0,Math.min(1,look.musicVol??1))*mine.bellVol;
 let ctx, running=false, frame, t=0, start, when, nodes=[], state='loading', resume=false;
 function status(s=state) {
   state=s;
+  if (s==='ready' || s==='error') tellParent({pwReady:true});   // the client's page then loads the next video
   button.disabled=s!=='ready' && !running;
   button.textContent=running?'Pause':'Play';
   $('main').classList.toggle('playing',running);

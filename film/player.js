@@ -260,7 +260,7 @@ function start() {
       try { await seen(); await gather(n > 2); await build(); break; }
       catch (e) { console.warn('loading, try ' + n + ':', e); if (e.final) return fail(e.message, true); if (n === 4) return fail('The video didn’t load. Tap to try again.'); stale = true; packing = null; if (!heardNow) heard = null; await sleep(700 * n); }
     }
-    meter(1, .2); body.classList.add('ready'); body.classList.remove('waiting', 'still'); $('prog').setAttribute('aria-valuemax', dur); showTime();
+    meter(1, .2); body.classList.add('ready'); tellParent({ pwReady: true }); body.classList.remove('waiting', 'still'); $('prog').setAttribute('aria-valuemax', dur); showTime();
     if (!told) { told = true; tellParent({ pwReady: true }); if (F.music) { tellParent({ pwTunes: F.music.map((m) => m.name) }); tellParent({ pwMusicNow: tune(look) }); } }
     const go = asked; asked = null; if (go) go(); else warmRest(win);
   })().finally(() => { starting = null; });
