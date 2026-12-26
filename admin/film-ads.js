@@ -7,7 +7,10 @@ export const filmId = (ad) => 'film-' + ad.film;
 const SIGNS = [['openingWords', 'Opening words'], ['nameSign', 'Business name sign'], ['contactSign', 'Phone and website sign'], ['logoSign', 'Logo sign'], ['badges', 'Badges']];
 const COLOURS = [['', 'Green · default'], ['blue', 'Blue'], ['red', 'Red'], ['charcoal', 'Charcoal']];
 
-export const filmCard = (ad, name, esc) => `<div class="card" data-film-card="${esc(ad.film)}"><p style="font-size:1.15rem;font-weight:600;margin:0 0 12px">${esc(name)}</p>
+// REGION (the user, 2026-12-26): every film card has a Region menu. It shows the film with another view out of the window (film.json "regions", pictures in film/regions/),
+// here only, so nothing changes for anyone else; a link can carry the same pick as &region=<id>. A film with one view so far shows the menu with that one.
+export const filmCard = (ad, name, esc) => `<div class="card" data-film-card="${esc(ad.film)}"><div class="film-head"><p style="font-size:1.15rem;font-weight:600;margin:0">${esc(name)}</p>
+  <label class="film-region small">Region <select data-region disabled><option>Loading…</option></select></label></div>
   <div class="vid-tl film"><iframe data-ad-frame="${esc(ad.id)}" src="/film/?c=${encodeURIComponent(ad.film)}&full=1" title="${esc(name)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
   <h3 style="margin:16px 0 4px;font-size:15px">Sentences</h3>
   <ol class="film-lines" data-lines><li class="small soft">Loading…</li></ol>
@@ -50,6 +53,9 @@ export async function setupFilm(card, ad, esc, api) {
     ({ lines } = await json(FILM(ad.film) + film.page.replace(/[^/]*$/, '') + 'client/client.json'));   // beside the film's own page (film.json says where; it moves with every version)
   } catch { list.innerHTML = '<li class="small soft">Could not load the sentences. Refresh the page to try again.</li>'; return; }
   const takes = film.takes || {}, pick = {}; for (const [n, t] of Object.entries(takes)) pick[n] = t.list.some((x) => x.id === saved.takes?.[n]) ? saved.takes[n] : t.made;
+  const rs = film.regions || [], sel = card.querySelector('[data-region]');
+  sel.innerHTML = rs.length ? rs.map((r, i) => `<option value="${esc(i ? r.id : '')}">${esc(r.name)}</option>`).join('') : '<option>As made (one region so far)</option>'; sel.disabled = rs.length < 2;
+  sel.onchange = () => { s.ready = false; s.ask = null; s.active = 0; s.paint(); f.src = `/film/?c=${encodeURIComponent(ad.film)}&full=1${sel.value ? '&region=' + encodeURIComponent(sel.value) : ''}`; };
   if (Object.keys(pick).length) s.picks = pick;   // sent when the player is ready, in case a take was picked before then
   const line = (n) => takes[n]?.list.find((x) => x.id === pick[n]) || lines[n - 1];   // the picked take's own times
   list.innerHTML = lines.map((l, i) => `<li data-n="${i + 1}"><button type="button" class="btn ghost" data-seg="${i + 1}"></button><b class="film-n">${i + 1}</b>

@@ -155,6 +155,8 @@ addEventListener('message', (e) => { if (e.source !== parent || e.origin !== loc
 // look: { music: <id in film.json> | 'none', musicVol, voiceVol, sfxVol (1 = as made), colour, phoneFx, webFx, and 'off' for a sign }
 const LOOKS = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 let F = null, base = null, look = {}, heardNow = '', soundAsk = 0; const files = {};
+// the view out of the window (film.json "regions": [{id, name, poster}], the first is the film as made): ?region= on this page's address, else the one saved in look.json
+const region = () => { const r = Q.get('region') || look.region || ''; return F?.regions?.some((x) => x.id === r) && r !== F.regions[0].id ? r : ''; };
 async function savedLook(id, early) {   // the film as made if it can't be read in time
   try { const r = await Promise.race([early || fetch(`${LOOKS}film-${id}/look.json?t=${Date.now()}`, { cache: 'no-store' }), sleep(3000).then(() => { throw 0; })]); return r.ok ? await r.json() : {}; } catch { return {}; }
 }
@@ -224,7 +226,7 @@ async function gather(alone) {   // alone: the pack failed twice, let the film's
   if (!F || stale) {
     const id = Q.get('c') || '', e = window.early || {}; window.early = null; if (!/^[a-z0-9-]{1,40}$/.test(id)) throw final('This video isn’t here.');
     const [r, saved] = await Promise.all([e.film || fetch(`${id}/film.json`, { cache: 'no-cache' }), told ? look : savedLook(id, e.look)]); if (r.status === 404) throw final('This video isn’t here.'); if (!r.ok) throw new Error('film.json ' + r.status);
-    F = await r.json(); stale = false; look = saved; base = new URL(`${id}/`, location.href); document.title = F.title || 'Commercial'; poster.src = new URL(F.poster, base); poster.hidden = false;
+    F = await r.json(); stale = false; look = saved; base = new URL(`${id}/`, location.href); document.title = F.title || 'Commercial'; poster.src = new URL(F.regions?.find((r) => r.id === region())?.poster || F.poster, base); poster.hidden = false;
     const c = document.createElement('canvas').getContext('webgl2'); if (!c) throw told ? new Error('no picture yet') : final('This browser can’t draw this video. Please try another browser.'); c.getExtension('WEBGL_lose_context')?.loseContext();
   }
   if (!packing && F.pack && !alone) { packing = getPack(F.pack); packing.catch(() => {}); }
@@ -234,7 +236,7 @@ async function gather(alone) {   // alone: the pack failed twice, let the film's
 }
 async function build() {
   const old = film; film = document.createElement('iframe'); Object.assign(film, { id: 'film', title: F.title || 'Commercial', tabIndex: -1 }); film.setAttribute('aria-hidden', 'true');   // a new frame each time: a second address in the same one would add a step to the Back button
-  film.src = new URL(F.page + '?dpr=1' + (/^[a-z]{1,20}$/.test(look.colour || '') ? '&colour=' + look.colour : ''), base); old.replaceWith(film); fit();
+  film.src = new URL(F.page + '?dpr=1' + (/^[a-z]{1,20}$/.test(look.colour || '') ? '&colour=' + look.colour : '') + (region() ? '&region=' + region() : ''), base); old.replaceWith(film); fit();
   const w = film.contentWindow, until = performance.now() + 45000; let broke = false, doc = null;
   const watch = () => { if (w.document === doc) return; doc = w.document; for (const n of ['error', 'unhandledrejection']) w.addEventListener(n, () => { broke = true; }, true); };   // a file that never came
   watch(); await packing; meter(.72, 4);

@@ -1,6 +1,6 @@
 {
  "title": "The View",
- "page": "p/2ca0ef03b25c/index.html",
+ "page": "p/2b45689e71dd/index.html",
  "poster": "poster.jpg?v=db6b3eb2",
  "sound": "sound.m4a?v=my0urtql",
  "music": [
@@ -46,7 +46,7 @@
   "effects": "part-effects.m4a?v=my0urtql"
  },
  "pack": {
-  "url": "p/2ca0ef03b25c/pack.bin",
+  "url": "p/2b45689e71dd/pack.bin",
   "bytes": 3238101
  },
  "takes": {
@@ -95,5 +95,31 @@
     }
    ]
   }
- }
+ },
+ "regions": [
+  {
+   "id": "mountains",
+   "name": "Mountains and evergreens \u00b7 as made (Pacific Northwest, Rockies)"
+  },
+  {
+   "id": "leafy",
+   "name": "Leafy hills, snowy winters (Northeast, Midwest, Great Lakes)",
+   "poster": "poster-leafy.jpg?v=rg1226"
+  },
+  {
+   "id": "plains",
+   "name": "Flat plains, snowy winters (Kansas, Nebraska, the Dakotas)",
+   "poster": "poster-plains.jpg?v=rg1226"
+  },
+  {
+   "id": "south",
+   "name": "Warm South, no snow (Southeast, Texas)",
+   "poster": "poster-south.jpg?v=rg1226"
+  },
+  {
+   "id": "desert",
+   "name": "Desert and palms, no snow (Arizona, Southern California, Florida, Gulf)",
+   "poster": "poster-desert.jpg?v=rg1226"
+  }
+ ]
 }

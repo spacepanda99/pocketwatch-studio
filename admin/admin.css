@@ -191,6 +191,9 @@ dialog::backdrop { background: rgba(25,25,28,.45); }
 .vid-tl { position: relative; width: 100%; max-width: 720px; background: #000; }
 .vid-tl:not(.vid-tl-fs)::before { content:""; display:block; padding-top:calc(56.25% + 32px); }
 .vid-tl.film:not(.vid-tl-fs)::before { padding-top:56.25%; }
+.film-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; }
+.film-region { display: flex; align-items: center; gap: 8px; }
+.film-region select { max-width: 100%; }
 .film-lines { list-style: none; margin: 0; padding: 0; max-width: 720px; }
 .film-lines li { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-top: 1px solid var(--line); border-radius: 6px; }
 .film-lines li.on { background: rgba(233,180,74,.22); }
