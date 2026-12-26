@@ -40,6 +40,8 @@ const tf = path.join(src, "voice", "sentence-takes.json"), given = fs.existsSync
 for (const f of fs.readdirSync(out)) if (/^take-\d+-\d+\.m4a$/.test(f)) fs.rmSync(path.join(out, f));
 for (const [n, s] of Object.entries(given)) takes[n] = { made: s.made, clear: s.clear, list: s.takes.map(({ id, file, at, from, to, note }) => { const f = `take-${n}-${id}.m4a`; squeeze(path.join(src, "voice", file), f); return { id, name: "Take " + id, note, at, from, to, sound: f + "?v=" + v }; }) };
 const more = Object.keys(takes).length ? { takes } : {};
+// the views out of the window (film.json "regions", pictures in film/regions/) are set by hand: carry them over to the new film.json
+const before = fs.existsSync(path.join(out, "film.json")) ? JSON.parse(fs.readFileSync(path.join(out, "film.json"), "utf8")) : null; if (before?.regions && !keep) more.regions = before.regions;
 if (keep) { delete had.takes; delete had.files; }
 fs.writeFileSync(path.join(out, "film.json"), JSON.stringify(keep ? { ...had, title, page: at + "/index.html", pack, ...more } : { title, page: at + "/index.html", pack, poster: "poster.jpg?v=" + v, sound: "sound.m4a?v=" + v, music: choices.length > 1 ? choices.map((c, i) => ({ id: c.id, name: c.name, sound: `sound${i ? "-" + (i + 1) : ""}.m4a?v=${v}`, part: parts ? `part-${c.id}.m4a?v=${v}` : undefined })) : undefined, parts: parts ? { voice: `part-voice.m4a?v=${v}`, effects: `part-effects.m4a?v=${v}` } : undefined, ...more }, null, 1) + "\n");
 console.log(`${name}: ${names.length} files, pack ${(pack.bytes / 2 ** 20).toFixed(1)} MB, sound ${(fs.statSync(path.join(out, "sound.m4a")).size / 1024).toFixed(0)} KB`);
