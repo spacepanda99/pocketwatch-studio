@@ -707,7 +707,7 @@ const AD_LIST = [
   { id: 'film-the-kite-eater', film: 'the-kite-eater', inactive: true, quote: 'The Kite Eater', tag: 'The Kite Eater', industry: 'tree-service' },
   { id: 'film-the-midnight-scratch', film: 'the-midnight-scratch', quote: 'The Midnight Scratch', tag: 'The Midnight Scratch', industry: 'tree-service' },
   { id: 'film-the-sunny-room', film: 'the-sunny-room', quote: 'The Sunny Room', tag: 'The Sunny Room', industry: 'tree-service' },
-  { id: 'film-the-pop-up-book', film: 'the-pop-up-book', quote: 'The Pop-Up Book', tag: 'The Pop-Up Book', industry: 'tree-service' },
+  { id: 'film-the-pop-up-book', film: 'the-pop-up-book', inactive: true, quote: 'The Pop-Up Book', tag: 'The Pop-Up Book', industry: 'tree-service' },
   { id: 'film-the-red-door', film: 'the-red-door', quote: 'The Red Door', tag: 'The Red Door', industry: 'landscaping', soundOnly: true },
   { id: 'film-saturdays-back', film: 'saturdays-back', quote: 'Saturdays Back', tag: 'Saturdays Back', industry: 'landscaping', soundOnly: true },
   { id: 'film-whole-family', film: 'whole-family', quote: 'The Whole Family Is Coming', tag: 'The Whole Family Is Coming', industry: 'landscaping', soundOnly: true },
@@ -725,6 +725,7 @@ const AD_LIST = [
 ];
 let liveFor = '', liveClients = null;   // whose words the live verticals show ('' = the Capeway sample)
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
+let adInactive = false;  // the Status pull-down: active ads unless Inactive is picked (inactive: true in AD_LIST)
 // Every ad is on one page (the user, 2026-12-27). A preview runs a whole video player, and dozens at once would stall a phone.
 // A film shows its cover picture and loads only when tapped (a film player is heavy enough to make the page slow to answer);
 // the lighter previews load as they come near the screen. Both are emptied once far off, unless their card is open.
@@ -1327,6 +1328,7 @@ views.production = (el) => {
   el.innerHTML = `<div class="production-controls">
     <label>Format<select id="ad-shape">${AD_SHAPES.map(([k,t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
     <label>Industry<select id="ad-cat"></select></label>
+    <label>Status<select id="ad-status"><option value="">Active</option><option value="inactive">Inactive</option></select></label>
   </div>
   <div id="ad-shared"></div><div id="ad-list"></div>
   <details class="production-previews card" hidden>
@@ -1334,7 +1336,10 @@ views.production = (el) => {
     <div id="ad-vertical"></div>
   </details>
   <div data-editor hidden></div>`;
-  const format = $('#ad-shape',el), industry = $('#ad-cat',el);
+  const format = $('#ad-shape',el), industry = $('#ad-cat',el), status = $('#ad-status',el);
+  status.value = adInactive ? 'inactive' : '';
+  const shown = () => AD_LIST.filter((a) => !!a.inactive === adInactive);
+  const slots = () => (adInactive ? {} : AD_VERTICAL_SLOTS);   // the editor's slots are all active
   const previews = $('.production-previews',el), gallery = $('#ad-vertical',el), editor = $('[data-editor]',el);
   format.value = shape;
   let studio;
@@ -1381,14 +1386,14 @@ views.production = (el) => {
     el.scrollIntoView({block:'start'});
   };
   // vertical videos by industry: the editor's slots plus any tall film
-  const tallCounts = () => AD_LIST.filter(a=>a.tall).reduce((n,{industry:c})=>({...n,[c]:(n[c]||0)+1}), {...AD_VERTICAL_SLOTS});
+  const tallCounts = () => shown().filter(a=>a.tall).reduce((n,{industry:c})=>({...n,[c]:(n[c]||0)+1}), {...slots()});
   function fillIndustries() {
     if (shape === 'vertical' && !tallCounts()[adFilter]) adFilter = '';
     const counts = shape === 'horizontal' ? {} : tallCounts();
-    if (shape !== 'vertical') for (const {industry:c,tall} of AD_LIST) if (!tall) counts[c]=(counts[c]||0)+1;
+    if (shape !== 'vertical') for (const {industry:c,tall} of shown()) if (!tall) counts[c]=(counts[c]||0)+1;
     const cats=Object.keys(counts).sort((a,b)=>tradeName(a).localeCompare(tradeName(b)));
     // an industry that only has horizontal videos is still in the vertical menu; picking it switches the format
-    const wideOnly = shape === 'vertical' ? [...new Set(AD_LIST.map(a=>a.industry))].filter(c=>!counts[c]) : [];
+    const wideOnly = shape === 'vertical' ? [...new Set(shown().map(a=>a.industry))].filter(c=>!counts[c]) : [];
     if (!cats.includes(adFilter)) adFilter='';
     industry.replaceChildren(new Option(`Every industry (${Object.values(counts).reduce((n,v)=>n+v,0)})`,''),
       ...cats.map(c=>new Option(`${tradeName(c)} (${counts[c]})`,c)),
@@ -1397,12 +1402,12 @@ views.production = (el) => {
   }
   function paint() {
     const vertical = shape!=='horizontal';   // shows the vertical editor and previews
-    const edits = vertical && (!adFilter || !!AD_VERTICAL_SLOTS[adFilter]);   // the editor and previews are only for industries with editor slots
+    const edits = vertical && !adInactive && (!adFilter || !!AD_VERTICAL_SLOTS[adFilter]);   // the editor and previews are only for industries with editor slots
     if (!edits) previews.open=false;
     previews.hidden=!edits;
     showEditor(edits);
     showPreviews();
-    const list = AD_LIST.filter(ad=>(shape==='both' || !!ad.tall===vertical) && (!adFilter || ad.industry===adFilter));
+    const list = shown().filter(ad=>(shape==='both' || !!ad.tall===vertical) && (!adFilter || ad.industry===adFilter));
     const sh = Object.keys(SHARED_LOOK).filter((c) => list.some((ad) => ad.industry === c && !ad.live)), holder = $('#ad-shared', el);
     if (holder.dataset.for !== sh.join()) { holder.dataset.for = sh.join(); holder.innerHTML = sh.map((c) => `<div data-shared="${esc(c)}"></div>`).join('');
       for (const c of sh) {
@@ -1429,6 +1434,11 @@ views.production = (el) => {
       try { localStorage.setItem('pwAdShape2',shape); } catch {}
       fillIndustries();
     }
+    paint();
+  };
+  status.onchange = () => {
+    adInactive = status.value === 'inactive';
+    fillIndustries();
     paint();
   };
   format.onchange = () => {
