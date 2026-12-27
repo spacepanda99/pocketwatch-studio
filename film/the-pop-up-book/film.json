@@ -1,6 +1,6 @@
 {
  "title": "The Pop-Up Book",
- "page": "p/e9697e31d553/index.html",
+ "page": "p/8c1012468a20/index.html",
  "poster": "poster.jpg?v=my1zsimh",
  "sound": "sound.m4a?v=my1zsimh",
  "music": [
@@ -46,7 +46,7 @@
   "effects": "part-effects.m4a?v=my1zsimh"
  },
  "pack": {
-  "url": "p/e9697e31d553/pack.bin",
+  "url": "p/8c1012468a20/pack.bin",
   "bytes": 5554736
  },
  "seconds": 30,
@@ -65,7 +65,7 @@
      "at": 1.16,
      "from": 1.2,
      "to": 4.18,
-     "sound": "take-1-1.m4a?v=my23q0e1"
+     "sound": "take-1-1.m4a?v=my6356wy"
     },
     {
      "id": 2,
@@ -74,7 +74,7 @@
      "at": 1.16,
      "from": 1.2,
      "to": 4.65,
-     "sound": "take-1-2.m4a?v=my23q0e1"
+     "sound": "take-1-2.m4a?v=my6356wy"
     },
     {
      "id": 3,
@@ -83,7 +83,7 @@
      "at": 1.16,
      "from": 1.2,
      "to": 4.58,
-     "sound": "take-1-3.m4a?v=my23q0e1"
+     "sound": "take-1-3.m4a?v=my6356wy"
     },
     {
      "id": 4,
@@ -92,9 +92,45 @@
      "at": 1.16,
      "from": 1.2,
      "to": 5.17,
-     "sound": "take-1-4.m4a?v=my23q0e1"
+     "sound": "take-1-4.m4a?v=my6356wy"
     }
    ]
   }
- }
+ },
+ "regions": [
+  {
+   "id": "mountains",
+   "name": "Mountains and evergreens · as made (Pacific Northwest, Rockies)"
+  },
+  {
+   "id": "leafy",
+   "name": "Leafy hills, snowy winters (Northeast, Midwest, Great Lakes)",
+   "poster": "poster-leafy.jpg?v=rg1227"
+  },
+  {
+   "id": "plains",
+   "name": "Flat plains, snowy winters (Kansas, Nebraska, the Dakotas)",
+   "poster": "poster-plains.jpg?v=rg1227"
+  },
+  {
+   "id": "south",
+   "name": "Warm South, no snow (Southeast, Texas)",
+   "poster": "poster-south.jpg?v=rg1227"
+  },
+  {
+   "id": "desert",
+   "name": "Desert and palms, no snow (Arizona, Nevada, inland valleys)",
+   "poster": "poster-desert.jpg?v=rg1227"
+  },
+  {
+   "id": "coast",
+   "name": "Coastal hills, no snow (Southern California)",
+   "poster": "poster-coast.jpg?v=rg1227"
+  },
+  {
+   "id": "ocean",
+   "name": "Coast with an ocean glimpse, no snow (Southern California coast)",
+   "poster": "poster-ocean.jpg?v=rg1227"
+  }
+ ]
 }

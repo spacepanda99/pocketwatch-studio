@@ -20,15 +20,19 @@ const story = t => { for (let i = 1; i < MAP.length; i++) if (t <= MAP[i][0]) re
 /* ---------- the world, back to front ---------- */
 const E = 430, V = S.view, out = {};
 const add = (d, name, o = {}, z) => { const g = layer(scene, d, z); return Object.assign(new Piece(g, name, o), { g }); };
-out.sky = add(900, V.sky, { ext: E }); const sun = add(860, 'sun', {}); sun.g.ord = 0;
-out.far2 = add(330, V.far, { ext: E, x: 1600, y: -34, sx: -1, sh: [9, 14, 22, .26] }).rec(.55, '#9dc0d2', '#f3f8fa'); out.far = add(260, V.far, { ext: E, sh: [9, 15, 24, .36] }).rec(.22, '#8fb4c8', '#f6fafb'); 
+// the view out of the window can be another kind of country (settings region): its own picture for a layer where it has one, else the film's
+const SN = S.region.snow, RI = S.region.dir ? await getJ(S.region.dir + 'index.json') : {};
+const own = (slot, name, o) => RI[slot] ? [slot, { ...o, rect: RI[slot], map: tex(S.region.dir + slot + '.webp') }] : [name, o];
+const vw = (d, slot, name, o = {}) => add(d, ...own(slot, name, o));
+out.sky = vw(900, 'sky', V.sky, { ext: E }); const sun = add(860, 'sun', {}); sun.g.ord = 0;
+out.far2 = vw(330, 'far', V.far, { ext: E, x: 1600, y: -34, sx: -1, sh: [9, 14, 22, .26] }).rec(.55, '#9dc0d2', '#f3f8fa'); out.far = vw(260, 'far', V.far, { ext: E, sh: [9, 15, 24, .36] }).rec(.22, '#8fb4c8', '#f6fafb'); 
 const clouds = [['cloud1', 420, 1], ['cloud2', 420, -.6], ['cloud3', 420, .7]].map(([n, d, v]) => Object.assign(add(d, n, { sh: [11, 16, 16, .36] }), { v }));
-out.mid = add(170, V.mid, { ext: E, sh: [12, 16, 26, .46] });
+out.mid = vw(170, 'mid', V.mid, { ext: E, sh: [12, 16, 26, .46] });
 const birds = [[1010, 122, 1], [1090, 92, .8]].map(([x, y, s], i) => { const g = group(layer(scene, 150), { x, y, s }); return { g, x, y, w1: new Piece(g, 'birdw1', {}), b: new Piece(g, 'birdb', {}), w2: new Piece(g, 'birdw2', {}) }; });
-out.t3 = add(134, V.trees2, { ext: E, x: 1600, y: -15, sx: -1, sh: [7, 9, 15, .34] }); out.t2 = add(120, V.trees2, { ext: E, sh: [8, 10, 16, .4] }); out.t1 = add(104, V.trees1, { ext: E, sh: [10, 13, 18, .46] }); out.lake = add(90, V.water, { ext: E });
+out.t3 = vw(134, 'trees2', V.trees2, { ext: E, x: 1600, y: -15, sx: -1, sh: [7, 9, 15, .34] }); out.t2 = vw(120, 'trees2', V.trees2, { ext: E, sh: [8, 10, 16, .4] }); out.t1 = vw(104, 'trees1', V.trees1, { ext: E, sh: [10, 13, 18, .46] }); out.lake = vw(90, 'water', V.water, { ext: E });
 const roadFar = add(65.7, 'road_far', {}); roadFar.renderOrder = 0;
-out.rf = roadFar; out.hb = add(66, 'hills_back', { ext: E, sh: [4, -8, 16, .4] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
-out.hf = add(50, 'hills_front', { ext: E, sh: [5, -9, 16, .42] }); out.road = add(40, 'road', { ext: E, sh: [2, -7, 14, .34] });
+out.rf = roadFar; out.hb = vw(66, 'hills_back', 'hills_back', { ext: E, sh: [4, -8, 16, .4] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
+out.hf = vw(50, 'hills_front', 'hills_front', { ext: E, sh: [5, -9, 16, .42] }); out.road = add(40, 'road', { ext: E, sh: [2, -7, 14, .34] });
 
 /* truck: 1 unit = half a picture pixel at distance 40, its wheels at y=440 */
 const TX = 1330, TY = 625; let truck;
@@ -154,29 +158,29 @@ function spread(t) { const w = bookDepth * (1 - ss(5.8, 7.8, t)); for (const g o
 
 const dark = new T.Scene(); { const m = new T.Mesh(quad, mat(white(), 'gfx')); m.material.uniforms.tint.value.set(0, 0, 0); m.scale.set(W, H, 1); dark.add(m); }
 /* ---------- one moment ---------- */
-const LOAD = 21.75, LEAVE = 28.4, v3 = (...a) => new T.Vector3(...a), G = graphics({ over, C, S, signLine, truck, Q }), openLine = opening({ scene, C, winter });
+const LOAD = 21.75, LEAVE = 28.4, v3 = (...a) => new T.Vector3(...a), G = graphics({ over, C, S, signLine, truck, Q }), openLine = opening({ scene, C, winter: SN ? winter : () => 0 });
 function world(t) {
   const q = tw(t), q8 = tw(t, 8), w = winter(q), au = autumn(q), room = t < 14 ? t < 9.05 : t > 15.85 && t < 20.1, inside = room;
   // light: a whole day passes while the crew works, and stops at golden hour
   const day = lin(9.6, 16, t), mix3 = (a, b, u) => v3(...a.map((x, i) => lerp(x, b[i], u))), N = [1, 1, 1], AM = [1.05, .97, .88], PM = [1.08, .97, .82];
   let L = t < 9 ? mix3(N, AM, ss(8.4, 9.6, t)) : t < 20.5 ? (day < .35 ? mix3(AM, [1.03, 1.02, 1], day / .35) : mix3([1.03, 1.02, 1], PM, ss(.45, 1, day))) : mix3(PM, [1.05, 1, .92], ss(20.4, 21, t));
-  L.multiply(mix3(N, [.94, .99, 1.05], w * (1 - ss(8, 9, t)))).multiply(mix3(N, [1.05, .98, .9], au)); zones.out.value.copy(L);
+  L.multiply(mix3(N, [.94, .99, 1.05], w * (SN ? 1 : .35) * (1 - ss(8, 9, t)))).multiply(mix3(N, [1.05, .98, .9], au)); zones.out.value.copy(L);
   const shade = ss(4.5, 8, t) * (t < 16 ? 1 : 0); zones.room.value.copy(t < 12 ? mix3(N, [.60, .68, .70], shade * (1 - .5 * w)) : mix3([1.05, .97, .87], [1.12, .995, .84], ss(16.6, 18.4, t)));
   sun.at(lerp(560, 1230, day), 400 - Math.sin(lerp(.28, 2.62, day) ) * 520, tw(t, 8) * .3); sun.visible = t > 9 && t < 17; sun.k(.8);
   // snow and autumn on the land
-  for (const [k, a] of [['knoll', 1], ['hf', .95], ['hb', .8], ['road', .9], ['t1', .45], ['t2', .3], ['t3', .25]]) w > 0 ? out[k].rec(w * a, '#8fb3c4', '#fcfdfb') : au > 0 ? out[k].rec(au * .5 * a, '#6d5a2c', '#e0b04c') : k === 't3' ? out[k].rec(.38, '#5d979c', '#cfe5e2') : out[k].rec(0);
+  for (const [k, a] of [['knoll', 1], ['hf', .95], ['hb', .8], ['road', .9], ['t1', .45], ['t2', .3], ['t3', .25]]) w > 0 ? (SN ? out[k].rec(w * a, '#8fb3c4', '#fcfdfb') : out[k].rec(w * a * .55, '#5f553f', '#c9bc93')) : au > 0 ? out[k].rec(au * .5 * a, '#6d5a2c', '#e0b04c') : k === 't3' ? out[k].rec(.38, '#5d979c', '#cfe5e2') : out[k].rec(0);
   clouds.forEach((c, i) => c.at(c.v * (q8 * 7 + ss(9.6, 16, t) * 160), Math.sin(q8 * .7 + i) * 2)); birds.forEach((b, i) => { const f = Math.sin(tw(t, 8) * 9 + i * 2) * .35; b.w1.rotation.z = f; b.w2.rotation.z = -f; b.g.position.set(b.x + q8 * 26 - (t > 9 ? 480 : 0), b.y - q8 * 5 + Math.sin(q8 + i) * 5 + (t > 9 ? 90 : 0), 0); });
   // sapling -> tree
   { let k = 0; for (let i = 0; i < SEAS.length; i++) if (q >= SEAS[i][0]) k = i; const season = k ? [SEAS[k - 1][1], SEAS[k][1], lin(0, .42, q - SEAS[k][0] + .08)] : ['g', 'g', 1], cut = {}; for (const c of cutT) if (q8 >= CUTS[c]) cut[c] = 1;
-    tree.pose({ age: tw(kf(q8, GROW), 200), season, cut }); treeO.rotation.z = Math.sin(q8 * 2.4) * .03 * (1 - ss(3, 4.4, t)); }
+    tree.pose({ age: tw(kf(q8, GROW), 200), season, cut, snow: SN ? undefined : 0 }); treeO.rotation.z = Math.sin(q8 * 2.4) * .03 * (1 - ss(3, 4.4, t)); }
   const crewOn = t > 8.72 && t < 16.5;
   const still = t > 17.6 && t < 20 ? 0 : 1, relief = pop(lin(14.2, 14.9, q8)); for (const m of tree.limbs) { m.g.rotation.z = Math.sin(q8 * 1.7 + m.b.i) * .006 * still; m.g.visible = true; m.g.position.set(m.b.X, m.b.Y, 0); if (S.spring && S.spring[m.id]) m.g.rotation.z += S.spring[m.id] * relief; } // with the weight below gone, a limb lifts a little
   for (const c of cutT) { const l = limbs[c], g = l.m.g, u = q8 - CUTS[c], d = l.side; if (u < -.3) continue; let r = g.rotation.z, x = l.px, y = l.py; if (u >= -.3 && u < 0) r += Math.floor(q * 24) % 2 ? .008 : -.008;
     if (u >= 0 && d > 0) { const v = lin(.2, .74, u); r += .16 * pop(lin(0, .22, u)) + 1.0 * v; x = lerp(l.px, 1040 + 120, ss(0, 1, v)); y = l.py + 16 * pop(lin(0, .2, u)) + 900 * v * v; g.visible = u < .85; } // right side: let go quickly, so the name on the truck is never covered for long
     else if (u >= 0) { r += d * (.34 * pop(lin(0, .3, u)) + .5 * ss(.3, 1.05, u)) + Math.sin(u * 9) * .05 * lin(.2, .4, u); const k = ss(.32, 1.1, u); x = lerp(l.px, 1040 + d * 90, k); y = lerp(l.py + 14 * pop(lin(0, .2, u)), 540, k); y += ss(1.0, 1.7, u) * 460; g.visible = u < 1.95; }
     l.x = x; l.y = y; l.rot = r; g.rotation.z = r; g.position.set((x - 1040) / S.treeSize, (y - 602) / S.treeSize, 0); }
-  drift(leaves, t, [[4.0, 4.9], [6.4, 7.0]], 120, 640, 46, 1.1); drift(flakes, t, [[4.4, 5.3], [6.7, 7.3]], 60, 650, 12, .62); drift(petals, t, [[5.35, 6.1], [7.25, 7.9]], 120, 640, 50, 1);
-  crawl.visible = t > 9; crawl.at(1040 + Math.cos(lerp(.25, 2.9, day)) * -120, 606, Math.cos(lerp(.25, 2.9, day)) * -.05); crawl.k(1, 1.6); crawl.op(.6); stump.visible = t > 5.4; young2.g.visible = stump.visible; if (stump.visible) young2.pose({ age: 1, season: winter(q) > .5 && t < 9 ? ['b', 'b', 1] : ['g', 'g', 1] }); stump.rec(w, '#8fb3c4', '#fcfdfb');
+  drift(leaves, t, [[4.0, 4.9], [6.4, 7.0]], 120, 640, 46, 1.1); drift(flakes, t, SN ? [[4.4, 5.3], [6.7, 7.3]] : [], 60, 650, 12, .62); drift(petals, t, [[5.35, 6.1], [7.25, 7.9]], 120, 640, 50, 1);
+  crawl.visible = t > 9; crawl.at(1040 + Math.cos(lerp(.25, 2.9, day)) * -120, 606, Math.cos(lerp(.25, 2.9, day)) * -.05); crawl.k(1, 1.6); crawl.op(.6); stump.visible = t > 5.4; young2.g.visible = stump.visible; if (stump.visible) young2.pose({ age: 1, season: winter(q) > .5 && t < 9 ? ['b', 'b', 1] : ['g', 'g', 1], snow: SN ? undefined : 0 }); stump.rec(w, '#8fb3c4', '#fcfdfb');
   // truck
   { const go = Math.max(0, t - LEAVE), x = 1150 * (1 - ss(8.65, 9.75, q)) + go * go * 800, roll = x / 25; truck.g.position.set(TX + x, TY, 0); truck.g.visible = t > 9 && x < 1800; truck.wheels.forEach(o => o.rotation.z = roll); const run = t < 9.6 || t > LEAVE - .15, spring = [9.75, LOAD + .55, LOAD + 2.75].reduce((a, k) => { const e = q - k; return e > 0 && e < 1.4 ? a + Math.sin(e * 15) * Math.exp(-e * 3.6) * 5.5 : a; }, 0); truck.body.position.y = spring + (run ? (Math.floor(t * 12) % 2 ? -1.6 : 0) : t > 27 && Math.floor(t * 12) % 2 ? -.5 : 0) /* engine idling */; truck.body.rotation.z = go ? -.012 * ss(0, .3, go) : spring * .0008;
     loadUp(t, q, go > 0 || t < 20.6 ? x : 0);
@@ -184,7 +188,7 @@ function world(t) {
   // crew
   CG.visible = crewOn; if (crewOn) crew(t, q8);
   // room
-  glass.visible = false; for (const o of [wall, frame, fDim, fLit, PG, marks, ...out.rev, ...Object.values(boxes).flatMap(b => [b.p, b.s])]) o.visible = inside; cake.visible = false; snowSill.visible = inside && w > .02; snowSill.op(w);
+  glass.visible = false; for (const o of [wall, frame, fDim, fLit, PG, marks, ...out.rev, ...Object.values(boxes).flatMap(b => [b.p, b.s])]) o.visible = inside; cake.visible = false; snowSill.visible = SN && inside && w > .02; snowSill.op(w);
   if (inside) family(t, q);
 }
 /** the last branch goes in the box, the truck rocks on its springs, he waves */

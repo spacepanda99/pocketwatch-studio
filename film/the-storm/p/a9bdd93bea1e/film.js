@@ -29,15 +29,19 @@ const B = { flash1: 1.15, flash2: 2.45, snap: 3.35, land: 3.92, wake: 4.02, rush
 /* ---------- the world, back to front ---------- */
 const E = 430, V = S.view, out = {};
 const add = (d, name, o = {}, z) => { const g = layer(scene, d, z); return Object.assign(new Piece(g, name, o), { g }); };
-out.sky = add(900, V.sky, { ext: 1000 }); const sun = add(860, 'sun', {}); sun.g.ord = 0;
-out.far = add(260, V.far, { ext: E, sh: [5, 8, 14, .28] }); 
+// the view out of the window can be another kind of country (settings region): its own picture for a layer where it has one, else the film's
+const SN = S.region.snow, RI = S.region.dir ? await getJ(S.region.dir + 'index.json') : {};
+const own = (slot, name, o) => RI[slot] ? [slot, { ...o, rect: RI[slot], map: tex(S.region.dir + slot + '.webp') }] : [name, o];
+const vw = (d, slot, name, o = {}) => add(d, ...own(slot, name, o));
+out.sky = vw(900, 'sky', V.sky, { ext: 1000 }); const sun = add(860, 'sun', {}); sun.g.ord = 0;
+out.far = vw(260, 'far', V.far, { ext: E, sh: [5, 8, 14, .28] }); 
 const clouds = [['cloud1', 420, 1], ['cloud2', 420, -.6], ['cloud3', 420, .7]].map(([n, d, v]) => Object.assign(add(d, n, { sh: [7, 10, 12, .3] }), { v }));
-out.mid = add(170, V.mid, { ext: E, sh: [7, 9, 16, .36] });
+out.mid = vw(170, 'mid', V.mid, { ext: E, sh: [7, 9, 16, .36] });
 const birds = [[1010, 122, 1], [1090, 92, .8]].map(([x, y, s], i) => { const g = group(layer(scene, 150), { x, y, s }); return { g, x, y, w1: new Piece(g, 'birdw1', {}), b: new Piece(g, 'birdb', {}), w2: new Piece(g, 'birdw2', {}) }; });
-out.t2 = add(120, V.trees2, { ext: E, sh: [4, 5, 10, .3] }); out.t1 = add(104, V.trees1, { ext: E, sh: [5, 7, 11, .36] }); out.lake = add(90, V.water, { ext: E });
+out.t2 = vw(120, 'trees2', V.trees2, { ext: E, sh: [4, 5, 10, .3] }); out.t1 = vw(104, 'trees1', V.trees1, { ext: E, sh: [5, 7, 11, .36] }); out.lake = vw(90, 'water', V.water, { ext: E });
 const roadFar = add(65.7, 'road_far', {}); roadFar.renderOrder = 0;
-out.rf = roadFar; out.hb = add(66, 'hills_back', { ext: E, sh: [3, -5, 12, .3] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
-out.hf = add(50, 'hills_front', { ext: 1000, sh: [3, -6, 12, .32] }); /* wide enough to run on under the parked truck */ out.road = add(40, 'road', { ext: 1000, sh: [2, -7, 14, .34] });
+out.rf = roadFar; out.hb = vw(66, 'hills_back', 'hills_back', { ext: E, sh: [3, -5, 12, .3] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
+out.hf = vw(50, 'hills_front', 'hills_front', { ext: 1000, sh: [3, -6, 12, .32] }); /* wide enough to run on under the parked truck */ out.road = add(40, 'road', { ext: 1000, sh: [2, -7, 14, .34] });
 // storm clouds: the same paper clouds, bigger and dyed with the night; they clear off to both sides when the sun comes
 const storm = [['cloud1', 380, 1.0, 420, 70, 2.4, -1], ['cloud2', 360, .8, 1180, 40, 2.6, 1], ['cloud3', 340, 1.1, 820, 120, 2.2, -1], ['cloud1', 320, .9, 160, 150, 2.0, -1], ['cloud2', 300, 1.2, 1450, 160, 2.1, 1], ['cloud3', 290, .7, 640, 30, 2.8, 1]]
   .map(([n, d, v, x, y, s, side], i) => { const g = layer(scene, d); const r = index[n], cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2; const p = new Piece(g, n, { rect: [r[0] - cx, r[1] - cy, r[2], r[3]], x, y, s, sh: [9, 12, 16, .32] }); return Object.assign(p, { g, v, x0: x, y0: y, side, i }); });

@@ -26,14 +26,18 @@ const bb = blob(), base = { transparent: true, depthTest: false, depthWrite: fal
 const RW = [], ROOM = [], v3 = (...a) => new T.Vector3(...a);
 const arr = a => a.isVector3 ? a.toArray() : a, mix3 = (a, b, u) => { a = arr(a); b = arr(b); return v3(...a.map((x, i) => lerp(x, b[i], u))); };
 const out = {};
-out.sky = add(900, V.sky, { ext: E }); const moon = (() => { const g = layer(scene, 860), m = cut(z => { z.fillStyle = '#f4f1e2'; z.beginPath(); z.arc(60, 60, 54, 0, 7); z.fill(); z.globalCompositeOperation = 'destination-out'; z.beginPath(); z.arc(88, 44, 50, 0, 7); z.fill(); }, 120, 120, 3, { edge: 2 }); return Object.assign(new Piece(g, 'moon', { rect: [-60, -60, 120, 120], map: m.map, sh: [3, 4, 8, .25] }), { g }); })(); const sun = add(858, 'sun', {});
-out.far = add(260, V.far, { ext: E, sh: [5, 8, 14, .28] });
+// the view out of the window can be another kind of country (settings region): its own picture for a layer where it has one, else the film's
+const SN = S.region.snow, RI = S.region.dir ? await getJ(S.region.dir + 'index.json') : {};
+const own = (slot, name, o) => RI[slot] ? [slot, { ...o, rect: RI[slot], map: tex(S.region.dir + slot + '.webp') }] : [name, o];
+const vw = (d, slot, name, o = {}) => add(d, ...own(slot, name, o));
+out.sky = vw(900, 'sky', V.sky, { ext: E }); const moon = (() => { const g = layer(scene, 860), m = cut(z => { z.fillStyle = '#f4f1e2'; z.beginPath(); z.arc(60, 60, 54, 0, 7); z.fill(); z.globalCompositeOperation = 'destination-out'; z.beginPath(); z.arc(88, 44, 50, 0, 7); z.fill(); }, 120, 120, 3, { edge: 2 }); return Object.assign(new Piece(g, 'moon', { rect: [-60, -60, 120, 120], map: m.map, sh: [3, 4, 8, .25] }), { g }); })(); const sun = add(858, 'sun', {});
+out.far = vw(260, 'far', V.far, { ext: E, sh: [5, 8, 14, .28] });
 const clouds = [['cloud1', 420, 1], ['cloud2', 420, -.6], ['cloud3', 420, .7]].map(([n, d, v]) => Object.assign(add(d, n, { sh: [7, 10, 12, .3] }), { v }));
-out.mid = add(170, V.mid, { ext: E, sh: [7, 9, 16, .36] });
+out.mid = vw(170, 'mid', V.mid, { ext: E, sh: [7, 9, 16, .36] });
 const birds = [[1010, 122, 1], [1090, 92, .8]].map(([x, y, s], i) => { const g = group(layer(scene, 150), { x, y, s }); RW.push(g.parent); return { g, x, y, w1: new Piece(g, 'birdw1', {}), b: new Piece(g, 'birdb', {}), w2: new Piece(g, 'birdw2', {}) }; });
-out.t2 = add(120, V.trees2, { ext: E, sh: [4, 5, 10, .3] }); out.t1 = add(104, V.trees1, { ext: E, sh: [5, 7, 11, .36] }); out.lake = add(90, V.water, { ext: E });
-const roadFar = add(65.7, 'road_far', {}); out.rf = roadFar; out.hb = add(66, 'hills_back', { ext: 1000, sh: [3, -5, 12, .3] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
-/* wide enough to run on under the parked truck */ out.hf = add(50, 'hills_front', { ext: 1000, sh: [3, -6, 12, .32] }); out.road = add(40, 'road', { ext: 1000, sh: [2, -7, 14, .34] });
+out.t2 = vw(120, 'trees2', V.trees2, { ext: E, sh: [4, 5, 10, .3] }); out.t1 = vw(104, 'trees1', V.trees1, { ext: E, sh: [5, 7, 11, .36] }); out.lake = vw(90, 'water', V.water, { ext: E });
+const roadFar = add(65.7, 'road_far', {}); out.rf = roadFar; out.hb = vw(66, 'hills_back', 'hills_back', { ext: 1000, sh: [3, -5, 12, .3] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
+/* wide enough to run on under the parked truck */ out.hf = vw(50, 'hills_front', 'hills_front', { ext: 1000, sh: [3, -6, 12, .32] }); out.road = add(40, 'road', { ext: 1000, sh: [2, -7, 14, .34] });
 /* truck: 1 unit = half a picture pixel at distance 40, its wheels at y=440. It parks off to the right, out of the window's sight */
 const TX = S.truckX ?? 1640, TY = 625; let truck;
 const nameParts = (() => { const g = C.graphics.find(g => g.kind === 'name plate'); return [g.text, g.small]; })();
@@ -88,7 +92,8 @@ const SX = -20, stage = new T.Object3D(); stage.position.x = SX; scene.add(stage
 const layerS = (d, z = 'stage') => { const g = layer(scene, d, z); scene.remove(g); stage.add(g); return g; }, addS = (d, n, o = {}) => { const g = layerS(d); return Object.assign(new Piece(g, n, o), { g }); };
 const gy = d => 400 + 4600 / d; // where the ground is, in a layer's picture units (the stage camera stands 4.6 above the lawn)
 const st = {};
-st.sky = addS(300, V.sky, { ext: E }); st.t2 = addS(120, V.trees2, { ext: E, sh: [4, 5, 10, .3] }); st.t1 = addS(100, V.trees1, { ext: E, sh: [5, 7, 11, .36], y: 30 });
+const vwS = (d, slot, name, o = {}) => addS(d, ...own(slot, name, o));
+st.sky = vwS(300, 'sky', V.sky, { ext: E }); st.t2 = vwS(120, 'trees2', V.trees2, { ext: E, sh: [4, 5, 10, .3] }); st.t1 = vwS(100, 'trees1', V.trees1, { ext: E, sh: [5, 7, 11, .36], y: 30 });
 st.clouds = [['cloud2', 280, 240, 70, 1.6], ['cloud1', 270, 620, 40, 1.4], ['cloud3', 260, 1350, 30, 1.3]].map(([n, d, x, y, s]) => { const r = index[n], cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2; return Object.assign(addS(d, n, { rect: [r[0] - cx, r[1] - cy, r[2], r[3]], x, y, s, sh: [7, 10, 12, .3] }), { x0: x }); });
 st.ground = (() => { const m = cut(z => { z.fillStyle = '#5e9a4d'; z.fillRect(0, 0, 512, 512); for (let i = 0; i < 520; i++) { z.fillStyle = `rgba(${rnd(i) > .5 ? '40,92,44' : '138,186,96'},${.22 + rnd(i * 2) * .3})`; z.fillRect(rnd(i * 3) * 512, rnd(i * 5) * 512, 2.5, 7 + rnd(i * 7) * 7); } }, 512, 512, 1, { edge: 0 }); m.map.wrapS = m.map.wrapT = T.RepeatWrapping;
   const g = new T.PlaneGeometry(160, 84, 1, 1), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 30, uv.getY(i) * 15); const me = new T.Mesh(g, mat(m.map, 'stage')); me.rotation.x = -Math.PI / 2; me.position.set(0, -4.6, -46); me.renderOrder = 10000 - 99 * 10; stage.add(me); return me; })();

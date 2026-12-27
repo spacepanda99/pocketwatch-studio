@@ -75,14 +75,18 @@ function poseSet(M, sway, snow) {
 
 /* ======================= THE REGULAR WORLD: the yard and the view from her window ======================= */
 const out = {};
-out.sky = add(900, V.sky, { ext: E }); const moon = (() => { const g = layer(scene, 860), m = cut(z => { z.fillStyle = '#f4f1e2'; z.beginPath(); z.arc(60, 60, 54, 0, 7); z.fill(); z.globalCompositeOperation = 'destination-out'; z.beginPath(); z.arc(88, 44, 50, 0, 7); z.fill(); }, 120, 120, 3, { edge: 2 }); return Object.assign(new Piece(g, 'moon', { rect: [-60, -60, 120, 120], map: m.map, sh: [3, 4, 8, .25] }), { g }); })(); const sun = add(858, 'sun', {});
-out.far = add(260, V.far, { ext: E, sh: [5, 8, 14, .28] });
+// the view out of the window can be another kind of country (settings region): its own picture for a layer where it has one, else the film's
+const SN = S.region.snow, RI = S.region.dir ? await getJ(S.region.dir + 'index.json') : {};
+const own = (slot, name, o) => RI[slot] ? [slot, { ...o, rect: RI[slot], map: tex(S.region.dir + slot + '.webp') }] : [name, o];
+const vw = (d, slot, name, o = {}) => add(d, ...own(slot, name, o));
+out.sky = vw(900, 'sky', V.sky, { ext: E }); const moon = (() => { const g = layer(scene, 860), m = cut(z => { z.fillStyle = '#f4f1e2'; z.beginPath(); z.arc(60, 60, 54, 0, 7); z.fill(); z.globalCompositeOperation = 'destination-out'; z.beginPath(); z.arc(88, 44, 50, 0, 7); z.fill(); }, 120, 120, 3, { edge: 2 }); return Object.assign(new Piece(g, 'moon', { rect: [-60, -60, 120, 120], map: m.map, sh: [3, 4, 8, .25] }), { g }); })(); const sun = add(858, 'sun', {});
+out.far = vw(260, 'far', V.far, { ext: E, sh: [5, 8, 14, .28] });
 const clouds = [['cloud1', 420, 1], ['cloud2', 420, -.6], ['cloud3', 420, .7]].map(([n, d, v]) => Object.assign(add(d, n, { sh: [7, 10, 12, .3] }), { v }));
-out.mid = add(170, V.mid, { ext: E, sh: [7, 9, 16, .36] });
+out.mid = vw(170, 'mid', V.mid, { ext: E, sh: [7, 9, 16, .36] });
 const birds = [[1010, 122, 1], [1090, 92, .8]].map(([x, y, s], i) => { const g = group(layer(scene, 150), { x, y, s }); RW.push(g.parent); return { g, x, y, w1: new Piece(g, 'birdw1', {}), b: new Piece(g, 'birdb', {}), w2: new Piece(g, 'birdw2', {}) }; });
-out.t2 = add(120, V.trees2, { ext: E, sh: [4, 5, 10, .3] }); out.t1 = add(104, V.trees1, { ext: E, sh: [5, 7, 11, .36] }); out.lake = add(90, V.water, { ext: E });
-const roadFar = add(65.7, 'road_far', {}); out.rf = roadFar; out.hb = add(66, 'hills_back', { ext: 1000, sh: [3, -5, 12, .3] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
-/* wide enough to run on under the parked truck */ out.hf = add(50, 'hills_front', { ext: 1000, sh: [3, -6, 12, .32] }); out.road = add(40, 'road', { ext: 1000, sh: [2, -7, 14, .34] });
+out.t2 = vw(120, 'trees2', V.trees2, { ext: E, sh: [4, 5, 10, .3] }); out.t1 = vw(104, 'trees1', V.trees1, { ext: E, sh: [5, 7, 11, .36] }); out.lake = vw(90, 'water', V.water, { ext: E });
+const roadFar = add(65.7, 'road_far', {}); out.rf = roadFar; out.hb = vw(66, 'hills_back', 'hills_back', { ext: 1000, sh: [3, -5, 12, .3] }); roadFar.mesh.renderOrder = out.hb.mesh.renderOrder + .5;
+/* wide enough to run on under the parked truck */ out.hf = vw(50, 'hills_front', 'hills_front', { ext: 1000, sh: [3, -6, 12, .32] }); out.road = add(40, 'road', { ext: 1000, sh: [2, -7, 14, .34] });
 // night clouds: the same paper clouds, bigger and dyed with the night
 const storm = [['cloud1', 380, 1.0, 420, 70, 2.4, -1], ['cloud2', 360, .8, 1180, 40, 2.6, 1], ['cloud3', 340, 1.1, 820, 120, 2.2, -1], ['cloud1', 320, .9, 160, 150, 2.0, -1], ['cloud2', 300, 1.2, 1450, 160, 2.1, 1], ['cloud3', 290, .7, 640, 30, 2.8, 1]]
   .map(([n, d, v, x, y, s, side], i) => { const g = layer(scene, d); const r = index[n], cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2; const p = new Piece(g, n, { rect: [r[0] - cx, r[1] - cy, r[2], r[3]], x, y, s, sh: [9, 12, 16, .32] }); RW.push(g); return Object.assign(p, { g, v, x0: x, y0: y, side, i }); });
@@ -182,7 +186,8 @@ const SX = -20, stage = new T.Object3D(); stage.position.x = SX; scene.add(stage
 const layerS = (d, z = 'stage') => { const g = layer(scene, d, z); scene.remove(g); stage.add(g); return g; }, addS = (d, n, o = {}) => { const g = layerS(d); return Object.assign(new Piece(g, n, o), { g }); };
 const gy = d => 400 + 4600 / d;    // where the ground is, in a layer's picture units (the stage camera stands 4.6 above the lawn)
 const st = {};
-st.sky = addS(300, V.sky, { ext: E }); st.t2 = addS(120, V.trees2, { ext: E, sh: [4, 5, 10, .3] }); st.t1 = addS(100, V.trees1, { ext: E, sh: [5, 7, 11, .36], y: 30 });
+const vwS = (d, slot, name, o = {}) => addS(d, ...own(slot, name, o));
+st.sky = vwS(300, 'sky', V.sky, { ext: E }); st.t2 = vwS(120, 'trees2', V.trees2, { ext: E, sh: [4, 5, 10, .3] }); st.t1 = vwS(100, 'trees1', V.trees1, { ext: E, sh: [5, 7, 11, .36], y: 30 });
 st.clouds = [['cloud2', 280, 240, 70, 1.6], ['cloud1', 270, 620, 40, 1.4], ['cloud3', 260, 1350, 30, 1.3]].map(([n, d, x, y, s]) => { const r = index[n], cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2; return Object.assign(addS(d, n, { rect: [r[0] - cx, r[1] - cy, r[2], r[3]], x, y, s, sh: [7, 10, 12, .3] }), { x0: x }); });
 st.ground = (() => { const m = cut(z => { z.fillStyle = '#5e9a4d'; z.fillRect(0, 0, 512, 512); for (let i = 0; i < 520; i++) { z.fillStyle = `rgba(${rnd(i) > .5 ? '40,92,44' : '138,186,96'},${.22 + rnd(i * 2) * .3})`; z.fillRect(rnd(i * 3) * 512, rnd(i * 5) * 512, 2.5, 7 + rnd(i * 7) * 7); } }, 512, 512, 1, { edge: 0 }); m.map.wrapS = m.map.wrapT = T.RepeatWrapping;
   const g = new T.PlaneGeometry(160, 84, 1, 1), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 30, uv.getY(i) * 15); const me = new T.Mesh(g, mat(m.map, 'stage')); me.rotation.x = -Math.PI / 2; me.position.set(0, -4.6, -46); me.renderOrder = 10000 - 99 * 10; stage.add(me); return me; })();
@@ -225,7 +230,8 @@ const dark = new T.Scene(); { const m = new T.Mesh(quad, mat(white(), 'gfx')); m
 const LEAVE = 28.4, G = graphics({ over, C, S, signLine, truck, Q, logoAspect: LOGO });
 const NIGHT = { sky: ['#0c1a30', '#3d5888'], far: ['#122338', '#5b7aa6'], mid: ['#101f33', '#4a6a8e'], t2: ['#0b1a29', '#3a5672'], t1: ['#0a1827', '#36526e'], lake: ['#0b1c2c', '#4f78a0'], hb: ['#0d1f26', '#40665e'], hf: ['#0d1f26', '#436c60'], road: ['#132024', '#5c6e6c'], knoll: ['#0d1f18', '#416e56'], rf: ['#132024', '#5c6e6c'], lawn: ['#0d1f18', '#416e56'] };
 const SNOWY = { hb: ['#7f97ab', '#f4f8fc'], hf: ['#7e96aa', '#f6f9fc'], road: ['#6f7e86', '#e8edf0'], knoll: ['#7a93a8', '#f8fbfd'], rf: ['#6f7e86', '#e8edf0'], lawn: ['#8aa2b6', '#f8fbfd'] };
-const SNOWN = ['#16233a', '#7f98ba'], mixHex = (a, b, u) => '#' + [1, 3, 5].map(i => Math.round(lerp(parseInt(a.substr(i, 2), 16), parseInt(b.substr(i, 2), 16), u)).toString(16).padStart(2, '0')).join('');
+const SNOWN = ['#16233a', '#7f98ba'], BROWN = ['#5f553f', '#c9bc93'],   // where the region has no snow, winter turns the ground brown
+   mixHex = (a, b, u) => '#' + [1, 3, 5].map(i => Math.round(lerp(parseInt(a.substr(i, 2), 16), parseInt(b.substr(i, 2), 16), u)).toString(16).padStart(2, '0')).join('');
 // how dark it is: the first night, a clear winter day, dusk and the snowstorm, a bright snowy morning
 const nightAt = t => t < 12 ? 1 - ss(B.dawn0, B.dawn1, t) : ss(B.dusk0, B.dusk1, t) * (1 - ss(19.0, 19.45, t));
 const snowAt = t => ss(15.1, 16.2, t) * (1 - ss(19.0, 19.4, t)), groundSnow = t => ss(15.4, 16.6, t);
@@ -237,17 +243,17 @@ function world(t) {
   let L = mix3([1.0, .99, .97], [.44, .48, .68], night); if (t > 19) L = mix3(L, [1.08, 1.04, 1.0], ss(19.0, 19.5, t)); zones.out.value.copy(L); zones.stage.value.copy(L);
   const RM = mix3([.82, .84, .9], [.47, .52, .72], night); zones.room.value.copy(second ? RM.add(v3(.12, .06, -.02).multiplyScalar(night)) : RM);
   if (!stg) {
-    for (const k in NIGHT) { const p = out[k]; if (!p) continue; const sn = SNOWY[k] && snow > .01; if (sn) p.rec(Math.max(.85 * snow, night), mixHex(SNOWY[k][0], SNOWN[0], night), mixHex(SNOWY[k][1], SNOWN[1], night)); else if (night > .01) p.rec(night, ...NIGHT[k]); else p.rec(0); }
+    for (const k in NIGHT) { const p = out[k]; if (!p) continue; const sn = SNOWY[k] && snow > .01; if (sn) SN ? p.rec(Math.max(.85 * snow, night), mixHex(SNOWY[k][0], SNOWN[0], night), mixHex(SNOWY[k][1], SNOWN[1], night)) : p.rec(Math.max(.55 * snow, night), mixHex(BROWN[0], NIGHT[k][0], night), mixHex(BROWN[1], NIGHT[k][1], night)); else if (night > .01) p.rec(night, ...NIGHT[k]); else p.rec(0); }
     storm.forEach(c => { const n = night * (second ? 1 : .55); c.rec(n, '#0e1726', '#46536a'); c.at(c.x0 + q8 * (second ? 40 : 18) * c.v, c.y0 + Math.sin(q8 * .8 + c.i) * 4); c.op(n > .02 ? n : 0); });
     clouds.forEach((c, i) => { c.at(c.v * q8 * 7, Math.sin(q8 * .7 + i) * 2); c.visible = night < .3; });
     moon.at(1150, 175, -.3); moon.k(.85); moon.op(t < B.dawn1 ? 1 - ss(B.dawn0, B.dawn1 - .4, t) : 0); sun.at(1180, 260); sun.k(.8); sun.op(night < .5 && !(second && t < 19.1) ? 1 - night * 2 : 0);
     birds.forEach((b, i) => { const f = Math.sin(tw(t, 8) * 9 + i * 2) * .35; b.w1.rotation.z = f; b.w2.rotation.z = -f; b.g.visible = night < .2; b.g.position.set(b.x + q8 * 26, b.y - q8 * 5 + Math.sin(q8 + i) * 5, 0); });
-    snowing(rwSnow, t, falling, -.25);
+    snowing(rwSnow, t, SN ? falling : 0, -.25);
     // the maple in the wind: the house limbs reach the window on the first night; after the work they stop short of it
     const gale = windy, sway = { root: (Math.sin(q8 * 3.1) * .014 + Math.sin(q8 * 7.7) * .006) * gale, limb: i => Math.sin(q8 * 2.3 + i) * .02 * gale };
-    poseSet(rwM, sway, snow * .9);
+    poseSet(rwM, sway, SN ? snow * .9 : 0);
     const trimmed = t > 12; for (const c of rwM.copies) trimTo(c, trimmed ? Math.min(...S.cuts.filter(k => k[0] === c.id).map(k => k[1])) : 1);
-    bare(sapling.pose({ age: S.saplingAge ?? .27, season: SEASON, snow: +(snow * .9).toFixed(2) })); saplingO.rotation.z = Math.sin(q8 * 2) * .02 * gale;
+    bare(sapling.pose({ age: S.saplingAge ?? .27, season: SEASON, snow: SN ? +(snow * .9).toFixed(2) : 0 })); saplingO.rotation.z = Math.sin(q8 * 2) * .02 * gale;
     // truck: it pulls up in the snowy morning, idles, and drives away
     { const go = Math.max(0, t - LEAVE), x = 1400 * (1 - ss(19.3, 20.15, q)) + go * go * 800, roll = x / 25; truck.g.position.set(TX + x, TY, 0); truck.g.visible = t > 19.2 && x < 1800; truck.wheels.forEach(o => o.rotation.z = roll);
       const run = t < 20.2 || t > LEAVE - .15, spring = [20.15, 23.4].reduce((a, k) => { const e = q - k; return e > 0 && e < 1.4 ? a + Math.sin(e * 15) * Math.exp(-e * 3.6) * 4.5 : a; }, 0);
@@ -291,17 +297,17 @@ function bedroom(t, q, q8, night, second, falling) {
   for (const m of [clawSh.bm, clawSh.leafM, clawSh.dm]) m.uniforms.op.value = .16 * night;
   moonPatch.op(night * (second ? .1 : .16)); scratches.op(awake ? ss(B.gust, B.gust + .3, q) * .8 * night : 0);
   nightL.visible = second; nightL.glow.op(second ? .32 + Math.sin(q * 2) * .01 : 0);
-  snowSill.visible = second; const sn = ss(16, 18.5, t); snowSill.k(1, Math.max(.02, sn)); snowSill.position.y = (index.snow_sill[1] + index.snow_sill[3]) * (1 - sn);
+  snowSill.visible = SN && second; const sn = ss(16, 18.5, t); snowSill.k(1, Math.max(.02, sn)); snowSill.position.y = (index.snow_sill[1] + index.snow_sill[3]) * (1 - sn);
 }
 /** the side of the house: the pole saw takes the limbs back, cut by cut; two of the crew carry the sections off; she and the dog watch */
 function sideOfHouse(t, q, q8, night, falling) {
   const gale = falling * .8, sway = { root: (Math.sin(q8 * 3.1) * .012 + Math.sin(q8 * 7.7) * .005) * gale, limb: i => Math.sin(q8 * 2.3 + i) * .02 * gale + Math.sin(q8 * 1.3 + i * 2) * .004 };
-  poseSet(stM, sway, groundSnow(t) * .8);
-  { const U = st.ground.material.uniforms, gs = groundSnow(t); U.rec.value = .85 * gs; U.rd.value.copy(hex('#7f97ab')); U.rl.value.copy(hex('#f6f9fc')); }
+  poseSet(stM, sway, SN ? groundSnow(t) * .8 : 0);
+  { const U = st.ground.material.uniforms, gs = groundSnow(t); U.rec.value = (SN ? .85 : .55) * gs; U.rd.value.copy(hex(SN ? '#7f97ab' : BROWN[0])); U.rl.value.copy(hex(SN ? '#f6f9fc' : BROWN[1])); }
   for (const p of [st.sky, st.t2, st.t1, ...st.clouds, st.hedge, st.hedge2]) { if (night > .01) p.rec(night, ...(p === st.sky ? NIGHT.sky : p === st.t2 ? NIGHT.t2 : NIGHT.t1)); else p.rec(0); }
   st.clouds.forEach((c, i) => c.at(c.x0 + q8 * 6 * (i % 2 ? 1 : -.7), c.position.y));
   st.inside.tint(mix3([1, 1, 1], [.55, .5, .55], night)); st.glow.op(night * .55);
-  snowing(stSnow, t, falling, -.3);
+  snowing(stSnow, t, SN ? falling : 0, -.3);
   // which share of each house limb is left
   const n = S.cuts.length, k = B.cuts.filter(c => q >= c).length, left = {}; for (const c of stM.copies) left[c.id] = 1; for (let i = 0; i < k; i++) left[S.cuts[i][0]] = S.cuts[i][1];
   for (const c of stM.copies) trimTo(c, left[c.id]);

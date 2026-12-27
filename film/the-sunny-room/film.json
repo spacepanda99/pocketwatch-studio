@@ -1,8 +1,8 @@
 {
  "title": "The Sunny Room",
- "page": "p/0beeb6f95ce0/index.html",
+ "page": "p/04c3b18e05b4/index.html",
  "pack": {
-  "url": "p/0beeb6f95ce0/pack.bin",
+  "url": "p/04c3b18e05b4/pack.bin",
   "bytes": 3445134
  },
  "poster": "poster.jpg?v=my2qyhby",
@@ -42,5 +42,41 @@
  "parts": {
   "voice": "part-voice.m4a?v=my2qyhby",
   "effects": "part-effects.m4a?v=my2qyhby"
- }
+ },
+ "regions": [
+  {
+   "id": "mountains",
+   "name": "Mountains and evergreens · as made (Pacific Northwest, Rockies)"
+  },
+  {
+   "id": "leafy",
+   "name": "Leafy hills, snowy winters (Northeast, Midwest, Great Lakes)",
+   "poster": "poster-leafy.jpg?v=rg1227"
+  },
+  {
+   "id": "plains",
+   "name": "Flat plains, snowy winters (Kansas, Nebraska, the Dakotas)",
+   "poster": "poster-plains.jpg?v=rg1227"
+  },
+  {
+   "id": "south",
+   "name": "Warm South, no snow (Southeast, Texas)",
+   "poster": "poster-south.jpg?v=rg1227"
+  },
+  {
+   "id": "desert",
+   "name": "Desert and palms, no snow (Arizona, Nevada, inland valleys)",
+   "poster": "poster-desert.jpg?v=rg1227"
+  },
+  {
+   "id": "coast",
+   "name": "Coastal hills, no snow (Southern California)",
+   "poster": "poster-coast.jpg?v=rg1227"
+  },
+  {
+   "id": "ocean",
+   "name": "Coast with an ocean glimpse, no snow (Southern California coast)",
+   "poster": "poster-ocean.jpg?v=rg1227"
+  }
+ ]
 }

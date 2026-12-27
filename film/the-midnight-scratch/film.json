@@ -1,8 +1,8 @@
 {
  "title": "The Midnight Scratch",
- "page": "p/d522f9be4fa2/index.html",
+ "page": "p/fe04ce201f14/index.html",
  "pack": {
-  "url": "p/d522f9be4fa2/pack.bin",
+  "url": "p/fe04ce201f14/pack.bin",
   "bytes": 3517660
  },
  "poster": "poster.jpg?v=msmy29lqxi",
@@ -42,5 +42,41 @@
  "parts": {
   "voice": "part-voice.m4a?v=msmy29lqxi",
   "effects": "part-effects.m4a?v=msmy29lqxi"
- }
+ },
+ "regions": [
+  {
+   "id": "mountains",
+   "name": "Mountains and evergreens · as made (Pacific Northwest, Rockies)"
+  },
+  {
+   "id": "leafy",
+   "name": "Leafy hills, snowy winters (Northeast, Midwest, Great Lakes)",
+   "poster": "poster-leafy.jpg?v=rg1227"
+  },
+  {
+   "id": "plains",
+   "name": "Flat plains, snowy winters (Kansas, Nebraska, the Dakotas)",
+   "poster": "poster-plains.jpg?v=rg1227"
+  },
+  {
+   "id": "south",
+   "name": "Warm South, no snow (Southeast, Texas)",
+   "poster": "poster-south.jpg?v=rg1227"
+  },
+  {
+   "id": "desert",
+   "name": "Desert and palms, no snow (Arizona, Nevada, inland valleys)",
+   "poster": "poster-desert.jpg?v=rg1227"
+  },
+  {
+   "id": "coast",
+   "name": "Coastal hills, no snow (Southern California)",
+   "poster": "poster-coast.jpg?v=rg1227"
+  },
+  {
+   "id": "ocean",
+   "name": "Coast with an ocean glimpse, no snow (Southern California coast)",
+   "poster": "poster-ocean.jpg?v=rg1227"
+  }
+ ]
 }
