@@ -1,0 +1,678 @@
+// The four plumbing verticals, drawn live on a canvas: a port of the kit's plumbers.py, so nothing is ever rendered to video.
+// ?f=1..4 picks the film and &c=<client id> fills it from that client's public ad record (no c = the Capeway sample).
+// &t=<seconds> draws one still frame and sets window.__ready, for checking a frame against the kit's.
+// The sound is the clock: every position below is worked out from the time alone. Coordinates are the kit's 1080x1920.
+import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS } from './films.js';
+
+const W = 1080, H = 1920, S = 2 / 3, D = Math.PI / 180;
+const CREAM = '#fff5dc';
+const BADGES = [[281, 1226, 227], [766, 1420, 192], [354, 1654, 196]];
+const BADGE_AT = [6.31, 7.32, 8.28];
+const POSTER_AT = 5.2;
+
+const Q = new URLSearchParams(location.search);
+const F = FILMS[Math.min(4, Math.max(1, parseInt(Q.get('f'), 10) || 1)) - 1];
+const CLIENT = (Q.get('c') || '').trim();
+const STILL = Q.has('t') ? Math.min(LENGTH - 1 / 24, Math.max(0, +Q.get('t') || 0)) : null;
+
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), button = $('play'), note = $('note'), bar = $('bar'), spinner = $('spin'), holder = $('clips');
+const canvas = $('screen'), main = canvas.getContext('2d', { alpha: false });
+const prevCanvas = document.createElement('canvas');
+prevCanvas.width = canvas.width; prevCanvas.height = canvas.height;
+const prevCtx = prevCanvas.getContext('2d', { alpha: false });
+const meter = document.createElement('canvas').getContext('2d');
+
+let g = main, T = 0;           // the context being drawn and the film time being drawn
+let C, P, mark = null, SHOTS;  // client, palette, logo image, this film's six shots
+
+/* ---------- small maths, the same as the kit ---------- */
+const sat = (x) => Math.min(1, Math.max(0, x));
+const ease = (x) => 1 - (1 - sat(x)) ** 3;
+const spring = (q) => { const z = sat(q) - 1; return 1 + 2.45 * z ** 3 + 1.45 * z * z; };
+const interp = (x, xs, ys) => {
+  if (x <= xs[0]) return ys[0];
+  for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+  return ys[ys.length - 1];
+};
+
+/* ---------- text: typeset once, cropped to its ink, then moved word by word ---------- */
+const fontOf = (n, b) => (b === 1 ? `400 ${n}px PVFraunces` : `${b} ${n}px PVNunito`);
+const labels = new Map();
+function label(s, n, w, c, b = 940, it = true) {
+  if (!s) return null;
+  const key = JSON.stringify([s, n, w, c, b, it]);
+  if (labels.has(key)) return labels.get(key);
+  const font = fontOf(n, b);
+  meter.font = font;
+  const len = meter.measureText(s).width;
+  const raw = document.createElement('canvas');
+  raw.width = Math.ceil((len + n) * S); raw.height = Math.ceil(2 * n * S);
+  const x = raw.getContext('2d', { willReadFrequently: true });
+  x.scale(S, S);
+  if (it) x.transform(1, 0, -0.17, 1, 0.17 * n, 0);
+  x.font = font; x.textBaseline = 'middle'; x.fillStyle = c;
+  x.fillText(s, Math.floor(n / 2), n);
+  const data = x.getImageData(0, 0, raw.width, raw.height).data;
+  let l = raw.width, r = -1, top = raw.height, bottom = -1;
+  const ink = new Uint8Array(raw.width);
+  for (let j = 0; j < raw.height; j++) for (let i = 0; i < raw.width; i++) {
+    if (!data[(j * raw.width + i) * 4 + 3]) continue;
+    ink[i] = 1;
+    if (i < l) l = i; if (i > r) r = i; if (j < top) top = j; if (j > bottom) bottom = j;
+  }
+  let out = null;
+  if (r >= 0) {
+    const cv = document.createElement('canvas');
+    cv.width = r - l + 1; cv.height = bottom - top + 1;
+    cv.getContext('2d').drawImage(raw, l, top, cv.width, cv.height, 0, 0, cv.width, cv.height);
+    const gaps = [];
+    for (let i = l; i <= r; i++) if (!ink[i]) gaps.push(i - l);
+    let width = cv.width / S, height = cv.height / S;
+    if (width > w) { height *= w / width; width = w; }
+    out = { cv, w: width, h: height, gaps, len, font };
+  }
+  labels.set(key, out);
+  return out;
+}
+// Draw a typeset label. From "when" each word springs up into place, one after the other.
+function place(a, s, x, y, align, when) {
+  if (!a) return;
+  const left = Math.round(x - (align + 1) * a.w / 2);
+  if (when < 0 || T > when + 1.5) { g.drawImage(a.cv, left, Math.round(y - a.h / 2), a.w, a.h); return; }
+  const px = a.cv.width / a.w, cuts = [0];
+  meter.font = a.font;
+  for (let j = 0; j < s.length; j++) {
+    if (s[j] !== ' ' || !a.gaps.length) continue;
+    const pos = meter.measureText(s.slice(0, j + 1)).width / a.len * a.cv.width;
+    cuts.push(a.gaps.reduce((best, z) => (Math.abs(z - pos) < Math.abs(best - pos) ? z : best)));
+  }
+  cuts.push(a.cv.width);
+  for (let j = 0; j < cuts.length - 1; j++) {
+    const l = cuts[j], h = cuts[j + 1], q = sat((T - when - 0.104 * j) / 0.34);
+    if (q <= 0 || h <= l) continue;
+    const k = spring(q), scale = q < 1 ? 0.75 + 0.25 * k : 1;
+    const tw = (h - l) / px * scale, th = a.h * scale;
+    if (q < 1) g.globalAlpha = sat(q * 3);
+    g.drawImage(a.cv, l, 0, h - l, a.cv.height, left + ((h + l) / px - tw) / 2, y - th / 2 + 62 * (1 - k), tw, th);
+    g.globalAlpha = 1;
+  }
+}
+const txt = (s, x, y, n, w = 950, c = CREAM, b = 940, it = true, align = 0, when = -1) => place(label(s, n, w, c, b, it), s, x, y, align, when);
+// A hopping phone digit changes size every frame, so it is scaled from one typesetting instead of set again.
+function digit(ch, x, y, n, colour, when) {
+  const base = label(ch, 144, 9999, colour, 1000, false);
+  if (!base) return;
+  let w = base.w * n / 144, h = base.h * n / 144;
+  if (w > 79) { h *= 79 / w; w = 79; }
+  place({ ...base, w, h, gaps: [] }, ch, x, y, 0, when);
+}
+
+/* ---------- shapes ---------- */
+function disc(x, y, r, c) { if (r <= 0) return; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.fill(); }
+function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+function poly(points, c) {
+  g.fillStyle = c; g.beginPath(); g.moveTo(...points[0]);
+  for (const p of points.slice(1)) g.lineTo(...p);
+  g.closePath(); g.fill();
+}
+function line(x1, y1, x2, y2, c, w) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+function rounded(x, y, w, h, r, c) {
+  g.fillStyle = c; g.beginPath(); g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.fill();
+}
+function box(x, y, w, h, r, c) { rounded(x + 8, y + 14, w, h, r, '#553e32'); rounded(x + 4, y + 8, w, h, r, '#967558'); rounded(x, y, w, h, r, c); }
+function rays(x, y, at, angle) {
+  const q = sat((T - at) / 0.54);
+  if (q <= 0 || q >= 1) return;
+  for (const j of [-1, 0, 1]) {
+    const f = angle + j * 0.49, a = 12 + q * 72, b = 14 + q * 72 + Math.sin(q * Math.PI) * 51;
+    line(x + Math.cos(f) * a, y + Math.sin(f) * a, x + Math.cos(f) * b, y + Math.sin(f) * b, P.gold, 10);
+  }
+}
+function stroke(x, y, w, at) {
+  const z = ease((T - at) / 0.39);
+  if (z) poly([[x, y], [x + w * z, y - 12 * z], [x + w * z - 5, y + 5], [x + 4, y + 12]], P.gold);
+}
+function dots(x, y, sx, sy, n, c) {
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const r = 9 * (1 - Math.hypot(i, j) / n);
+    disc(x + sx * (i * 31 + j % 2 * 15), y + sy * j * 27, r, c);
+  }
+}
+function ring(x, y, r) {
+  const hoop = (cx, cy, width, c) => {
+    if (r <= width) return disc(cx, cy, r, c);
+    g.strokeStyle = c; g.lineWidth = width; g.beginPath(); g.arc(cx, cy, r - width / 2, 0, 2 * Math.PI); g.stroke();
+  };
+  hoop(x + 3, y + 7, 57, '#bc9362');
+  hoop(x, y, 56, P.gold);
+}
+function logo(x, y) {
+  box(x - 251, y - 88, 502, 176, 24, mark ? mark.plate : '#fff9eb');
+  if (mark) {
+    const k = Math.min(448 / mark.w, 148 / mark.h), w = mark.w * k, h = mark.h * k;
+    g.drawImage(mark.img, x - w / 2, y - h / 2, w, h);
+    return;
+  }
+  if (!C.descriptor) return txt(C.short.toUpperCase(), x, y, 80, 438, P.brand, 1000, false);
+  txt(C.short.toUpperCase(), x, y - 23, 80, 438, P.brand, 1000, false);
+  line(x - 190, y + 16, x + 190, y + 16, P.gold, 5);
+  txt(C.descriptor.toUpperCase(), x, y + 46, 33, 410, P.dark, 900, false);
+}
+function badge(x, y, r) {
+  disc(x + 9, y + 14, r, P.shadow);
+  disc(x, y, r, P.brand);
+  r -= 17;
+  if (r <= 0) return;
+  const step = r < 300 ? 4 : 2, span = r < 300 ? 2.5 : 1.2, rr = r - 1.5;
+  g.strokeStyle = P.arc; g.lineWidth = 3; g.beginPath();
+  for (let j = 0; j < 360; j += step) {
+    g.moveTo(x + rr * Math.cos(j * D), y + rr * Math.sin(j * D));
+    g.arc(x, y, rr, j * D, (j + span) * D);
+  }
+  g.stroke();
+}
+// The part (sx,sy,sw,sh) of a clip, measured on the kit's 1254x720 frame whatever the file's own size.
+const drawable = (v) => !!v && v.readyState >= 2 && v.videoWidth > 0;
+function pic(v, sx, sy, sw, sh, dx, dy, dw, dh) {
+  if (!drawable(v)) return;
+  const kx = v.videoWidth / 1254, ky = v.videoHeight / 720;
+  g.drawImage(v, sx * kx, sy * ky, sw * kx, sh * ky, dx, dy, dw, dh);
+}
+function roundpic(v, sx, sy, side, x, y, r) {
+  if (r <= 0) return;
+  disc(x, y + 7, r + 12, '#886e51');
+  disc(x, y, r + 8, CREAM);
+  g.save(); g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.clip();
+  pic(v, sx, sy, side, side, x - r, y - r, 2 * r, 2 * r);
+  g.restore();
+}
+function paper() {
+  const fill = g.createLinearGradient(0, 0, 0, H);
+  fill.addColorStop(0, 'rgb(255,247,224)'); fill.addColorStop(1, 'rgb(251,229,184)');
+  rect(0, 0, W, H, fill);
+}
+
+/* ---------- the six shots ---------- */
+const endOf = (i) => (i < SHOTS.length - 1 ? SHOTS[i + 1].at : LENGTH);
+const shotAt = (t) => { let i = 0; while (i < SHOTS.length - 1 && t >= SHOTS[i + 1].at - 1e-6) i++; return i; };
+// When in its shot a clip moves: the first waits for the opening title, the last plays once and holds.
+const motion = (i) => (i === 0 ? { wait: 1.3, long: 4.55 } : { wait: 0, long: i === 5 ? 5 : endOf(i) - SHOTS[i].at });
+function sourceTime(i, t) {
+  const s = SHOTS[i], m = motion(i), p = sat((t - s.at - m.wait) / m.long);
+  return { p, at: s.lo + (s.hi - s.lo) * p, rate: (s.hi - s.lo) / m.long };
+}
+
+function scene(i, t, v) {
+  T = t;
+  const shot = SHOTS[i], u = t - shot.at, p = sourceTime(i, t).p;
+  if (i === 0) return opening(shot, t, p, v);
+  if (i === 5) return endCard(t, u, v);
+
+  let center = Math.trunc(shot.cx * 1254 + (i === 3 ? 30 * (p - 0.5) : 0));
+  const pan = shot.pan;
+  if (pan?.sway !== undefined) center = Math.trunc(1254 * (shot.cx + pan.sway * Math.sin(p * 3.14)));
+  else if (pan) center = Math.trunc(1254 * (shot.cx + pan.by * ease((p - pan.from) / pan.over)));
+  rect(0, 0, W, H, P.dark);
+  pic(v, center - 202, 0, 405, 720, 0, 0, W, H);
+
+  if (i < 3) {
+    const lines = [[C.short, C.descriptor], C.facts[0], C.facts[1]];
+    lines.forEach((words, j) => {
+      if (!words) return;
+      let [x, y, r] = (F.badges || BADGES)[j];
+      const a = BADGE_AT[j], k = spring((t - a) / 0.52);
+      if (k < 0.05) return;
+      x += Math.trunc((1 - k) * (j !== 1 ? -280 : 290));
+      y += i === 1 ? Math.trunc(60 * (1 - k) + 8 * Math.sin(3 * u + 3 * j)) : Math.trunc(8 * Math.sin(3 * (t - 5.85) + 3 * j));
+      badge(x, y, Math.trunc(k * r));
+      if (k > 0.94) rays(x + 130, y - 134, a + 0.27, -0.85);
+      if (k <= 0.8) return;
+      const one = !words[1];
+      txt(words[0], x, one ? y : y - 40, 78, Math.round(r * 1.65), CREAM, j === 0 ? 1 : 940, j !== 0, 0, a + 0.12);
+      if (!one) txt(words[1], x, y + 45, j === 0 ? 42 : 89, Math.round(r * 1.72), j < 2 ? P.gold : CREAM, 940, j !== 0, 0, a + 0.24);
+    });
+  } else if (i === 3) {
+    rect(0, 1875, W, H - 1875, P.gold);
+    const k = spring((u - 0.17) / 0.55);
+    if (k > 0.06) badge(242, 1642, Math.trunc(514 * k));
+    txt(F.services[0], 56, 1370, 83, 544, CREAM, 960, true, -1, 11.49);
+    txt(F.services[1], 56, 1490, 102, 537, P.gold, 970, true, -1, 11.92);
+    txt(F.services[2], 56, 1614, 128, 550, P.gold, 1000, true, -1, 12.16);
+    stroke(61, 1718, 459, 12.49);
+  } else {
+    const y = 1414 + Math.trunc(610 * (1 - spring(u / 0.54)));
+    box(150, y, 905, 438, 47, P.brand);
+    for (let j = 194; j < 1025; j += 24) for (const h of [y + 19, y + 419]) line(j, h, j + 12, h, P.dashB, 3);
+    txt(F.payoff, 997, y + 124, 85, 772, CREAM, 800, true, 1, 15.46);
+    txt(C.cta, 997, y + 286, 112, 788, P.gold, 990, true, 1, 15.81);
+    stroke(460, y + 372, 520, 16.21);
+    rays(140, y + 197, 16.07, 3.14);
+  }
+}
+
+function opening(shot, t, p, v) {
+  paper();
+  if (t <= 0.9) return;
+  const k = ease((t - 1) / 0.65), left = Math.max(0, Math.trunc(shot.cx * 1254 - 370 + 24 * p));
+  if (k > 0.01) roundpic(v, left, 0, 720, 644, 1050, Math.trunc(476 * k));
+  logo(770, 150 - Math.trunc(260 * (1 - ease((t - 1) / 0.5))));
+  ring(1080, 1920, Math.trunc(262 * ease((t - 1.4) / 0.6)) + 1);
+  const x = Math.trunc(-470 * (1 - ease((t - 0.9) / 0.42)));
+  rect(x, 0, 454, H, '#aa8047'); rect(x, 0, 447, H, P.gold); rect(x, 0, 433, H, P.brand);
+  dots(x + 30, 26, 1, 1, 13, P.dark);
+  dots(x + 29, 1890, 1, -1, 13, P.dark);
+  for (let j = 20; j < 1920; j += 24) line(x + 411, j, x + 411, j + 12, P.dashA, 3);
+  const words = F.headline, count = words.length;
+  words.forEach((s, j) => {
+    const y = 1272 - 109 * (count - 1 - j), a = 1.32 + 1.94 * j / (count - 1);
+    if (j >= count - 2 && t > a) {
+      const set = label(s, 105, 348, CREAM);
+      const ex = 25 + Math.trunc(Math.min(376, (set ? set.w : 0) + 37) * ease((t - a) / 0.19));
+      poly([[24, y - 47], [ex, y - 54], [ex - 5, y + 49], [22, y + 53]], P.flag);
+    }
+    txt(s, 43, y, 105, 348, j === 1 ? P.gold : CREAM, 940, true, -1, a);
+  });
+  stroke(44, 1358, 334, 3.57);
+  rays(382, 1110, 3.01, -1.14);
+}
+
+function endCard(t, u, v) {
+  let k = sat((t - 21.42) / 0.82);
+  k = k * k * (3 - 2 * k);
+  let center = Math.round(1254 * interp(u, [0, 0.7, 1.25, 2.25, 3.25, 5], [0.85, 0.85, 0.816, 0.708, 0.642, 0.58]));
+  center = C.van ? Math.min(1051, center) : 627;
+  paper();
+  if (k > 0.02) { ring(0, 0, 300); ring(W, H, 300); dots(1040, 42, -1, 1, 8, P.brand); dots(42, 1880, 1, -1, 8, P.brand); }
+  const r = Math.trunc(1104 - 714 * k), cy = Math.trunc(960 - 123 * k);
+  center = Math.min(1051 - Math.round(157 * k), center);
+  if (k === 0) {
+    const half = 198 - 22 * ease((u - 2) / 1.07);
+    pic(v, center - half, 360 - half * 16 / 9, 2 * half, 2 * half * 16 / 9, 0, 0, W, H);
+  } else {
+    const half = 360 - 16 * ease((t - 23.4) / 6);
+    roundpic(v, center - half, 360 - half, 2 * half, 540, cy, r);
+  }
+  if (t <= 22.04) return;
+  logo(540, 145 - Math.trunc(270 * (1 - ease((t - 22.04) / 0.43))));
+  txt(C.cta.toUpperCase(), 540, 340, 85, 963, P.brand, 1000, true, 0, 22.16);
+  txt(C.name, 540, 1332, 72, 960, P.dark, 1, false, 0, 22.28);
+  stroke(200, 1393, 680, 22.64);
+  rays(907, 340, 22.61, 0);
+  rays(173, 340, 22.61, Math.PI);
+  if (C.number && t >= 22.78) {
+    [...C.number].forEach((ch, j) => {
+      const n = j - (j > 3) - (j > 7);
+      const hop = ch === '-' ? 0 : Math.sin(Math.PI * sat((t - BELLS[n] + 0.095) / 0.24));
+      digit(ch, 100 + 80 * j, 1496 - 42 * hop, Math.trunc(122 + 22 * hop), hop > 0.1 ? '#b53129' : P.dark, 22.78 + j * 0.027);
+    });
+  }
+  if (C.website && t >= 23.14) {
+    const dy = Math.trunc(340 * (1 - spring((t - 23.14) / 0.54)));
+    box(52, 1612 + dy, 976, 139, 69, P.gold);
+    disc(124, 1680 + dy, 50, P.brand);
+    poly([[90, 1678 + dy], [154, 1650 + dy], [125, 1711 + dy], [119, 1684 + dy]], CREAM);
+    txt(C.website, 575, 1682 + dy, 55, 764, P.dark, 950, false, 0, 23.28);
+    if (t > 26.6 && t < 27.38) {
+      const z = Math.trunc(190 + 740 * sat((t - 26.6) / 0.78));
+      line(z, 1734, z + 76, 1734, CREAM, 6);
+    }
+  }
+}
+
+/* ---------- one finished frame: the shot, the join with the one before, grain and fades ---------- */
+let prevFor = -1;
+const JOIN = { 1: 0.52, 3: 0.52, 4: 0.41, 5: 0.61 };
+function circle(a, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.clip(); }
+// The shot before, as it looked on its last frame: what the new shot shrinks away from or opens over.
+function keepPrevious(i, v) {
+  if (!drawable(v)) return;
+  g = prevCtx;
+  g.setTransform(S, 0, 0, S, 0, 0);
+  scene(i - 1, SHOTS[i].at - 1 / 24, v);
+  g = main;
+  prevFor = i;
+}
+function render(t) {
+  const i = shotAt(t), u = t - SHOTS[i].at, v = videos.get(i), join = JOIN[i];
+  const joining = join && u < join && prevFor === i;
+  g = main;
+  g.setTransform(S, 0, 0, S, 0, 0);
+  if (joining && i >= 4) {
+    g.drawImage(prevCanvas, 0, 0, W, H);
+    g.save();
+    if (i === 4) circle(g, 540, 820, Math.trunc(1450 * ease(u / join)));
+    else circle(g, 540, 750, Math.trunc(1290 * sat(u / join)));
+    scene(i, t, v);
+    g.restore();
+  } else {
+    scene(i, t, v);
+    if (joining) {
+      const k = 1 - sat(u / join) ** 1.6;
+      if (k >= 1) g.drawImage(prevCanvas, 0, 0, W, H);
+      else if (k > 0) {
+        const w = W * k, h = H * k, cx = 540 * k + 480 * (1 - k), cy = 960 * k + 1070 * (1 - k) + 480 * (1 - k) ** 3;
+        g.save();
+        circle(g, cx, cy, k * (540 + 600 * k ** 4));
+        g.drawImage(prevCanvas, cx - w / 2, cy - h / 2, w, h);
+        g.restore();
+      }
+    }
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 0.055;
+  g.drawImage(grain, 0, 0);
+  const fade = STILL === null && state !== 'playing' && state !== 'paused' ? 1 : Math.min(sat((t - 0.35) / 0.55), sat((29.88 - t) / 0.54));
+  g.globalAlpha = 1 - fade;
+  if (fade < 1) rect(0, 0, canvas.width, canvas.height, '#000');
+  g.globalAlpha = 1;
+  bar.style.transform = `scaleX(${sat(t / LENGTH)})`;
+}
+let grain;
+function makeGrain() {
+  grain = document.createElement('canvas');
+  grain.width = canvas.width; grain.height = canvas.height;
+  const x = grain.getContext('2d'), image = x.createImageData(grain.width, grain.height);
+  let seed = 4;
+  const random = () => { seed = (seed + 0x6D2B79F5) | 0; let z = Math.imul(seed ^ (seed >>> 15), 1 | seed); z ^= z + Math.imul(z ^ (z >>> 7), 61 | z); return ((z ^ (z >>> 14)) >>> 0) / 4294967296; };
+  for (let i = 0; i < image.data.length; i += 4) {
+    const n = 128 + 48 * Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+    image.data[i] = image.data[i + 1] = image.data[i + 2] = n;
+    image.data[i + 3] = 255;
+  }
+  x.putImageData(image, 0, 0);
+}
+
+/* ---------- files: the free Cloudflare mirror first, Google when it isn't there ---------- */
+const CDN = 'https://pocketwatch-media.pages.dev/';
+const within = (ms) => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
+const mirrored = fetch(CDN + 'list.json', { signal: within(4000) }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+const media = async (url) => { const path = (await mirrored)[url]; return path ? CDN + path.replace(/^m\//, 's/') : url; };
+function source(element, url) {
+  media(url).then((first) => {
+    if (element.dropped) return;
+    element.addEventListener('error', () => {
+      if (element.dropped) return;
+      if (element.src !== url) { element.src = url; element.load(); } else element.failed = true;
+    });
+    element.src = first;
+    element.load();
+  });
+}
+
+/* ---------- clips: only the one showing and the next ones are ever loaded ---------- */
+const videos = new Map();
+function load(i, start) {
+  if (videos.has(i)) return videos.get(i);
+  const v = document.createElement('video');
+  v.muted = v.defaultMuted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.setAttribute('playsinline', '');
+  // Seeking makes a phone fetch the frame even when it would otherwise stop at the file's header.
+  v.addEventListener('loadedmetadata', () => { v.currentTime = v.first ?? Math.max(0.001, SHOTS[i].lo); }, { once: true });
+  v.first = start;
+  holder.appendChild(v);
+  videos.set(i, v);
+  source(v, MEDIA_BASE + SHOTS[i].clip + '.mp4');
+  return v;
+}
+function release(i) {
+  const v = videos.get(i);
+  if (!v) return;
+  v.dropped = true;
+  v.pause(); v.removeAttribute('src'); v.load(); v.remove();
+  videos.delete(i);
+}
+const seekTo = (v, at) => new Promise((done) => {
+  const give = setTimeout(done, 20000);
+  const check = () => {
+    if (v.failed) { clearTimeout(give); return done(); }
+    if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - at) > 0.03) v.currentTime = at;
+    if (drawable(v) && !v.seeking && Math.abs(v.currentTime - at) <= 0.03) { clearTimeout(give); return done(); }
+    setTimeout(check, 40);
+  };
+  check();
+});
+// Keep the clip in step with the sound: small drifts by speed, big ones by jumping.
+function follow(v, i, t) {
+  if (v.readyState < 1) return;
+  const want = sourceTime(i, t);
+  if (want.p <= 0 || want.p >= 1) {
+    if (!v.paused) v.pause();
+    if (!v.seeking && Math.abs(v.currentTime - want.at) > 0.15) v.currentTime = want.at;
+    return;
+  }
+  if (v.paused) v.play().catch(() => {});
+  const drift = v.currentTime - want.at;
+  let rate = want.rate;
+  if (Math.abs(drift) > 0.35 && !v.seeking) v.currentTime = want.at + 0.05;
+  else if (Math.abs(drift) > 0.07) rate *= drift > 0 ? 0.9 : 1.1;
+  if (Math.abs(v.playbackRate - rate) > 0.01) v.playbackRate = rate;
+}
+
+/* ---------- playing ---------- */
+const sound = new Audio();
+sound.preload = 'auto';
+let state = 'loading', waiting = 0, stalled = 0, heard = 0, heardAt = 0, shown = -1, raf = 0;
+const channel = 'BroadcastChannel' in window ? new BroadcastChannel('pw-plumber-verticals') : null;
+
+function clock() {
+  const now = performance.now();
+  if (sound.currentTime !== heard) { heard = sound.currentTime; heardAt = now; }
+  const t = Math.min(LENGTH - 1 / 24, heard + (sound.paused ? 0 : Math.min(0.12, (now - heardAt) / 1000)));
+  return t < shown && shown - t < 0.15 ? shown : t;
+}
+function show(what) {
+  state = what;
+  stage.dataset.state = what;
+  button.hidden = !(what === 'poster' || what === 'paused' || what === 'ended');
+  button.setAttribute('aria-label', what === 'ended' ? 'Play again' : 'Play');
+}
+const busy = (on) => { spinner.hidden = !on; };
+function tick() {
+  raf = 0;
+  if (state !== 'playing') return;
+  raf = requestAnimationFrame(tick);
+  const t = waiting ? sound.currentTime : clock(), i = shotAt(t), u = t - SHOTS[i].at, v = load(i), now = performance.now();
+  for (const [j, other] of videos) if (j !== i && !other.paused && (j < i || !waiting)) other.pause();
+  for (const j of [i + 1, i + 2]) if (j < SHOTS.length && SHOTS[j].at - t < 4.5) load(j);
+  const unseen = i === 0 && t < 0.9;
+  if (waiting) {
+    if ((v.readyState >= 3 && !v.seeking) || v.failed || unseen || now - waiting > 10000) {
+      if (now - waiting > 10000) v.failed = true;
+      waiting = 0; stalled = 0; busy(false);
+      sound.play().catch(() => pause());
+    } else if (v.readyState >= 1) {
+      // A phone may not fetch a paused clip: let it run, it is put back in step when the sound starts again.
+      if (v.paused) v.play().catch(() => {});
+    }
+    return;
+  }
+  if (!unseen && !v.failed && !drawable(v)) {
+    stalled ||= now;
+    if (now - stalled > 250) { waiting = now; busy(true); sound.pause(); }
+    return;
+  }
+  stalled = 0;
+  follow(v, i, t);
+  if (shown >= 0 && Math.abs(t - shown) < 1 / 31) return;
+  if (JOIN[i] && u < JOIN[i] && prevFor !== i) keepPrevious(i, videos.get(i - 1));
+  if (!JOIN[i] || prevFor === i || u >= JOIN[i]) for (const j of [...videos.keys()]) if (j < i) release(j);
+  shown = t;
+  render(t);
+}
+function start() {
+  show('playing');
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+function pause() {
+  if (state !== 'playing') return;
+  show('paused');
+  waiting = 0; busy(false);
+  sound.pause();
+  for (const v of videos.values()) v.pause();
+}
+function play() {
+  if (state === 'loading' || state === 'playing') return;
+  if (state === 'poster' || state === 'ended' || sound.failed) {
+    if (sound.failed) { sound.failed = false; source(sound, MEDIA_BASE + SOUND); }
+    for (const j of [...videos.keys()]) if (j > 0) release(j);
+    const first = load(0);
+    first.first = undefined;
+    if (first.readyState >= 1) first.currentTime = Math.max(0.001, SHOTS[0].lo);
+    try { sound.currentTime = 0; } catch { /* not loaded yet */ }
+    prevFor = -1; shown = -1; heard = 0; waiting = 0; stalled = 0;
+  }
+  channel?.postMessage('play');
+  start();
+  // Called straight from the tap, so the phone lets the sound start.
+  sound.play().catch(() => { if (!waiting) pause(); });
+}
+function finish() {
+  show('ended');
+  cancelAnimationFrame(raf); raf = 0;
+  for (const v of videos.values()) v.pause();
+  busy(false);
+  render(29.3);
+  bar.style.transform = 'scaleX(1)';
+}
+sound.addEventListener('ended', finish);
+sound.addEventListener('pause', () => { if (state === 'playing' && !waiting && !sound.ended) pause(); });
+sound.addEventListener('error', () => setTimeout(() => {
+  if (!sound.failed) return;
+  pause();
+  say('The sound didn’t load. Tap to try again.', true);
+}, 0));
+stage.addEventListener('click', () => { note.hidden = true; if (state === 'playing') pause(); else play(); });
+addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); if (state === 'playing') pause(); else play(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+channel?.addEventListener('message', () => pause());
+
+function say(words, passing) {
+  note.textContent = words;
+  note.hidden = false;
+  note.classList.toggle('passing', !!passing);
+}
+
+/* ---------- the client ---------- */
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, k) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * k).toString(16).padStart(2, '0')).join('');
+const light = (h) => { const [r, gr, b] = rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * gr + 0.0722 * b; };
+const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+function palette(client) {
+  if (client.sample) {
+    return { brand: client.brand, dark: client.dark, gold: client.accent, shadow: '#08283e', arc: '#86aacc', dashA: '#76a8cc', dashB: '#83aecb', flag: '#ba2735' };
+  }
+  let brand = /^#[0-9a-f]{6}$/i.test(client.brand || '') ? client.brand : SAMPLE.brand;
+  while (contrast(brand, CREAM) < 4.5) brand = mix(brand, '#000000', 0.06);
+  const dark = mix(brand, '#000000', 0.4);
+  // The red flag behind the headline's last words would vanish on a red brand.
+  const near = Math.hypot(...rgb(brand).map((v, i) => v - rgb('#ba2735')[i])) < 90;
+  return { brand, dark, gold: SAMPLE.accent, shadow: mix(brand, '#000000', 0.55), arc: mix(brand, '#ffffff', 0.5), dashA: mix(brand, '#ffffff', 0.42), dashB: mix(brand, '#ffffff', 0.48), flag: near ? dark : '#ba2735' };
+}
+// The same split as ad-factory/vertical-films.mjs, for a client whose words file isn't published.
+function splitName(full) {
+  const name = String(full).replace(/[,\s]+(incorporated|inc|llc|l\.l\.c|pllc|corp|ltd)\.?$/i, '').trim();
+  const trade = /\s(plumbing|plumbers?|piping|heating|drains?|sewer|rooter|water heaters?|mechanical|hvac|air|cooling|septic|roofing|roofers|services?|contractors)\b/gi;
+  for (const m of name.matchAll(trade)) {
+    const short = name.slice(0, m.index).replace(/[\s,&-]+$/, '');
+    if (short.length < 2 || /(^(the|mr\.?|mrs\.?|your|all|best)|\b(of|and))$/i.test(short)) continue;
+    return { short, descriptor: name.slice(m.index + 1).trim() };
+  }
+  return { short: name, descriptor: '' };
+}
+const pair = (f) => Array.isArray(f) && f.length === 2 && f.every((s) => typeof s === 'string' && s.trim() && s.length <= 40);
+async function getClient() {
+  if (!CLIENT) return { ...SAMPLE, sample: true };
+  if (!/^[a-z0-9][a-z0-9-]{1,120}$/i.test(CLIENT)) return null;
+  const get = (url) => fetch(url, { cache: 'no-store', signal: within(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [record, words] = await Promise.all([get(RECORDS + CLIENT + '.json'), get(RECORDS + CLIENT + '/verticals.json')]);
+  const biz = record?.name ? record : words; // the public record, else what was published for these films
+  if (!biz?.name) return null;
+  const split = splitName(biz.name);
+  let facts = (words?.facts || []).filter(pair).slice(0, 2);
+  if (!facts.length) {
+    const serving = (record?.graphics || []).map((x) => /^serving\s+(.{2,30})$/i.exec(x?.params?.subtitle || '')).find(Boolean);
+    facts = serving ? [['Serving', serving[1]]] : [];
+  }
+  return {
+    name: biz.name,
+    short: words?.short || split.short,
+    descriptor: words?.short ? words.descriptor || '' : split.descriptor,
+    brand: record?.theme?.primary || words?.brand,
+    facts,
+    phone: biz.phone || '',
+    website: String(biz.website || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, ''),
+    cta: SAMPLE.cta,
+    logo: biz.logo?.url ? { url: new URL(biz.logo.url, RECORDS).href, aspect: biz.logo.aspect, plate: biz.logo.plate } : null,
+  };
+}
+function getLogo(logo) {
+  if (!logo) return null;
+  return new Promise((done) => {
+    const img = new Image();
+    const give = setTimeout(() => done(null), 10000);
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      clearTimeout(give);
+      const w = logo.aspect > 0 ? logo.aspect * 100 : img.naturalWidth, h = logo.aspect > 0 ? 100 : img.naturalHeight;
+      const plate = logo.plate === 'dark' ? P.dark : /^#[0-9a-f]{6}$/i.test(logo.plate || '') ? logo.plate : '#fff9eb';
+      done(w && h ? { img, w, h, plate } : null);
+    };
+    img.onerror = () => { clearTimeout(give); done(null); };
+    img.src = logo.url;
+  });
+}
+
+async function fonts() {
+  const faces = [new FontFace('PVNunito', 'url(fonts/Nunito.ttf)', { weight: '200 1000' }), new FontFace('PVFraunces', 'url(fonts/Fraunces.ttf)')];
+  await Promise.all(faces.map(async (face) => { document.fonts.add(await face.load()); }));
+}
+
+async function init() {
+  document.title = `${F.name} · plumbing vertical`;
+  const [client] = await Promise.all([getClient(), fonts()]);
+  if (!client) { busy(false); say('No ad record for this client yet.'); window.__ready = true; return; }
+  C = client;
+  const digits = String(C.phone).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  C.number = digits.length === 10 ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}` : '';
+  C.van = C.name === 'Capeway Plumbing & Heating' && digits === '5088883882';
+  P = palette(C);
+  SHOTS = [...F.shots, C.van ? END_CARD.van : END_CARD.other];
+  mark = await getLogo(C.logo);
+  makeGrain();
+
+  if (STILL !== null) {
+    state = 'paused';
+    const i = shotAt(STILL), u = STILL - SHOTS[i].at;
+    if (JOIN[i] && u < JOIN[i]) {
+      const before = load(i - 1);
+      await seekTo(before, Math.max(0.001, sourceTime(i - 1, SHOTS[i].at - 1 / 24).at));
+      keepPrevious(i, before);
+    }
+    const at = Math.max(0.001, sourceTime(i, STILL).at);
+    await seekTo(load(i, at), at);
+    render(STILL);
+    busy(false);
+    window.__ready = true;
+    return;
+  }
+
+  const at = sourceTime(0, POSTER_AT).at;
+  const first = load(0, at);
+  source(sound, MEDIA_BASE + SOUND);
+  show('poster');
+  render(POSTER_AT);
+  await seekTo(first, at);
+  busy(false);
+  if (state === 'poster') render(POSTER_AT);
+  window.__ready = true;
+}
+init().catch((error) => {
+  console.error(error);
+  busy(false);
+  say('This film didn’t load. Reload to try again.');
+});

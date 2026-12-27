@@ -82,3 +82,7 @@ export async function setupFilm(card, ad, esc, api) {
     if (s.ready) post(f, m); else { s.ask = m; f.loading = 'eager'; }
   };
 }
+// The live plumbing verticals (film/plumber-verticals/): a tall player that fills in the words of whoever is picked above them.
+export const liveSrc = (n, client) => `/film/plumber-verticals/?f=${Number(n)}${client ? '&c=' + encodeURIComponent(client) : ''}`;
+export const liveCard = (ad, name, client, esc) => `<div class="card"><p style="font-size:1.15rem;font-weight:600;margin:0 0 8px">${esc(name)}</p>
+  <div class="vid-tl film tall"><iframe data-live="${Number(ad.live)}" src="${esc(liveSrc(ad.live, client))}" title="${esc(name)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;

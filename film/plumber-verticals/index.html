@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Plumbing vertical</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; font-family: system-ui, sans-serif; }
+  #stage { position: relative; width: min(100vw, calc(100vh * 9 / 16)); width: min(100vw, calc(100dvh * 9 / 16)); aspect-ratio: 9 / 16; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+  #screen { display: block; width: 100%; height: 100%; }
+  [hidden] { display: none !important; }
+  /* The play button sits on the picture in each view, never on the words or the phone number. */
+  #play { position: absolute; left: 50%; top: 48%; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; border-radius: 50%; background: rgba(5, 20, 35, .72); box-shadow: 0 0 0 3px rgba(255, 245, 220, .9), 0 6px 24px rgba(0, 0, 0, .4); cursor: pointer; }
+  [data-state=poster] #play { left: 59.6%; top: 54.7%; }
+  [data-state=ended] #play { top: 43.6%; }
+  #play::after { content: ""; position: absolute; left: 54%; top: 50%; transform: translate(-50%, -50%); width: 36%; height: 42%; background: #fff5dc; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  [data-state=ended] #play::after { left: 50%; width: 54%; height: 54%; clip-path: none; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff5dc'%3E%3Cpath d='M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z'/%3E%3C/svg%3E"); }
+  #spin { position: absolute; left: 50%; top: 48%; width: 12%; aspect-ratio: 1; margin: -6% 0 0 -6%; border: 4px solid rgba(255, 245, 220, .3); border-top-color: #fff5dc; border-radius: 50%; animation: turn .8s linear infinite; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  #note { position: absolute; left: 8%; right: 8%; top: 40%; padding: 14px; border-radius: 10px; background: rgba(5, 20, 35, .92); color: #fff5dc; text-align: center; }
+  #track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0, 0, 0, .25); }
+  #bar { height: 100%; background: #fbb638; transform-origin: left; transform: scaleX(0); }
+  [data-state=loading] #track, [data-state=poster] #track { display: none; }
+  /* The clips are only sources for the canvas. They stay in the page so phones keep decoding them. */
+  #clips { position: fixed; left: 0; top: 0; width: 2px; height: 2px; overflow: hidden; opacity: .01; pointer-events: none; z-index: -1; }
+  #clips video { width: 2px; height: 2px; }
+</style>
+</head>
+<body>
+<div id="stage" data-state="loading">
+  <canvas id="screen" width="720" height="1280"></canvas>
+  <div id="track"><div id="bar"></div></div>
+  <div id="spin"></div>
+  <button id="play" type="button" aria-label="Play" hidden></button>
+  <div id="note" role="status" hidden></div>
+</div>
+<div id="clips" aria-hidden="true"></div>
+<script type="module" src="player.js"></script>
+</body>
+</html>

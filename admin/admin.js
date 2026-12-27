@@ -432,7 +432,7 @@ const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
-import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=7';
+import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm, liveCard, liveSrc } from './film-ads.js?v=8';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
@@ -714,7 +714,10 @@ const AD_LIST = [
   // The Red Door recut for phones (9:16) in the text-and-shapes style, same words, voice and music (2026-12-27)
   { id: 'film-the-red-door-vertical', film: 'the-red-door-vertical', quote: 'The Red Door, vertical', tag: 'The Red Door, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-saturdays-back-vertical', film: 'saturdays-back-vertical', quote: 'Saturdays Back, vertical', tag: 'Saturdays Back, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  // Plumbing verticals drawn live with each client's own words (film/plumber-verticals/). The older four stay in the editor's slots.
+  ...['Ignoring Problems', 'Scary Noises', 'Lose Sleep', 'Cold Shoulder'].map((quote, i) => ({ id: 'live-plumber-vertical-' + (i + 1), live: i + 1, quote, tag: 'New vertical ' + (i + 1), industry: 'plumbing', tall: true })),
 ];
+let liveFor = '', liveClients = null;   // whose words the live verticals show ('' = the Capeway sample)
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)
 let adPage = 0;
@@ -761,7 +764,7 @@ const FX_GROUPS = () => [
 const LOOK_DEFAULT = { digitFx: 'flash', webFx: 'bounce', nameFx: 'fade', graphics: 'original', lowerThirdFx: 'original', headlineFx: 'original', badgeFx: 'original', logoFx: 'original' };
 const GFX_SEC = (title, n, sub, inner) => `<details style="margin:14px 0"><summary style="cursor:pointer;font-size:1.05rem;font-weight:600">${esc(title)} <span class="small soft">(${n})</span></summary>${sub ? `<p class="small soft" style="margin:4px 0 8px">${esc(sub)}</p>` : '<div style="height:8px"></div>'}${inner}</details>`;
 views.graphics = async (el) => {
-  const inds = [...new Set(AD_LIST.filter((a) => !a.film).map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
+  const inds = [...new Set(AD_LIST.filter((a) => !a.film && !a.live).map((a) => a.industry).filter(Boolean))].sort((a, b) => tradeName(a).localeCompare(tradeName(b)));
   if (!inds.includes(gfxIndustry)) gfxIndustry = inds[0];
   el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px"><label style="min-width:220px">Industry<select id="gfx-ind">${inds.map((i) => `<option value="${esc(i)}"${i === gfxIndustry ? ' selected' : ''}>${esc(tradeName(i))}</option>`).join('')}</select></label></div>
     <div id="gfx-body"></div>`;
@@ -769,7 +772,7 @@ views.graphics = async (el) => {
   $('#gfx-ind', el).onchange = (e) => { gfxIndustry = e.target.value; fill(); };
   async function fill() {
     body.innerHTML = panelLoader('motion graphics');
-    const ads = AD_LIST.filter((a) => a.industry === gfxIndustry && !a.film), sh = SHARED_LOOK[gfxIndustry];
+    const ads = AD_LIST.filter((a) => a.industry === gfxIndustry && !a.film && !a.live), sh = SHARED_LOOK[gfxIndustry];
     const [got, gal, savedLook] = await Promise.all([Promise.all(ads.map(async (a) => [a, await gfxOf(a.id)])),
       sh ? getPublic(TL_BUCKET + 'shared/' + sh.key + '-gfx-concepts.json') : null, sh ? getPublic(TL_BUCKET + 'shared/' + sh.key + '-look.json') : null]);
     const look = { ...(savedLook || {}) }; delete look.at;
@@ -1030,7 +1033,7 @@ function mountSigns(panel, ad, timeline) {
 }
 // the shared panel above the ads, one per industry in SHARED_LOOK that has ads in the list
 async function openSharedLook(holder, industry) {
-  const { key, name } = SHARED_LOOK[industry], ads = AD_LIST.filter((ad) => ad.industry === industry);
+  const { key, name } = SHARED_LOOK[industry], ads = AD_LIST.filter((ad) => ad.industry === industry && !ad.live);
   const [tl, saved] = await Promise.all([getPublic(TL_BUCKET + ads[0].id + '/timeline.json'), getPublic(TL_BUCKET + 'shared/' + key + '-look.json')]);
   if (!tl) { holder.innerHTML = '<p class="small soft">Could not load the ' + esc(name) + ' ads.</p>'; return; }
   const look = { ...(saved || {}) }; delete look.at;
@@ -1110,7 +1113,7 @@ async function openAdDetails(box) {
     navigator.clipboard.writeText(sh.prompt).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy prompt'), 1500); }, () => { b.textContent = 'Copy failed'; }); });
 }
 // a papercraft film's Details: the same panel with the options a film really has
-const filmName = (ad) => `${tradeName(ad.industry)} · ${ad.tall ? 'Vertical' : 'Horizontal'} video ${AD_LIST.filter((x) => x.industry === ad.industry && !x.tall === !ad.tall).indexOf(ad) + 1} · ${ad.quote}`;
+const filmName = (ad) => ad.live ? `${tradeName(ad.industry)} · New vertical ${ad.live} · ${ad.quote}` : `${tradeName(ad.industry)} · ${ad.tall ? 'Vertical' : 'Horizontal'} video ${AD_LIST.filter((x) => x.industry === ad.industry && !x.tall === !ad.tall).indexOf(ad) + 1} · ${ad.quote}`;
 async function openFilmDetails(box, body, ad) {
   const card = box.closest('[data-film-card]'), id = ad.id;
   const [film, doc, saved] = await Promise.all([getPublic(`/film/${ad.film}/film.json`), getPublic(TL_BUCKET + id + '/shots.json'), getPublic(TL_BUCKET + id + '/look.json')]);
@@ -1387,14 +1390,20 @@ views.production = (el) => {
     const pages = Math.max(1, Math.ceil(list.length / AD_PAGE));
     if (adPage >= pages) adPage = pages - 1;
     const from = adPage * AD_PAGE, shown = list.slice(from, from + AD_PAGE);
-    const sh = Object.keys(SHARED_LOOK).filter((c) => list.some((ad) => ad.industry === c)), holder = $('#ad-shared', el);
+    const sh = Object.keys(SHARED_LOOK).filter((c) => list.some((ad) => ad.industry === c && !ad.live)), holder = $('#ad-shared', el);
     if (holder.dataset.for !== sh.join()) { holder.dataset.for = sh.join(); holder.innerHTML = sh.map((c) => `<div data-shared="${esc(c)}"></div>`).join('');
       for (const c of sh) {
         const target = $(`[data-shared="${CSS.escape(c)}"]`,holder);
         openSharedLook(target,c).catch(e=>{ target.textContent=errText(e); });
       }
     }
-    $('#ad-list', el).innerHTML = shown.map((ad) => ad.film ? filmCard(ad, filmName(ad), esc) : adCard(ad)).join('') || (shape === 'vertical' ? '' : '<p class="soft">No ads for this industry yet.</p>');
+    $('#ad-list', el).innerHTML = shown.map((ad, i) => ad.live ? (shown[i - 1]?.live ? '' : '<div class="card"><label>Show it for <select data-live-for><option value="">Capeway (sample)</option></select></label></div>') + liveCard(ad, filmName(ad), liveFor, esc) : ad.film ? filmCard(ad, filmName(ad), esc) : adCard(ad)).join('') || (shape === 'vertical' ? '' : '<p class="soft">No ads for this industry yet.</p>');
+    const pick = $('[data-live-for]', el);
+    if (pick) {
+      liveClients ||= api('listProcessed').then((r) => r.items).catch(() => { liveClients = null; return []; });
+      liveClients.then((items) => { for (const c of items) pick.add(new Option([c.business, c.city].filter(Boolean).join(', ') || c.id, c.id)); pick.value = liveFor; });
+      pick.onchange = () => { liveFor = pick.value; for (const f of $$('iframe[data-live]', el)) f.src = liveSrc(f.dataset.live, liveFor); };
+    }
     for (const c of el.querySelectorAll('[data-film-card]')) setupFilm(c, shown.find((ad) => ad.film === c.dataset.filmCard), esc, api);
     for (const d of el.querySelectorAll('#ad-list details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
     $('#ad-pager', el).innerHTML = pages > 1 ? `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="grow soft">${from + 1}–${from + shown.length} of ${list.length} · page ${adPage + 1} of ${pages}</span><button class="btn ghost" id="ad-prev"${adPage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="ad-next"${adPage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : '';
