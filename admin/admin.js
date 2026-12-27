@@ -2850,7 +2850,7 @@ async function pagesSection(el) {
   on(el, '[data-luse]', (b) => act(b, async () => { const x = logos.find((y) => y.id === b.dataset.luse), P = await logoKit(); const { b64 } = await toPng(await svgToPng(P, specSvg(P, x.spec))); await api('pasteLogo', { id: x.id, png: b64, made: true }); await api('dismissLogo', { id: x.id }); }, 'Saved as their logo. The next ad uses it.').then((r) => r && draw(false)));
   on(el, '[data-lretry]', (b) => act(b, () => api('drawLogo', { id: b.dataset.lretry }), 'Drawing it again.').then((r) => r && draw(false)));
   on(el, '[data-ldismiss]', (b) => act(b, () => api('dismissLogo', { id: b.dataset.ldismiss }), 'Dismissed.').then((r) => r && draw(false)));
-  on(el, '[data-release]', (b) => b.disabled || !confirm('Abracadabra: every business in this queue gets its script, English and Spanish voices, all its videos and a live page, one step at a time. This spends paid Gemini, mostly on the voices. Go?') ? null : act(b, async () => { const r = await api('releaseBatch', { commercial: b.dataset.release }); toast(r.message); return r; }, '').then((r) => r && draw(false)));
+  on(el, '[data-release]', (b) => b.disabled || !confirm('Abracadabra: every business in this queue gets its script, voice, all its videos and a live page, one step at a time. This spends paid Gemini, mostly on the voices. Go?') ? null : act(b, async () => { const r = await api('releaseBatch', { commercial: b.dataset.release }); toast(r.message); return r; }, '').then((r) => r && draw(false)));
   on(el, '#script-writer', (i) => act(i, () => api('saveSettings', { patch: { scriptWriter: i.value } }), 'Scripts will be written by ' + i.value + '.').then((r) => r && draw(false)), 'change');
   on(el, '[data-unbatch]', (b) => act(b, () => api('removeBatch', { id: b.dataset.unbatch }), 'Taken out of the queue.').then((r) => r && draw(false)));
   wireRuns(el);
@@ -2940,7 +2940,7 @@ views.orders = async (el) => {
     }).join('')}
     <div class="row" style="margin-top:12px"><button class="btn ghost" data-save>Save links</button><button class="btn red" data-deliver>${o.status === 'delivered' ? 'Email the links again' : 'Email the buyer'}</button></div></div>`;
   };
-  el.innerHTML = `<h1>Orders</h1><p class="soft">After a purchase, every video is made into a finished file in the cloud: widescreen and vertical, in English and Spanish. One that fails is tried again by itself.</p>${orders.length ? orders.map(card).join('') : '<div class="card"><p class="empty">No orders yet.</p></div>'}`;
+  el.innerHTML = `<h1>Orders</h1><p class="soft">After a purchase, every video is made into a finished file in the cloud: widescreen and vertical. One that fails is tried again by itself.</p>${orders.length ? orders.map(card).join('') : '<div class="card"><p class="empty">No orders yet.</p></div>'}`;
   for (const box of $$('[data-order]', el)) {
     const o = orders.find((x) => x.id === box.dataset.order);
     const files = () => Object.fromEntries($$('[data-file]', box).map((i) => [i.dataset.file, i.value.trim()]));
