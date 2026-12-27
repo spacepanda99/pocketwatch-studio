@@ -1,0 +1,22 @@
+{
+ "title": "The Crew",
+ "poster": "poster.jpg",
+ "sound": "sound.m4a",
+ "music": [
+  {
+   "id": "garden",
+   "name": "Garden Helpers",
+   "sound": "sound.m4a",
+   "part": "part-garden.m4a"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a",
+  "effects": "part-effects.m4a"
+ },
+ "page": "p/8486a871e393/index.html",
+ "pack": {
+  "url": "p/8486a871e393/pack.bin",
+  "bytes": 1215499
+ }
+}
