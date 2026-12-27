@@ -710,6 +710,7 @@ const AD_LIST = [
   { id: 'film-the-pop-up-book', film: 'the-pop-up-book', quote: 'The Pop-Up Book', tag: 'The Pop-Up Book', industry: 'tree-service' },
   { id: 'film-the-red-door', film: 'the-red-door', quote: 'The Red Door', tag: 'The Red Door', industry: 'landscaping', soundOnly: true },
   { id: 'film-saturdays-back', film: 'saturdays-back', quote: 'Saturdays Back', tag: 'Saturdays Back', industry: 'landscaping', soundOnly: true },
+  { id: 'film-whole-family', film: 'whole-family', quote: 'The Whole Family Is Coming', tag: 'The Whole Family Is Coming', industry: 'landscaping', soundOnly: true },
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)

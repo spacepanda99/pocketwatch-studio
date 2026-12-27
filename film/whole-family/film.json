@@ -1,0 +1,46 @@
+{
+ "title": "The Whole Family Is Coming",
+ "page": "p/3c92c2a86db5/index.html",
+ "pack": {
+  "url": "p/3c92c2a86db5/pack.bin",
+  "bytes": 1216351
+ },
+ "poster": "poster.jpg?v=my5slcik",
+ "sound": "sound.m4a?v=my5slcik",
+ "music": [
+  {
+   "id": "playful",
+   "name": "Playful",
+   "sound": "sound.m4a?v=my5slcik",
+   "part": "part-playful.m4a?v=my5slcik"
+  },
+  {
+   "id": "breezy-guitar",
+   "name": "Breezy guitar",
+   "sound": "sound-2.m4a?v=my5slcik",
+   "part": "part-breezy-guitar.m4a?v=my5slcik"
+  },
+  {
+   "id": "country-porch",
+   "name": "Country porch",
+   "sound": "sound-3.m4a?v=my5slcik",
+   "part": "part-country-porch.m4a?v=my5slcik"
+  },
+  {
+   "id": "sunny-whistle",
+   "name": "Sunny whistle",
+   "sound": "sound-4.m4a?v=my5slcik",
+   "part": "part-sunny-whistle.m4a?v=my5slcik"
+  },
+  {
+   "id": "happy-handclaps",
+   "name": "Happy handclaps",
+   "sound": "sound-5.m4a?v=my5slcik",
+   "part": "part-happy-handclaps.m4a?v=my5slcik"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=my5slcik",
+  "effects": "part-effects.m4a?v=my5slcik"
+ }
+}
