@@ -281,7 +281,7 @@ function shotYard(){
   if(t>pop&&t<pop+.5)for(let [px,py,r] of [[x+44,516,8],[x+64,488,12],[x+92,456,16]]){let a=(t-pop)/.5;alpha(1-a,()=>{for(let i=0;i<5;i++)E(px+cos(i*1.3)*a*60,py+sin(i*1.3)*a*50+80*a*a,r*.35,r*.3,'#fff6dc',1)})}
   if(t>4.95&&t<5.6){let a=(t-4.95)/.65;alpha(sin(PI*a),()=>at(x-4,930-.55*640+a*30,()=>P('M0 -14 Q9 0 0 8 Q-9 0 0 -14Z','#bfe8ff',2),0,1.4))}
  });
- if(t<3.9)openingWords()
+ if(t<4.55)openingWords()
 }
 
 // ---------------------------------------------------------------- shot 2: the crew mows

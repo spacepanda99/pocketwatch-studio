@@ -8,50 +8,52 @@
  "lines": [
   {
    "role": "announcer",
-   "from": 0.45,
-   "to": 2.45,
-   "text": "The whole family is coming Saturday."
+   "from": 0.3,
+   "to": 3.7,
+   "text": "Every Saturday, Dad goes fishing. In his head."
   },
   {
    "role": "client",
-   "from": 3.3,
-   "to": 8.2,
+   "from": 4.2,
+   "to": 8.72,
    "text": "Gibbs Landscape Company has cared for Atlanta homes since 1964."
   },
   {
    "role": "client",
-   "from": 8.5,
-   "to": 13.9,
-   "text": "Every week, our crew mows, prunes by hand, and weeds your beds."
+   "from": 9.26,
+   "to": 14.46,
+   "text": "Our weekly care includes mowing every lawn area, edging, and a cleanup each visit."
   },
   {
    "role": "client",
-   "from": 14.2,
-   "to": 18.6,
-   "text": "So your yard is ready when everyone arrives. Request a quote today."
+   "from": 14.76,
+   "to": 18.12,
+   "text": "So your Saturdays are yours again. Request a quote today."
   },
   {
    "role": "client",
-   "from": 18.93,
-   "to": 27.22,
+   "from": 18.94,
+   "to": 26.62,
    "text": "Call Gibbs Landscape Company at 770-432-7761, or visit GibbsLandscape.com."
   }
  ],
  "opening": {
   "rows": [
-   3,
    2,
-   1
+   3,
+   3
   ],
   "wordTimes": [
-   0.45,
-   0.62,
-   0.86,
-   1.28,
-   1.45,
-   1.86
+   0.31,
+   0.6,
+   1.68,
+   1.96,
+   2.24,
+   3.02,
+   3.17,
+   3.36
   ],
-  "out": 2.85
+  "out": 3.8
  },
  "graphics": [
   {
@@ -79,15 +81,15 @@
   },
   {
    "type": "badge",
-   "from": 9.35,
-   "to": 12.4,
-   "text": "Hand Pruning"
+   "from": 10.3,
+   "to": 12.5,
+   "text": "Weekly Mowing"
   },
   {
    "type": "badge",
    "from": 13.4,
    "to": 15.8,
-   "text": "Hand Weeding"
+   "text": "Cleanup Each Visit"
   },
   {
    "type": "end card",
@@ -96,19 +98,19 @@
   }
  ],
  "digits": [
-  20.73,
-  21.07,
-  21.4,
-  22.07,
-  22.34,
-  22.61,
-  23.08,
-  23.56,
-  24.08,
-  24.26
+  20.54,
+  20.92,
+  21.27,
+  21.97,
+  22.24,
+  22.5,
+  23.01,
+  23.36,
+  23.68,
+  23.96
  ],
  "urlTimes": [
-  25.63,
-  27.04
+  24.93,
+  26.5
  ]
 }
