@@ -1,0 +1,22 @@
+{
+ "title": "The Getaway",
+ "poster": "poster.jpg",
+ "sound": "sound.m4a",
+ "music": [
+  {
+   "id": "garden",
+   "name": "Garden Getaway",
+   "sound": "sound.m4a",
+   "part": "part-garden.m4a"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a",
+  "effects": "part-effects.m4a"
+ },
+ "page": "p/9d2a98b73e21/index.html",
+ "pack": {
+  "url": "p/9d2a98b73e21/pack.bin",
+  "bytes": 1215552
+ }
+}

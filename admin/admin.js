@@ -714,6 +714,7 @@ const AD_LIST = [
   // The Red Door recut for phones (9:16) in the text-and-shapes style, same words, voice and music (2026-12-27)
   { id: 'film-the-red-door-vertical', film: 'the-red-door-vertical', quote: 'The Red Door, vertical', tag: 'The Red Door, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-saturdays-back-vertical', film: 'saturdays-back-vertical', quote: 'Saturdays Back, vertical', tag: 'Saturdays Back, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-the-getaway', film: 'the-getaway', quote: 'The Getaway', tag: 'The Getaway', industry: 'landscaping', soundOnly: true },
   // Plumbing verticals drawn live with each client's own words (film/plumber-verticals/). The older four stay in the editor's slots.
   ...['Ignoring Problems', 'Scary Noises', 'Lose Sleep', 'Cold Shoulder'].map((quote, i) => ({ id: 'live-plumber-vertical-' + (i + 1), live: i + 1, quote, tag: 'New vertical ' + (i + 1), industry: 'plumbing', tall: true })),
 ];
