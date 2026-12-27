@@ -715,6 +715,9 @@ const AD_LIST = [
   { id: 'film-the-red-door-vertical', film: 'the-red-door-vertical', quote: 'The Red Door, vertical', tag: 'The Red Door, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-saturdays-back-vertical', film: 'saturdays-back-vertical', quote: 'Saturdays Back, vertical', tag: 'Saturdays Back, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-the-getaway', film: 'the-getaway', quote: 'The Getaway', tag: 'The Getaway', industry: 'landscaping', soundOnly: true },
+  { id: 'film-the-grand-opening', film: 'the-grand-opening', quote: 'The Grand Opening', tag: 'The Grand Opening', industry: 'landscaping', soundOnly: true },
+  { id: 'film-the-garden-path', film: 'the-garden-path', quote: 'The Garden Path', tag: 'The Garden Path', industry: 'landscaping', soundOnly: true },
+  { id: 'film-other-side', film: 'other-side', quote: 'The Other Side of the Fence', tag: 'The Other Side of the Fence', industry: 'landscaping', soundOnly: true },
   // Plumbing verticals drawn live with each client's own words (film/plumber-verticals/). The older four stay in the editor's slots.
   ...['Ignoring Problems', 'Scary Noises', 'Lose Sleep', 'Cold Shoulder'].map((quote, i) => ({ id: 'live-plumber-vertical-' + (i + 1), live: i + 1, quote, tag: 'New vertical ' + (i + 1), industry: 'plumbing', tall: true })),
   // The old cut of vertical 1, which opens on the towel: inactive (the user, 2026-12-27)
@@ -2816,7 +2819,7 @@ async function pagesSection(el) {
   const [{ items: all }, batch, { items: logos }, , scripts] = await Promise.all([api('listProcessed'), api('listBatch'), api('listLogoDraws'), factorySteps(), api('claudeScripts').catch(() => ({}))]), items = all.filter((x) => !x.progress.live && !x.progress.failed && !x.progress.dismissed && x.stage !== 'gone');
   // what is being made, what is next and what waits for you to press Abracadabra are one queue (the user, 2026-12-21); anything stopped is in Alerts
   const now = items.filter((x) => ['running', 'fixing'].includes((x.progress.run || {}).state) || (x.progress.started && !(x.progress.run || {}).state)), line = items.filter((x) => !now.includes(x)), spell = batch.groups.reduce((n, g) => n + g.items.length, 0);
-  const says = [now.length === 1 ? `working on ${now[0].business || now[0].name || now[0].id}` : now.length ? now.length + ' working' : '', line.length ? line.length + ' in line' : '', spell ? spell + ' waiting for you' : ''].filter(Boolean).join(' · ') || 'empty';
+  const says = [now.length === 1 ? `working on ${esc(now[0].business || now[0].name || now[0].id)}` : now.length ? now.length + ' working' : '', line.length ? line.length + ' in line' : '', spell ? spell + ' waiting for you' : ''].filter(Boolean).join(' · ') || 'empty';
   el.innerHTML = `${fold('queue', 'Queue', says, `<h3 class="q-h">Working on now</h3>${procCard(now, 'Nothing right now.')}${line.length ? `<h3 class="q-h">Next in line</h3>${procCard(line, '')}` : ''}${batchCard(batch)}`)}${fold('scripts', 'Claude scripts', ['wanted', 'running', 'waiting'].includes((scripts.run || {}).state) ? `writing ${(scripts.run || {}).done || 0} of ${scripts.run.amount}` : '', scriptsCard(scripts, esc))}${fold('logos', 'Logos', logos.length || '', logoCard(logos))}`;
   wireScripts(el, { api, act, esc, toast: (m) => toast(m, true), loadList: () => loadPool('claude-scripts'), openText: (html) => {
     const body = $('#drawer-body'); body.innerHTML = html; $('[data-close]', body).onclick = () => drawer.close(); if (!drawer.open) drawer.showModal(); } });

@@ -1,0 +1,22 @@
+{
+ "title": "The Other Side of the Fence",
+ "poster": "poster.jpg",
+ "sound": "sound.m4a",
+ "music": [
+  {
+   "id": "garden",
+   "name": "Over the Fence",
+   "sound": "sound.m4a",
+   "part": "part-garden.m4a"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a",
+  "effects": "part-effects.m4a"
+ },
+ "page": "p/d3c724e32532/index.html",
+ "pack": {
+  "url": "p/d3c724e32532/pack.bin",
+  "bytes": 1215485
+ }
+}

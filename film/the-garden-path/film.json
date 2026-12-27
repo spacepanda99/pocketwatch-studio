@@ -1,0 +1,22 @@
+{
+ "title": "The Garden Path",
+ "poster": "poster.jpg",
+ "sound": "sound.m4a",
+ "music": [
+  {
+   "id": "garden",
+   "name": "One Step at a Time",
+   "sound": "sound.m4a",
+   "part": "part-garden.m4a"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a",
+  "effects": "part-effects.m4a"
+ },
+ "page": "p/c019ad9dc83b/index.html",
+ "pack": {
+  "url": "p/c019ad9dc83b/pack.bin",
+  "bytes": 1215506
+ }
+}

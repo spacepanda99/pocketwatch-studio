@@ -1,0 +1,22 @@
+{
+ "title": "The Grand Opening",
+ "poster": "poster.jpg",
+ "sound": "sound.m4a",
+ "music": [
+  {
+   "id": "garden",
+   "name": "The Garden Waltz",
+   "sound": "sound.m4a",
+   "part": "part-garden.m4a"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a",
+  "effects": "part-effects.m4a"
+ },
+ "page": "p/6b7d79044488/index.html",
+ "pack": {
+  "url": "p/6b7d79044488/pack.bin",
+  "bytes": 1215512
+ }
+}
