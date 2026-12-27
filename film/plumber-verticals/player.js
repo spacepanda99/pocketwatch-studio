@@ -2,7 +2,7 @@
 // ?f=1..4 picks the film and &c=<client id> fills it from that client's public ad record (no c = the Capeway sample).
 // &t=<seconds> draws one still frame and sets window.__ready, for checking a frame against the kit's.
 // The sound is the clock: every position below is worked out from the time alone. Coordinates are the kit's 1080x1920.
-import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS } from './films.js?v=cup';
+import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS } from './films.js?v=tall';
 
 const W = 1080, H = 1920, S = 2 / 3, D = Math.PI / 180;
 const CREAM = '#fff5dc';
@@ -220,14 +220,14 @@ function scene(i, t, v) {
   else if (pan) center = Math.trunc(1254 * (shot.cx + pan.by * ease((p - pan.from) / pan.over)));
   rect(0, 0, W, H, P.dark);
   // Services and payoff sit higher, so the picture is enlarged a little and lifted to keep the face clear.
-  const lift = SAFE && i === 3 ? 330 : 0, zoom = lift ? 1.2 : 1;
+  const lift = SAFE && i === 3 ? 330 : 0, zoom = lift ? 1.2 : i === 4 && F.payoffZoom || 1;
   pic(v, center - 202, 0, 405, 720, -W * (zoom - 1) / 2, -lift, W * zoom, H * zoom);
 
   if (i < 3) {
     const lines = [[C.short, C.descriptor], C.facts[0], C.facts[1]];
     lines.forEach((words, j) => {
       if (!words) return;
-      let [x, y, r] = SAFE ? [[265, 880, 170], [730, 940, 160], [470, 1095, 145]][j] : (F.badges || BADGES)[j];
+      let [x, y, r] = SAFE ? (i === 1 && F.closeBadges || [[265, 880, 170], [730, 940, 160], [470, 1095, 145]])[j] : (F.badges || BADGES)[j];
       const a = BADGE_AT[j], k = spring((t - a) / 0.52);
       if (k < 0.05) return;
       x += Math.trunc((1 - k) * (j !== 1 ? -280 : 290));

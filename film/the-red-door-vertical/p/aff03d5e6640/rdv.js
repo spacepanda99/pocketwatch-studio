@@ -103,33 +103,35 @@ function fit(str,weight,maxW,maxH,big,small,lh=1.12){
 
 // ======================= FILM-SPECIFIC: The Red Door's shots =======================
 // ---------- 1. The headline: a tall paper panel and a round window on the house
-const PANEL=476;
+// Meta's ad margins (top 14%, bottom 35%, sides 6%): every word, logo, card and badge sits inside
+// x 90-900, y 285-1245. Pictures and plain shapes still fill the whole frame.
+const PANEL=510,TX0=112;
 function headline(){
  let v=D.vertical.headline,all=D.lines[0].text.toUpperCase().split(' '),hl=all.splice(all.length-v.highlight),after=(v.after||'').toUpperCase();
  let size=96,lines,hls;
- for(;size>44;size-=2){lines=layout(all.join(' '),size,900,384);hls=layout(hl.join(' '),size,900,360);g.font='900 '+size+'px Round';
-  if(lines.length+hls.length<=9&&hls.every(ws=>g.measureText(ws.join(' ')).width<=360)&&g.measureText(after).width<=384)break}
- let times=v.wordTimes||spread(all.concat(hl),D.lines[0].from,D.lines[0].to-.3),lh=size*1.04,rows=lines.length+hls.length*1.12+(after?1.2:0),y0=990-rows*lh/2+size*.8;
- block(lines,40,y0,size,900,lh,ivory,'left',times);
+ for(;size>44;size-=2){lines=layout(all.join(' '),size,900,370);hls=layout(hl.join(' '),size,900,346);g.font='900 '+size+'px Round';
+  if((lines.length+hls.length*1.12+1.2)*size*1.04<=930&&lines.every(ws=>g.measureText(ws.join(' ')).width<=370)&&hls.every(ws=>g.measureText(ws.join(' ')).width<=346)&&g.measureText(after).width<=370)break}
+ let times=v.wordTimes||spread(all.concat(hl),D.lines[0].from,D.lines[0].to-.3),lh=size*1.04,rows=lines.length+hls.length*1.12+(after?1.2:0),y0=765-rows*lh/2+size*.8;
+ block(lines,TX0,y0,size,900,lh,ivory,'left',times);
  // the last words sit on red paper strips, the color of the door, one strip a line
  let n=times.length-hl.length,y=y0+lines.length*lh+lh*.18;
  g.font='900 '+size+'px Round';let sp=g.measureText(' ').width;
  hls.forEach((ws,li)=>{
   let k=pop(times[n]-.05,times[n]+.3);g.font='900 '+size+'px Round';let w=g.measureText(ws.join(' ')).width;
-  if(k>0)at(40+w/2+8,y-size*.36,()=>{R(-w/2-20,-size*.66+8,w+40,size*1.32,'#5e1215',8,5);R(-w/2-24,-size*.68,w+48,size*1.34,wine,8,8)},li%2?.035:-.045,k);
-  let x=40;ws.forEach(s=>{word(s,x+6,y,size,900,ivory,'left',times[n++]);g.font='900 '+size+'px Round';x+=g.measureText(s).width+sp});
+  if(k>0)at(TX0+w/2+8,y-size*.36,()=>{R(-w/2-20,-size*.66+8,w+40,size*1.32,'#5e1215',8,5);R(-w/2-24,-size*.68,w+48,size*1.34,wine,8,8)},li%2?.035:-.045,k);
+  let x=TX0;ws.forEach(s=>{word(s,x+6,y,size,900,ivory,'left',times[n++]);g.font='900 '+size+'px Round';x+=g.measureText(s).width+sp});
   y+=lh*1.12
  });
  // "until..." comes after a beat, and then the bushes move in
- if(after){let a=v.afterTime||2.85;word(after,40,y+lh*.12,size,900,honey,'left',a,-.17,.3)}
+ if(after){let a=v.afterTime||2.85;word(after,TX0,y+lh*.12,size,900,honey,'left',a,-.17,.3)}
 }
 function shot1(){
  R(0,0,W,H,grad(0,H,'#fff6dc','#ffefc8'));
  // logo tab on the paper, as the Short keeps its logo at the top
  let lk=easeT(.15,.6);
- alpha(lk,()=>at(784,150-40*(1-lk),()=>{R(-250,-86,500,172,'#e8d6a6',24,4);R(-256,-92,512,176,ivory,26,7);badgeLogo(0,0,444,146)}));
+ alpha(lk,()=>at(712,365-40*(1-lk),()=>{R(-174,-64,360,140,'#e8d6a6',22,4);R(-180,-70,360,140,ivory,24,7);badgeLogo(0,0,316,116)}));
  // the round window: the red door, then the bushes close in over it after "until..."
- let c=pop(.05,.75),r=478*c,cx=650,cy=1050;
+ let c=pop(.05,.75),r=478*c,cx=680,cy=1050;
  if(r>1){
   fill(circlePath(cx,cy,r),cream,13);
   let prog=easeT(2.95,4.75),k=mix(1.48,1.9,easeT(0,5)),fx=mix(842,800,easeT(0,5));
@@ -171,17 +173,17 @@ function shot2(){
  let p=sat((T-4.95)/5.15),rd=Math.floor(mix(5.91,9.66,p)*12)/12;
  scene(rd,()=>view(540,960,2.1334,mix(470,850,ease(.05,1,p)),450,pruning));
  let b=D.vertical.bubbles;
- bubble(318,1176,204,b[0],-.3);bubble(770,1390,184,b[1],.2);bubble(350,1636,190,b[2],-.5);
+ bubble(298,912,190,b[0],-.3);bubble(712,640,170,b[1],.2);bubble(696,1050,180,b[2],-.5);
 }
 
 // ---------- 3. Edging and planting, with the pitch in a big circle, then the card
 function circleText(){
  let ln=D.lines[D.vertical.circleText.line],k=pop(10.15,10.7)*(1-easeT(14.1,14.4));
  if(k<=0)return;
- let f=fit(ln.text,800,506,500,68,40,1.16),times=spread(ln.text.split(' '),10.5,12.7);
+ let f=fit(ln.text,800,440,370,68,36,1.16),times=spread(ln.text.split(' '),10.5,12.7);
  // the words shrink away with the circle, so nothing vanishes before it can be read
- at(244,1660,()=>{paperCircle(0,0,486);dots(330,-360,-1,1,6,6,30,brandDark,7);tuck(250,-420,.3,1.15);
-  g.translate(-244,-1660);block(f.lines,58,1290+f.size,f.size,800,f.lh,ivory,'left',times)},0,k)
+ at(250,1200,()=>{paperCircle(0,0,440);dots(300,-326,-1,1,6,6,30,brandDark,7);tuck(226,-380,.3,1.1);
+  g.translate(-250,-1200);block(f.lines,106,1040-f.lines.length*f.lh/2+f.size*.82,f.size,800,f.lh,ivory,'left',times)},0,k)
 }
 function work3(time){
  if(time<12.6)scene(Math.floor(mix(9.66,12.88,sat((time-10.1)/2.5))*12)/12,()=>view(540,960,2.1334,mix(1010,1060,sat((time-10.1)/2.5)),450,tending));
@@ -191,21 +193,21 @@ function card(){
  let c=D.vertical.card,ln=D.lines[c.line],k=pop(c.from,c.from+.45)*(1-easeT(c.to-.3,c.to));
  if(k<=0)return;
  let parts=ln.text.match(/[^.!?]+[.!?]*/g).map(s=>s.trim()),words=ln.text.split(' ');
- let fs=parts.map((s,i)=>fit(s,i===parts.length-1?900:800,850,i===parts.length-1?200:240,i===parts.length-1?92:78,40,1.1));
- let hgt=fs.reduce((a,f)=>a+f.lines.length*f.lh,0)+(fs.length-1)*34+120,top=1792-hgt;
- at(540,top+hgt/2,()=>{
-  ring(-484,-hgt/2,156,42,PI,1.5*PI,honey,6);
-  paperCard(-484,-hgt/2,968,hgt,46);
-  ring(484,hgt/2,156,42,0,PI/2,honey,6);
-  tuck(-430,-hgt/2+18,-.4,1.1);
-  g.translate(-540,-(top+hgt/2));
+ let fs=parts.map((s,i)=>fit(s,i===parts.length-1?900:800,690,i===parts.length-1?180:210,i===parts.length-1?80:68,36,1.1));
+ let hgt=fs.reduce((a,f)=>a+f.lines.length*f.lh,0)+(fs.length-1)*34+120,top=1233-hgt;
+ at(490,top+hgt/2,()=>{
+  ring(-400,-hgt/2,156,42,PI,1.5*PI,honey,6);
+  paperCard(-400,-hgt/2,800,hgt,46);
+  ring(400,hgt/2,156,42,0,PI/2,honey,6);
+  tuck(-346,-hgt/2+18,-.4,1.1);
+  g.translate(-490,-(top+hgt/2));
   let times=spread(words,c.from+.4,c.from+1.7),n=0,y=top+60;
-  fs.forEach((f,i)=>{let last=i===fs.length-1;y+=f.size*.86;block(f.lines,968,y,f.size,last?900:800,f.lh,last?'#ffd36a':ivory,'right',times.slice(n));n+=parts[i].split(' ').length;y+=f.lines.length*f.lh-f.size*.86+34})
+  fs.forEach((f,i)=>{let last=i===fs.length-1;y+=f.size*.86;block(f.lines,834,y,f.size,last?900:800,f.lh,last?'#ffd36a':ivory,'right',times.slice(n));n+=parts[i].split(' ').length;y+=f.lines.length*f.lh-f.size*.86+34})
  },0,k,k)
 }
 function shot3(){
  work3(T);
- if(T>=12.2&&T<13)irisIn(()=>work3(12.6),12.35,12.85,244,1660);
+ if(T>=12.2&&T<13)irisIn(()=>work3(12.6),12.35,12.85,250,1200);
  R(W*(1-easeT(10.2,10.65))+W*easeT(14.05,14.35),1868,W,52,honey,0,7);
  circleText();card()
 }
@@ -215,14 +217,14 @@ function shot3(){
 courier=()=>{};
 const TS=.6,TX=600,TY=925,TIN=18.25,TOUT=27.4;
 function street(a){alpha(a,()=>{R(-400,700,2400,600,'#617276');R(-400,700,2400,40,'#e4d2aa',2,5);for(let j=-2;j<8;j++)R(322*j-46,862,176,9,'#efdfaa',2)})}
-function truckNow(){let v=960*(1-easeT(TIN,TIN+1.1))**1.4-2200*sat((T-TOUT)/1.5)**2,bob=3*sin((T-TIN)*14)*(1-easeT(TIN+.9,TIN+1.7));at(0,bob,()=>smallTruck(v))}
-function shot4(){scene(T,()=>view(540,960,mix(2.6,2.2,easeT(17.45,20.5)),800,mix(476,500,easeT(17.45,20.5)),()=>{home(1,450,true);street(easeT(TIN-.3,TIN+.1));truckNow()}))}
+function truckNow(side=0){let v=960*(1-easeT(TIN,TIN+1.1))**1.4-2200*sat((T-TOUT)/1.5)**2,bob=3*sin((T-TIN)*14)*(1-easeT(TIN+.9,TIN+1.7));at(0,bob,()=>smallTruck(v,side))}
+function shot4(){scene(T,()=>view(540,960,mix(2.6,2.15,easeT(17.45,20.5)),800,mix(476,645,easeT(17.95,18.9)),()=>{home(1,450,true);street(easeT(TIN-.3,TIN+.1));truckNow()}))}
 
 // ---------- 5. End card: the payoff shrinks into a circle and the truck pulls up in it
-function smallTruck(v){
+function smallTruck(v,side){
  E(TX+v+736*TS,TY,786*TS,26*TS/.3,'#172a2b80',10);
  at(TX+v-53*TS,TY-822*TS,()=>{
-  layer('truck',0,0,1600,900,chassis);badgeLogo(1025,440,760,290);
+  layer('truck',0,0,1600,900,chassis);alpha(side,()=>badgeLogo(1025,440,760,290));
   for(let x of [312,1252])at(x,692,()=>wheel(v/50));
  },0,TS)
 }
@@ -232,36 +234,36 @@ function endCard(){
  at(0,0,()=>ring(0,0,300,64,0,PI/2,honey,8),0,easeT(end+.3,end+.9));
  at(1080,1920,()=>ring(0,0,300,64,PI,1.5*PI,honey,8),0,easeT(end+.4,end+1));
  dots(1040,40,-1,1,8,8,32,brand+'99',8*easeT(end+.5,end+1));dots(40,1880,1,-1,8,8,32,brand+'99',8*easeT(end+.5,end+1));
- let r=mix(1180,396,k),cx=540,cy=mix(960,846,k),zk=mix(2.2,.8,k),ly=mix(500,700,k),lx=mix(800,1040,k);
+ let r=mix(1180,230,k),cx=mix(540,495,k),cy=mix(960,716,k),zk=mix(2.15,.8*230/396,k),ly=mix(645,700,k),lx=mix(800,1040,k);
  fill(circlePath(cx,cy,r),cream,14);
  masked('end',cx,cy,r,()=>scene(T,()=>view(cx,cy,zk,lx,ly,()=>{
   home(1,450,true);butterfly(482+41*sin(T*3),610+35*sin(5*T),.73);
-  street(1);truckNow()
+  street(1);truckNow(sat((k-.65)/.35))
  })));
  ring(cx,cy,r+3,11,0,TAU,'#fff8e2',4);
  // logo on top, then the ask, which stays to the end
  let a=easeT(end+.55,end+1.05);
- alpha(a,()=>at(540,150-50*(1-a),()=>{R(-262,-84,524,176,'#e8d6a6',24,4);R(-268,-90,536,180,ivory,26,7);badgeLogo(0,0,460,148)}));
+ alpha(a,()=>at(495,345-50*(1-a),()=>{R(-174,-52,360,116,'#e8d6a6',22,4);R(-180,-58,360,116,ivory,24,7);badgeLogo(0,0,316,96)}));
  let ask=(D.lines[D.vertical.card.line].text.match(/[^.!?]+[.!?]*/g)||['']).pop().trim().toUpperCase(),q=pop(end+.75,end+1.2);
- if(q>0){g.font='900 80px Round';let sz=Math.min(80,80*930/g.measureText(ask).width);at(540,346,()=>{g.transform(1,0,-.17,1,0,0);text(ask,0,0,sz,960,brand,'Round',1.6)},-.02,q)}
+ if(q>0){g.font='900 60px Round';let sz=Math.min(60,60*750/g.measureText(ask).width);at(495,450,()=>{g.transform(1,0,-.17,1,0,0);text(ask,0,0,sz,780,brand,'Round',1.6)},-.012,q)}
  let b=easeT(end+.7,end+1.2);
  alpha(b,()=>at(0,40*(1-b),()=>{
-  text(D.name,540,1340,70,980,ink,'Garden',1.4);
-  L(200,1396,880,1396,'#db9d45',3);
-  responsive(D.phone,540,1498,132,960,ink,true);
+  text(D.name,495,980,56,790,ink,'Garden',1.4);
+  L(155,1020,835,1020,'#db9d45',3);
+  responsive(D.phone,495,1083,112,780,ink,true);
  }));
  let c=pop(end+.95,end+1.45);
- if(c>0)at(540,1668,()=>{
-  R(-424,-58,860,132,'#c98b1d',66,4);R(-430,-66,860,132,honey,66,8);E(-364,0,48,48,brand,3);
-  P('M-388 -4L-338 -26L-360 24L-364 4Z',ivory,2);
+ if(c>0)at(495,1185,()=>{
+  R(-384,-42,780,100,'#c98b1d',50,4);R(-390,-50,780,100,honey,50,8);E(-340,0,36,36,brand,3);
+  at(-340,0,()=>P('M-24 -4L26 -26L4 24L0 4Z',ivory,2),0,.75);
  },0,c);
- if(c>.98)responsive(D.website,578,1672,60,700,ink,false)
+ if(c>.98)responsive(D.website,525,1188,48,640,ink,false)
 }
 
 function frameV(){
  if(T<4.95)shot1();
- else if(T<10.1){shot2();if(T<5.55)shrinkOut(shot1,4.95,5.55,600,1150)}
- else if(T<17.45){shot3();if(T<10.7)shrinkOut(shot2,10.1,10.7,330,1500)}
+ else if(T<10.1){shot2();if(T<5.55)shrinkOut(shot1,4.95,5.55,600,1000)}
+ else if(T<17.45){shot3();if(T<10.7)shrinkOut(shot2,10.1,10.7,330,1100)}
  else if(T<20.52){if(T<18.05){shot3();irisIn(shot4,17.45,18.05,540,760)}else shot4()}
  else endCard()
 }

@@ -39,6 +39,8 @@ export const FILMS = [
   },
   {
     name: 'Scary Noises',
+    safe: true,
+    closeBadges: [[250, 1080, 155], [750, 1090, 145], [500, 1125, 100]], payoffZoom: 1.15,
     headline: ['NEED', 'SAVING', 'FROM', 'SCARY', 'NOISES?'],
     services: ['Water heater', 'making', 'noise?'],
     payoff: 'Cue the laughter!',
@@ -48,6 +50,8 @@ export const FILMS = [
   },
   {
     name: 'Lose Sleep',
+    safe: true,
+    closeBadges: [[250, 1080, 155], [750, 1090, 145], [500, 1125, 100]],
     headline: ['PLUMBING', 'PROBLEMS', 'ARE', 'NOTHING', 'TO LOSE', 'SLEEP', 'OVER.'],
     services: ['Running toilet', 'keeping', 'you up?'],
     payoff: 'Sweet dreams.',
@@ -57,6 +61,7 @@ export const FILMS = [
   },
   {
     name: 'Cold Shoulder',
+    safe: true,
     headline: ['IS YOUR', 'WATER', 'HEATER', 'GIVING YOU', 'THE COLD', 'SHOULDER?'],
     services: ['Time for a', 'new water', 'heater?'],
     payoff: 'Hot water’s back!',
