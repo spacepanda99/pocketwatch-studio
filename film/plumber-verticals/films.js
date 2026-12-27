@@ -4,7 +4,7 @@
 
 export const MEDIA_BASE = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/shared/plumber-verticals/';
 export const RECORDS = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/records/';
-export const SOUND = 'mix.m4a'; // music and bells, no announcer
+export const SOUND = 'mix-2.m4a'; // music and a harp pluck on each phone digit, no announcer
 export const LENGTH = 30;
 
 // Shown when the address names no client (&c=). These are the kit's own words and colours.

@@ -21,7 +21,7 @@ const urls = new Set([SITE + 'admin/vertical/music-shower-score.mp3', SITE + 'ad
 for (const m of ['1-888efe2ddd6cb19a', '2-888efe2ddd6cb19a', '3-370b6040f0c8071c', '4-888efe2ddd6cb19a']) urls.add(TL + 'shared/vertical-music/' + m + '.mp3');
 // the live plumbing verticals (film/plumber-verticals/); run this again after replacing a clip
 for (const c of 'drip clip2 clip3 clip4 clip6 van clip7 p20 p21 p22 p24 p30 p31 p32 p33 p34 p40 p41 p42 p43 p45'.split(' ')) urls.add(TL + 'shared/plumber-verticals/' + c + '.mp4');
-urls.add(TL + 'shared/plumber-verticals/mix.m4a');
+urls.add(TL + 'shared/plumber-verticals/mix-2.m4a');
 const walk = (o, base) => {
   if (typeof o === 'string') { if (MEDIA.test(o) && !o.includes('{')) urls.add(new URL(o.replace(/^TL\//, TL), base).href.split('?')[0]); }
   else if (o && typeof o === 'object') for (const v of Object.values(o)) walk(v, base);

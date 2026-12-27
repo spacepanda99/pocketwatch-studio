@@ -2,7 +2,7 @@
 // ?f=1..4 picks the film and &c=<client id> fills it from that client's public ad record (no c = the Capeway sample).
 // &t=<seconds> draws one still frame and sets window.__ready, for checking a frame against the kit's.
 // The sound is the clock: every position below is worked out from the time alone. Coordinates are the kit's 1080x1920.
-import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS } from './films.js';
+import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS } from './films.js?v=harp';
 
 const W = 1080, H = 1920, S = 2 / 3, D = Math.PI / 180;
 const CREAM = '#fff5dc';
@@ -238,16 +238,16 @@ function scene(i, t, v) {
     rect(0, 1875, W, H - 1875, P.gold);
     const k = spring((u - 0.17) / 0.55);
     if (k > 0.06) badge(242, 1642, Math.trunc(514 * k));
-    txt(F.services[0], 56, 1370, 83, 544, CREAM, 960, true, -1, 11.49);
-    txt(F.services[1], 56, 1490, 102, 537, P.gold, 970, true, -1, 11.92);
-    txt(F.services[2], 56, 1614, 128, 550, P.gold, 1000, true, -1, 12.16);
+    txt(F.services[0], 56, 1370, 83, 544, CREAM, 960, true, -1, 11.66);
+    txt(F.services[1], 56, 1490, 102, 537, P.gold, 970, true, -1, 12.48);
+    txt(F.services[2], 56, 1614, 128, 550, P.gold, 1000, true, -1, 12.77);
     stroke(61, 1718, 459, 12.49);
   } else {
     const y = 1414 + Math.trunc(610 * (1 - spring(u / 0.54)));
     box(150, y, 905, 438, 47, P.brand);
     for (let j = 194; j < 1025; j += 24) for (const h of [y + 19, y + 419]) line(j, h, j + 12, h, P.dashB, 3);
-    txt(F.payoff, 997, y + 124, 85, 772, CREAM, 800, true, 1, 15.46);
-    txt(C.cta, 997, y + 286, 112, 788, P.gold, 990, true, 1, 15.81);
+    txt(F.payoff, 997, y + 124, 85, 772, CREAM, 800, true, 1, 15.48);
+    txt(C.cta, 997, y + 286, 112, 788, P.gold, 990, true, 1, 16.04);
     stroke(460, y + 372, 520, 16.21);
     rays(140, y + 197, 16.07, 3.14);
   }
@@ -265,9 +265,11 @@ function opening(shot, t, p, v) {
   dots(x + 30, 26, 1, 1, 13, P.dark);
   dots(x + 29, 1890, 1, -1, 13, P.dark);
   for (let j = 20; j < 1920; j += 24) line(x + 411, j, x + 411, j + 12, P.dashA, 3);
+  // each word lands on a pluck of the opening music (read from the kit's music.wav)
+  const PLUCKS = { 5: [1.63, 2.45, 2.98, 3.8, 4.62], 6: [1.63, 1.9, 2.45, 2.98, 3.8, 4.62], 7: [1.63, 1.9, 2.17, 2.45, 2.98, 3.8, 4.62] };
   const words = F.headline, count = words.length;
   words.forEach((s, j) => {
-    const y = 1272 - 109 * (count - 1 - j), a = 1.32 + 1.94 * j / (count - 1);
+    const y = 1272 - 109 * (count - 1 - j), a = PLUCKS[count][j] - 0.05;
     if (j >= count - 2 && t > a) {
       const set = label(s, 105, 348, CREAM);
       const ex = 25 + Math.trunc(Math.min(376, (set ? set.w : 0) + 37) * ease((t - a) / 0.19));
@@ -357,7 +359,7 @@ function endCard(t, u, v) {
     box(52, 1612 + dy, 976, 139, 69, P.gold);
     disc(124, 1680 + dy, 50, P.brand);
     poly([[90, 1678 + dy], [154, 1650 + dy], [125, 1711 + dy], [119, 1684 + dy]], CREAM);
-    txt(C.website, 575, 1682 + dy, 55, 764, P.dark, 950, false, 0, 23.28);
+    txt(C.website, 575, 1682 + dy, 55, 764, P.dark, 950, false, 0, 23.39);
     if (t > 26.6 && t < 27.38) {
       const z = Math.trunc(190 + 740 * sat((t - 26.6) / 0.78));
       line(z, 1734 - (bag ? 32 : 0), z + 76, 1734 - (bag ? 32 : 0), CREAM, 6);
@@ -412,6 +414,7 @@ function render(t) {
   if (fade < 1) rect(0, 0, canvas.width, canvas.height, '#000');
   g.globalAlpha = 1;
   bar.style.transform = `scaleX(${sat(t / LENGTH)})`;
+  mark_time(t);
 }
 let grain;
 function makeGrain() {
@@ -511,6 +514,8 @@ function clock() {
 function show(what) {
   state = what;
   stage.dataset.state = what;
+  playIcon();
+  wake();
   button.hidden = !(what === 'poster' || what === 'paused' || what === 'ended');
   button.setAttribute('aria-label', what === 'ended' ? 'Play again' : 'Play');
 }
@@ -589,7 +594,62 @@ sound.addEventListener('error', () => setTimeout(() => {
   pause();
   say('The sound didn’t load. Tap to try again.', true);
 }, 0));
-stage.addEventListener('click', () => { note.hidden = true; if (state === 'playing') pause(); else play(); });
+/* ---------- controls: play, seek, sound, full screen ---------- */
+const ui = $('ui'), slider = $('seek'), ppBtn = $('pp'), muteBtn = $('mute'), fsBtn = $('fs');
+const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICONS = {
+  play: 'M7 4v16l13-8z', pause: 'M6 4h4v16H6zm8 0h4v16h-4z',
+  loud: 'M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z',
+  muted: 'M3 9v6h4l5 5V4L7 9zm18.3.1-1.4-1.4-2.4 2.4-2.4-2.4-1.4 1.4 2.4 2.4-2.4 2.4 1.4 1.4 2.4-2.4 2.4 2.4 1.4-1.4-2.4-2.4z',
+  full: 'M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z',
+  small: 'M8 4h2v6H4V8h4zm6 0h2v4h4v2h-6zM4 14h6v6H8v-4H4zm10 0h6v2h-4v4h-2z',
+};
+let held = null, idleTimer = 0, expanded = false;   // held: null, or whether it was playing when the slider was taken
+function playIcon() { if (ppBtn) { const on = state === 'playing'; ppBtn.innerHTML = icon(on ? ICONS.pause : ICONS.play); ppBtn.setAttribute('aria-label', on ? 'Pause' : 'Play'); } }
+function mark_time(t) { if (held === null) slider.value = t; const s = Math.floor(+slider.value); $('time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function wake() {
+  clearTimeout(idleTimer); stage.classList.remove('idle');
+  idleTimer = setTimeout(() => { if (state === 'playing' && held === null) stage.classList.add('idle'); }, 2500);
+}
+async function seek(t) {
+  if (state === 'loading') return;
+  t = Math.max(0, Math.min(LENGTH - 0.1, t));
+  const playing = state === 'playing', i = shotAt(t);
+  try { sound.currentTime = t; } catch { /* not loaded yet */ }
+  for (const j of [...videos.keys()]) if (j !== i && j !== i + 1) release(j);
+  prevFor = -1; shown = -1; heard = sound.currentTime; heardAt = performance.now(); waiting = 0; stalled = 0;
+  mark_time(t);
+  if (playing) return;   // the next tick picks it up
+  show('paused');
+  const at = Math.max(0.001, sourceTime(i, t).at);
+  await seekTo(load(i, at), at);
+  if (state === 'paused' && Math.abs(+slider.value - t) < 0.1) render(t);
+}
+slider.max = LENGTH;
+slider.addEventListener('input', () => { held ??= state === 'playing'; pause(); seek(+slider.value); });
+slider.addEventListener('change', () => { const was = held; held = null; if (was) play(); });
+ppBtn.onclick = () => { note.hidden = true; if (state === 'playing') pause(); else play(); };
+const muteIcon = () => { muteBtn.innerHTML = icon(sound.muted ? ICONS.muted : ICONS.loud); muteBtn.setAttribute('aria-label', sound.muted ? 'Unmute' : 'Mute'); };
+muteBtn.onclick = () => { sound.muted = !sound.muted; muteIcon(); wake(); };
+// the browser's own full screen, or on an iPhone the page around this frame makes the frame fill the window
+const native = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsIcon = () => { const on = expanded || !!native(); fsBtn.innerHTML = icon(on ? ICONS.small : ICONS.full); fsBtn.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen'); };
+async function fullscreen() {
+  if (native()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  const root = document.documentElement, ask = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (!expanded && ask) try { await ask.call(root); return; } catch { /* fall through */ }
+  expanded = !expanded; if (parent !== window) parent.postMessage({ pwFs: expanded }, location.origin); fsIcon();
+}
+fsBtn.onclick = fullscreen;
+for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, fsIcon);
+ui.addEventListener('click', (e) => { e.stopPropagation(); wake(); });
+stage.addEventListener('pointermove', wake);
+playIcon(); muteIcon(); fsIcon();
+
+// on a phone the first tap on a playing film brings the controls up; the next one pauses it
+let wasIdle = false;
+stage.addEventListener('pointerdown', (e) => { wasIdle = e.pointerType === 'touch' && stage.classList.contains('idle'); });
+stage.addEventListener('click', () => { note.hidden = true; if (wasIdle) { wasIdle = false; return wake(); } if (state === 'playing') pause(); else play(); });
 addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); if (state === 'playing') pause(); else play(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 channel?.addEventListener('message', () => pause());

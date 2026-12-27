@@ -11,9 +11,10 @@ const COLOURS = [['', 'Green · default'], ['blue', 'Blue'], ['red', 'Red'], ['c
 // here only, so nothing changes for anyone else; a link can carry the same pick as &region=<id>. A film with one view so far shows the menu with that one.
 export const filmCard = (ad, name, esc) => `<div class="card" data-film-card="${esc(ad.film)}"><div class="film-head"><p style="font-size:1.15rem;font-weight:600;margin:0">${esc(name)}</p>
   <label class="film-region small">Region <select data-region disabled><option>Loading…</option></select></label></div>
-  <div class="vid-tl film${ad.tall ? ' tall' : ''}"><iframe data-ad-frame="${esc(ad.id)}" src="/film/?c=${encodeURIComponent(ad.film)}&full=1" title="${esc(name)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
-  <h3 style="margin:16px 0 4px;font-size:15px">Sentences</h3>
-  <ol class="film-lines" data-lines><li class="small soft">Loading…</li></ol>
+  <div class="vid-tl film${ad.tall ? ' tall' : ''}"><iframe data-ad-frame="${esc(ad.id)}" data-src="/film/?c=${encodeURIComponent(ad.film)}&full=1" title="${esc(name)}" allow="autoplay; fullscreen" allowfullscreen></iframe>
+    <button type="button" class="vid-cover" data-cover aria-label="Play ${esc(name)}"><img alt="" loading="lazy" hidden><span></span></button></div>
+  <details class="film-sent"><summary>Sentences</summary>
+  <ol class="film-lines" data-lines><li class="small soft">Loading…</li></ol></details>
   <details class="ad-det" data-ad="${esc(ad.id)}"><summary>Details</summary><div class="ad-det-body"></div></details></div>`;
 
 export const filmLookHtml = (film, esc, pct, vols) => (look) => {
@@ -39,7 +40,16 @@ addEventListener('message', (e) => {
     if ('pwSegmentEnd' in e.data && e.data.pwSegmentEnd === s.ask_n) { s.active = 0; s.paint(); }
   }
 });
-export function reloadFilm(card) { const f = card.querySelector('iframe'), s = frames.get(f); if (s) { s.ready = false; s.ask = null; s.active = 0; s.paint(); } f.contentWindow.location.reload(); }
+const stopped = (f) => { const s = frames.get(f); if (s) { s.ready = false; s.ask = null; s.active = 0; s.paint(); } };
+const cover = (f, on) => { const c = f.parentElement.querySelector('[data-cover]'); if (c) c.hidden = !on; };
+export function loadFrame(f) { if (f.dataset.on) return; f.dataset.on = '1'; cover(f, false); if (f.hasAttribute('src')) f.contentWindow?.location.replace(f.dataset.src); else f.src = f.dataset.src; }
+export function dropFrame(f) { if (!f.dataset.on) return; delete f.dataset.on; stopped(f); f.contentWindow?.location.replace('about:blank'); cover(f, true); }
+// only one film player runs at a time: the others go back to their cover, or are just paused while their card is open
+function startFilm(f) {
+  for (const o of document.querySelectorAll('[data-film-card] iframe[data-on]')) if (o !== f) { if (o.closest('.card').querySelector('details[open]')) post(o, { pwPause: true }); else dropFrame(o); }
+  loadFrame(f);
+}
+export function reloadFilm(card) { const f = card.querySelector('iframe'); if (!f.dataset.on) return; stopped(f); f.contentWindow.location.reload(); }
 export const tellFilm = (card, look) => { const f = card.querySelector('iframe'), picks = frames.get(f)?.picks; post(f, { pwLook: { ...look, ...(picks ? { takes: { ...picks } } : {}) } }); };   // the takes always come from the numbered list
 
 const LOOKS = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
@@ -48,6 +58,9 @@ let asks = 0;   // every press gets its own number, so the end of an earlier one
 export async function setupFilm(card, ad, esc, api) {
   const f = card.querySelector('iframe'), list = card.querySelector('[data-lines]'), s = { ready: false, ask: null, ask_n: 0, active: 0, picks: null, paint() {} };
   frames.set(f, s);
+  const tap = card.querySelector('[data-cover]');
+  tap.onclick = () => { s.ask = { pwSegment: { n: s.ask_n = ++asks, from: 0, to: 1e9 } }; startFilm(f); };   // a tap on the cover loads the player and plays
+  card.querySelector('.ad-det').addEventListener('toggle', (e) => { if (e.target.open) loadFrame(f); });   // Details change the look, so the player has to be there
   let lines, film, saved; try {
     [film, saved] = await Promise.all([json(FILM(ad.film) + 'film.json', { cache: 'no-cache' }), json(`${LOOKS}${filmId(ad)}/look.json?t=${Date.now()}`, { cache: 'no-store' }).catch(() => ({}))]);
     ({ lines } = await json(FILM(ad.film) + film.page.replace(/[^/]*$/, '') + 'client/client.json'));   // beside the film's own page (film.json says where; it moves with every version)
@@ -55,7 +68,9 @@ export async function setupFilm(card, ad, esc, api) {
   const takes = film.takes || {}, pick = {}; for (const [n, t] of Object.entries(takes)) pick[n] = t.list.some((x) => x.id === saved.takes?.[n]) ? saved.takes[n] : t.made;
   const rs = film.regions || [], sel = card.querySelector('[data-region]');
   sel.innerHTML = rs.length ? rs.map((r, i) => `<option value="${esc(i ? r.id : '')}">${esc(r.name)}</option>`).join('') : '<option>As made (one region so far)</option>'; sel.disabled = rs.length < 2;
-  sel.onchange = () => { s.ready = false; s.ask = null; s.active = 0; s.paint(); f.src = `/film/?c=${encodeURIComponent(ad.film)}&full=1${sel.value ? '&region=' + encodeURIComponent(sel.value) : ''}`; };
+  const picture = tap.querySelector('img'), showPoster = () => { const p = (rs.find((r) => r.id === sel.value) || film).poster; if (p) { picture.src = FILM(ad.film) + p; picture.hidden = false; } };
+  showPoster();
+  sel.onchange = () => { stopped(f); f.dataset.src = `/film/?c=${encodeURIComponent(ad.film)}&full=1${sel.value ? '&region=' + encodeURIComponent(sel.value) : ''}`; if (f.dataset.on) f.src = f.dataset.src; showPoster(); };
   if (Object.keys(pick).length) s.picks = pick;   // sent when the player is ready, in case a take was picked before then
   const line = (n) => takes[n]?.list.find((x) => x.id === pick[n]) || lines[n - 1];   // the picked take's own times
   list.innerHTML = lines.map((l, i) => `<li data-n="${i + 1}"><button type="button" class="btn ghost" data-seg="${i + 1}"></button><b class="film-n">${i + 1}</b>
@@ -79,7 +94,7 @@ export async function setupFilm(card, ad, esc, api) {
     // a touch of room before and after, without running into the next sentence
     const next = lines[n], m = { pwSegment: { n: s.ask_n = ++asks, from: Math.max(0, l.from - .12), to: Math.min(l.to + .25, next ? next.from - .02 : 1e9) } };
     s.active = n; s.paint();
-    if (s.ready) post(f, m); else { s.ask = m; f.loading = 'eager'; }
+    if (s.ready) post(f, m); else { s.ask = m; startFilm(f); }
   };
 }
 // The live plumbing verticals (film/plumber-verticals/): a tall player that fills in the words of whoever is picked above them.

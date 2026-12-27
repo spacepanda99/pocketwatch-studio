@@ -23,6 +23,14 @@
   #track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0, 0, 0, .25); }
   #bar { height: 100%; background: #fbb638; transform-origin: left; transform: scaleX(0); }
   [data-state=loading] #track, [data-state=poster] #track { display: none; }
+  #ui { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 2px; padding: 18px 6px 6px; background: linear-gradient(transparent, rgba(3, 12, 22, .82)); color: #fff5dc; cursor: default; transition: opacity .2s; }
+  #ui button { flex: none; width: 40px; height: 40px; padding: 8px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; touch-action: manipulation; }
+  #ui button:active { background: rgba(255, 245, 220, .25); }
+  #ui svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+  #seek { flex: 1; min-width: 0; height: 32px; margin: 0 4px; accent-color: #fbb638; cursor: pointer; }
+  #time { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .idle #ui { opacity: 0; pointer-events: none; }
+  #stage:not(.idle) #track, [data-state=loading] #ui { display: none; }
   /* The clips are only sources for the canvas. They stay in the page so phones keep decoding them. */
   #clips { position: fixed; left: 0; top: 0; width: 2px; height: 2px; overflow: hidden; opacity: .01; pointer-events: none; z-index: -1; }
   #clips video { width: 2px; height: 2px; }
@@ -32,11 +40,18 @@
 <div id="stage" data-state="loading">
   <canvas id="screen" width="720" height="1280"></canvas>
   <div id="track"><div id="bar"></div></div>
+  <div id="ui">
+    <button id="pp" type="button" aria-label="Play"></button>
+    <input id="seek" type="range" min="0" step="0.05" value="0" aria-label="Seek">
+    <span id="time">0:00</span>
+    <button id="mute" type="button" aria-label="Mute"></button>
+    <button id="fs" type="button" aria-label="Full screen"></button>
+  </div>
   <div id="spin"></div>
   <button id="play" type="button" aria-label="Play" hidden></button>
   <div id="note" role="status" hidden></div>
 </div>
 <div id="clips" aria-hidden="true"></div>
-<script type="module" src="player.js?v=2-bag"></script>
+<script type="module" src="player.js?v=5-plucks"></script>
 </body>
 </html>
