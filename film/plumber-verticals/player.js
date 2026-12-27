@@ -2,7 +2,7 @@
 // ?f=1..4 picks the film and &c=<client id> fills it from that client's public ad record (no c = the Capeway sample).
 // &t=<seconds> draws one still frame and sets window.__ready, for checking a frame against the kit's.
 // The sound is the clock: every position below is worked out from the time alone. Coordinates are the kit's 1080x1920.
-import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS } from './films.js?v=harp';
+import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS } from './films.js?v=cup';
 
 const W = 1080, H = 1920, S = 2 / 3, D = Math.PI / 180;
 const CREAM = '#fff5dc';
@@ -11,10 +11,11 @@ const BADGE_AT = [6.31, 7.32, 8.28];
 const POSTER_AT = 5.2;
 
 const Q = new URLSearchParams(location.search);
-const F = FILMS[Math.min(4, Math.max(1, parseInt(Q.get('f'), 10) || 1)) - 1];
+const F = FILMS[Math.min(FILMS.length, Math.max(1, parseInt(Q.get('f'), 10) || 1)) - 1];
+// All lettering inside x 90-900, y 285-1245: clear of the apps' captions and buttons, to Meta's margins for ads
+// (14% top, 35% bottom). On where the film says so, or with &safe=1.
+const SAFE = !!F.safe || Q.has('safe');
 const CLIENT = (Q.get('c') || '').trim();
-// Preview (&safe=1): all lettering inside x 65-950, y 220-1500, clear of the apps' captions and buttons.
-const SAFE = Q.has('safe');
 const STILL = Q.has('t') ? Math.min(LENGTH - 1 / 24, Math.max(0, +Q.get('t') || 0)) : null;
 
 const $ = (id) => document.getElementById(id);
@@ -201,7 +202,7 @@ function paper() {
 const endOf = (i) => (i < SHOTS.length - 1 ? SHOTS[i + 1].at : LENGTH);
 const shotAt = (t) => { let i = 0; while (i < SHOTS.length - 1 && t >= SHOTS[i + 1].at - 1e-6) i++; return i; };
 // When in its shot a clip moves: the first waits for the opening title, the last plays once and holds.
-const motion = (i) => (i === 0 ? { wait: 1.3, long: 4.55 } : { wait: 0, long: i === 5 ? 5 : endOf(i) - SHOTS[i].at });
+const motion = (i) => (i === 0 ? (F.peek ? { wait: 0.2, long: 4.2 } : { wait: 1.3, long: 4.55 }) : { wait: 0, long: i === 5 ? 5 : endOf(i) - SHOTS[i].at });
 function sourceTime(i, t) {
   const s = SHOTS[i], m = motion(i), p = sat((t - s.at - m.wait) / m.long);
   return { p, at: s.lo + (s.hi - s.lo) * p, rate: (s.hi - s.lo) / m.long };
@@ -210,7 +211,7 @@ function sourceTime(i, t) {
 function scene(i, t, v) {
   T = t;
   const shot = SHOTS[i], u = t - shot.at, p = sourceTime(i, t).p;
-  if (i === 0) return opening(shot, t, p, v);
+  if (i === 0) return F.peek ? peekOpening(shot, t, v) : opening(shot, t, p, v);
   if (i === 5) return endCard(t, u, v);
 
   let center = Math.trunc(shot.cx * 1254 + (i === 3 ? 30 * (p - 0.5) : 0));
@@ -219,14 +220,14 @@ function scene(i, t, v) {
   else if (pan) center = Math.trunc(1254 * (shot.cx + pan.by * ease((p - pan.from) / pan.over)));
   rect(0, 0, W, H, P.dark);
   // Services and payoff sit higher, so the picture is enlarged a little and lifted to keep the face clear.
-  const lift = SAFE && i === 3 ? 150 : SAFE && i === 4 ? 370 : 0, zoom = lift === 150 ? 1.08 : lift ? 1.2 : 1;
+  const lift = SAFE && i === 3 ? 330 : 0, zoom = lift ? 1.2 : 1;
   pic(v, center - 202, 0, 405, 720, -W * (zoom - 1) / 2, -lift, W * zoom, H * zoom);
 
   if (i < 3) {
     const lines = [[C.short, C.descriptor], C.facts[0], C.facts[1]];
     lines.forEach((words, j) => {
       if (!words) return;
-      let [x, y, r] = SAFE ? [[270, 990, 200], [765, 1045, 180], [500, 1310, 180]][j] : (F.badges || BADGES)[j];
+      let [x, y, r] = SAFE ? [[265, 880, 170], [730, 940, 160], [470, 1095, 145]][j] : (F.badges || BADGES)[j];
       const a = BADGE_AT[j], k = spring((t - a) / 0.52);
       if (k < 0.05) return;
       x += Math.trunc((1 - k) * (j !== 1 ? -280 : 290));
@@ -238,21 +239,29 @@ function scene(i, t, v) {
       txt(words[0], x, one ? y : y - 40, 78, Math.round(r * 1.65), CREAM, j === 0 ? 1 : 940, j !== 0, 0, a + 0.12);
       if (!one) txt(words[1], x, y + 45, j === 0 ? 42 : 89, Math.round(r * 1.72), j < 2 ? P.gold : CREAM, 940, j !== 0, 0, a + 0.24);
     });
+  } else if (SAFE && i === 3) {
+    const y = 975 + Math.trunc(960 * (1 - spring((u - 0.17) / 0.55)));
+    box(95, y, 660, 270, 44, P.brand);
+    txt(F.services[0], 130, y + 53, 68, 590, CREAM, 960, true, -1, 11.66);
+    txt(F.services[1], 130, y + 131, 80, 590, P.gold, 970, true, -1, 12.48);
+    txt(F.services[2], 130, y + 208, 96, 590, P.gold, 1000, true, -1, 12.77);
+    stroke(135, y + 257, 459, 12.49);
   } else if (i === 3) {
     rect(0, 1875, W, H - 1875, P.gold);
-    const k = spring((u - 0.17) / 0.55), dy = SAFE ? -185 : 0, x = SAFE ? 72 : 56;
-    if (k > 0.06) badge(242, 1642 + dy, Math.trunc(514 * k));
-    txt(F.services[0], x, 1370 + dy, 83, 544, CREAM, 960, true, -1, 11.66);
-    txt(F.services[1], x, 1490 + dy, 102, 537, P.gold, 970, true, -1, 12.48);
-    txt(F.services[2], x, 1614 + dy, 128, 550, P.gold, 1000, true, -1, 12.77);
-    stroke(x + 5, 1718 + dy, 459, 12.49);
+    const k = spring((u - 0.17) / 0.55), x = 56;
+    if (k > 0.06) badge(242, 1642, Math.trunc(514 * k));
+    txt(F.services[0], x, 1370, 83, 544, CREAM, 960, true, -1, 11.66);
+    txt(F.services[1], x, 1490, 102, 537, P.gold, 970, true, -1, 12.48);
+    txt(F.services[2], x, 1614, 128, 550, P.gold, 1000, true, -1, 12.77);
+    stroke(x + 5, 1718, 459, 12.49);
   } else if (SAFE) {
-    const y = 1215 + Math.trunc(815 * (1 - spring(u / 0.54)));
-    box(95, y, 855, 272, 44, P.brand);
-    for (let j = 139; j < 890; j += 24) for (const h of [y + 17, y + 255]) line(j, h, j + 12, h, P.dashB, 3);
-    txt(F.payoff, 905, y + 71, 74, 740, CREAM, 800, true, 1, 15.48);
-    txt(C.cta, 905, y + 171, 100, 750, P.gold, 990, true, 1, 16.04);
-    stroke(395, y + 232, 500, 16.21);
+    // at the top, over his hair, so the face stays clear
+    const y = 295 - Math.trunc(700 * (1 - spring(u / 0.54)));
+    box(95, y, 805, 272, 44, P.brand);
+    for (let j = 139; j < 860; j += 24) for (const h of [y + 17, y + 255]) line(j, h, j + 12, h, P.dashB, 3);
+    txt(F.payoff, 855, y + 71, 74, 700, CREAM, 800, true, 1, 15.48);
+    txt(C.cta, 855, y + 171, 100, 700, P.gold, 990, true, 1, 16.04);
+    stroke(355, y + 232, 500, 16.21);
     rays(140, y + 136, 16.07, 3.14);
   } else {
     const y = 1414 + Math.trunc(610 * (1 - spring(u / 0.54)));
@@ -265,12 +274,31 @@ function scene(i, t, v) {
   }
 }
 
+// Full screen on the cupboard: the doors creep open on his eyes, and the headline lands on the left door, a paper
+// strip for each pluck.
+const PEEK_PLUCKS = { 5: [1.63, 2.45, 2.98, 3.8, 4.62], 6: [1.63, 1.9, 2.45, 2.98, 3.8, 4.62], 7: [1.63, 1.9, 2.17, 2.45, 2.98, 3.8, 4.62] };
+function peekOpening(shot, t, v) {
+  rect(0, 0, W, H, P.dark);
+  pic(v, Math.trunc(shot.cx * 1254) - 202, 0, 405, 720, 0, 0, W, H);
+  logo(540, 372 - Math.trunc(480 * (1 - ease((t - 0.7) / 0.5))));
+  const words = F.headline, count = words.length;
+  words.forEach((s, j) => {
+    const y = 1190 - 106 * (count - 1 - j), a = PEEK_PLUCKS[count][j] - 0.05;
+    if (t <= a) return;
+    const set = label(s, 100, 296, CREAM);
+    const ex = 80 + Math.trunc(((set ? set.w : 0) + 36) * ease((t - a) / 0.19));
+    poly([[86, y - 40], [ex + 6, y - 46], [ex + 1, y + 58], [84, y + 62]], P.shadow);
+    poly([[80, y - 48], [ex, y - 54], [ex - 5, y + 50], [78, y + 54]], j >= count - 2 ? P.flag : P.brand);
+    txt(s, 98, y, 100, 296, j === 1 ? P.gold : CREAM, 940, true, -1, a);
+  });
+}
+
 function opening(shot, t, p, v) {
   paper();
   if (t <= 0.9) return;
   const k = ease((t - 1) / 0.65), left = Math.max(0, Math.trunc(shot.cx * 1254 - 370 + 24 * p));
   if (k > 0.01) roundpic(v, left, 0, 720, 644, 1050, Math.trunc(476 * k));
-  logo(SAFE ? 699 : 770, (SAFE ? 320 : 150) - Math.trunc((SAFE ? 430 : 260) * (1 - ease((t - 1) / 0.5))));
+  logo(SAFE ? 650 : 770, (SAFE ? 372 : 150) - Math.trunc((SAFE ? 430 : 260) * (1 - ease((t - 1) / 0.5))));
   ring(1080, 1920, Math.trunc(262 * ease((t - 1.4) / 0.6)) + 1);
   const x = Math.trunc(-470 * (1 - ease((t - 0.9) / 0.42)));
   rect(x, 0, 454, H, '#aa8047'); rect(x, 0, 447, H, P.gold); rect(x, 0, 433, H, P.brand);
@@ -281,7 +309,7 @@ function opening(shot, t, p, v) {
   const PLUCKS = { 5: [1.63, 2.45, 2.98, 3.8, 4.62], 6: [1.63, 1.9, 2.45, 2.98, 3.8, 4.62], 7: [1.63, 1.9, 2.17, 2.45, 2.98, 3.8, 4.62] };
   const words = F.headline, count = words.length, dx = SAFE ? 30 : 0, wide = SAFE ? 325 : 348;
   words.forEach((s, j) => {
-    const y = 1272 - 109 * (count - 1 - j), a = PLUCKS[count][j] - 0.05;
+    const y = (SAFE ? 1180 : 1272) - 109 * (count - 1 - j), a = PLUCKS[count][j] - 0.05;
     if (j >= count - 2 && t > a) {
       const set = label(s, 105, wide, CREAM);
       const ex = 25 + dx + Math.trunc(Math.min(376, (set ? set.w : 0) + 37) * ease((t - a) / 0.19));
@@ -289,13 +317,13 @@ function opening(shot, t, p, v) {
     }
     txt(s, 43 + dx, y, 105, wide, j === 1 ? P.gold : CREAM, 940, true, -1, a);
   });
-  stroke(44 + dx, 1358, 334, 3.57);
+  stroke(44 + dx, SAFE ? 1240 : 1358, 334, 3.57);
   rays(382, 1110, 3.01, -1.14);
 }
 
 // The tool bag end card (every business without its own van): the whole bag sits in the circle, and the phone
 // number is lettered on its brass plate. Measured on the clip's 1254x720 frame.
-const BAG = { x: 627, y: 372, plateX: 624, plateY: 515, scale: 0.695, r: 490, cy: 890 };
+const BAG = { x: 627, y: 372, plateX: 624, plateY: 515, scale: SAFE ? 0.284 : 0.695, r: SAFE ? 200 : 490, cy: SAFE ? 750 : 890 };
 const offscreen = {};
 function scrap(name, w, h) {
   const c = offscreen[name] || (offscreen[name] = document.createElement('canvas'));
@@ -337,8 +365,8 @@ function endCard(t, u, v) {
   paper();
   if (k > 0.02) { ring(0, 0, 300); ring(W, H, 300); dots(1040, 42, -1, 1, 8, P.brand); dots(42, 1880, 1, -1, 8, P.brand); }
   const bag = !C.van;
-  const high = SAFE && !bag;   // the tool bag card carries its number on the bag, already inside the safe area
-  const r = Math.trunc(1104 - (bag ? 1104 - BAG.r : high ? 809 : 714) * k), cy = Math.trunc(960 - (bag ? 960 - BAG.cy : high ? 150 : 123) * k);
+  const high = SAFE;
+  const r = Math.trunc(1104 - (high ? 904 : bag ? 1104 - BAG.r : 714) * k), cy = Math.trunc(960 - (high ? 210 : bag ? 960 - BAG.cy : 123) * k);
   center = Math.min(1051 - Math.round(157 * k), center);
   if (k === 0) {
     const half = 198 - 22 * ease((u - 2) / 1.07);
@@ -349,12 +377,12 @@ function endCard(t, u, v) {
     roundpic(v, center - half, 360 - half, 2 * half, 540, cy, r);
   }
   if (t <= 22.04) return;
-  logo(540, (high ? 320 : 145) - Math.trunc((high ? 440 : 270) * (1 - ease((t - 22.04) / 0.43))));
-  const top = high ? 465 : 340;
+  logo(540, (high ? 372 : 145) - Math.trunc((high ? 490 : 270) * (1 - ease((t - 22.04) / 0.43))));
+  const top = high ? 505 : 340;
   txt(C.cta.toUpperCase(), 540, top, 85, high ? 720 : 963, P.brand, 1000, true, 0, 22.16);
-  const low = bag ? 123 : 0;   // the bigger circle pushes the name down
-  txt(C.name, 540, high ? 1185 : 1332 + low, 72, high ? 820 : 960, P.dark, 1, false, 0, 22.28);
-  stroke(200, high ? 1238 : 1393 + low, 680, 22.64);
+  const low = bag && !high ? 123 : 0;   // the bigger circle pushes the name down
+  txt(C.name, 540, high ? 1000 : 1332 + low, 66, high ? 720 : 960, P.dark, 1, false, 0, 22.28);
+  stroke(200, high ? 1046 : 1393 + low, 680, 22.64);
   rays(907, top, 22.61, 0);
   rays(173, top, 22.61, Math.PI);
   if (C.number && t >= 22.78) {
@@ -362,21 +390,23 @@ function endCard(t, u, v) {
       const n = j - (j > 3) - (j > 7);
       const hop = ch === '-' ? 0 : Math.sin(Math.PI * sat((t - BELLS[n] + 0.095) / 0.24));
       const colour = hop > 0.1 ? '#b53129' : P.dark, when = 22.78 + j * 0.027;
-      if (high) return digit(ch, 166 + 68 * j, 1310 - 42 * hop, Math.trunc(104 + 20 * hop), colour, when);
+      if (high) return digit(ch, 193 + 63 * j, 1105 - 34 * hop, Math.trunc(100 + 18 * hop), colour, when);
       if (!bag) return digit(ch, 100 + 80 * j, 1496 - 42 * hop, Math.trunc(122 + 22 * hop), colour, when);
       const px = 540 + (BAG.plateX - BAG.x) * BAG.scale, py = BAG.cy + (BAG.plateY - BAG.y) * BAG.scale;
       digit(ch, px + 46 * (j - 5.5), py - 22 * hop, Math.trunc(74 + 13 * hop), colour, when);
     });
   }
+  // In the smaller circle the number sits below, so the bag's plate carries the trade.
+  if (high && bag && C.descriptor && t >= 22.78) txt(C.descriptor.toUpperCase(), 540 + (BAG.plateX - BAG.x) * BAG.scale, BAG.cy + (BAG.plateY - BAG.y) * BAG.scale, 24, 150, P.dark, 900, false, 0, 22.78);
   if (C.website && t >= 23.14 && high) {
     const dy = Math.trunc(340 * (1 - spring((t - 23.14) / 0.54)));
-    box(110, 1372 + dy, 840, 118, 59, P.gold);
-    disc(172, 1431 + dy, 46, P.brand);
-    poly([[138, 1429 + dy], [202, 1401 + dy], [173, 1462 + dy], [167, 1435 + dy]], CREAM);
-    txt(C.website, 578, 1433 + dy, 55, 660, P.dark, 950, false, 0, 23.39);
+    box(180, 1163 + dy, 720, 82, 41, P.gold);
+    disc(222, 1204 + dy, 31, P.brand);
+    poly([[199, 1203 + dy], [242, 1184 + dy], [223, 1225 + dy], [219, 1207 + dy]], CREAM);
+    txt(C.website, 570, 1205 + dy, 46, 600, P.dark, 950, false, 0, 23.39);
     if (t > 26.6 && t < 27.38) {
-      const z = Math.trunc(230 + 600 * sat((t - 26.6) / 0.78));
-      line(z, 1482, z + 76, 1482, CREAM, 6);
+      const z = Math.trunc(270 + 540 * sat((t - 26.6) / 0.78));
+      line(z, 1236, z + 76, 1236, CREAM, 5);
     }
   } else if (C.website && t >= 23.14) {
     // With the number on the bag, the website moves up into its place.

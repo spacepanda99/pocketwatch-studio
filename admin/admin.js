@@ -717,6 +717,8 @@ const AD_LIST = [
   { id: 'film-the-getaway', film: 'the-getaway', quote: 'The Getaway', tag: 'The Getaway', industry: 'landscaping', soundOnly: true },
   // Plumbing verticals drawn live with each client's own words (film/plumber-verticals/). The older four stay in the editor's slots.
   ...['Ignoring Problems', 'Scary Noises', 'Lose Sleep', 'Cold Shoulder'].map((quote, i) => ({ id: 'live-plumber-vertical-' + (i + 1), live: i + 1, quote, tag: 'New vertical ' + (i + 1), industry: 'plumbing', tall: true })),
+  // The old cut of vertical 1, which opens on the towel: inactive (the user, 2026-12-27)
+  { id: 'live-plumber-vertical-1-old', live: 5, name: 'Old vertical 1', inactive: true, quote: 'Ignoring Problems, towel opening', tag: 'Old vertical 1', industry: 'plumbing', tall: true },
 ];
 let liveFor = '', liveClients = null;   // whose words the live verticals show ('' = the Capeway sample)
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
@@ -1123,7 +1125,7 @@ async function openAdDetails(box) {
     navigator.clipboard.writeText(sh.prompt).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy prompt'), 1500); }, () => { b.textContent = 'Copy failed'; }); });
 }
 // a papercraft film's Details: the same panel with the options a film really has
-const filmName = (ad) => ad.live ? `${tradeName(ad.industry)} · New vertical ${ad.live} · ${ad.quote}` : `${tradeName(ad.industry)} · ${ad.tall ? 'Vertical' : 'Horizontal'} video ${AD_LIST.filter((x) => x.industry === ad.industry && !x.tall === !ad.tall).indexOf(ad) + 1} · ${ad.quote}${ad.inactive ? ' · Inactive' : ''}`;
+const filmName = (ad) => ad.live ? `${tradeName(ad.industry)} · ${ad.name || 'New vertical ' + ad.live} · ${ad.quote}` : `${tradeName(ad.industry)} · ${ad.tall ? 'Vertical' : 'Horizontal'} video ${AD_LIST.filter((x) => x.industry === ad.industry && !x.tall === !ad.tall).indexOf(ad) + 1} · ${ad.quote}${ad.inactive ? ' · Inactive' : ''}`;
 async function openFilmDetails(box, body, ad) {
   const card = box.closest('[data-film-card]'), id = ad.id;
   const [film, doc, saved] = await Promise.all([getPublic(`/film/${ad.film}/film.json`), getPublic(TL_BUCKET + id + '/shots.json'), getPublic(TL_BUCKET + id + '/look.json')]);

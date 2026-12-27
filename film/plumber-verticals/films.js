@@ -32,7 +32,9 @@ export const FILMS = [
     headline: ['IGNORING', 'PROBLEMS', 'DOESN’T', 'MAKE', 'THEM', 'GO', 'AWAY.'],
     services: ['Drain cleaning', '& water', 'heaters'],
     payoff: 'Now that’s a relief!',
-    shots: [shot(0, 'drip', 0, 3.97, 0.34), shot(5.85, 'clip2', 0.08, 2.78, 0.512), shot(8.55, 'clip3', 1.18, 3.98, 0.373),
+    // Opens on Ross's eyes as he opens the cupboard, as the wide cut does. The old towel shot is not used.
+    peek: true, safe: true,
+    shots: [shot(0, 'clip2', 0.08, 2.78, 0.512), shot(5.85, 'clip3', 0.8, 2.45, 0.373), shot(8.55, 'clip3', 2.45, 3.98, 0.373),
       shot(11, 'clip4', 0, 5.85, 0.515), shot(15.3, 'clip6', 0.1, 3.95, 0.505)],
   },
   {
@@ -60,5 +62,14 @@ export const FILMS = [
     payoff: 'Hot water’s back!',
     shots: [shot(0, 'p40', 0.1, 4.95, 0.395), shot(5.85, 'p41', 0, 0.74, 0.46), shot(6.81, 'p42', 0.56, 3.85, 0.514, { sway: -0.047 }),
       shot(11, 'p43', 0, 4.22, 0.515), shot(15.3, 'p45', 0.35, 4.9, 0.505)],
+  },
+  // Inactive (the user, 2026-12-27): the old cut of video 1, which opens on the towel.
+  {
+    name: 'Ignoring Problems',
+    headline: ['IGNORING', 'PROBLEMS', 'DOESN’T', 'MAKE', 'THEM', 'GO', 'AWAY.'],
+    services: ['Drain cleaning', '& water', 'heaters'],
+    payoff: 'Now that’s a relief!',
+    shots: [shot(0, 'drip', 0, 3.97, 0.34), shot(5.85, 'clip2', 0.08, 2.78, 0.512), shot(8.55, 'clip3', 1.18, 3.98, 0.373),
+      shot(11, 'clip4', 0, 5.85, 0.515), shot(15.3, 'clip6', 0.1, 3.95, 0.505)],
   },
 ];
