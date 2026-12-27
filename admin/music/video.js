@@ -15,13 +15,13 @@ const TAP_X = 0.62, WIPE = 0.4, TAP_DUR = 2.5;
 const url = (u) => String(u).replace(/^TL\//, TL);
 
 // the ads' video and music come from Cloudflare, which is free however often they are watched (2026-12-27; list made by
-// Pocket Watch/tools/media-mirror.mjs). It can't send part of a file, which an iPhone needs, so a file is downloaded whole;
-// anything not listed, or any failure, comes from Google as before.
+// Pocket Watch/tools/media-mirror.mjs).
 // Only in a page's frame: not the studio, not the video-file renderer.
 const CDN = 'https://pocketwatch-media.pages.dev/', within = (ms) => AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
 const cdnList = window.parent !== window && !/[?&]render=1/.test(location.search) ? fetch(CDN + 'list.json', { signal: within(5000) }).then(r => r.ok ? r.json() : {}).catch(() => ({})) : null;
-export const media = async url => { if (!cdnList) return url; try { const path = (await cdnList)[new URL(url, location.href).href.split('?')[0]]; if (!path) return url;
-  const r = await fetch(CDN + path, { signal: within(20000) }); return r.ok ? URL.createObjectURL(await r.blob()) : url; } catch { return url; } };
+// The address to stream from (/s/ answers part requests); `whole` is for code that fetches the entire file.
+export const media = async (url, whole) => { if (!cdnList) return url; try { const path = (await cdnList)[new URL(url, location.href).href.split('?')[0]];
+  return path ? CDN + (whole ? path : path.replace(/^m\//, 's/')) : url; } catch { return url; } };
 const ease = (p) => p * p * (3 - 2 * p);
 function centre(x, t) {
   if (typeof x === 'number') return x;
@@ -82,9 +82,9 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     if (!s.tap) {
       const v = s.v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = spec.lazy && total > s.dur ? 'none' : 'auto';
-      const from = url(a[0]), load = () => media(from).then(u => { if (!dead) v.src = u; });
-      v.addEventListener('error', () => { if (v.src.startsWith('blob:')) v.src = from; }, { once: true });
-      if (v.preload === 'none' && cdnList) s.load = load; else if (cdnList) load(); else v.src = from;
+      const from = url(a[0]);
+      v.addEventListener('error', () => { if (v.src.startsWith(CDN)) v.src = from; }, { once: true });
+      if (cdnList) media(from).then(u => { if (!dead) v.src = u; }); else v.src = from;
     }
     return s;
   });
@@ -200,7 +200,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   }
   return {
     // A client's page shows several ads at once, so only the first shot loads until someone presses play.
-    warm() { for (const x of shots) if (x.v && x.v.preload !== 'auto') { x.v.preload = 'auto'; if (x.load) { x.load(); x.load = null; } else x.v.load(); } },
+    warm() { for (const x of shots) if (x.v && x.v.preload !== 'auto') { x.v.preload = 'auto'; x.v.load(); } },
     // For the video-file renderer (vertical.html?render=1): the exact time now on the canvas, and whether every clip is in.
     get shown() { return displayedT; },
     get loaded() {

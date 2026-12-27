@@ -1,10 +1,11 @@
 // Copies the plumber ads' video and music to Cloudflare Pages (free however often it is watched), then deploys.
 //   node tools/media-mirror.mjs
-// The players fetch list.json from there and play a listed file from Cloudflare; anything else (or any failure) comes
+// The players fetch list.json from there and stream a listed file from Cloudflare; anything else (or any failure) comes
 // from Google as before. Run this again after adding or replacing a clip in a shared ad template.
-// Pages can't send part of a file, which iPhones need for <video src>, so the players download each file whole.
+// Pages alone can't send part of a file, which iPhones need to stream, so media-stream-worker.js does that for /s/<name>.
+// It runs on Cloudflare's free plan: past 100,000 requests a day it stops (no charge) and players use Google.
 import { createHash } from 'node:crypto';
-import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, copyFile } from 'node:fs/promises';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -42,6 +43,8 @@ for (const u of [...urls].sort()) {
   list[u] = name; bytes += b.length;
 }
 await writeFile(path.join(out, 'list.json'), JSON.stringify(list));
+await copyFile(path.join(here, 'media-stream-worker.js'), path.join(out, '_worker.js'));
+await writeFile(path.join(out, '_routes.json'), '{"version":1,"include":["/s/*"],"exclude":[]}');
 // without a 404 page Pages answers a missing file with the home page and "200 OK"
 await writeFile(path.join(out, '404.html'), 'not found');
 await writeFile(path.join(out, 'index.html'), '');
