@@ -1360,10 +1360,12 @@ views.production = (el) => {
     picker.focus({preventScroll:true});
     el.scrollIntoView({block:'start'});
   };
+  // vertical videos by industry: the editor's slots plus any tall film
+  const tallCounts = () => AD_LIST.filter(a=>a.tall).reduce((n,{industry:c})=>({...n,[c]:(n[c]||0)+1}), {...AD_VERTICAL_SLOTS});
   function fillIndustries() {
-    if (shape === 'vertical' && !AD_VERTICAL_SLOTS[adFilter]) adFilter = '';
-    const counts = shape === 'vertical' ? {...AD_VERTICAL_SLOTS} : {};
-    if (shape === 'horizontal') for (const {industry:c} of AD_LIST) counts[c]=(counts[c]||0)+1;
+    if (shape === 'vertical' && !tallCounts()[adFilter]) adFilter = '';
+    const counts = shape === 'vertical' ? tallCounts() : {};
+    if (shape === 'horizontal') for (const {industry:c,tall} of AD_LIST) if (!tall) counts[c]=(counts[c]||0)+1;
     const cats=Object.keys(counts).sort((a,b)=>tradeName(a).localeCompare(tradeName(b)));
     // an industry that only has horizontal videos is still in the vertical menu; picking it switches the format
     const wideOnly = shape === 'vertical' ? [...new Set(AD_LIST.map(a=>a.industry))].filter(c=>!counts[c]) : [];
@@ -1375,11 +1377,12 @@ views.production = (el) => {
   }
   function paint() {
     const vertical = shape==='vertical';
-    if (!vertical) previews.open=false;
-    previews.hidden=!vertical;
-    showEditor(vertical);
+    const edits = vertical && (!adFilter || !!AD_VERTICAL_SLOTS[adFilter]);   // the editor and previews are only for industries with editor slots
+    if (!edits) previews.open=false;
+    previews.hidden=!edits;
+    showEditor(edits);
     showPreviews();
-    const list = vertical ? [] : AD_LIST.filter(ad=>!adFilter || ad.industry===adFilter);
+    const list = AD_LIST.filter(ad=>!!ad.tall===vertical && (!adFilter || ad.industry===adFilter));
     const pages = Math.max(1, Math.ceil(list.length / AD_PAGE));
     if (adPage >= pages) adPage = pages - 1;
     const from = adPage * AD_PAGE, shown = list.slice(from, from + AD_PAGE);
@@ -1400,7 +1403,7 @@ views.production = (el) => {
   };
   industry.onchange = () => {
     adFilter=industry.value; adPage=0;
-    if (shape==='vertical' && adFilter && !AD_VERTICAL_SLOTS[adFilter]) {
+    if (shape==='vertical' && adFilter && !tallCounts()[adFilter]) {
       shape=format.value='horizontal';
       try { localStorage.setItem('pwAdShape',shape); } catch {}
       fillIndustries();
