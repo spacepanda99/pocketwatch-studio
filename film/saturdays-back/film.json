@@ -1,0 +1,46 @@
+{
+ "title": "Saturdays Back",
+ "page": "p/d83bb3987f87/index.html",
+ "pack": {
+  "url": "p/d83bb3987f87/pack.bin",
+  "bytes": 1216384
+ },
+ "poster": "poster.jpg?v=my5sm5yo",
+ "sound": "sound.m4a?v=my5sm5yo",
+ "music": [
+  {
+   "id": "playful",
+   "name": "Playful",
+   "sound": "sound.m4a?v=my5sm5yo",
+   "part": "part-playful.m4a?v=my5sm5yo"
+  },
+  {
+   "id": "breezy-guitar",
+   "name": "Breezy guitar",
+   "sound": "sound-2.m4a?v=my5sm5yo",
+   "part": "part-breezy-guitar.m4a?v=my5sm5yo"
+  },
+  {
+   "id": "country-porch",
+   "name": "Country porch",
+   "sound": "sound-3.m4a?v=my5sm5yo",
+   "part": "part-country-porch.m4a?v=my5sm5yo"
+  },
+  {
+   "id": "sunny-whistle",
+   "name": "Sunny whistle",
+   "sound": "sound-4.m4a?v=my5sm5yo",
+   "part": "part-sunny-whistle.m4a?v=my5sm5yo"
+  },
+  {
+   "id": "happy-handclaps",
+   "name": "Happy handclaps",
+   "sound": "sound-5.m4a?v=my5sm5yo",
+   "part": "part-happy-handclaps.m4a?v=my5sm5yo"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=my5sm5yo",
+  "effects": "part-effects.m4a?v=my5sm5yo"
+ }
+}
