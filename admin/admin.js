@@ -725,7 +725,13 @@ const AD_LIST = [
 ];
 let liveFor = '', liveClients = null;   // whose words the live verticals show ('' = the Capeway sample)
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
-let adInactive = false;  // the Status pull-down: active ads unless Inactive is picked (inactive: true in AD_LIST)
+let adInactive = false;  // the Status pull-down: active ads unless Inactive is picked
+// Make inactive / Make active in each video's Details (the user, 2026-12-27). What was switched is saved online (pwAdmin
+// setAdStatus) and remembered here for an instant first picture; AD_LIST's inactive: says the rest.
+let adStatus = {}, adSwitches = 0;
+try { adStatus = JSON.parse(localStorage.getItem('pwAdStatus')) || {}; } catch { /* storage off */ }
+const isInactive = (ad) => adStatus[ad.id] ?? !!ad.inactive;
+const keepAdStatus = (next) => { adStatus = next; try { localStorage.setItem('pwAdStatus', JSON.stringify(next)); } catch { /* storage off */ } };
 // Every ad is on one page (the user, 2026-12-27). A preview runs a whole video player, and dozens at once would stall a phone.
 // A film shows its cover picture and loads only when tapped (a film player is heavy enough to make the page slow to answer);
 // the lighter previews load as they come near the screen. Both are emptied once far off, unless their card is open.
@@ -1338,7 +1344,7 @@ views.production = (el) => {
   <div data-editor hidden></div>`;
   const format = $('#ad-shape',el), industry = $('#ad-cat',el), status = $('#ad-status',el);
   status.value = adInactive ? 'inactive' : '';
-  const shown = () => AD_LIST.filter((a) => !!a.inactive === adInactive);
+  const shown = () => AD_LIST.filter((a) => isInactive(a) === adInactive);
   const slots = () => (adInactive ? {} : AD_VERTICAL_SLOTS);   // the editor's slots are all active
   const previews = $('.production-previews',el), gallery = $('#ad-vertical',el), editor = $('[data-editor]',el);
   format.value = shape;
@@ -1426,7 +1432,35 @@ views.production = (el) => {
     for (const c of el.querySelectorAll('[data-film-card]')) setupFilm(c, list.find((ad) => ad.film === c.dataset.filmCard), esc, api);
     for (const d of el.querySelectorAll('#ad-list details.ad-det')) d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; openAdDetails(d).catch((e) => { d.dataset.loaded = ''; $('.ad-det-body', d).innerHTML = '<p class="small soft">Could not load: ' + esc(e.message || e) + '</p>'; }); } });
     frameWatch = watchFrames($$('iframe[data-src]', $('#ad-list', el)));
+    addStatusButtons(list);
+    if (!list.length) $('#ad-list', el).innerHTML = `<p class="small soft">No ${adInactive ? 'inactive' : 'active'} videos here.</p>`;
   };
+  // called after the Details listeners are on, so the Details made here for a live vertical only holds its button
+  function addStatusButtons(list) {
+    for (const card of $$('#ad-list > .card', el)) {
+      const frame = $('iframe[data-ad-frame], iframe[data-live]', card);
+      const ad = frame && list.find((a) => frame.dataset.live ? a.live === Number(frame.dataset.live) : a.id === frame.dataset.adFrame);
+      if (!ad) continue;
+      let det = $('details.ad-det', card);
+      if (!det) { det = document.createElement('details'); det.className = 'ad-det'; det.innerHTML = '<summary>Details</summary>'; card.append(det); }
+      const row = document.createElement('p'), b = document.createElement('button'), label = () => (isInactive(ad) ? 'Make active' : 'Make inactive');
+      row.style.margin = '10px 0'; b.type = 'button'; b.className = 'btn ghost'; b.style.padding = '8px 14px'; b.textContent = label();
+      row.append(b); $('summary', det).after(row);
+      b.onclick = async () => {
+        const inactive = !isInactive(ad);
+        b.disabled = true; b.textContent = 'Saving…';
+        try { await api('setAdStatus', { id: ad.id, inactive }); }
+        catch (e) { b.disabled = false; b.textContent = label(); return toast('Not saved: ' + errText(e), true); }
+        adSwitches++; keepAdStatus({ ...adStatus, [ad.id]: inactive });
+        toast(`“${ad.quote}” is now ${inactive ? 'inactive' : 'active'}.`);
+        if (!format.isConnected) return;
+        // take only this card away, so the rest keep playing and the page stays where it is
+        const redrawn = !card.isConnected, was = adFilter;
+        card.remove(); fillIndustries();
+        if (redrawn || adFilter !== was || !$('#ad-list iframe', el)) paint();
+      };
+    }
+  }
   industry.onchange = () => {
     adFilter=industry.value;
     if (shape==='vertical' && adFilter && !tallCounts()[adFilter]) {
@@ -1449,6 +1483,14 @@ views.production = (el) => {
   };
   fillIndustries();
   paint();
+  // what was switched on another device: redraw only if it changes which ads are which
+  const asked = adSwitches;
+  api('getAdStatus').then(({ ads }) => {
+    if (asked !== adSwitches) return;
+    const changed = AD_LIST.some((a) => (ads[a.id] ?? !!a.inactive) !== isInactive(a));
+    keepAdStatus(ads);
+    if (changed && format.isConnected) { fillIndustries(); paint(); }
+  }).catch((e) => toast('Could not check which ads are inactive: ' + errText(e), true));
 };
 views.ready = readyList('ready');
 views.notready = readyList('notready');
