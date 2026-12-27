@@ -11,7 +11,7 @@ const COLOURS = [['', 'Green · default'], ['blue', 'Blue'], ['red', 'Red'], ['c
 // here only, so nothing changes for anyone else; a link can carry the same pick as &region=<id>. A film with one view so far shows the menu with that one.
 export const filmCard = (ad, name, esc) => `<div class="card" data-film-card="${esc(ad.film)}"><div class="film-head"><p style="font-size:1.15rem;font-weight:600;margin:0">${esc(name)}</p>
   <label class="film-region small">Region <select data-region disabled><option>Loading…</option></select></label></div>
-  <div class="vid-tl film"><iframe data-ad-frame="${esc(ad.id)}" src="/film/?c=${encodeURIComponent(ad.film)}&full=1" title="${esc(name)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+  <div class="vid-tl film${ad.tall ? ' tall' : ''}"><iframe data-ad-frame="${esc(ad.id)}" src="/film/?c=${encodeURIComponent(ad.film)}&full=1" title="${esc(name)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
   <h3 style="margin:16px 0 4px;font-size:15px">Sentences</h3>
   <ol class="film-lines" data-lines><li class="small soft">Loading…</li></ol>
   <details class="ad-det" data-ad="${esc(ad.id)}"><summary>Details</summary><div class="ad-det-body"></div></details></div>`;

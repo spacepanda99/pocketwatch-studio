@@ -22,9 +22,11 @@ function meter(p, secs = 2.5) { if (p <= ring && p) return; ring = p; const a = 
 // ---- the picture: the film page fills its window, so its window size is its sharpness. It is drawn at that size and stretched to fit. ----
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;   // a phone: HD is already sharper than its screen can show
 function fit() {
-  const w = innerWidth, h = innerHeight, k = Math.min(w / 16, h / 9), near = Math.abs(w / h / (16 / 9) - 1) < .01, bw = near ? w : k * 16, bh = near ? h : k * 9;   // a frame a hair off 16:9 is filled, with no black line
+  // film.json "aspect" ("9:16" for a vertical film, 2026-12-27); 16:9 when it has none
+  const [aw, ah] = /^\d+:\d+$/.test(F?.aspect || '') ? F.aspect.split(':').map(Number) : [16, 9];
+  const w = innerWidth, h = innerHeight, k = Math.min(w / aw, h / ah), near = Math.abs(w / h / (aw / ah) - 1) < .01, bw = near ? w : k * aw, bh = near ? h : k * ah;   // a frame a hair off its shape is filled, with no black line
   Object.assign(screenBox.style, { width: bw + 'px', height: bh + 'px', left: (w - bw) / 2 + 'px', top: (h - bh) / 2 + 'px' });
-  const rw = Math.max(320, Math.round(Math.min(bw * (devicePixelRatio || 1), small ? 1280 : 1920) * quality / 16) * 16), rh = rw * 9 / 16;
+  const long = Math.max(320, Math.round(Math.min(Math.max(bw, bh) * (devicePixelRatio || 1), small ? 1280 : 1920) * quality / 16) * 16), rw = aw >= ah ? long : long * aw / ah, rh = aw >= ah ? long * ah / aw : long;
   film.style.width = rw + 'px'; film.style.height = rh + 'px'; film.style.transform = `scale(${bw / rw}, ${bh / rh})`;
   if (win) { win.now = now; win.dispatchEvent(new win.Event('resize')); }   // redraw at the new size at once: waiting for the browser's own resize event shows one wrong frame
 }

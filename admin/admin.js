@@ -432,7 +432,7 @@ const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
-import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=6';
+import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=7';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
@@ -711,6 +711,8 @@ const AD_LIST = [
   { id: 'film-the-red-door', film: 'the-red-door', quote: 'The Red Door', tag: 'The Red Door', industry: 'landscaping', soundOnly: true },
   { id: 'film-saturdays-back', film: 'saturdays-back', quote: 'Saturdays Back', tag: 'Saturdays Back', industry: 'landscaping', soundOnly: true },
   { id: 'film-whole-family', film: 'whole-family', quote: 'The Whole Family Is Coming', tag: 'The Whole Family Is Coming', industry: 'landscaping', soundOnly: true },
+  // The Red Door recut for phones (9:16) in the text-and-shapes style, same words, voice and music (2026-12-27)
+  { id: 'film-the-red-door-vertical', film: 'the-red-door-vertical', quote: 'The Red Door, vertical', tag: 'The Red Door, vertical', industry: 'landscaping', soundOnly: true, tall: true },
 ];
 let adFilter = '';       // the Industry pull-down ('' = every industry); kept while you move between tabs
 const AD_PAGE = 4;       // ads per page (the user, 2026-12-04)
@@ -1107,7 +1109,7 @@ async function openAdDetails(box) {
     navigator.clipboard.writeText(sh.prompt).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy prompt'), 1500); }, () => { b.textContent = 'Copy failed'; }); });
 }
 // a papercraft film's Details: the same panel with the options a film really has
-const filmName = (ad) => `${tradeName(ad.industry)} · Horizontal video ${AD_LIST.filter((x) => x.industry === ad.industry).indexOf(ad) + 1} · ${ad.quote}`;
+const filmName = (ad) => `${tradeName(ad.industry)} · ${ad.tall ? 'Vertical' : 'Horizontal'} video ${AD_LIST.filter((x) => x.industry === ad.industry && !x.tall === !ad.tall).indexOf(ad) + 1} · ${ad.quote}`;
 async function openFilmDetails(box, body, ad) {
   const card = box.closest('[data-film-card]'), id = ad.id;
   const [film, doc, saved] = await Promise.all([getPublic(`/film/${ad.film}/film.json`), getPublic(TL_BUCKET + id + '/shots.json'), getPublic(TL_BUCKET + id + '/look.json')]);
