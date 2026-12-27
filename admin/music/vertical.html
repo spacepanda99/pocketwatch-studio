@@ -18,7 +18,7 @@ footer output{font-variant-numeric:tabular-nums}
 /* On a client's page: just the picture. The bar with the slider shows in full screen, like the horizontal player. */
 .client #stage{width:min(100vw,56.25vh)}
 .client main:not(.pw-full) footer{display:none}
-.client .pw-frame-step{display:none}
+.client .pw-frame-step,.client footer output{display:none}
 #start,#grow{display:none;position:absolute;z-index:3;padding:0;border-radius:50%;background:#000a;place-items:center}
 .client #start{display:grid;left:50%;top:50%;width:72px;height:72px;transform:translate(-50%,-50%)}
 .client main:not(.pw-full) #grow{display:grid;right:10px;bottom:10px;width:44px;height:44px}

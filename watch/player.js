@@ -24,7 +24,7 @@
         <button type="button" class="cp-big" aria-label="Play"><span></span></button><span class="cp-len"></span></div>
       <div class="cp-bar"><button type="button" class="cp-pp" aria-label="Play">&#9654;</button>
         <input type="range" class="cp-scrub" min="0" max="0" step="0.1" value="0" aria-label="Position"><span class="cp-t">0:00</span></div>
-      <div class="cp-pre" style="padding:6px 4px 0;text-align:center;font:600 15px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums">0.0s</div>`;
+      <div class="cp-pre"${location.pathname.startsWith('/admin') ? '' : ' hidden'} style="padding:6px 4px 0;text-align:center;font:600 15px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums">0.0s</div>`;
     const q = (s) => el.querySelector(s), video = q('video'), ovBox = q('.cp-ov'), scrub = q('.cp-scrub');
     let project = null, playing = false, t = 0, curIdx = -1, lastWall = 0, started = false, primed = false;
     const audioEls = new Map(), overlayEls = new Map();

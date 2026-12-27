@@ -4,7 +4,7 @@
 const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 // a vertical ad has its own player (same rule as watch/watch.js)
-const playerOf = (t, record) => (/-v[1-4](-es)?$/.test(t) ? new URL('../admin/music/vertical.html', document.baseURI).href + '?c=' : TIMELINE_PLAYER + (record ? '?embed=1&rec=' : '?embed=1&c=')) + encodeURIComponent(t);
+const playerOf = (t, record) => (/-v[1-4](-es)?$/.test(t) ? new URL('../admin/music/vertical.html', document.baseURI).href + '?c=' : TIMELINE_PLAYER + (record ? '?embed=1&presentation=1&still=1&rec=' : '?embed=1&presentation=1&still=1&c=')) + encodeURIComponent(t);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slug = (window.PW_ID || new URLSearchParams(location.search).get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
