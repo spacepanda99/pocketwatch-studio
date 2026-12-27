@@ -101,7 +101,7 @@
  ],
  "brand": "#4d7b2b",
  "vertical": {
-  "_note": "Vertical layout. Every word on screen is the client's own pitch from 'lines', except the headline, which is our opening line (lines[0]). wordTimes = when each headline word is said; fit them to the voice. English wordTimes were read from The Red Door's recorded take (part-voice), so this film already fits that take.",
+  "_note": "Vertical layout. Every word on screen is the client's own pitch from 'lines', except the headline, which is our opening line (lines[0]). wordTimes = when each headline word is said; fit them to the voice. The headline's 'after' words (until…) are on screen only: The Red Door's recorded take does not say them. English wordTimes were read from The Red Door's recorded take (part-voice).",
   "headline": {
    "highlight": 2,
    "wordTimes": [
@@ -115,20 +115,22 @@
     1.97,
     2.09,
     2.32
-   ]
+   ],
+   "after": "until…",
+   "afterTime": 2.85
   },
   "bubbles": [
    {
-    "from": 5.2,
+    "from": 5.6,
     "text": "Gibbs",
     "small": "Landscape Company"
    },
    {
-    "from": 6.75,
+    "from": 6.7,
     "text": "Since 1964"
    },
    {
-    "from": 7.55,
+    "from": 7.6,
     "text": "Caring for Atlanta gardens"
    }
   ],
@@ -138,7 +140,7 @@
   "card": {
    "line": 3,
    "from": 14.4,
-   "to": 16.6
+   "to": 17.75
   }
  }
 }

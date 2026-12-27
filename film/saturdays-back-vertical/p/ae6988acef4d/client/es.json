@@ -1,0 +1,168 @@
+{
+ "name": "Gibbs Landscape Company",
+ "phone": "770-432-7761",
+ "website": "GibbsLandscape.com",
+ "logo": "logo.png",
+ "area": "Atlanta, Georgia",
+ "lang": "es",
+ "lines": [
+  {
+   "role": "announcer",
+   "from": 0.3,
+   "to": 3.2,
+   "text": "Cada sábado, papá se va de pesca. Con la imaginación."
+  },
+  {
+   "role": "client",
+   "from": 3.4,
+   "to": 7.9,
+   "text": "Gibbs Landscape Company cuida los hogares de Atlanta desde 1964."
+  },
+  {
+   "role": "client",
+   "from": 8.2,
+   "to": 13.6,
+   "text": "Nuestro servicio semanal incluye corte de césped, perfilado de bordes y limpieza en cada visita."
+  },
+  {
+   "role": "client",
+   "from": 13.9,
+   "to": 18.4,
+   "text": "Recupere sus sábados. Pida su presupuesto hoy."
+  },
+  {
+   "role": "client",
+   "from": 18.85,
+   "to": 28.06,
+   "text": "Llame a Gibbs Landscape Company al 770-432-7761 o visite GibbsLandscape.com."
+  }
+ ],
+ "opening": {
+  "rows": [
+   2,
+   5,
+   3
+  ],
+  "wordTimes": [
+   0.3,
+   0.55,
+   1.05,
+   1.28,
+   1.4,
+   1.52,
+   1.66,
+   2.32,
+   2.48,
+   2.62
+  ],
+  "out": 3.3
+ },
+ "graphics": [
+  {
+   "type": "name plate",
+   "from": 5.75,
+   "to": 9.1,
+   "text": "Gibbs",
+   "small": "Landscape Company"
+  },
+  {
+   "type": "contact bar",
+   "from": 9.4,
+   "to": 16.2
+  },
+  {
+   "type": "logo",
+   "from": 9.4,
+   "to": 16.2
+  },
+  {
+   "type": "badge",
+   "from": 6.4,
+   "to": 8.9,
+   "text": "Desde 1964"
+  },
+  {
+   "type": "badge",
+   "from": 10.3,
+   "to": 12.5,
+   "text": "Corte semanal"
+  },
+  {
+   "type": "badge",
+   "from": 13.4,
+   "to": 15.8,
+   "text": "Limpieza en cada visita"
+  },
+  {
+   "type": "end card",
+   "from": 20.52,
+   "to": 30
+  }
+ ],
+ "digits": [
+  21.52,
+  21.88,
+  22.22,
+  22.69,
+  23.04,
+  23.37,
+  23.8,
+  24.12,
+  24.46,
+  24.76
+ ],
+ "urlTimes": [
+  25.9,
+  28.06
+ ],
+ "brand": "#4d7b2b",
+ "vertical": {
+  "_note": "Vertical layout. Music only, no voice. Every word on screen is the client's own pitch from 'lines', except the headline, which is our opening line: 'text' (the first sentence of lines[0]) and 'after' (the beat word, as The Red Door's 'until…'). wordTimes = a reading pace. pullBack = when the round window leaves the dream for the yard. circleText/card from-to = when their words rise in; digits = phone bounce and bells. lead = seconds of black and empty paper before the film's own clock starts (all times here are on the film's clock; the player adds lead). truckOut = when the truck leaves (film clock). duration = the film's length in seconds (29: Michael found the 30 s end card held too long).",
+  "headline": {
+   "text": "Cada sábado, papá sueña con pescar.",
+   "highlight": 2,
+   "wordTimes": [
+    0.45,
+    0.8,
+    1.15,
+    1.45,
+    1.75,
+    1.98
+   ],
+   "after": "pero…",
+   "afterTime": 2.5,
+   "pullBack": 2.75
+  },
+  "bubbles": [
+   {
+    "from": 5.6,
+    "text": "Gibbs",
+    "small": "Landscape Company"
+   },
+   {
+    "from": 6.7,
+    "text": "Desde 1964"
+   },
+   {
+    "from": 7.6,
+    "text": "Hogares de Atlanta"
+   }
+  ],
+  "circleText": {
+   "line": 2,
+   "from": 10.45,
+   "to": 12.1,
+   "out": 14.2
+  },
+  "card": {
+   "line": 3,
+   "from": 14.4,
+   "to": 17.75,
+   "wordsFrom": 0.15,
+   "wordsTo": 0.95
+  },
+  "lead": 0.9,
+  "truckOut": 27.2,
+  "duration": 29
+ }
+}

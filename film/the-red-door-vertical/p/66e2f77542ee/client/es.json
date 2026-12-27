@@ -101,7 +101,7 @@
  ],
  "brand": "#4d7b2b",
  "vertical": {
-  "_note": "Vertical layout. Every word on screen is the client's own pitch from 'lines', except the headline, which is our opening line (lines[0]). wordTimes = when each headline word is said; fit them to the voice.",
+  "_note": "Vertical layout. Every word on screen is the client's own pitch from 'lines', except the headline, which is our opening line (lines[0]). wordTimes = when each headline word is said; fit them to the voice. The headline's 'after' words (until…) are on screen only: The Red Door's recorded take does not say them. English wordTimes were read from The Red Door's recorded take (part-voice).",
   "headline": {
    "highlight": 2,
    "wordTimes": [
@@ -113,20 +113,22 @@
     1.55,
     1.75,
     2.2
-   ]
+   ],
+   "after": "hasta que…",
+   "afterTime": 2.85
   },
   "bubbles": [
    {
-    "from": 5.2,
+    "from": 5.6,
     "text": "Gibbs",
     "small": "Landscape Company"
    },
    {
-    "from": 6.45,
+    "from": 6.7,
     "text": "Desde 1964"
    },
    {
-    "from": 7.3,
+    "from": 7.6,
     "text": "Jardines de Atlanta"
    }
   ],
@@ -136,7 +138,7 @@
   "card": {
    "line": 3,
    "from": 14.4,
-   "to": 16.6
+   "to": 17.75
   }
  }
 }
