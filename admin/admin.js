@@ -432,7 +432,6 @@ const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
-import {editShots} from './horizontal/plumber-one.js?v=4';
 import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm } from './film-ads.js?v=6';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
@@ -1082,7 +1081,8 @@ async function openAdDetails(box) {
   if (!tl) { body.innerHTML = '<p class="small soft">This ad has no timeline yet.</p>'; return; }
   const look = looks[id] = { ...(saved || {}) }; delete look.at;
   const shots = (shotsDoc && shotsDoc.shots) || [];
-  if (id === AD_SAMPLE) editShots(shots);
+  // the sample's shot list, cut the same way as the video (ProfilePilot's latest-cuts.js, also what client pages play)
+  if (id === AD_SAMPLE) try { (await import('https://profilepilot-e9d73.web.app/admin/timeline/latest-cuts.js')).editShots(shots); } catch (e) { console.warn(e); }
   const shotRow = (sh, n) => `<div class="ad-shot">
       ${sh.thumb ? `<img src="${esc(sh.thumb)}?v=${shotsDoc.version || 0}" alt="" loading="lazy">` : `<div class="ad-shot-none small soft">${sh.type === 'phone-tap' ? 'Phone tap: drawn live, not generated' : sh.type === 'black' ? 'Blank' : 'No picture'}</div>`}
       <div style="min-width:0"><p style="font-weight:600;margin:0 0 2px">${n + 1}. ${esc(sh.label)}</p>
