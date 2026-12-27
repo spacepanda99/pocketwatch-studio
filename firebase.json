@@ -5,7 +5,7 @@
     "ignore": [
       "firebase.json",
       ".firebaserc",
-      "**/.*",
+      "**/.*", "**/.*/**",
       "**/node_modules/**",
       "tools/**",
       "README.md",
