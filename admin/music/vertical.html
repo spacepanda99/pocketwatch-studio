@@ -38,7 +38,7 @@ footer output{font-variant-numeric:tabular-nums}
 <script type="module">
 import {setupFullscreen} from './fullscreen.js?v=1';
 setupFullscreen(document.querySelector('main'));
-import {addFrameButtons,makeAdVideo} from './video.js?v=25';
+import {addFrameButtons,makeAdVideo,media} from './video.js?v=26';
 import {scheduleBells,audibleTime} from './chimes.js?v=6';
 import {savedLook} from './captions.js?v=8';
 const STORE='https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/', TL=STORE+'timelines/';
@@ -71,6 +71,8 @@ const score=q.get('score');
 const music=new Audio(!c && n===1 && /^[sgj]?[1-5]$/.test(score) ? '../ross/score-'+score+'.mp3'
   : mine.music ? STORE+mine.music
   : 'https://profilepilot-e9d73.web.app/admin/vertical/music-shower-score.mp3?v=2');
+// in a client page's frame the score comes from Cloudflare too; a tap that beats the download plays it from where it already is
+if (window.parent!==window && !render) { const from=music.src; music.preload='none'; media(from).then(u=>{ if (music.paused && u!==from) music.src=u; else if (u===from) music.preload='auto'; }); }
 music.volume=Math.max(0,Math.min(1,look.musicVol??1));
 const bellGain=Math.max(0,Math.min(1,look.musicVol??1))*mine.bellVol;
 let ctx, running=false, frame, t=0, start, when, nodes=[], state='loading', resume=false;
