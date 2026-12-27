@@ -279,6 +279,42 @@ function opening(shot, t, p, v) {
   rays(382, 1110, 3.01, -1.14);
 }
 
+// The tool bag end card (every business without its own van): the whole bag sits in the circle, and the phone
+// number is lettered on its brass plate. Measured on the clip's 1254x720 frame.
+const BAG = { x: 627, y: 372, plateX: 624, plateY: 515, scale: 0.695, r: 490, cy: 890 };
+const offscreen = {};
+function scrap(name, w, h) {
+  const c = offscreen[name] || (offscreen[name] = document.createElement('canvas'));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const x = c.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.imageSmoothingQuality = 'high';
+  return [c, x];
+}
+// The clip is wider than it is tall, so the circle above and below it is filled with a soft blur of itself
+// (drawn tiny and stretched: canvas filters don't work on every phone).
+function bagpic(v, k, cy, r) {
+  disc(540, cy + 7, r + 12, '#886e51');
+  disc(540, cy, r + 8, CREAM);
+  if (!drawable(v)) return;
+  const s = Math.pow(1104 / 360, 1 - k) * Math.pow(BAG.scale, k);
+  const px = BAG.x, py = 360 + (BAG.y - 360) * k, w = Math.ceil(1254 * s), h = Math.ceil(720 * s);
+  g.save(); g.beginPath(); g.arc(540, cy, r, 0, 2 * Math.PI); g.clip();
+  const [tiny, a] = scrap('tiny', 32, 18), [soft, b] = scrap('soft', 128, 72);
+  a.drawImage(v, 0, 0, 32, 18); b.drawImage(tiny, 0, 0, 128, 72);
+  const bh = 2 * r + 80, bw = bh * 1254 / 720;
+  g.imageSmoothingQuality = 'high'; g.drawImage(soft, 540 - bw / 2, cy - bh / 2, bw, bh);
+  const [sharp, c] = scrap('sharp', w, h);
+  c.clearRect(0, 0, w, h); c.drawImage(v, 0, 0, w, h);
+  c.globalCompositeOperation = 'destination-in';
+  for (const [x1, y1, x2, y2, top, bottom] of [[0, 0, 0, h, 24, 8], [0, 0, w, 0, 10, 10]]) {
+    const len = x2 + y2, fade = c.createLinearGradient(x1, y1, x2, y2);
+    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(Math.min(0.4, top / len), '#000');
+    fade.addColorStop(Math.max(0.6, 1 - bottom / len), '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = fade; c.fillRect(0, 0, w, h);
+  }
+  g.drawImage(sharp, 540 - px * s, cy - py * s);
+  g.restore();
+}
+
 function endCard(t, u, v) {
   let k = sat((t - 21.42) / 0.82);
   k = k * k * (3 - 2 * k);
@@ -286,38 +322,45 @@ function endCard(t, u, v) {
   center = C.van ? Math.min(1051, center) : 627;
   paper();
   if (k > 0.02) { ring(0, 0, 300); ring(W, H, 300); dots(1040, 42, -1, 1, 8, P.brand); dots(42, 1880, 1, -1, 8, P.brand); }
-  const r = Math.trunc(1104 - 714 * k), cy = Math.trunc(960 - 123 * k);
+  const bag = !C.van;
+  const r = Math.trunc(1104 - (bag ? 1104 - BAG.r : 714) * k), cy = Math.trunc(960 - (bag ? 960 - BAG.cy : 123) * k);
   center = Math.min(1051 - Math.round(157 * k), center);
   if (k === 0) {
     const half = 198 - 22 * ease((u - 2) / 1.07);
     pic(v, center - half, 360 - half * 16 / 9, 2 * half, 2 * half * 16 / 9, 0, 0, W, H);
-  } else {
+  } else if (bag) bagpic(v, k, cy, r);
+  else {
     const half = 360 - 16 * ease((t - 23.4) / 6);
     roundpic(v, center - half, 360 - half, 2 * half, 540, cy, r);
   }
   if (t <= 22.04) return;
   logo(540, 145 - Math.trunc(270 * (1 - ease((t - 22.04) / 0.43))));
   txt(C.cta.toUpperCase(), 540, 340, 85, 963, P.brand, 1000, true, 0, 22.16);
-  txt(C.name, 540, 1332, 72, 960, P.dark, 1, false, 0, 22.28);
-  stroke(200, 1393, 680, 22.64);
+  const low = bag ? 123 : 0;   // the bigger circle pushes the name down
+  txt(C.name, 540, 1332 + low, 72, 960, P.dark, 1, false, 0, 22.28);
+  stroke(200, 1393 + low, 680, 22.64);
   rays(907, 340, 22.61, 0);
   rays(173, 340, 22.61, Math.PI);
   if (C.number && t >= 22.78) {
     [...C.number].forEach((ch, j) => {
       const n = j - (j > 3) - (j > 7);
       const hop = ch === '-' ? 0 : Math.sin(Math.PI * sat((t - BELLS[n] + 0.095) / 0.24));
-      digit(ch, 100 + 80 * j, 1496 - 42 * hop, Math.trunc(122 + 22 * hop), hop > 0.1 ? '#b53129' : P.dark, 22.78 + j * 0.027);
+      const colour = hop > 0.1 ? '#b53129' : P.dark, when = 22.78 + j * 0.027;
+      if (!bag) return digit(ch, 100 + 80 * j, 1496 - 42 * hop, Math.trunc(122 + 22 * hop), colour, when);
+      const px = 540 + (BAG.plateX - BAG.x) * BAG.scale, py = BAG.cy + (BAG.plateY - BAG.y) * BAG.scale;
+      digit(ch, px + 46 * (j - 5.5), py - 22 * hop, Math.trunc(74 + 13 * hop), colour, when);
     });
   }
   if (C.website && t >= 23.14) {
-    const dy = Math.trunc(340 * (1 - spring((t - 23.14) / 0.54)));
+    // With the number on the bag, the website moves up into its place.
+    const dy = Math.trunc(340 * (1 - spring((t - 23.14) / 0.54))) - (bag ? 32 : 0);
     box(52, 1612 + dy, 976, 139, 69, P.gold);
     disc(124, 1680 + dy, 50, P.brand);
     poly([[90, 1678 + dy], [154, 1650 + dy], [125, 1711 + dy], [119, 1684 + dy]], CREAM);
     txt(C.website, 575, 1682 + dy, 55, 764, P.dark, 950, false, 0, 23.28);
     if (t > 26.6 && t < 27.38) {
       const z = Math.trunc(190 + 740 * sat((t - 26.6) / 0.78));
-      line(z, 1734, z + 76, 1734, CREAM, 6);
+      line(z, 1734 - (bag ? 32 : 0), z + 76, 1734 - (bag ? 32 : 0), CREAM, 6);
     }
   }
 }
