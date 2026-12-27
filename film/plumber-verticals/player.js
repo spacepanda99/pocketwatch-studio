@@ -13,6 +13,8 @@ const POSTER_AT = 5.2;
 const Q = new URLSearchParams(location.search);
 const F = FILMS[Math.min(4, Math.max(1, parseInt(Q.get('f'), 10) || 1)) - 1];
 const CLIENT = (Q.get('c') || '').trim();
+// Preview (&safe=1): all lettering inside x 65-950, y 220-1500, clear of the apps' captions and buttons.
+const SAFE = Q.has('safe');
 const STILL = Q.has('t') ? Math.min(LENGTH - 1 / 24, Math.max(0, +Q.get('t') || 0)) : null;
 
 const $ = (id) => document.getElementById(id);
@@ -216,13 +218,15 @@ function scene(i, t, v) {
   if (pan?.sway !== undefined) center = Math.trunc(1254 * (shot.cx + pan.sway * Math.sin(p * 3.14)));
   else if (pan) center = Math.trunc(1254 * (shot.cx + pan.by * ease((p - pan.from) / pan.over)));
   rect(0, 0, W, H, P.dark);
-  pic(v, center - 202, 0, 405, 720, 0, 0, W, H);
+  // Services and payoff sit higher, so the picture is enlarged a little and lifted to keep the face clear.
+  const lift = SAFE && i === 3 ? 150 : SAFE && i === 4 ? 370 : 0, zoom = lift === 150 ? 1.08 : lift ? 1.2 : 1;
+  pic(v, center - 202, 0, 405, 720, -W * (zoom - 1) / 2, -lift, W * zoom, H * zoom);
 
   if (i < 3) {
     const lines = [[C.short, C.descriptor], C.facts[0], C.facts[1]];
     lines.forEach((words, j) => {
       if (!words) return;
-      let [x, y, r] = (F.badges || BADGES)[j];
+      let [x, y, r] = SAFE ? [[270, 990, 200], [765, 1045, 180], [500, 1310, 180]][j] : (F.badges || BADGES)[j];
       const a = BADGE_AT[j], k = spring((t - a) / 0.52);
       if (k < 0.05) return;
       x += Math.trunc((1 - k) * (j !== 1 ? -280 : 290));
@@ -236,12 +240,20 @@ function scene(i, t, v) {
     });
   } else if (i === 3) {
     rect(0, 1875, W, H - 1875, P.gold);
-    const k = spring((u - 0.17) / 0.55);
-    if (k > 0.06) badge(242, 1642, Math.trunc(514 * k));
-    txt(F.services[0], 56, 1370, 83, 544, CREAM, 960, true, -1, 11.66);
-    txt(F.services[1], 56, 1490, 102, 537, P.gold, 970, true, -1, 12.48);
-    txt(F.services[2], 56, 1614, 128, 550, P.gold, 1000, true, -1, 12.77);
-    stroke(61, 1718, 459, 12.49);
+    const k = spring((u - 0.17) / 0.55), dy = SAFE ? -185 : 0, x = SAFE ? 72 : 56;
+    if (k > 0.06) badge(242, 1642 + dy, Math.trunc(514 * k));
+    txt(F.services[0], x, 1370 + dy, 83, 544, CREAM, 960, true, -1, 11.66);
+    txt(F.services[1], x, 1490 + dy, 102, 537, P.gold, 970, true, -1, 12.48);
+    txt(F.services[2], x, 1614 + dy, 128, 550, P.gold, 1000, true, -1, 12.77);
+    stroke(x + 5, 1718 + dy, 459, 12.49);
+  } else if (SAFE) {
+    const y = 1215 + Math.trunc(815 * (1 - spring(u / 0.54)));
+    box(95, y, 855, 272, 44, P.brand);
+    for (let j = 139; j < 890; j += 24) for (const h of [y + 17, y + 255]) line(j, h, j + 12, h, P.dashB, 3);
+    txt(F.payoff, 905, y + 71, 74, 740, CREAM, 800, true, 1, 15.48);
+    txt(C.cta, 905, y + 171, 100, 750, P.gold, 990, true, 1, 16.04);
+    stroke(395, y + 232, 500, 16.21);
+    rays(140, y + 136, 16.07, 3.14);
   } else {
     const y = 1414 + Math.trunc(610 * (1 - spring(u / 0.54)));
     box(150, y, 905, 438, 47, P.brand);
@@ -258,7 +270,7 @@ function opening(shot, t, p, v) {
   if (t <= 0.9) return;
   const k = ease((t - 1) / 0.65), left = Math.max(0, Math.trunc(shot.cx * 1254 - 370 + 24 * p));
   if (k > 0.01) roundpic(v, left, 0, 720, 644, 1050, Math.trunc(476 * k));
-  logo(770, 150 - Math.trunc(260 * (1 - ease((t - 1) / 0.5))));
+  logo(SAFE ? 699 : 770, (SAFE ? 320 : 150) - Math.trunc((SAFE ? 430 : 260) * (1 - ease((t - 1) / 0.5))));
   ring(1080, 1920, Math.trunc(262 * ease((t - 1.4) / 0.6)) + 1);
   const x = Math.trunc(-470 * (1 - ease((t - 0.9) / 0.42)));
   rect(x, 0, 454, H, '#aa8047'); rect(x, 0, 447, H, P.gold); rect(x, 0, 433, H, P.brand);
@@ -267,17 +279,17 @@ function opening(shot, t, p, v) {
   for (let j = 20; j < 1920; j += 24) line(x + 411, j, x + 411, j + 12, P.dashA, 3);
   // each word lands on a pluck of the opening music (read from the kit's music.wav)
   const PLUCKS = { 5: [1.63, 2.45, 2.98, 3.8, 4.62], 6: [1.63, 1.9, 2.45, 2.98, 3.8, 4.62], 7: [1.63, 1.9, 2.17, 2.45, 2.98, 3.8, 4.62] };
-  const words = F.headline, count = words.length;
+  const words = F.headline, count = words.length, dx = SAFE ? 30 : 0, wide = SAFE ? 325 : 348;
   words.forEach((s, j) => {
     const y = 1272 - 109 * (count - 1 - j), a = PLUCKS[count][j] - 0.05;
     if (j >= count - 2 && t > a) {
-      const set = label(s, 105, 348, CREAM);
-      const ex = 25 + Math.trunc(Math.min(376, (set ? set.w : 0) + 37) * ease((t - a) / 0.19));
-      poly([[24, y - 47], [ex, y - 54], [ex - 5, y + 49], [22, y + 53]], P.flag);
+      const set = label(s, 105, wide, CREAM);
+      const ex = 25 + dx + Math.trunc(Math.min(376, (set ? set.w : 0) + 37) * ease((t - a) / 0.19));
+      poly([[24 + dx, y - 47], [ex, y - 54], [ex - 5, y + 49], [22 + dx, y + 53]], P.flag);
     }
-    txt(s, 43, y, 105, 348, j === 1 ? P.gold : CREAM, 940, true, -1, a);
+    txt(s, 43 + dx, y, 105, wide, j === 1 ? P.gold : CREAM, 940, true, -1, a);
   });
-  stroke(44, 1358, 334, 3.57);
+  stroke(44 + dx, 1358, 334, 3.57);
   rays(382, 1110, 3.01, -1.14);
 }
 
@@ -325,7 +337,8 @@ function endCard(t, u, v) {
   paper();
   if (k > 0.02) { ring(0, 0, 300); ring(W, H, 300); dots(1040, 42, -1, 1, 8, P.brand); dots(42, 1880, 1, -1, 8, P.brand); }
   const bag = !C.van;
-  const r = Math.trunc(1104 - (bag ? 1104 - BAG.r : 714) * k), cy = Math.trunc(960 - (bag ? 960 - BAG.cy : 123) * k);
+  const high = SAFE && !bag;   // the tool bag card carries its number on the bag, already inside the safe area
+  const r = Math.trunc(1104 - (bag ? 1104 - BAG.r : high ? 809 : 714) * k), cy = Math.trunc(960 - (bag ? 960 - BAG.cy : high ? 150 : 123) * k);
   center = Math.min(1051 - Math.round(157 * k), center);
   if (k === 0) {
     const half = 198 - 22 * ease((u - 2) / 1.07);
@@ -336,24 +349,36 @@ function endCard(t, u, v) {
     roundpic(v, center - half, 360 - half, 2 * half, 540, cy, r);
   }
   if (t <= 22.04) return;
-  logo(540, 145 - Math.trunc(270 * (1 - ease((t - 22.04) / 0.43))));
-  txt(C.cta.toUpperCase(), 540, 340, 85, 963, P.brand, 1000, true, 0, 22.16);
+  logo(540, (high ? 320 : 145) - Math.trunc((high ? 440 : 270) * (1 - ease((t - 22.04) / 0.43))));
+  const top = high ? 465 : 340;
+  txt(C.cta.toUpperCase(), 540, top, 85, high ? 720 : 963, P.brand, 1000, true, 0, 22.16);
   const low = bag ? 123 : 0;   // the bigger circle pushes the name down
-  txt(C.name, 540, 1332 + low, 72, 960, P.dark, 1, false, 0, 22.28);
-  stroke(200, 1393 + low, 680, 22.64);
-  rays(907, 340, 22.61, 0);
-  rays(173, 340, 22.61, Math.PI);
+  txt(C.name, 540, high ? 1185 : 1332 + low, 72, high ? 820 : 960, P.dark, 1, false, 0, 22.28);
+  stroke(200, high ? 1238 : 1393 + low, 680, 22.64);
+  rays(907, top, 22.61, 0);
+  rays(173, top, 22.61, Math.PI);
   if (C.number && t >= 22.78) {
     [...C.number].forEach((ch, j) => {
       const n = j - (j > 3) - (j > 7);
       const hop = ch === '-' ? 0 : Math.sin(Math.PI * sat((t - BELLS[n] + 0.095) / 0.24));
       const colour = hop > 0.1 ? '#b53129' : P.dark, when = 22.78 + j * 0.027;
+      if (high) return digit(ch, 166 + 68 * j, 1310 - 42 * hop, Math.trunc(104 + 20 * hop), colour, when);
       if (!bag) return digit(ch, 100 + 80 * j, 1496 - 42 * hop, Math.trunc(122 + 22 * hop), colour, when);
       const px = 540 + (BAG.plateX - BAG.x) * BAG.scale, py = BAG.cy + (BAG.plateY - BAG.y) * BAG.scale;
       digit(ch, px + 46 * (j - 5.5), py - 22 * hop, Math.trunc(74 + 13 * hop), colour, when);
     });
   }
-  if (C.website && t >= 23.14) {
+  if (C.website && t >= 23.14 && high) {
+    const dy = Math.trunc(340 * (1 - spring((t - 23.14) / 0.54)));
+    box(110, 1372 + dy, 840, 118, 59, P.gold);
+    disc(172, 1431 + dy, 46, P.brand);
+    poly([[138, 1429 + dy], [202, 1401 + dy], [173, 1462 + dy], [167, 1435 + dy]], CREAM);
+    txt(C.website, 578, 1433 + dy, 55, 660, P.dark, 950, false, 0, 23.39);
+    if (t > 26.6 && t < 27.38) {
+      const z = Math.trunc(230 + 600 * sat((t - 26.6) / 0.78));
+      line(z, 1482, z + 76, 1482, CREAM, 6);
+    }
+  } else if (C.website && t >= 23.14) {
     // With the number on the bag, the website moves up into its place.
     const dy = Math.trunc(340 * (1 - spring((t - 23.14) / 0.54))) - (bag ? 32 : 0);
     box(52, 1612 + dy, 976, 139, 69, P.gold);
