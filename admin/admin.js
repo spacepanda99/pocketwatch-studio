@@ -702,11 +702,21 @@ const AD_LIST = [
   { id: AD_SAMPLE4, quote: 'Is your water heater giving you the cold shoulder?', tag: 'plumber ad 4', industry: 'plumbing' },
   // Papercraft films, drawn live by film/ (film-ads.js). The number a film is called by is its place inside its industry.
   { id: 'film-western-hemlock', film: 'western-hemlock', quote: 'The View', tag: 'The View', industry: 'tree-service' },
+  // Tree service verticals (9:16, cut wood style), music only, beside their wide films (2026-12-28)
+  { id: 'film-the-view-vertical', film: 'the-view-vertical', quote: 'The View, vertical', tag: 'The View, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-view-rendered', film: 'the-view-rendered', quote: 'The View Rendered', tag: 'The View Rendered', industry: 'tree-service' },
   { id: 'film-the-storm', film: 'the-storm', quote: 'The Storm', tag: 'The Storm', industry: 'tree-service' },
+  { id: 'film-the-storm-vertical', film: 'the-storm-vertical', quote: 'The Storm, vertical', tag: 'The Storm, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-kite-eater', film: 'the-kite-eater', inactive: true, quote: 'The Kite Eater', tag: 'The Kite Eater', industry: 'tree-service' },
+  // The Kite Eater vertical goes in Inactive (the user, 2026-12-28)
+  { id: 'film-the-kite-eater-vertical', film: 'the-kite-eater-vertical', inactive: true, quote: 'The Kite Eater, vertical', tag: 'The Kite Eater, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-midnight-scratch', film: 'the-midnight-scratch', quote: 'The Midnight Scratch', tag: 'The Midnight Scratch', industry: 'tree-service' },
+  { id: 'film-the-midnight-scratch-vertical', film: 'the-midnight-scratch-vertical', quote: 'The Midnight Scratch, vertical', tag: 'The Midnight Scratch, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-sunny-room', film: 'the-sunny-room', quote: 'The Sunny Room', tag: 'The Sunny Room', industry: 'tree-service' },
+  { id: 'film-the-sunny-room-vertical', film: 'the-sunny-room-vertical', quote: 'The Sunny Room, vertical', tag: 'The Sunny Room, vertical', industry: 'tree-service', soundOnly: true, tall: true },
+  // Over the Fence: no voice yet, The View's music (2026-12-28)
+  { id: 'film-over-the-fence', film: 'over-the-fence', quote: 'Over the Fence', tag: 'Over the Fence', industry: 'tree-service', soundOnly: true },
+  { id: 'film-over-the-fence-vertical', film: 'over-the-fence-vertical', quote: 'Over the Fence, vertical', tag: 'Over the Fence, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-pop-up-book', film: 'the-pop-up-book', inactive: true, quote: 'The Pop-Up Book', tag: 'The Pop-Up Book', industry: 'tree-service' },
   { id: 'film-the-red-door', film: 'the-red-door', quote: 'The Red Door', tag: 'The Red Door', industry: 'landscaping', soundOnly: true },
   { id: 'film-saturdays-back', film: 'saturdays-back', quote: 'Saturdays Back', tag: 'Saturdays Back', industry: 'landscaping', soundOnly: true },
@@ -719,6 +729,7 @@ const AD_LIST = [
   { id: 'film-the-garden-path', film: 'the-garden-path', quote: 'The Garden Path', tag: 'The Garden Path', industry: 'landscaping', soundOnly: true },
   { id: 'film-other-side', film: 'other-side', quote: 'The Other Side of the Fence', tag: 'The Other Side of the Fence', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-napkin-plan', film: 'the-napkin-plan', quote: 'The Napkin Plan', tag: 'The Napkin Plan', industry: 'landscaping', soundOnly: true },
+  { id: 'film-the-other-roof', film: 'the-other-roof', quote: 'The Other Roof', tag: 'The Other Roof', industry: 'roofing', soundOnly: true },
   // Plumbing verticals drawn live with each client's own words (film/plumber-verticals/). The older four stay in the editor's slots.
   ...['Ignoring Problems', 'Scary Noises', 'Lose Sleep', 'Cold Shoulder'].map((quote, i) => ({ id: 'live-plumber-vertical-' + (i + 1), live: i + 1, quote, tag: 'New vertical ' + (i + 1), industry: 'plumbing', tall: true })),
   // The old cut of vertical 1, which opens on the towel: inactive (the user, 2026-12-27)

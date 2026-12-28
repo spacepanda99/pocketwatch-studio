@@ -1,0 +1,22 @@
+{
+ "title": "The Other Roof",
+ "poster": "poster.jpg",
+ "sound": "sound.m4a",
+ "music": [
+  {
+   "id": "score",
+   "name": "Fetch",
+   "sound": "sound.m4a",
+   "part": "part-score.m4a"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a",
+  "effects": "part-effects.m4a"
+ },
+ "page": "p/d95fd0b811a4/index.html",
+ "pack": {
+  "url": "p/d95fd0b811a4/pack.bin",
+  "bytes": 285928
+ }
+}

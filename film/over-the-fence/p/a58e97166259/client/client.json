@@ -1,0 +1,27 @@
+{
+ "name": "Western Hemlock Tree & Stump Service",
+ "phone": "425-374-8996",
+ "website": "westernhemlockts.com",
+ "logo": "logo.png",
+ "logoNote": "black silhouette tree and lettering on clear; needs a cream or white paper plate or truck door behind it. Any shape works: the film reads its proportions from the picture",
+ "area": "Snohomish and King Counties, Washington",
+ "timingNote": "ESTIMATED times (about 3 words a second, a third of a second per phone digit). Replace with the real ones after the voice is recorded and cut.",
+ "lines": [
+  { "who": "announcer", "from": 0.6, "to": 3.55, "text": "Our neighbor keeps giving that limb a funny look." },
+  { "who": "client", "from": 5.2, "to": 10.0, "text": "Western Hemlock Tree and Stump Service removes dead and hanging limbs in Snohomish and King Counties." },
+  { "who": "client", "from": 10.25, "to": 15.4, "text": "ISA Certified Arborists and experienced crews take out the dead wood and haul the branches away." },
+  { "who": "client", "from": 15.65, "to": 19.1, "text": "Licensed, bonded and insured, with free, no-obligation estimates." },
+  { "who": "client", "from": 19.6, "to": 27.2, "text": "Call Western Hemlock at 425-374-8996, or visit westernhemlockts.com.", "phone": [20.95, 24.3], "website": [25.2, 27.2] }
+ ],
+ "graphics": [
+  { "kind": "name plate", "from": 5.3, "to": 9.9, "text": "Western Hemlock", "small": "Tree & Stump Service" },
+  { "kind": "badge", "from": 7.0, "to": 9.8, "text": "Hanging Limb Removal" },
+  { "kind": "contact bar", "from": 10.4, "to": 19.3 },
+  { "kind": "logo", "from": 10.4, "to": 19.3 },
+  { "kind": "badge", "from": 10.3, "to": 12.9, "text": "ISA Certified Arborists" },
+  { "kind": "badge", "from": 13.1, "to": 15.5, "text": "Branches Hauled Away" },
+  { "kind": "badge", "from": 15.7, "to": 17.5, "text": "Licensed, Bonded & Insured" },
+  { "kind": "badge", "from": 17.7, "to": 19.4, "text": "Free Estimates" },
+  { "kind": "end card", "from": 20.5, "to": 30 }
+ ]
+}

@@ -1,0 +1,197 @@
+{
+ "name": "Western Hemlock Tree & Stump Service",
+ "phone": "425-374-8996",
+ "website": "westernhemlockts.com",
+ "logo": "logo.png",
+ "logoNote": "black silhouette tree and lettering on clear; needs a cream or white paper plate or truck door behind it. Any shape works: the film reads its proportions from the picture",
+ "area": "Snohomish and King Counties, Washington (Cascade mountains)",
+ "timingNote": "Real times, from the cut recording (voice/place.mjs)",
+ "lines": [
+  {
+   "who": "announcer",
+   "from": 0.45,
+   "to": 3.96,
+   "text": "Every kite in the neighborhood ends up in the same tree."
+  },
+  {
+   "who": "client",
+   "from": 4.6,
+   "to": 10.02,
+   "text": "Western Hemlock Tree and Stump Service thins heavy, overgrown trees across Snohomish and King Counties."
+  },
+  {
+   "who": "client",
+   "from": 10.22,
+   "to": 16.38,
+   "text": "ISA Certified Arborists and experienced crews let more sunlight through, keeping each tree's natural shape."
+  },
+  {
+   "who": "client",
+   "from": 16.58,
+   "to": 20.19,
+   "text": "Licensed, bonded and insured, with free, no-obligation estimates."
+  },
+  {
+   "who": "client",
+   "from": 20.39,
+   "to": 27.6,
+   "text": "Call Western Hemlock at 425-374-8996, or visit westernhemlockts.com.",
+   "phone": [
+    21.74,
+    24.67
+   ],
+   "website": [
+    25.54,
+    27.6
+   ]
+  }
+ ],
+ "graphics": [
+  {
+   "kind": "name plate",
+   "from": 5.3,
+   "to": 9.7,
+   "text": "Western Hemlock",
+   "small": "Tree & Stump Service"
+  },
+  {
+   "kind": "badge",
+   "from": 6.4,
+   "to": 9.6,
+   "text": "Crown Thinning"
+  },
+  {
+   "kind": "contact bar",
+   "from": 10.35,
+   "to": 14.95
+  },
+  {
+   "kind": "logo",
+   "from": 10.35,
+   "to": 14.95
+  },
+  {
+   "kind": "badge",
+   "from": 10.2,
+   "to": 11.75,
+   "text": "ISA Certified Arborists"
+  },
+  {
+   "kind": "badge",
+   "from": 11.9,
+   "to": 14.6,
+   "text": "Experienced Crews"
+  },
+  {
+   "kind": "badge",
+   "from": 16.6,
+   "to": 18.3,
+   "text": "Licensed, Bonded & Insured"
+  },
+  {
+   "kind": "badge",
+   "from": 18.4,
+   "to": 20.2,
+   "text": "Free Estimates"
+  },
+  {
+   "kind": "end card",
+   "from": 20.39,
+   "to": 30
+  }
+ ],
+ "brand": "#2f6a48",
+ "brandDark": "#1d4a38",
+ "vertical": {
+  "style": "tree service",
+  "headline": {
+   "strips": [
+    6,
+    7
+   ],
+   "wordTimes": [
+    0.6,
+    0.85,
+    1.1,
+    1.35,
+    1.6,
+    1.85,
+    2.1,
+    2.35
+   ],
+   "after": "Gulp!",
+   "afterTime": 3.2,
+   "text": "Every kite ends up in the same tree."
+  },
+  "bubbles": [
+   {
+    "from": 5.7,
+    "text": "Western Hemlock",
+    "small": "Tree & Stump Service"
+   },
+   {
+    "from": 6.75,
+    "text": "Thins heavy, overgrown trees"
+   },
+   {
+    "from": 7.7,
+    "text": "Snohomish & King Counties"
+   }
+  ],
+  "circleText": {
+   "line": 2,
+   "from": 10.4,
+   "wordsTo": 12.0,
+   "to": 14.1
+  },
+  "card": {
+   "text": "Licensed, bonded and insured.",
+   "cta": "Call for a free estimate.",
+   "from": 14.25,
+   "to": 17.75,
+   "wordsFrom": 0.25,
+   "wordsTo": 1.15
+  },
+  "digits": [
+   22.35,
+   22.55,
+   22.75,
+   23.1,
+   23.3,
+   23.5,
+   23.85,
+   24.05,
+   24.25,
+   24.45
+  ],
+  "urlTimes": [
+   24.9,
+   25.5
+  ],
+  "payRings": [
+   540,
+   700
+  ],
+  "workFov": 1.15,
+  "payFov": 1.15,
+  "swap": [
+   21.55,
+   22.3
+  ],
+  "endCard": {
+   "name": "Western Hemlock",
+   "small": "Tree & Stump Service",
+   "windowY": 930,
+   "windowR": 370,
+   "fov": 1.75,
+   "span": 900,
+   "cx": 780,
+   "cy": 470,
+   "skySpan": 640,
+   "skyY": 380
+  },
+  "lead": 0.9,
+  "duration": 29,
+  "sawFov": 1.3
+ }
+}
