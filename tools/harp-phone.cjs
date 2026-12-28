@@ -97,9 +97,9 @@ function fit(old, music) {
   let e = 0; for (const x of music) e += x * x;
   const g = 3500 / 32768 / Math.sqrt(e / music.length);
   const mix = music.map(x => x * g), key = keyOf(music);
-  addHarp(mix, times, run(key), 0.27); limit(mix, 30000 / 32768);
+  limit(mix, 30000 / 32768);   // no tones on the digits (the user, 2026-12-27)
   save(mix, path.join(outDir, 'plumber-mix.m4a'));
-  console.log('plumber: key', key.t, key.mode);
+  console.log("plumber: music only", key.t, key.mode);
 }
 
 // landscaping verticals: the digits' own times (client.json), 0.9 s later for the black opening

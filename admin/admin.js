@@ -1345,7 +1345,7 @@ views.production = (el) => {
   const format = $('#ad-shape',el), industry = $('#ad-cat',el), status = $('#ad-status',el);
   status.value = adInactive ? 'inactive' : '';
   const shown = () => AD_LIST.filter((a) => isInactive(a) === adInactive);
-  const slots = () => (adInactive ? {} : AD_VERTICAL_SLOTS);   // the editor's slots are all active
+  const slots = () => (adInactive ? AD_VERTICAL_SLOTS : {});   // the editor's slots, their previews and shared settings are all inactive (2026-12-27)
   const previews = $('.production-previews',el), gallery = $('#ad-vertical',el), editor = $('[data-editor]',el);
   format.value = shape;
   let studio;
@@ -1408,7 +1408,7 @@ views.production = (el) => {
   }
   function paint() {
     const vertical = shape!=='horizontal';   // shows the vertical editor and previews
-    const edits = vertical && !adInactive && (!adFilter || !!AD_VERTICAL_SLOTS[adFilter]);   // the editor and previews are only for industries with editor slots
+    const edits = vertical && adInactive && (!adFilter || !!AD_VERTICAL_SLOTS[adFilter]);   // the editor and previews are only for industries with editor slots
     if (!edits) previews.open=false;
     previews.hidden=!edits;
     showEditor(edits);
