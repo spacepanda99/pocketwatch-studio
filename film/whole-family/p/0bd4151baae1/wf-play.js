@@ -36,7 +36,7 @@ function backyard(time,after,o={}){
 }
 // ------------------------------------------------------------ shot 1: the invitation, then the yard
 function shotOpen(){
- let pull=ease(3.4,4.45),s=Math.exp(mix(Math.log(3.4),Math.log(1.0),pull)),cx=mix(300,800,pull),cy=mix(724,462,pull);
+ let pull=ease(2.8,4.2),s=Math.exp(mix(Math.log(3.4),Math.log(1.0),pull)),cx=mix(300,800,pull),cy=mix(724,462,pull);
  let shake=t>4.7&&t<5.0?3*sin(t*90)*(1-(t-4.7)/.3):0;
  cam(cx,cy+shake,s,()=>{backyard(t,false,{cardTime:t});popWord()});
  if(t<4.65)hangingWords()
