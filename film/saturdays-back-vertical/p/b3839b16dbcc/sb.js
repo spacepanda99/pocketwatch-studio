@@ -232,7 +232,7 @@ function reeds(x,y,s,flip){at(x,y,()=>{for(let i=0;i<9;i++){let h=220+120*hash(i
  for(let i=0;i<3;i++)at(30+i*40,-200-40*hash(i+x),()=>{R(-7,-40,14,46,col('#7b4a2c'),7,2);L(0,-40,0,-60,col('#4b7a3a'),3)},(hash(i)-.5)*.3)},0,s,flip?-1:1)}
 function lilyPad(x,y,s){at(x,y,()=>{P('M0 0 L40 -6 A60 22 0 1 1 30 10Z',col('#3f8b55'),3);P('M0 0 L26 -4 A40 14 0 1 1 20 6Z',col('#5fa863'),0)},0,s)}
 // time: the lake's own clock. jumpAt: when the fish leaves the water.
-function lake(time,jumpAt){
+function lake(time,jumpAt,boatOffset=0){
  R(0,0,1600,900,grad(0,580,col('#5fb9cf'),col('#bfe7de'),col('#ffeccb')));
  for(let [x,y,s] of [[180,110,.9],[1180,80,.7],[1460,210,1],[600,150,.55]])at(x+8*sin(time*.3+x),y,()=>P('M-151 0 Q-140 -40 -86 -39 C-72 -106 36 -117 61 -53 Q109 -64 126 -23 Q158 -24 181 0Z',col(ivory),6),0,s);
  P('M0 462 Q220 372 470 424 Q760 352 1040 414 Q1320 360 1600 424 V580 H0Z',col('#79ad95'),6);
@@ -249,7 +249,7 @@ function lake(time,jumpAt){
  splash(400,690,time-jumpAt,1);splash(600,700,time-jumpAt-.92,1.1);
  if(a>0&&a<1)at(mix(400,600,a),690-205*sin(PI*a),()=>fishShape('#ff8a2a','#e05a26'),-1.1+2.2*a,1.05,1.05);
  // the boat bobs; Dad fishes from it
- let bx=1010,by=720+7*sin(time*2.1),rock=.035*sin(time*1.6);
+ let bx=1010+boatOffset,by=720+7*sin(time*2.1),rock=.035*sin(time*1.6);
  at(bx,by,()=>{
   dadSeated(-60,104,.5,{hands:[[96,-418],[128,-440]],mood:1,lean:.02,carry:()=>{}});
   // rod and line

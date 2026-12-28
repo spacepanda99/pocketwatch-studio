@@ -117,7 +117,7 @@
  ],
  "brand": "#4d7b2b",
  "vertical": {
-  "_note": "Vertical layout. Music only, no voice. Every word on screen is the client's own pitch from 'lines', except the headline, which is our opening line: 'text' (the first sentence of lines[0]) and 'after' (the punchline after the pause). wordTimes = a reading pace. pullBack = when the round window leaves the dream for the yard. circleText/card from-to = when their words rise in; digits = phone bounce and bells. lead = seconds of black and empty paper before the film's own clock starts (all times here are on the film's clock; the player adds lead). truckOut = when the truck leaves (film clock). duration = the film's length in seconds (29: Michael found the 30 s end card held too long).",
+  "_note": "Vertical layout. Music only, no voice. Every word on screen is the client's own pitch from 'lines', except the headline, which is our opening line: 'text' (the first sentence of lines[0]) and 'after' (the punchline after the pause). wordTimes = a reading pace. pullBack = when the round window leaves the dream for the yard. circleText/card from-to = when their words rise in; digits = silent phone bounce. lead = seconds of black and empty paper before the film's own clock starts (all times here are on the film's clock; the player adds lead). truckOut = when the truck leaves (film clock). duration = the film's length in seconds (29: Michael found the 30 s end card held too long).",
   "headline": {
    "text": "Cada sábado, papá va de pesca.",
    "highlight": 2,

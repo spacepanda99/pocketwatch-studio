@@ -192,13 +192,45 @@ function shot2(){
 
 // ---------- 3. Edging, then the walk blown clean, with the pitch in a big circle, then the card
 function circleText(){
- let ct=D.vertical.circleText,ln=D.lines[ct.line],a=ct.from||10.45,b=ct.to||12.1,out=ct.out||14.2,k=pop(10.15,10.7)*(1-easeT(out,out+.3));
+ const ct=D.vertical.circleText,k=pop(10.15,10.68)*(1-easeT(ct.out,ct.out+.3));
  if(k<=0)return;
- // Keep the lower legs visible through the edging and cleanup shots.
- let f=fit(ln.text,800,450,390,68,36,1.1),times=spread(ln.text.split(' '),a,b);
- at(448,1020,()=>{
-  paperCircle(0,0,335);tuck(204,-263,.4,1.05);
-  block(f.lines,0,-f.lines.length*f.lh/2+f.size*.86,f.size,800,f.lh,ivory,'center',times)
+ const copy=D.lines[ct.line].text,words=copy.trim().split(/\s+/);
+ const rows=D.lang==='es'?[2,2,3,3,2,3]:[2,2,2,3,3,2];
+ let cursor=0;
+ const lines=rows.reduce((a,b)=>a+b,0)===words.length
+  ? rows.map(n=>{const start=cursor;cursor+=n;return words.slice(start,cursor).join(' ')})
+  : fit(copy,900,530,455,82,36,1.05).lines.map(ws=>ws.join(' '));
+ const r=386,gaps=Math.max(1,lines.length-1),step=Math.min(88,425/gaps);
+ at(448,1010,()=>{
+  paperCircle(0,0,r);
+  tuck(224,-302,.48,1.2);
+  const y0=-(lines.length-1)*step/2;
+  lines.forEach((line,i)=>{
+   const y=y0+i*step,start=mix(ct.from,ct.to,i/gaps);
+   const enter=pop(start,start+.36);
+   if(enter<=0)return;
+   const last=i===lines.length-1;
+   g.font='900 100px Round';
+   const width=Math.min(656,2*Math.sqrt((r-47)**2-(Math.abs(y)+49)**2));
+   const size=Math.min(last?98:87,100*width/g.measureText(line).width);
+   const accent=last||i===1;
+   // Each strip of type springs up from a slight tilt, then sits still.
+   const lift=1-easeT(start,start+.31);
+   at(0,y+28*lift,()=>{
+    g.transform(1,0,-.09,1,0,0);
+    text(line,0,5,size,width,'#244728');
+    text(line,0,0,size,width,accent?'#ffe087':ivory,'Round',1.8)
+   },(i%2?1:-1)*lift*.055,.86+.14*enter,enter)
+  });
+  // A drawn flourish and a pair of leaves finish the last word.
+  const u=easeT(12.44,12.86),y=-y0+62;
+  if(u>0){
+   g.beginPath();g.moveTo(-120,y);
+   g.quadraticCurveTo(-120+110*u,y+20*u,-120+220*u,y+40*u-35*u*u);
+   g.strokeStyle=honey;g.lineCap='round';g.lineWidth=8;g.stroke();
+   let grow=pop(12.7,13.04);
+   if(grow>0)tuck(100,y+5,1.1,.64*grow)
+  }
  },0,k)
 }
 function work3(time){
@@ -265,8 +297,12 @@ const TS=.6,TY=1085,TX=800;
 function bigTruck(v){
  E(TX+v,TY-2,TS*780,26,'#172a2b80',12);
  at(TX+v-800*TS,TY-692*TS,()=>{
-  layer('truckR',0,0,1600,900,()=>{at(1600,0,chassis,0,-1,1);R(1087,397,370,160,ivory,20,1)});
-  badgeLogo(575,440,760,290);
+  layer('truckR',0,0,1600,900,()=>{
+   at(1600,0,chassis,0,-1,1);
+   R(1087,397,370,160,ivory,20,1);
+   badgeLogo(1275,470,297,139);
+   badgeLogo(575,411,760,238)
+  });
   for(let x of [348,1288])at(x,692,()=>wheel(-v/80));
  },0,TS)
 }
@@ -276,34 +312,46 @@ function endCard(){
  at(0,0,()=>ring(0,0,300,64,0,PI/2,honey,8),0,easeT(end+.3,end+.9));
  at(1080,1920,()=>ring(0,0,300,64,PI,1.5*PI,honey,8),0,easeT(end+.4,end+1));
  dots(1040,40,-1,1,8,8,32,brand+'99',8*easeT(end+.5,end+1));dots(40,1880,1,-1,8,8,32,brand+'99',8*easeT(end+.5,end+1));
- let r=mix(1180,230,k),cx=mix(540,495,k),cy=mix(960,716,k),zk=mix(2.22,.8*230/396,k),fx=mix(1000,760,k),ly=mix(450,640,k);
+ let r=mix(1180,321,k),cx=mix(540,495,k),cy=mix(960,614,k),zk=mix(2.22,.635,k),fx=mix(1000,794,k),ly=mix(450,883,k);
  fill(circlePath(cx,cy,r),cream,14);
  masked('end',cx,cy,r,()=>view(cx,cy,zk,fx,ly,()=>{
-  cam(820,470,1.03,()=>lake(T-17.55,2.05));
-  // the shore and its road come in below the water, so the boat and Dad stay where they are
+  cam(mix(820,792,k),mix(470,200,k),mix(1.03,.65,k),()=>lake(T-17.55,2.05,200*k));
+  // the shore and its road come in below the water, keeping Dad above the truck
   alpha(easeT(end+.05,end+.5),()=>{R(-600,906,2800,700,'#617276');R(-600,900,2800,40,'#e4d2aa',2,5);for(let j=-3;j<9;j++)R(322*j-46,1150,176,10,'#efdfaa',2)});
   let v=-1500*(1-easeT(end+.35,end+1.6))**1.4+2600*sat((T-OUT_AT)/1.4)**2,bob=3*sin((T-end)*14)*(1-easeT(end+1.3,end+2.1));
   at(0,bob,()=>bigTruck(v))
  }));
  ring(cx,cy,r+3,11,0,TAU,'#fff8e2',4);
- let a=easeT(end+.55,end+1.05);
- alpha(a,()=>at(495,345-50*(1-a),()=>{R(-174,-52,360,116,'#e8d6a6',22,4);R(-180,-58,360,116,ivory,24,7);badgeLogo(0,0,316,96)}));
- let ask=(D.lines[D.vertical.card.line].text.match(/[^.!?]+[.!?]*/g)||['']).pop().trim().toUpperCase(),q=pop(end+.75,end+1.2);
- if(q>0){g.font='900 60px Round';let sz=Math.min(60,60*750/g.measureText(ask).width);at(495,450,()=>{g.transform(1,0,-.17,1,0,0);text(ask,0,0,sz,780,brand,'Round',1.6)},-.012,q)}
- let b=easeT(end+.7,end+1.2);
- alpha(b,()=>at(0,40*(1-b),()=>{
-  text(D.name,495,980,56,790,ink,'Garden',1.4);
-  L(155,1020,835,1020,'#db9d45',3);
-  responsive(D.phone,495,1083,112,780,ink,true);
+ // The logo and call to action frame the round window. All type stays
+ // inside the social app margins even while the digits bounce.
+ const a=easeT(end+.55,end+.94);
+ alpha(a,()=>at(495,351-45*(1-a),()=>{
+  R(-211,-60,430,136,'#e8d6a6',24,5);
+  R(-215,-66,430,132,ivory,24,8);
+  badgeLogo(0,0,390,115)
  }));
- let c=pop(end+.95,end+1.45);
- if(c>0)at(495,1185,()=>{
-  R(-384,-42,780,100,'#c98b1d',50,4);R(-390,-50,780,100,honey,50,8);E(-340,0,36,36,brand,3);
-  at(-340,0,()=>P('M-24 -4L26 -26L4 24L0 4Z',ivory,2),0,.75);
- },0,c);
- if(c>.98)responsive(D.website,525,1188,48,640,ink,false)
+ const ask=(D.lines[D.vertical.card.line].text.match(/[^.!?]+[.!?]*/g)||['']).pop().trim().toUpperCase();
+ const q=pop(end+.64,end+1.14);
+ if(q>0)alpha(sat(q),()=>at(495,884,()=>{
+  R(-390,-50,780,109,brandDark,34,5);
+  R(-394,-57,788,108,brand,34,7);
+  g.transform(1,0,-.09,1,0,0);
+  text(ask,0,-3,69,748,ivory,'Round',2)
+ },0,.94+.06*q));
+ const b=easeT(end+.76,end+1.16);
+ alpha(b,()=>at(0,22*(1-b),()=>{
+  text(D.name,495,986,67,804,ink,'Garden',1.4);
+  responsive(D.phone,495,1092,126,805,ink,true)
+ }));
+ const c=pop(end+.96,end+1.44);
+ if(c>0)alpha(sat(c),()=>at(495,1191,()=>{
+  R(-395,-46,800,107,'#c98b1d',53,4);
+  R(-402,-53,804,106,honey,53,8);
+  E(-350,0,38,38,brand,3);
+  at(-350,0,()=>P('M-24 -4L26 -26L4 24L0 4Z',ivory,2),0,.78);
+  responsive(D.website,36,0,61,674,ink,false)
+ },0,.95+.05*c))
 }
-
 function frameV(){
  if(T<4.95)shot1();
  else if(T<10.1){shot2();if(T<5.55)shrinkOut(shot1,4.95,5.55,600,1000)}

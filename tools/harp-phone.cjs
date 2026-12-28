@@ -1,9 +1,8 @@
-// Phone-number sound for the vertical films: a harp pluck on each digit, no bells.
-// Rebuilds each soundtrack from the clean music, so the old bells are gone rather than covered.
+// Legacy plumber mix. Landscape verticals use tools/red-door-vertical-music.py.
 //   node tools/harp-phone.cjs <out-dir> <plumber kit music.wav>
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ff = process.env.LOCALAPPDATA + '/Microsoft/WinGet/Links/ffmpeg.exe';
-const SR = 48000, root = 'C:/Mikes Stuff', [outDir, kitMusic] = process.argv.slice(2);
+const SR = 48000, [outDir, kitMusic] = process.argv.slice(2);
 fs.mkdirSync(outDir, { recursive: true });
 
 // stereo floats, -1..1
@@ -74,22 +73,6 @@ function addHarp(mix, times, notes, level) {
 }
 const limit = (m, c) => { for (let i = 0; i < m.length; i++) m[i] = c * Math.tanh(m[i] / c); };
 
-// how loud, and how late, the clean music sits inside the old mix (checked well before the phone number)
-function fit(old, music) {
-  let best;
-  const from = SR * 4, to = SR * 16;
-  const score = (lag, stride) => {
-    let xy = 0, xx = 0, yy = 0;
-    for (let i = from; i < to; i += stride) { const x = music[2 * (i - lag)] || 0, y = old[2 * i] || 0; xy += x * y; xx += x * x; yy += y * y; }
-    const c = xy / Math.sqrt(xx * yy + 1e-12);
-    if (!best || c > best.c) best = { c, lag, gain: xy / xx };
-  };
-  for (let lag = -SR; lag <= SR * 1.2; lag += 8) score(lag, 37);
-  const near = best.lag; best = null;
-  for (let lag = near - 24; lag <= near + 24; lag++) score(lag, 5);
-  return best;
-}
-
 // plumber verticals: the kit's own instrumental, at the level the kit mixed it
 {
   const times = [23.49, 23.79, 24.09, 24.414, 24.666, 24.852, 25.14, 25.53, 25.74, 25.95];
@@ -100,32 +83,4 @@ function fit(old, music) {
   limit(mix, 30000 / 32768);   // no tones on the digits (the user, 2026-12-27)
   save(mix, path.join(outDir, 'plumber-mix.m4a'));
   console.log("plumber: music only", key.t, key.mode);
-}
-
-// landscaping verticals: the digits' own times (client.json), 0.9 s later for the black opening
-for (const film of [
-  // Red Door is music only. Rebuild with tools/red-door-vertical-music.py.
-  { name: 'saturdays-back-vertical', src: 'saturdays-back-film', web: 'saturdays-back-vertical' },
-]) {
-  const dir = `${root}/Pocket Watch/film/${film.name}`, json = JSON.parse(fs.readFileSync(`${dir}/film.json`));
-  const times = JSON.parse(fs.readFileSync(`${root}/Papercraft/${film.web}/web/client/client.json`)).digits.map(t => t + 0.9);
-  const choices = JSON.parse(fs.readFileSync(`${root}/Papercraft/${film.src}/music/choices.json`));
-  const list = json.music?.length ? json.music : [{ id: 'playful', sound: json.sound }];
-  // one fit, on Playful: the old mixes all hold that one track, and the stems share its timing and level
-  const stem = id => load(`${root}/Papercraft/${film.src}/out/${choices.find(c => c.id === id).part}`);
-  const { c, lag, gain } = fit(load(`${dir}/${json.sound.split('?')[0]}`), stem('playful'));
-  if (c < 0.97) throw new Error(`${film.name}: the music does not match the old mix (${c.toFixed(3)})`);
-  for (const m of list) {
-    const name = m.sound.split('?')[0];
-    const old = load(`${dir}/${name}`), music = stem(m.id);
-    const mix = new Float32Array(old.length);
-    for (let i = 0; i < old.length / 2; i++) for (let ch = 0; ch < 2; ch++) mix[2 * i + ch] = gain * (music[2 * (i - lag) + ch] || 0);
-    let end = old.length / 2 - 1; while (end > 0 && Math.abs(old[2 * end]) < 0.001) end--;   // end where the old one ended
-    for (let i = Math.max(0, end - SR); i < old.length / 2; i++) { const v = Math.max(0, Math.min(1, (end - i) / SR)); mix[2 * i] *= v; mix[2 * i + 1] *= v; }
-    const key = keyOf(music);
-    addHarp(mix, times, run(key), 0.3); limit(mix, 0.95);
-    fs.mkdirSync(path.join(outDir, film.name), { recursive: true });
-    save(mix, path.join(outDir, film.name, name));
-    console.log(film.name, m.id, 'match', c.toFixed(3), 'late', (lag / SR).toFixed(2), 'gain', gain.toFixed(2), 'key', key.t, key.mode);
-  }
 }
