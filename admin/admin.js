@@ -718,6 +718,7 @@ const AD_LIST = [
   { id: 'film-the-grand-opening', film: 'the-grand-opening', quote: 'The Grand Opening', tag: 'The Grand Opening', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-garden-path', film: 'the-garden-path', quote: 'The Garden Path', tag: 'The Garden Path', industry: 'landscaping', soundOnly: true },
   { id: 'film-other-side', film: 'other-side', quote: 'The Other Side of the Fence', tag: 'The Other Side of the Fence', industry: 'landscaping', soundOnly: true },
+  { id: 'film-the-napkin-plan', film: 'the-napkin-plan', quote: 'The Napkin Plan', tag: 'The Napkin Plan', industry: 'landscaping', soundOnly: true },
   // Plumbing verticals drawn live with each client's own words (film/plumber-verticals/). The older four stay in the editor's slots.
   ...['Ignoring Problems', 'Scary Noises', 'Lose Sleep', 'Cold Shoulder'].map((quote, i) => ({ id: 'live-plumber-vertical-' + (i + 1), live: i + 1, quote, tag: 'New vertical ' + (i + 1), industry: 'plumbing', tall: true })),
   // The old cut of vertical 1, which opens on the towel: inactive (the user, 2026-12-27)

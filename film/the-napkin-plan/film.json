@@ -1,0 +1,46 @@
+{
+ "title": "The Napkin Plan",
+ "page": "p/b5b29aa6f999/index.html",
+ "pack": {
+  "url": "p/b5b29aa6f999/pack.bin",
+  "bytes": 389100
+ },
+ "poster": "poster.jpg?v=my7h58i5",
+ "sound": "sound.m4a?v=my7h58i5",
+ "music": [
+  {
+   "id": "playful",
+   "name": "Playful",
+   "sound": "sound.m4a?v=my7h58i5",
+   "part": "part-playful.m4a?v=my7h58i5"
+  },
+  {
+   "id": "breezy-guitar",
+   "name": "Breezy guitar",
+   "sound": "sound-2.m4a?v=my7h58i5",
+   "part": "part-breezy-guitar.m4a?v=my7h58i5"
+  },
+  {
+   "id": "country-porch",
+   "name": "Country porch",
+   "sound": "sound-3.m4a?v=my7h58i5",
+   "part": "part-country-porch.m4a?v=my7h58i5"
+  },
+  {
+   "id": "sunny-whistle",
+   "name": "Sunny whistle",
+   "sound": "sound-4.m4a?v=my7h58i5",
+   "part": "part-sunny-whistle.m4a?v=my7h58i5"
+  },
+  {
+   "id": "happy-handclaps",
+   "name": "Happy handclaps",
+   "sound": "sound-5.m4a?v=my7h58i5",
+   "part": "part-happy-handclaps.m4a?v=my7h58i5"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=my7h58i5",
+  "effects": "part-effects.m4a?v=my7h58i5"
+ }
+}
