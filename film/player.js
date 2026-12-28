@@ -99,7 +99,7 @@ sound.addEventListener('ended', () => { if (state !== 'playing') return; segDone
 sound.addEventListener('pause', () => { if (state === 'playing' && sound.paused && !sound.ended) pause(); });   // a phone call or another app took the sound: the picture stops with it
 
 // ---- controls ----
-// The admin's player (?full=1, the user, 2026-12-24): the first press fills the screen and waits; the next one plays with no controls; a touch brings them up.
+// The admin's player (?full=1, the user, 2026-12-24; one press since 2026-12-28): a press fills the screen and plays with no controls; a touch brings them up.
 const FULL = Q.get('full') === '1'; let idleTimer = 0, touch = false, hushed = 0;
 function hush() { clearTimeout(idleTimer); player.classList.add('idle'); $('ui').style.transition = 'none'; hushed = performance.now() + 800; }   // the pointer "moving" as the screen grows doesn't count
 function wake() { player.classList.remove('idle'); $('ui').style.transition = ''; clearTimeout(idleTimer); if (state === 'playing') idleTimer = setTimeout(() => player.classList.add('idle'), touch ? 3500 : 2500); }
@@ -109,11 +109,10 @@ stage.addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'
 for (const n of ['click', 'dblclick']) $('ui').addEventListener(n, (e) => { e.stopPropagation(); wake(); });
 const onto = (e, b, pad) => { const r = b.getBoundingClientRect(); return e.clientX > r.left - pad && e.clientX < r.right + pad && e.clientY > r.top - pad && e.clientY < r.bottom + pad; };
 let tapT = 0;
-const loadOnly = () => warmRest(win);
 stage.addEventListener('click', (e) => {
   if (body.classList.contains('final')) return;
-  if (FULL && state !== 'playing' && !native() && !expanded) { fullscreen(); if (!win && !asked) ask(loadOnly); return; }   // asked for inside the press, the only time a browser allows it
-  if (!win) { if (!asked || asked === loadOnly) play(); return; }
+  if (FULL && state !== 'playing' && !native() && !expanded) fullscreen();   // asked for inside the press, the only time a browser allows it; the same press plays (2026-12-28)
+  if (!win) { if (!asked) play(); return; }
   if ((touch || FULL) && state === 'playing' && player.classList.contains('idle')) { if (onto(e, $('uPlay'), 6)) toggle(); return wake(); }   // on a phone the first tap brings the controls up; where the pause button is, it pauses at once
   const at = performance.now(); if (!touch && at - tapT < 300) { tapT = 0; return; } tapT = at;
   toggle(!e.target.closest('#bigPlay'));
