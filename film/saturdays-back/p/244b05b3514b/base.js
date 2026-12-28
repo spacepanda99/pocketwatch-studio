@@ -61,7 +61,7 @@ function grain(){
 function finish(){
  g.save();g.resetTransform();g.globalCompositeOperation='overlay';g.globalAlpha=.32;g.fillStyle=g.createPattern(bake('grain',512,512,grain,1),'repeat');g.fillRect(0,0,screenC.width,screenC.height);
  g.restore();let v=g.createRadialGradient(775,395,210,800,400,1010);v.addColorStop(0,'#61370000');v.addColorStop(1,'#35172c55');R(0,0,1600,900,v);
- alpha(1-ease(0,.19)+ease(29.34,29.88),()=>R(0,0,1600,900,'black'))}
+ alpha(1-ease(0,.19)+ease(29.67,29.98),()=>R(0,0,1600,900,'black'))}
 function sky(){
  R(0,0,1600,900,grad(0,555,'#62bbce','#b8e3da','#ffebbd'));
  for(let [x,y,s] of [[140,125,1],[1260,85,.7],[1510,240,1.1],[448,158,.5]])at(x,y,()=>P('M-151 0 Q-140 -40 -86 -39 C-72 -106 36 -117 61 -53 Q109 -64 126 -23 Q158 -24 181 0Z',ivory,6),0,s);
@@ -116,9 +116,9 @@ function home(scale,cy,finished,progress=1){
 }
 // Cut-paper puppets. Hands use tool-space coordinates, elbows are solved on each pose.
 const jean='#184a53',gold='#f8ae25',leather='#bf5c2b';
-function worker(b,blink){
+function worker(b,blink,walking=false){
  let skin=b?'#efaa72':'#a75435',hair=b?'#753d29':'#321f25',shirt=b?'#e17737':'#339785';
- R(-117,281,104,573,jean,44,9);R(14,268,98,588,'#245965',36,7);
+ if(!walking){R(-117,281,104,573,jean,44,9);R(14,268,98,588,'#245965',36,7)}
  P('M-68 63Q-147 69 -144 208L-137 365L124 365L102 124Q102 67 50 60Z',shirt,10);
  R(-45,15,77,91,skin,25,5);
  P('M-72 52L-39 59Q-25 102 49 107L81 61L106 83L113 175L110 347H-131L-138 266L-70 202Z',jean,6);

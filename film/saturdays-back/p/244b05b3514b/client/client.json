@@ -8,8 +8,8 @@
  "lines": [
   {
    "role": "announcer",
-   "from": 0.3,
-   "to": 3.7,
+   "from": 0.18,
+   "to": 3.96,
    "text": "Every Saturday, Dad goes fishing. In his head."
   },
   {
@@ -44,16 +44,16 @@
    3
   ],
   "wordTimes": [
-   0.31,
-   0.6,
-   1.68,
-   1.96,
-   2.24,
-   3.02,
-   3.17,
-   3.36
+   0.19,
+   0.48,
+   1.56,
+   1.84,
+   2.12,
+   3.27,
+   3.42,
+   3.61
   ],
-  "out": 3.8
+  "out": 4.0
  },
  "graphics": [
   {
@@ -81,14 +81,14 @@
   },
   {
    "type": "badge",
-   "from": 10.3,
-   "to": 12.5,
+   "from": 9.47,
+   "to": 11.34,
    "text": "Weekly Mowing"
   },
   {
    "type": "badge",
-   "from": 13.4,
-   "to": 15.8,
+   "from": 13.49,
+   "to": 15.14,
    "text": "Cleanup Each Visit"
   },
   {
