@@ -46,6 +46,54 @@ function limb(sx,sy,tx,ty,len,bendSign,c1,c2,w1,w2,d){
 }
 function cuffD(x,y,u,v,c,w,d){let len=Math.hypot(u-x,v-y);at(x,y,()=>{R(-w*.45,-w/2,len+w*.9,w,col(c),w*.45,d);P('M0 '+(-w*.46)+'H'+len+'L'+(len+w*.3)+' '+(-w*.2)+'L0 0Z','#fff5c022')},Math.atan2(v-y,u-x))}
 function shoe(x,y,a){at(x,y,()=>{P('M-26 -30 Q-28 0 -20 6 H58 Q74 4 70 -10 Q58 -28 22 -30Z',col('#f6f1e3'),4);R(-22,0,96,9,col(ink),4,2);R(-14,-34,34,12,col(ivory),5,2)},a)}
+// Use ground travel in the puppet's coordinates. Each planted foot moves
+// back exactly as fast as the lawn, then swings forward past the other foot.
+function walkingPose(distance,step,lift){
+ const phase=distance/step, rise=sin(PI*phase)**2;
+ const feet=[0,1].map(side=>{
+  const p=((phase+side)%2+2)%2;
+  if(p<=1)return {x:step*(.5-p),up:0,angle:0};
+  const u=p-1,arc=sin(PI*u);
+  return {x:step*(ease(0,1,u)-.5),up:lift*arc,angle:.29*sin(TAU*u)*arc}
+ });
+ return {feet,bob:-lift*.22*rise}
+}
+function workBoot(x,y,a,front){
+ at(x,y,()=>{
+  const hide=front?'#a95730':'#793d27';
+  P('M-46 -73H40L50 -50Q105 -48 111 -18V-10H-48Z',hide,6);
+  R(-48,-80,89,19,front?'#cd7841':'#99512c',6,3);
+  for(let i=0;i<3;i++)L(14+i*7,-56+i*9,47+i*7,-61+i*9,'#e1ad68',4);
+  R(-51,-16,165,16,ink,6,3);
+  R(-46,-4,45,7,ink,3)
+ },a)
+}
+function crewLegs(pose){
+ const {feet,floor}=pose;
+ const length=(pose.restFloor-330-48+14)/2;
+ feet.forEach(({x,up,angle},i)=>{
+  const hip=i?-28:28,foot=x+hip*.55,y=floor-up;
+  const cloth=i?'#215763':'#133c47';
+  E(foot+24,floor+3,92-up*.55,10,'#172a2b38');
+  limb(hip,329,foot,y-49,length,-1,cloth,cloth,105,86,6);
+  workBoot(foot,y,angle,i)
+ })
+}
+function crewStride(distance,step,baseY,ground,scale){
+ const pose=walkingPose(distance/scale,step,66);
+ pose.y=baseY+pose.bob*scale;
+ pose.restFloor=(ground-baseY)/scale;
+ pose.floor=pose.restFloor-pose.bob;
+ return pose
+}
+function dadMowingLegs(pose){
+ pose.feet.forEach(({x,up,angle},i)=>{
+  const ankle=-9-up;
+  E(x+17,0,53-up*.5,6,'#172a2b38');
+  limb(i?-6:6,-318+pose.bob,x,ankle-21,152,-1,i?khaki:'#b98e5e',i?dadSkin:dadSkin2,52,38,5);
+  at(x,ankle,()=>{R(-19,-58,39,35,ivory,8,2);shoe(0,0,0)},angle)
+ })
+}
 function dadLegs(walk,amp=.42,lift=1){
  let hip=[0,-318];
  for(let j of [-1,1]){let ph=walk+(j<0?PI:0),sw=Math.sin(ph)*amp,up=Math.max(0,Math.cos(ph))*24*lift;
@@ -83,7 +131,8 @@ function dadTorso(lean=0){
 function dad(x,y,s,pose){
  at(x,y,()=>{
   let walk=pose.walk||0,bob=-Math.abs(cos(walk))*8*(pose.amp??.42)/.42;
-  dadLegs(walk,pose.amp??.42,pose.lift??1);
+  if(pose.stride){bob=pose.stride.bob;dadMowingLegs(pose.stride)}
+  else dadLegs(walk,pose.amp??.42,pose.lift??1);
   at(0,bob,()=>{
    at(0,-318,()=>{g.translate(0,318);
     let sh=[24,-520],hb=pose.hands[0],hf=pose.hands[1];
@@ -247,7 +296,7 @@ function openingWords(){
 }
 
 // ---------------------------------------------------------------- shot 1: Saturday, the shaggy lawn and the dream
-const dadX=time=>1040+36*Math.min(time,5.6);
+const dadX=time=>1040+105*Math.max(0,Math.min(time,5.4)-3.35);
 function cam(cx,cy,s,fn){at(800,450,()=>{g.translate(-cx,-cy);fn()},0,s)}
 function yardWorld(neat){
  layer('sky',0,0,1600,900,sky);shortLawnExt();layer('yard',0,0,1600,900,yard);if(neat)g.drawImage(stripes(),0,0,1600,1070);layer('house',0,0,1600,900,porch,2.2);layer('garden',0,0,1600,900,garden)
@@ -255,8 +304,8 @@ function yardWorld(neat){
 function bubbleAt(x){return [x+190,330]}
 function shotYard(){
  let x=dadX(t),[bx,by]=bubbleAt(x),f=ease(2.2,4.1);
- let s=Math.exp(mix(Math.log(5.1),Math.log(1.12),f)),cx=mix(bx,905,f),cy=mix(by,565,f);
- let tq=quant(t),bump=sat((t-4.55)/.32),tilt=.19*sin(PI*bump),pop=4.64,grow=ease(4.86,5.3);
+ let s=Math.exp(mix(Math.log(5.1),Math.log(1.12),f)),cx=mix(bx,x-275,f),cy=mix(by,565,f);
+ let bump=sat((t-4.55)/.32),tilt=.19*sin(PI*bump),pop=4.64,grow=ease(4.86,5.3);
  cam(cx,cy,s,()=>{
   yardWorld(false);
   g.drawImage(tallMain(),0,0,1600,1060);
@@ -264,13 +313,19 @@ function shotYard(){
   g.save();g.beginPath();g.rect(cut+.55*160,0,2000,1000);g.clip();g.drawImage(tallStrip(),0,0,1600,1060);g.restore();
   let k=t<4.86?.14:.14+.86*grow+.12*sin(PI*sat((t-5.05)/.4));
   g.save();g.beginPath();g.rect(940,0,cut+.55*160-940,1000);g.clip();at(0,STRIP[1],()=>g.drawImage(tallStrip(),0,-STRIP[1],1600,1060),0,1,k);g.restore();
-  let slump=ease(5.0,5.45),jolt=-10*sin(PI*bump);
-  at(x,930+jolt*.4,()=>{
-   pushMower(tilt,tq*5);
-   dad(0,0,1,{walk:tq*TAU*.85,amp:.3,lean:.1-.06*sin(PI*bump)+.07*slump,mood:t>4.6?-1:0,
-    hands:[[90,-342],[104,-340]]});
+  const travel=(x-1040)/.55,stride=walkingPose(travel,144,46);
+  const lean=.1-.06*sin(PI*bump)+.07*ease(5,5.45);
+  // Transform both grips from the tilting mower into the leaning torso.
+  const hands=[86,106].map(h=>{
+   const dx=400+(h-400)*cos(tilt)-310*sin(tilt);
+   const dy=288-(h-400)*sin(tilt)-310*cos(tilt)-stride.bob;
+   return [dx*cos(lean)+dy*sin(lean),-318-dx*sin(lean)+dy*cos(lean)]
+  });
+  at(x,930,()=>{
+   pushMower(tilt,travel/34);
+   dad(0,0,1,{stride,lean,mood:t>4.6?-1:0,hands})
   },0,.55);
-  g.drawImage(tallFront(),0,0,1600,1060);
+  g.drawImage(tallFront(),0,42,1600,1060);
   // the thought: three little circles lead up to a cloud with the lake inside
   if(t<pop+.06){
    let puff=1+.1*ease(pop-.04,pop+.06);
@@ -310,7 +365,7 @@ function bigMower(spin){
  for(let [wx,wy,r] of [[830,850,52],[1092,866,30]])at(wx,wy,()=>{E(0,0,r,r,'#1c2f36',6);E(0,0,r*.62,r*.62,'#acbbaa',2);E(0,0,r*.26,r*.26,honey,1);L(cos(spin)*-r*.5,sin(spin)*-r*.5,cos(spin)*r*.5,sin(spin)*r*.5,ink,4)})
 }
 function mowing(){
- let u=t-5.6,off=u*170,tq=quant(t),walk=tq*TAU*1.1;
+ let u=t-5.6,off=u*170,tq=quant(t);
  let z=1+.045*ease(5.6,9.2);
  at(800,450,()=>{g.translate(-800,-450);
   layer('mowBack',-off,-60,2600,620,mowBack);
@@ -318,14 +373,14 @@ function mowing(){
   g.save();g.beginPath();g.rect(1100,0,600,900);g.clip();g.drawImage(mowTall(),-off*1.15,560,2600,400);g.restore();
   // clippings thrown out the back
   for(let i=0;i<26;i++){let a=(tq*1.8+hash(i))%1,x=790-a*260-hash(i*3)*40,y=812-sin(PI*a)*120*hash(i*5)-a*20;alpha(1-a,()=>leaf(x,y,18,8,a*9+i,greens[2+i%4],1))}
-  let oy=232+6*sin(walk);
+  const stride=crewStride(off*1.15,176,232,856,.84),oy=stride.y;
   at(560,oy,()=>{
    let h1=[(700-560)/.84,(560-oy)/.84],h2=[(742-560)/.84,(556-oy)/.84];
    arm(50,97,h1[0],h1[1],true,false);
-   worker(true,Math.abs(t-7.6)<.06);
+   worker(true,Math.abs(t-7.6)<.06,stride);
    arm(-44,123,h2[0],h2[1],true,true)
   },0,.84);
-  bigMower(tq*7);
+  bigMower(off*1.15/52);
   g.save();g.beginPath();g.rect(1124,0,600,900);g.clip();g.drawImage(mowTall(),-off*1.15,760,2600,400);g.restore();
  },0,z)
 }
@@ -350,10 +405,10 @@ function edging(){
   layer('edgeLawn',-off,0,2600,580,edgeLawn);layer('walk',-off,0,2600,920,walkSlab);
   g.save();g.beginPath();g.rect(0,0,hx+10,900);g.clip();R(0,552,1600,12,'#6e4a2e',0,3);R(0,563,1600,4,'#3f2a1c');g.restore();
   g.save();g.beginPath();g.rect(hx-20,0,1400,900);g.clip();g.drawImage(runners(),-off,532,2600,200);g.restore();
-  let sx=470,sy=330,oy=190+5*sin(tq*TAU*1.2);
+  const stride=crewStride(off,172,190,802,.8),oy=stride.y,sx=470,sy=330;
   at(380,oy,()=>{let toL=(px,py)=>[(px-380)/.8,(py-oy)/.8];
    let a1=toL(mix(sx,hx,.12),mix(sy,hy,.12)),a2=toL(mix(sx,hx,.4),mix(sy,hy,.4));
-   arm(50,97,a1[0],a1[1],false,false);worker(false,Math.abs(t-10.9)<.06);
+   arm(50,97,a1[0],a1[1],false,false);worker(false,Math.abs(t-10.9)<.06,stride);
   },0,.8);
   L(sx,sy,hx,hy-30,'#2c3c42',14,5);L(sx+2,sy-2,hx+2,hy-32,'#6d8083',4);R(sx-40,sy-30,90,50,'#f07f2e',14,5);
   at(380,oy,()=>{let a2=[(mix(sx,hx,.4)-380)/.8,(mix(sy,hy,.4)-oy)/.8];arm(-44,123,a2[0],a2[1],false,true)},0,.8);
@@ -374,8 +429,9 @@ function blowing(){
    else{let x=x0+520*a+90*hash(i*2)*a,y=y0-170*a*hash(i*4)+260*a*a-60*a;alpha(1-a,()=>leaf(x,y,16,7,hash(i)*6+a*14,greens[1+i%5],1))}
   }
   for(let k=0;k<4;k++){let ph=(tq*2.4+k/4)%1;alpha(.6*(1-ph),()=>{g.beginPath();g.moveTo(nx+20+ph*80,ny-10+k*8);g.quadraticCurveTo(nx+120+ph*160,ny-40+k*14,nx+220+ph*240,ny-6+k*10);g.strokeStyle='#fffbe8';g.lineWidth=4;g.lineCap='round';g.stroke()})}
-  let wx=nx-420,oy=200+5*sin(tq*TAU*1.1),bxh=nx-180,byh=ny-150;
-  at(wx,oy,()=>{let a1=[(bxh-40-wx)/.8,(byh-10-oy)/.8];arm(50,97,a1[0],a1[1],true,false);worker(true,Math.abs(t-14.2)<.06)},0,.8);
+  const stride=crewStride(nx-560,217,200,813,.8),oy=stride.y;
+  const wx=nx-420,bxh=nx-180,byh=ny-150+stride.bob*.4;
+  at(wx,oy,()=>{let a1=[(bxh-40-wx)/.8,(byh-10-oy)/.8];arm(50,97,a1[0],a1[1],true,false);worker(true,Math.abs(t-14.2)<.06,stride)},0,.8);
   L(bxh,byh,nx,ny,'#f07f2e',30,6);L(bxh,byh-8,nx,ny-8,'#ffa25e',8);R(nx-8,ny-16,30,32,'#2c3c42',8,3);
   R(bxh-90,byh-60,130,90,'#2c3c42',22,7);R(bxh-78,byh-52,106,22,'#45575c',10,2);E(bxh-60,byh+12,12,12,honey,2);
   at(wx,oy,()=>{let a2=[(bxh+10-wx)/.8,(byh-30-oy)/.8];arm(-44,123,a2[0],a2[1],true,true)},0,.8)

@@ -116,9 +116,10 @@ function home(scale,cy,finished,progress=1){
 }
 // Cut-paper puppets. Hands use tool-space coordinates, elbows are solved on each pose.
 const jean='#184a53',gold='#f8ae25',leather='#bf5c2b';
-function worker(b,blink){
+function worker(b,blink,stride){
  let skin=b?'#efaa72':'#a75435',hair=b?'#753d29':'#321f25',shirt=b?'#e17737':'#339785';
- R(-117,281,104,573,jean,44,9);R(14,268,98,588,'#245965',36,7);
+ if(stride)crewLegs(stride);
+ else{R(-117,281,104,573,jean,44,9);R(14,268,98,588,'#245965',36,7)}
  P('M-68 63Q-147 69 -144 208L-137 365L124 365L102 124Q102 67 50 60Z',shirt,10);
  R(-45,15,77,91,skin,25,5);
  P('M-72 52L-39 59Q-25 102 49 107L81 61L106 83L113 175L110 347H-131L-138 266L-70 202Z',jean,6);

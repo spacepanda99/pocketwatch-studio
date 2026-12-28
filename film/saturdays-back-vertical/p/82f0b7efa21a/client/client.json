@@ -10,7 +10,7 @@
    "role": "announcer",
    "from": 0.3,
    "to": 3.7,
-   "text": "Every Saturday, Dad goes fishing. In his head."
+   "text": "Every Saturday, Dad goes fishing. In his dreams."
   },
   {
    "role": "client",
@@ -115,21 +115,20 @@
  ],
  "brand": "#4d7b2b",
  "vertical": {
-  "_note": "Vertical layout. Music only, no voice. Every word on screen is the client's own pitch from 'lines', except the headline, which is our opening line: 'text' (the first sentence of lines[0]) and 'after' (the beat word, as The Red Door's 'until…'). wordTimes = a reading pace. pullBack = when the round window leaves the dream for the yard. circleText/card from-to = when their words rise in; digits = phone bounce and bells. lead = seconds of black and empty paper before the film's own clock starts (all times here are on the film's clock; the player adds lead). truckOut = when the truck leaves (film clock). duration = the film's length in seconds (29: Michael found the 30 s end card held too long).",
+  "_note": "Vertical layout. Music only, no voice. Every word on screen is the client's own pitch from 'lines', except the headline, which is our opening line: 'text' (the first sentence of lines[0]) and 'after' (the punchline after the pause). wordTimes = a reading pace. pullBack = when the round window leaves the dream for the yard. circleText/card from-to = when their words rise in; digits = phone bounce and bells. lead = seconds of black and empty paper before the film's own clock starts (all times here are on the film's clock; the player adds lead). truckOut = when the truck leaves (film clock). duration = the film's length in seconds (29: Michael found the 30 s end card held too long).",
   "headline": {
-   "text": "Every Saturday, Dad dreams of fishing.",
+   "text": "Every Saturday, Dad goes fishing.",
    "highlight": 2,
    "wordTimes": [
-    0.5,
-    0.82,
-    1.2,
-    1.45,
-    1.75,
-    1.98
+    0.42,
+    0.74,
+    1.08,
+    1.34,
+    1.61
    ],
-   "after": "but…",
-   "afterTime": 2.5,
-   "pullBack": 2.75
+   "after": "In his dreams.",
+   "afterTime": 2.57,
+   "pullBack": 2.7
   },
   "bubbles": [
    {

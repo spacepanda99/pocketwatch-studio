@@ -1,14 +1,14 @@
 'use strict';
-// Saturdays Back, vertical (9:16). A text-and-shapes layout: paper panels, circles and cards in the
-// client's color carry the client's own pitch, and Saturdays Back's paper scenes sit inside them.
-// base.js and sb.js are the live Saturdays Back film, unchanged. This file only frames their scenes.
-// GENERIC down to the line "FILM-SPECIFIC" (copy as is for another film); the shots after it are Saturdays Back's.
+// The Red Door, vertical (9:16). A text-and-shapes layout: paper panels, circles and cards in the
+// client's color carry the client's own pitch, and The Red Door's paper scenes sit inside them.
+// base.js is The Red Door's live film.js, unchanged. This file only frames its scenes.
+// GENERIC down to the line "FILM-SPECIFIC" (copy as is for another film); the shots after it are The Red Door's.
 // Guide: Drive > For Claude Duet > How to make a Pocket Watch film > Vertical films (9x16).
 const W=1080,H=1920;
 const coarse=matchMedia('(pointer:coarse)').matches&&!navigator.webdriver&&!opt.has('hq');
 screenC.height=coarse?1440:1920;screenC.width=screenC.height*9/16;
 const S=screenC.height/H,HI=coarse?1.35:2.2;
-let T=0,off=null,brand='#4d7b2b',brandDark='#345a1c';
+let T=0,RT=0,OFF=.9,off=null,brand='#4d7b2b',brandDark='#345a1c';
 
 // Sharper paper for close framing: bake The Red Door's layers at a higher scale.
 const _bake=bake;
@@ -101,22 +101,19 @@ function fit(str,weight,maxW,maxH,big,small,lh=1.12){
  return {size:small,lines:layout(str,small,weight,maxW),lh:small*lh}
 }
 
-// ======================= FILM-SPECIFIC: Saturdays Back's shots =======================
-// sb.js draws its own opening words inside shotYard(); the vertical shows its words in the panel instead.
-openingWords=function(){};
+// ======================= FILM-SPECIFIC: The Red Door's shots =======================
+// ---------- 1. The headline: a tall paper panel and a round window on the house
 // Meta's ad margins (top 14%, bottom 35%, sides 6%): every word, logo, card and badge sits inside
 // x 90-900, y 285-1245. Pictures and plain shapes still fill the whole frame.
 const PANEL=510,TX0=112;
-let LEAD=.9,OUT_AT=27.2,DUR=29;   // black before the film starts, and when the truck leaves (film clock); filmReady reads D.vertical.lead
-// ---------- 1. The headline: a tall paper panel and a round window on the dream, then the yard
 function headline(){
- let v=D.vertical.headline,all=(v.text||D.lines[0].text).toUpperCase().split(' '),hl=all.splice(all.length-v.highlight),after=(v.after||'').toUpperCase();
- let size=110,lines,hls,afs=[];
- for(;size>44;size-=2){let mw=386-size*.2;lines=layout(all.join(' '),size,900,mw);hls=layout(hl.join(' '),size,900,mw-24);g.font='900 '+size+'px Round';
-  afs=after?layout(after,size,900,mw):[];
-  if((lines.length+hls.length*1.12+afs.length+.2)*size*1.04<=930&&lines.every(ws=>g.measureText(ws.join(' ')).width<=mw)&&hls.every(ws=>g.measureText(ws.join(' ')).width<=mw-24)&&afs.every(ws=>g.measureText(ws.join(' ')).width<=mw))break}
- let times=v.wordTimes||spread(all.concat(hl),D.lines[0].from,D.lines[0].to-.3),lh=size*1.04,rows=lines.length+hls.length*1.12+afs.length+(after?.2:0),y0=765-rows*lh/2+size*.8;
+ let v=D.vertical.headline,all=D.lines[0].text.toUpperCase().split(' '),hl=all.splice(all.length-v.highlight),after=(v.after||'').toUpperCase();
+ let size=96,lines,hls;
+ for(;size>44;size-=2){lines=layout(all.join(' '),size,900,370);hls=layout(hl.join(' '),size,900,346);g.font='900 '+size+'px Round';
+  if((lines.length+hls.length*1.12+1.2)*size*1.04<=930&&lines.every(ws=>g.measureText(ws.join(' ')).width<=370)&&hls.every(ws=>g.measureText(ws.join(' ')).width<=346)&&g.measureText(after).width<=370)break}
+ let times=v.wordTimes||spread(all.concat(hl),D.lines[0].from,D.lines[0].to-.3),lh=size*1.04,rows=lines.length+hls.length*1.12+(after?1.2:0),y0=765-rows*lh/2+size*.8;
  block(lines,TX0,y0,size,900,lh,ivory,'left',times);
+ // the last words sit on red paper strips, the color of the door, one strip a line
  let n=times.length-hl.length,y=y0+lines.length*lh+lh*.18;
  g.font='900 '+size+'px Round';let sp=g.measureText(' ').width;
  hls.forEach((ws,li)=>{
@@ -125,26 +122,24 @@ function headline(){
   let x=TX0;ws.forEach(s=>{word(s,x+6,y,size,900,ivory,'left',times[n++]);g.font='900 '+size+'px Round';x+=g.measureText(s).width+sp});
   y+=lh*1.12
  });
- // the beat ("in his head."), and only then the dream pops and the lawn shows
- // (the beat wraps onto as many lines as it needs, so the headline can stay big)
- if(after){let a=v.afterTime||2.85,aw=after.split(' ');block(afs,TX0,y+lh*.12,size,900,lh,honey,'left',aw.map((_,i)=>a+i*.16))}
+ // "until..." comes after a beat, and then the bushes move in
+ if(after){let a=v.afterTime||2.85;word(after,TX0,y+lh*.12,size,900,honey,'left',a,-.17,.3)}
 }
-// the vertical clock onto shotYard's own clock: the dream holds while the line is read,
-// then the camera pulls back out of the cloud to Dad and the tall grass
-function yardTime(time){let a=D.vertical.headline.pullBack||2.6;return time<a?time*2.2/a:Math.min(5.4,2.2+(time-a)*3.1/(4.95-a))}
 function shot1(){
  R(0,0,W,H,grad(0,H,'#fff6dc','#ffefc8'));
+ // logo tab on the paper, as the Short keeps its logo at the top
  let lk=easeT(.15,.6);
  alpha(lk,()=>at(712,365-40*(1-lk),()=>{R(-174,-64,360,140,'#e8d6a6',22,4);R(-180,-70,360,140,ivory,24,7);badgeLogo(0,0,316,116)}));
+ // the round window: the red door, then the bushes close in over it after "until..."
  let c=pop(.05,.75),r=478*c,cx=680,cy=1050;
  if(r>1){
   fill(circlePath(cx,cy,r),cream,13);
-  let rd=yardTime(T),u=ease(2.2,4.1,rd),w=ease(4.15,4.9,rd);
-  let k=mix(1.55,1.3,u),fx=mix(mix(850,1130,u),1150,w),fy=mix(mix(640,470,u),600,w);
-  masked('yard',cx,cy,r,()=>scene(rd,()=>view(cx,cy,k*c,fx,fy,shotYard)));
+  let prog=1.055*easeT(2.95,4.53),k=mix(1.48,1.9,easeT(0,5)),fx=mix(842,800,easeT(0,5));
+  masked('door',cx,cy,r,()=>scene(3.75+T,()=>view(cx,cy,k*c,fx,452,()=>home(1,450,false,prog))));
   ring(cx,cy,r+3,10,0,TAU,'#fff8e2',4)
  }
  dots(1030,1250,-1,1,7,9,34,brand+'88',8*easeT(.8,1.3));
+ // the panel slides in from the left
  let px=-(PANEL+40)*(1-easeT(0,.42));
  at(px,0,()=>{
   R(0,-20,PANEL+16,H+40,honey,0,7);R(0,-20,PANEL+4,H+40,brandDark,0,4);R(0,-20,PANEL,H+40,brand,0,10);
@@ -158,9 +153,8 @@ function shot1(){
  at(W,H,()=>ring(0,0,262,58,PI,1.5*PI,honey,7),turn);
 }
 
-// ---------- 2. The crew mows, with three bubbles of the client's pitch
-// (named pitchBubble because sb.js already has a bubble(), the thought cloud)
-function pitchBubble(x,y,r,b,tuckA){
+// ---------- 2. Pruning, with three bubbles of the client's pitch
+function bubble(x,y,r,b,tuckA){
  let k=pop(b.from,b.from+.5);if(k<=0)return;
  at(x,y,()=>{
   paperCircle(0,0,r);
@@ -179,26 +173,60 @@ function pitchBubble(x,y,r,b,tuckA){
  },0,k)
 }
 function shot2(){
- let p=sat((T-4.95)/5.15),rd=Math.floor(mix(5.6,9.2,p)*12)/12;
- scene(rd,()=>view(540,960,2.0,mix(660,800,ease(.1,1,p)),420,mowing));
+ let p=sat((T-5.22)/(10.1-5.22)),rd=Math.floor(mix(5.91,9.66,p)*12)/12;
+ scene(rd,()=>view(540,960,2.1334,mix(470,850,ease(.05,1,p)),450,pruning));
  let b=D.vertical.bubbles;
- pitchBubble(298,1000,190,b[0],-.3);pitchBubble(718,520,165,b[1],.2);pitchBubble(696,1050,180,b[2],-.5);
+ bubble(298,912,190,b[0],-.3);bubble(712,640,170,b[1],.2);bubble(696,1050,180,b[2],-.5);
 }
 
-// ---------- 3. Edging, then the walk blown clean, with the pitch in a big circle, then the card
+// ---------- 3. Edging and planting, with the pitch in a big circle, then the card
+// Keep the phrases together and use the full width of the curved paper at
+// each baseline. The words still come from the client's copy.
 function circleText(){
- let ct=D.vertical.circleText,ln=D.lines[ct.line],a=ct.from||10.45,b=ct.to||12.1,out=ct.out||14.2,k=pop(10.15,10.7)*(1-easeT(out,out+.3));
+ const k=pop(10.15,10.68)*(1-easeT(14.1,14.4));
  if(k<=0)return;
- let f=fit(ln.text,800,440,370,68,36,1.16),times=spread(ln.text.split(' '),a,b);
- at(250,1200,()=>{paperCircle(0,0,440);dots(300,-326,-1,1,6,6,30,brandDark,7);tuck(226,-380,.3,1.1);
-  g.translate(-250,-1200);block(f.lines,106,1040-f.lines.length*f.lh/2+f.size*.82,f.size,800,f.lh,ivory,'left',times)},0,k)
+ const copy=D.lines[D.vertical.circleText.line].text,words=copy.trim().split(/\s+/);
+ const rows=D.lang==='es'?[1,2,3,2,3]:[2,3,3,4,2,1];
+ let cursor=0;
+ const lines=rows.reduce((a,b)=>a+b,0)===words.length
+  ? rows.map(n=>{const start=cursor;cursor+=n;return words.slice(start,cursor).join(' ')})
+  : fit(copy,900,530,455,82,36,1.05).lines.map(ws=>ws.join(' '));
+ const r=386,gaps=Math.max(1,lines.length-1),step=Math.min(88,425/gaps);
+ at(448,964,()=>{
+  paperCircle(0,0,r);
+  tuck(224,-302,.48,1.2);
+  const y0=-(lines.length-1)*step/2;
+  lines.forEach((line,i)=>{
+   const y=y0+i*step,start=10.39+i*1.79/gaps;
+   const enter=pop(start,start+.36);
+   if(enter<=0)return;
+   const last=i===lines.length-1;
+   g.font='900 100px Round';
+   const width=Math.min(656,2*Math.sqrt((r-47)**2-(Math.abs(y)+49)**2));
+   const size=Math.min(last?98:87,100*width/g.measureText(line).width);
+   const accent=last||i===1;
+   // Each strip of type springs up from a slight tilt, then sits still.
+   const lift=1-easeT(start,start+.31);
+   at(0,y+28*lift,()=>{
+    g.transform(1,0,-.09,1,0,0);
+    text(line,0,5,size,width,'#244728');
+    text(line,0,0,size,width,accent?'#ffe087':ivory,'Round',1.8)
+   },(i%2?1:-1)*lift*.055,.86+.14*enter,enter)
+  });
+  // A drawn flourish and a pair of leaves finish the last word.
+  const u=easeT(12.44,12.86),y=-y0+62;
+  if(u>0){
+   g.beginPath();g.moveTo(-120,y);
+   g.quadraticCurveTo(-120+110*u,y+20*u,-120+220*u,y+40*u-35*u*u);
+   g.strokeStyle=honey;g.lineCap='round';g.lineWidth=8;g.stroke();
+   let grow=pop(12.7,13.04);
+   if(grow>0)tuck(100,y+5,1.1,.64*grow)
+  }
+ },0,k)
 }
 function work3(time){
- // the lawn runs on above the scene's top edge, so the workers get headroom at a slightly wider framing
- R(0,0,W,H,'#6f9f47');
- if(time<12.6){let p=sat((time-10.1)/2.5);scene(Math.floor(mix(9.2,12.6,p)*12)/12,()=>view(540,960,2.0,mix(500,580,ease(.05,1,p)),420,edging))}
- else{let rd=Math.floor(mix(12.6,15.9,sat((time-12.6)/4.85))*12)/12,nx=nozzleX(quant(rd-12.6));
-  scene(rd,()=>view(540,960,2.0,Math.min(1600-270,Math.max(270,nx-290)),420,blowing))}
+ if(time<12.6)scene(Math.floor(mix(9.66,12.88,sat((time-10.1)/2.5))*12)/12,()=>view(540,960,2.1334,mix(1010,1060,sat((time-10.1)/2.5)),450,tending));
+ else scene(Math.floor(mix(12.88,16.58,sat((time-12.6)/4.9))*12)/12,()=>view(540,960,mix(2.2,2.3,sat((time-12.6)/5)),800,452,planting))
 }
 function card(){
  let c=D.vertical.card,ln=D.lines[c.line],k=pop(c.from,c.from+.45)*(1-easeT(c.to-.3,c.to));
@@ -212,54 +240,31 @@ function card(){
   ring(400,hgt/2,156,42,0,PI/2,honey,6);
   tuck(-346,-hgt/2+18,-.4,1.1);
   g.translate(-490,-(top+hgt/2));
-  let times=spread(words,c.from+(c.wordsFrom||.4),c.from+(c.wordsTo||1.7)),n=0,y=top+60;
+  let times=spread(words,c.from+.4,c.from+1.7),n=0,y=top+60;
   fs.forEach((f,i)=>{let last=i===fs.length-1;y+=f.size*.86;block(f.lines,834,y,f.size,last?900:800,f.lh,last?'#ffd36a':ivory,'right',times.slice(n));n+=parts[i].split(' ').length;y+=f.lines.length*f.lh-f.size*.86+34})
  },0,k,k)
 }
 function shot3(){
  work3(T);
  if(T>=12.2&&T<13)irisIn(()=>work3(12.6),12.35,12.85,250,1200);
- R(W*(1-easeT(10.2,10.65))+W*easeT(14.15,14.45),1868,W,52,honey,0,7);
+ R(W*(1-easeT(10.2,10.65))+W*easeT(14.05,14.35),1868,W,52,honey,0,7);
  circleText();card()
 }
 
-// ---------- 4. The payoff: the lawn is done, Dad heads out, and a paper cloud opens on the real lake
-const LAKE_AT=18.8;   // when the cloud starts to open
-function neatV(time){
- let rd=Math.floor(mix(16.7,18.1,sat((time-17.45)/1.35))*12)/12,s=1.04+.04*ease(15.9,18.1,rd);
- let dx=mix(160,1720,sat((rd-16.25)/2.2)),sx=800+(dx-800)*s;
- scene(rd,()=>view(540,960,2.1334*1.06,Math.min(1600-238,Math.max(238,sx+40)),450,neatShot))
-}
-function lakeV(time){
- let lt=time-17.55,fx=mix(470,1000,easeT(19.75,20.45));
- view(540,960,2.1334*1.04,fx,450,()=>cam(820,470,1.03,()=>lake(lt,2.05)))
-}
-function cloudMask(id,x,y,r,fn){
- if(r<1)return;
- let c=offscreen(fn,id),o=c.getContext('2d'),m=o.getTransform();
- o.globalCompositeOperation='destination-in';o.translate(x,y);o.fillStyle='#000';o.fill(cloudPath(r*.78,r,11,.22));o.setTransform(m);o.globalCompositeOperation='source-over';
- g.drawImage(c,0,0,W,H)
-}
-function shot4(){
- if(T<LAKE_AT+.55)neatV(T);
- if(T>LAKE_AT){
-  let k=easeT(LAKE_AT,LAKE_AT+.55),r=mix(20,1500,k*k),x=mix(860,540,k),y=mix(900,960,k);
-  if(k<1){at(x,y,()=>{g.save();g.lineWidth=14;g.strokeStyle='#fff6dc';cast(8);g.stroke(cloudPath(r*.78,r,11,.22));cast(0);g.restore()});cloudMask('cloud',x,y,r,()=>lakeV(T))}
-  else lakeV(T)
- }
-}
+// ---------- 4. The payoff: the red door again, and someone finds it
+// The vertical has no delivery person: the truck is the payoff's animation, and it stays parked into the end card.
+courier=()=>{};
+const TS=.6,TX=600,TY=925,TIN=18.25,TOUT=27.4;
+function street(a){alpha(a,()=>{R(-400,700,2400,600,'#617276');R(-400,700,2400,40,'#e4d2aa',2,5);for(let j=-2;j<8;j++)R(322*j-46,862,176,9,'#efdfaa',2)})}
+function truckNow(){let v=960*(1-easeT(TIN,TIN+1.1))**1.4-2200*sat((T-TOUT)/1.5)**2,bob=3*sin((T-TIN)*14)*(1-easeT(TIN+.9,TIN+1.7));at(0,bob,()=>smallTruck(v))}
+function shot4(){scene(T,()=>view(540,960,mix(2.6,2.15,easeT(17.45,20.5)),800,mix(476,645,easeT(17.95,18.9)),()=>{home(1,450,true);street(easeT(TIN-.3,TIN+.1));truckNow()}))}
 
-// ---------- 5. End card: the lake shrinks into a circle and the truck pulls up in it (facing right, as in the film)
-// Rule 10: the truck is sized to the house's doors, as in the vertical Red Door (TS = .6 of its 1600x900 layer;
-// Dad, who fits the front door at .55, is .5 in the boat, further back). It sits on a shore road nearer to us
-// than the boat, so it passes in front of the boat's hull and Dad stays in sight above it.
-const TS=.6,TY=1085,TX=800;
-function bigTruck(v){
- E(TX+v,TY-2,TS*780,26,'#172a2b80',12);
- at(TX+v-800*TS,TY-692*TS,()=>{
-  layer('truckR',0,0,1600,900,()=>{at(1600,0,chassis,0,-1,1);R(1087,397,370,160,ivory,20,1)});
-  badgeLogo(575,440,760,290);
-  for(let x of [348,1288])at(x,692,()=>wheel(-v/80));
+// ---------- 5. End card: the payoff shrinks into a circle and the truck pulls up in it
+function smallTruck(v){
+ E(TX+v+736*TS,TY,786*TS,26*TS/.3,'#172a2b80',10);
+ at(TX+v-53*TS,TY-822*TS,()=>{
+  layer('truck',0,0,1600,900,()=>{chassis();badgeLogo(1025,411,760,238)});
+  for(let x of [312,1252])at(x,692,()=>wheel(v/50));
  },0,TS)
 }
 function endCard(){
@@ -268,69 +273,73 @@ function endCard(){
  at(0,0,()=>ring(0,0,300,64,0,PI/2,honey,8),0,easeT(end+.3,end+.9));
  at(1080,1920,()=>ring(0,0,300,64,PI,1.5*PI,honey,8),0,easeT(end+.4,end+1));
  dots(1040,40,-1,1,8,8,32,brand+'99',8*easeT(end+.5,end+1));dots(40,1880,1,-1,8,8,32,brand+'99',8*easeT(end+.5,end+1));
- let r=mix(1180,230,k),cx=mix(540,495,k),cy=mix(960,716,k),zk=mix(2.22,.8*230/396,k),fx=mix(1000,760,k),ly=mix(450,640,k);
+ let r=mix(1180,321,k),cx=mix(540,495,k),cy=mix(960,614,k),zk=mix(2.15,.686,k),ly=mix(645,650,k),lx=mix(800,1040,k);
  fill(circlePath(cx,cy,r),cream,14);
- masked('end',cx,cy,r,()=>view(cx,cy,zk,fx,ly,()=>{
-  cam(820,470,1.03,()=>lake(T-17.55,2.05));
-  // the shore and its road come in below the water, so the boat and Dad stay where they are
-  alpha(easeT(end+.05,end+.5),()=>{R(-600,906,2800,700,'#617276');R(-600,900,2800,40,'#e4d2aa',2,5);for(let j=-3;j<9;j++)R(322*j-46,1150,176,10,'#efdfaa',2)});
-  let v=-1500*(1-easeT(end+.35,end+1.6))**1.4+2600*sat((T-OUT_AT)/1.4)**2,bob=3*sin((T-end)*14)*(1-easeT(end+1.3,end+2.1));
-  at(0,bob,()=>bigTruck(v))
- }));
+ masked('end',cx,cy,r,()=>scene(T,()=>view(cx,cy,zk,lx,ly,()=>{
+  home(1,450,true);butterfly(482+41*sin(T*3),610+35*sin(5*T),.73);
+  street(1);truckNow()
+ })));
  ring(cx,cy,r+3,11,0,TAU,'#fff8e2',4);
- let a=easeT(end+.55,end+1.05);
- alpha(a,()=>at(495,345-50*(1-a),()=>{R(-174,-52,360,116,'#e8d6a6',22,4);R(-180,-58,360,116,ivory,24,7);badgeLogo(0,0,316,96)}));
- let ask=(D.lines[D.vertical.card.line].text.match(/[^.!?]+[.!?]*/g)||['']).pop().trim().toUpperCase(),q=pop(end+.75,end+1.2);
- if(q>0){g.font='900 60px Round';let sz=Math.min(60,60*750/g.measureText(ask).width);at(495,450,()=>{g.transform(1,0,-.17,1,0,0);text(ask,0,0,sz,780,brand,'Round',1.6)},-.012,q)}
- let b=easeT(end+.7,end+1.2);
- alpha(b,()=>at(0,40*(1-b),()=>{
-  text(D.name,495,980,56,790,ink,'Garden',1.4);
-  L(155,1020,835,1020,'#db9d45',3);
-  responsive(D.phone,495,1083,112,780,ink,true);
+ // The logo and call to action frame the round window. All type stays
+ // inside the social app margins even while the digits bounce.
+ const a=easeT(end+.55,end+.94);
+ alpha(a,()=>at(495,351-45*(1-a),()=>{
+  R(-211,-60,430,136,'#e8d6a6',24,5);
+  R(-215,-66,430,132,ivory,24,8);
+  badgeLogo(0,0,390,115)
  }));
- let c=pop(end+.95,end+1.45);
- if(c>0)at(495,1185,()=>{
-  R(-384,-42,780,100,'#c98b1d',50,4);R(-390,-50,780,100,honey,50,8);E(-340,0,36,36,brand,3);
-  at(-340,0,()=>P('M-24 -4L26 -26L4 24L0 4Z',ivory,2),0,.75);
- },0,c);
- if(c>.98)responsive(D.website,525,1188,48,640,ink,false)
+ const ask=(D.lines[D.vertical.card.line].text.match(/[^.!?]+[.!?]*/g)||['']).pop().trim().toUpperCase();
+ const q=pop(end+.64,end+1.14);
+ if(q>0)at(495,884,()=>{
+  R(-390,-50,780,109,brandDark,34,5);
+  R(-394,-57,788,108,brand,34,7);
+  g.transform(1,0,-.09,1,0,0);
+  text(ask,0,-3,69,748,ivory,'Round',2)
+ },0,.94+.06*q,q);
+ const b=easeT(end+.76,end+1.16);
+ alpha(b,()=>at(0,22*(1-b),()=>{
+  text(D.name,495,986,67,804,ink,'Garden',1.4);
+  responsive(D.phone,495,1092,126,805,ink,true)
+ }));
+ const c=pop(end+.96,end+1.44);
+ if(c>0)at(495,1191,()=>{
+  R(-395,-46,800,107,'#c98b1d',53,4);
+  R(-402,-53,804,106,honey,53,8);
+  E(-350,0,38,38,brand,3);
+  at(-350,0,()=>P('M-24 -4L26 -26L4 24L0 4Z',ivory,2),0,.78);
+  responsive(D.website,36,0,61,674,ink,false)
+ },0,.95+.05*c,c)
 }
-
 function frameV(){
- if(T<4.95)shot1();
- else if(T<10.1){shot2();if(T<5.55)shrinkOut(shot1,4.95,5.55,600,1000)}
+ if(T<5.22)shot1();
+ else if(T<10.1){shot2();if(T<5.76)shrinkOut(shot1,5.22,5.76,600,1000)}
  else if(T<17.45){shot3();if(T<10.7)shrinkOut(shot2,10.1,10.7,330,1100)}
  else if(T<20.52){if(T<18.05){shot3();irisIn(shot4,17.45,18.05,540,760)}else shot4()}
  else endCard()
 }
-// The film opens on black (to 0.35 s), fades up to empty paper by LEAD, and only then does the film's own clock
-// start, so every shape and word animates in from an empty page. T is the film's clock (the shot times above);
-// V is the real clock, T = V - LEAD. The time comes out of the end card's hold; the fade to black is on V.
-function paperBg(){R(0,0,W,H,grad(0,H,'#fff6dc','#ffefc8'))}
-function grainV(){g.save();g.resetTransform();g.globalCompositeOperation='overlay';g.globalAlpha=.3;g.fillStyle=g.createPattern(bake('grain',512,512,grain,1),'repeat');g.fillRect(0,0,screenC.width,screenC.height);g.restore();
- let v=g.createRadialGradient(540,900,380,540,960,1250);v.addColorStop(0,'#61370000');v.addColorStop(1,'#35172c40');R(0,0,W,H,v)}
-function finishV(){grainV();alpha(ease(DUR-.66,DUR-.12,V),()=>R(0,0,W,H,'black'))}
-window.duration=DUR;
-let V=0;
+function finishV(){
+ g.save();g.resetTransform();g.globalCompositeOperation='overlay';g.globalAlpha=.3;g.fillStyle=g.createPattern(bake('grain',512,512,grain,1),'repeat');g.fillRect(0,0,screenC.width,screenC.height);g.restore();
+ let v=g.createRadialGradient(540,900,380,540,960,1250);v.addColorStop(0,'#61370000');v.addColorStop(1,'#35172c40');R(0,0,W,H,v);
+ alpha(1-ease(.35,.9,RT)+ease(29.34,29.88,RT),()=>R(0,0,W,H,'black'))
+}
+window.duration=30;
 window.renderAt=function(seconds){
- V=DUR*sat(seconds/DUR);T=V-LEAD;t=T;seed=45;
+ RT=30*sat(seconds/30);T=Math.max(0,RT-OFF);t=T;seed=45;
  g.setTransform(S,0,0,S,0,0);g.imageSmoothingQuality='high';
- R(0,0,W,H,'black');
- if(T<0){alpha(ease(.35,LEAD,V),()=>{paperBg();grainV()});return}
  R(0,0,W,H,ink);frameV();finishV()
 };
 let playingV=false,startV=0,rafV;
 function toggleV(){
  if(playingV){cancelAnimationFrame(rafV);playingV=false;window.onplaystate&&onplaystate(false);return}
- if(V>=DUR-.02)V=0;
- playingV=true;startV=performance.now()-V*1000;window.onplaystate&&onplaystate(true);
- (function tick(){renderAt((performance.now()-startV)/1000);window.onframe&&onframe(V);if(V<DUR)rafV=requestAnimationFrame(tick);else{playingV=false;window.onplaystate&&onplaystate(false)}})()
+ if(RT>=29.98)RT=0;
+ playingV=true;startV=performance.now()-RT*1000;window.onplaystate&&onplaystate(true);
+ (function tick(){renderAt((performance.now()-startV)/1000);window.onframe&&onframe(RT);if(RT<30)rafV=requestAnimationFrame(tick);else{playingV=false;window.onplaystate&&onplaystate(false)}})()
 }
 window.toggleFilm=toggleV;window.seekFilm=s=>{let was=playingV;if(was)toggleV();renderAt(s);if(was)toggleV()};
-window.filmTime=()=>V;window.filmPlaying=()=>playingV;
+window.filmTime=()=>RT;window.filmPlaying=()=>playingV;
 window.filmReady=(async()=>{
  D=await (await fetch('client/'+(opt.get('lang')==='es'?'es':'client')+'.json')).json();
- brand=D.brand||brand;LEAD=D.vertical.lead??LEAD;OUT_AT=D.vertical.truckOut??OUT_AT;DUR=D.vertical.duration??DUR;window.duration=DUR;
+ brand=D.brand||brand;
  porchPlate=new Image();porchPlate.src='house.webp';
  flora=new Image();flora.src='folds.webp';
  mark=new Image();mark.src='client/'+D.logo;
