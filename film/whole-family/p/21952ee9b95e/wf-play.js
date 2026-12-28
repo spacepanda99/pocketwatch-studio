@@ -12,7 +12,9 @@ function yardLayers(after,dusk){
 }
 function strands(time,litK){
  let r=ringAt(time),low=sat((r[1]-338)/302),out=[];
- for(let [a,sag,n,off] of [[EAVE1,mix(150,40,low),17,0],[EAVE2,mix(110,30,low),7,9]])
+ // Pull the strands taut as Dad hooks the ring, clear of the seated guests.
+ let taut=ease(17.25,17.84,time);
+ for(let [a,sag,n,off] of [[EAVE1,mix(150-86*taut,40,low),17,0],[EAVE2,mix(110-41*taut,30,low),7,9]])
   out.push(...strand(a,r,sag,n,i=>ease(.06*(i+off),.06*(i+off)+.18,litK*1.6),low>.05&&low<.98||time>4.5&&time<5.6?1:.2));
  at(r[0],r[1],()=>{g.beginPath();g.arc(0,0,9,0,TAU);g.strokeStyle='#6f6a62';g.lineWidth=4;cast(2);g.stroke();cast(0)});
  return out
@@ -28,11 +30,11 @@ function backyard(time,after,o={}){
  if(o.dad)o.dad();
  if(o.pop>0)familyTable(time,o.pop);
  sideTable();invitation(o.cardTime??9);
- if(dusk>0){duskWash(dusk*.82);
+ if(dusk>0){duskWash(dusk*.82,0,0,1600,912);
   for(let [x,y,w,h] of [[70,266,234,204],[760,266,234,204],[462,310,106,70]])glowDot(x+w/2,y+h/2,w*.9,'#ffb85a',.35*dusk);
-  glowDot(820,640,520,'#ffb85a',.22*(o.lit||0))}
- shine(gl,1);
- if(o.lit>0)for(let i=0;i<14;i++){let a=time*.6+i*1.7,x=520+620*hash(i*3.3)+40*sin(a),y=520+200*hash(i*7.1)+30*cos(a*1.3);glowDot(x,y,16,'#fff2a0',o.lit*.5*(.5+.5*sin(time*4+i*2)))}
+  glowDot(950,606,516,'#ffb85a',.22*(o.lit||0))}
+ shine(gl.filter(([x,y])=>!o.lit||x<624||x>694||y<246),1);
+ if(o.lit>0)for(let i=0;i<14;i++){let a=time*.6+i*1.7,x=520+620*hash(i*3.3)+40*sin(a),y=520+200*hash(i*7.1)+30*cos(a*1.3);if(x>565&&x<1320)continue;glowDot(x,y,16,'#fff2a0',o.lit*.5*(.5+.5*sin(time*4+i*2)))}
 }
 // ------------------------------------------------------------ shot 1: the invitation, then the yard
 function shotOpen(){
@@ -114,7 +116,7 @@ function dadNeat(time){
   at(652,650,()=>dad(0,0,1,{walk:0,amp:0,mood:1,hands:[[60,-330],[150,-372-60*flip]],front:()=>{L(150,-372-60*flip,232,-400-80*flip,'#8c9b98',6,2);R(220,-414-86*flip,46,10,'#c9d6cf',3,2)}}),0,DADS)}
 }
 function shotEvening(){
- let s=1.0+.05*ease(18.1,20.5),cx=mix(800,830,ease(18.1,20.5)),cy=mix(462,500,ease(18.1,20.5));
+ let move=ease(18.05,19.73),s=1+.39*move,cx=mix(800,950,move),cy=mix(455,571,move);
  let dusk=ease(18.1,18.7),pop=sat((t-18.2)/.9),lit=sat((t-18.75)/.6);
  cam(cx,cy,s,()=>backyard(t,true,{dusk,pop,lit,smoke:ease(18.6,19.2),dad:()=>dadNeat(t)}))
 }

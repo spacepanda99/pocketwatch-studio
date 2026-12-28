@@ -44,15 +44,13 @@ function hedgeRow(time,s){for(let h of hedge)hedgeShrub(h,time,s)}
 // One card, 480 x 300 when open, standing on the side table. The cover swings open on its spine; the party folds
 // up from the gutter: grass, a little hedge, the table with the family, the grill and a string of lights.
 const CARD={x:300,y:814,s:.42};
-function miniFolk(x,y,c,hair,s=1){at(x,y,()=>{R(-15,-30,30,32,c,10,2);E(0,-44,13,14,'#f0b48a',2);P(hair,'#5a3424',1)},0,s)}
 function cardPanel(){R(0,-300,240,300,'#fff6df',4,3);R(8,-292,224,200,grad(-292,200,'#bfe4e6','#fff0cf'),3)}
 function cardPopups(pop,lit){
  let up=(a,b,y,fn)=>{let k=ease(a,b,pop*1.6);if(k>0)at(0,y,fn,0,1,k*(1+.08*sin(PI*k)))};
  up(0,.45,-40,()=>{for(let i=0;i<13;i++)leaf(-215+i*36,0,46,24,(i%2?.2:-.2),greens[2+i%3],1.6);for(let i=0;i<9;i++)leaf(-200+i*50,4,38,20,(i%2?-.4:.3),cool[2+i%3],1.4)});
  up(.1,.55,-20,()=>{R(-236,-14,472,16,'#93b54c',2,2);for(let i=0;i<39;i++)L(-232+i*12,0,-230+i*12,-10,'#6f9a43',2)});
  up(.3,.8,-24,()=>grillMini());
- up(.4,.9,-24,()=>{for(let [x,c,h] of [[-6,'#c06c84',0],[40,'#3c9a7f',1],[86,'#d98b3a',0],[132,'#5b7fc4',1]])miniFolk(x,-42,c,h?'M-13 -50 Q0 -64 13 -50 Q8 -58 -13 -50Z':'M-14 -46 Q-12 -62 0 -60 Q12 -62 14 -46 Q0 -54 -14 -46Z',1);
-  R(-30,-46,196,12,'#e9dcbc',3,2);R(-26,-34,188,34,'#f6efe2',4,2);for(let i=0;i<8;i++)R(-24+i*24,-34,10,34,'#d94a3a77');R(-26,-22,188,8,'#d94a3a55')});
+ up(.4,.94,-22,()=>at(0,22,invitationPicnic));
  let lk=ease(.55,1,pop);
  if(lk>0)at(0,0,()=>{let gl=strand([-222,-262],[222,-262],78,10,i=>ease(.08*i,.08*i+.25,lit*1.25),0,.62);shine(gl,.5)},0,1,lk)
 }
@@ -70,9 +68,9 @@ function invitation(time){
  at(CARD.x,CARD.y,()=>{
   E(0,6,250*(.55+.45*open),18,'#2b1a1040',6);
   cardPanel();
+  R(-3,-300,6,300,'#e2cfa6',2,1)
   if(k<0){at(0,0,()=>cardCover(false),0,k,1);g.save();g.beginPath();g.rect(240*k-2,-340,244-240*k,344);g.clip();cardPopups(pop,lit);g.restore()}
   else at(0,0,()=>cardCover(true),0,k,1);
-  R(-3,-300,6,300,'#e2cfa6',2,1)
  },0,CARD.s)
 }
 // "Saturday." folds up out of the card's gutter, like the rest of the party.
