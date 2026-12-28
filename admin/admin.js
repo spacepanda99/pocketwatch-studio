@@ -2680,9 +2680,16 @@ function openPriceCampaign(c) {
   };
   on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deletePriceCampaign', { id: c.id }), 'Deleted.').then((r) => r && drawer.close()));
 }
-function openCampaign(c) {
+// the four emails of a campaign, and the fields that are filled in for each business (pw-admin.js compose)
+const EMAIL_DAYS = ['first day', '3 days later', '7 days later', '13 days later'];
+const EMAIL_TAGS = [['Business name', '{business}'], ['City', '{city}'], ['Website', '{website}'], ['Commercial link', '{link}'], ['Price', '{price}'], ['Offer end date', '{offer_end}']];
+async function openCampaign(c) {
   const body = $('#drawer-body');
   const s = (c && c.subjects) || {};
+  let templates;
+  try { templates = (await api('getSettings')).settings.templates; } catch (e) { toast(errText(e), true); return; }
+  // blank parts show the Settings wording, which is what would be sent
+  const mails = templates.map((t, i) => { const own = (c && c.emails && c.emails[i]) || {}; return { subject: own.subject || t.subject, body: own.body || t.body }; });
   body.innerHTML = `<div class="dhead"><h1>${c ? 'Edit campaign' : 'Add campaign'}</h1><button class="btn ghost" data-close>Close</button></div>
     <form id="campaign" class="card">
       <div class="grid">
@@ -2690,18 +2697,30 @@ function openCampaign(c) {
         <label>Campaign type<select name="type">${Object.entries(CAMPAIGN_TYPES).map(([k, v]) => `<option value="${k}"${!c || c.type === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Switch subject every (businesses)<input name="block" type="number" min="1" max="1000" value="${c ? c.block || 50 : 50}"></label>
       </div>
-      <h2 style="margin-top:16px">Subject</h2>
-      <label>Subject A<input name="A" required maxlength="200" value="${esc(s.A || '')}"></label>
-      <label style="margin-top:8px">Subject B<input name="B" required maxlength="200" value="${esc(s.B || '')}"></label>
+      <div style="position:sticky;top:0;z-index:1;background:inherit;padding:10px 0;margin-top:12px">
+        <p class="small soft" style="margin:0 0 6px">Click in a subject or message, then add a field:</p>
+        <div class="row" style="flex-wrap:wrap;gap:6px">${EMAIL_TAGS.map(([t, v]) => `<button type="button" class="chip" data-tag="${v}">${t}</button>`).join('')}</div>
+      </div>
+      ${mails.map((m, i) => `<h2 style="margin-top:16px">Email ${i + 1} <span class="small soft">${EMAIL_DAYS[i]}</span></h2>
+      ${i ? `<label>Subject<input data-field name="s${i}" maxlength="200" value="${esc(m.subject)}"></label>`
+        : `<label>Subject A<input data-field name="A" required maxlength="200" value="${esc(s.A || '')}"></label>
+      <label style="margin-top:8px">Subject B<input data-field name="B" required maxlength="200" value="${esc(s.B || '')}"></label>`}
+      <label style="margin-top:8px">Message<textarea data-field name="b${i}" rows="10" maxlength="4000">${esc(m.body)}</textarea></label>`).join('')}
       <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn red">Save campaign</button>
         ${c && !c.assigned ? '<button type="button" class="link" data-delete>Delete campaign</button>' : ''}</div>
     </form>`;
   if (!drawer.open) drawer.showModal();
   $('[data-close]', body).onclick = () => drawer.close();
+  // a field button types its {tag} where the cursor last was (mousedown is stopped so the box keeps the cursor)
+  let field = $('[name="b0"]', body);
+  on(body, '[data-field]', (x) => { field = x; }, 'focus');
+  on(body, '[data-tag]', (b, e) => e.preventDefault(), 'mousedown');
+  on(body, '[data-tag]', (b) => { field.focus(); field.setRangeText(b.dataset.tag, field.selectionStart, field.selectionEnd, 'end'); });
   $('#campaign', body).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target.elements;
-    act($('button', e.target), () => api('saveCampaign', { id: c ? c.id : '', name: f.name.value, type: f.type.value, block: f.block.value, subjects: { A: f.A.value, B: f.B.value } }), 'Campaign saved.').then((r) => r && drawer.close());
+    const emails = EMAIL_DAYS.map((_, i) => ({ subject: i ? f['s' + i].value : '', body: f['b' + i].value }));
+    act($('button.red', e.target), () => api('saveCampaign', { id: c ? c.id : '', name: f.name.value, type: f.type.value, block: f.block.value, subjects: { A: f.A.value, B: f.B.value }, emails }),'Campaign saved.').then((r) => r && drawer.close());
   };
   on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deleteCampaign', { id: c.id }), 'Deleted.').then((r) => r && drawer.close()));
 }
