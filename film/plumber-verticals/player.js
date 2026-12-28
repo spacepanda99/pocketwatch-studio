@@ -2,7 +2,7 @@
 // ?f=1..4 picks the film and &c=<client id> fills it from that client's public ad record (no c = the Capeway sample).
 // &t=<seconds> draws one still frame and sets window.__ready, for checking a frame against the kit's.
 // The sound is the clock: every position below is worked out from the time alone. Coordinates are the kit's 1080x1920.
-import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS } from './films.js?v=said';
+import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS, MUSIC } from './films.js?v=music';
 
 const W = 1080, H = 1920, S = 2 / 3, D = Math.PI / 180;
 const CREAM = '#fff5dc';
@@ -553,6 +553,16 @@ function follow(v, i, t) {
 }
 
 /* ---------- playing ---------- */
+let track = SOUND;
+// the music picked for this video in the Pocket Watch admin (Creative > Details); none or no answer: the video as made
+async function pickedTrack() {
+  try {
+    const n = FILMS.indexOf(F) + 1;
+    const r = await fetch(`${MEDIA_BASE.replace('shared/plumber-verticals/', '')}film-plumber-vertical-${n}/look.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    const id = r.ok ? (await r.json()).music : '';
+    return MUSIC.includes(id) ? `music-${id}.m4a` : SOUND;
+  } catch { return SOUND; }
+}
 const sound = new Audio();
 sound.preload = 'auto';
 let state = 'loading', waiting = 0, stalled = 0, heard = 0, heardAt = 0, shown = -1, raf = 0;
@@ -619,7 +629,7 @@ function pause() {
 function play() {
   if (state === 'loading' || state === 'playing') return;
   if (state === 'poster' || state === 'ended' || sound.failed) {
-    if (sound.failed) { sound.failed = false; source(sound, MEDIA_BASE + SOUND); }
+    if (sound.failed) { sound.failed = false; source(sound, MEDIA_BASE + track); }
     for (const j of [...videos.keys()]) if (j > 0) release(j);
     const first = load(0);
     first.first = undefined;
@@ -819,7 +829,8 @@ async function init() {
 
   const at = sourceTime(0, POSTER_AT).at;
   const first = load(0, at);
-  source(sound, MEDIA_BASE + SOUND);
+  track = await pickedTrack();
+  source(sound, MEDIA_BASE + track);
   show('poster');
   render(POSTER_AT);
   await seekTo(first, at);

@@ -432,7 +432,7 @@ const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
-import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm, liveCard, liveSrc, loadFrame, dropFrame } from './film-ads.js?v=10';
+import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm, liveCard, liveSrc, loadFrame, dropFrame, LIVE_MUSIC } from './film-ads.js?v=livemusic';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
@@ -1435,6 +1435,24 @@ views.production = (el) => {
     addStatusButtons(list);
     if (!list.length) $('#ad-list', el).innerHTML = `<p class="small soft">No ${adInactive ? 'inactive' : 'active'} videos here.</p>`;
   };
+  // the music of a live vertical, saved like a film's look; the player reads it when it loads
+  function liveMusic(det, frame, ad) {
+    const id = 'film-plumber-vertical-' + ad.live, label = document.createElement('label'), note = document.createElement('p');
+    label.innerHTML = 'Music<select disabled>' + LIVE_MUSIC.map(([v, n]) => `<option value="${v}">${n}</option>`).join('') + '</select>';
+    note.className = 'small soft'; note.textContent = 'Saves by itself. Press play above to hear it.';
+    det.append(label, note);
+    const pick = $('select', label);
+    getPublic(TL_BUCKET + id + '/look.json').catch(() => null).then((look) => { pick.value = look?.music || ''; pick.disabled = false; });
+    pick.onchange = async () => {
+      pick.disabled = true; note.textContent = 'Saving…';
+      try {
+        await api('saveAdLook', { id, look: pick.value ? { music: pick.value } : {} });
+        note.textContent = 'Saved. Press play above to hear it.';
+        if (frame.dataset.on) frame.src = frame.dataset.src;
+      } catch (e) { note.textContent = 'Not saved: ' + errText(e); }
+      pick.disabled = false;
+    };
+  }
   // called after the Details listeners are on, so the Details made here for a live vertical only holds its button
   function addStatusButtons(list) {
     for (const card of $$('#ad-list > .card', el)) {
@@ -1446,6 +1464,7 @@ views.production = (el) => {
       const row = document.createElement('p'), b = document.createElement('button'), label = () => (isInactive(ad) ? 'Make active' : 'Make inactive');
       row.style.margin = '10px 0'; b.type = 'button'; b.className = 'btn ghost'; b.style.padding = '8px 14px'; b.textContent = label();
       row.append(b); $('summary', det).after(row);
+      if (ad.live) liveMusic(det, frame, ad);
       b.onclick = async () => {
         const inactive = !isInactive(ad);
         b.disabled = true; b.textContent = 'Saving…';

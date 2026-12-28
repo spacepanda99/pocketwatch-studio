@@ -5,6 +5,8 @@
 export const MEDIA_BASE = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/shared/plumber-verticals/';
 export const RECORDS = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/records/';
 export const SOUND = 'mix-3.m4a'; // music only: no announcer, no tones on the phone digits
+// other tracks the admin's Details can pick for a video (music-<id>.m4a beside SOUND)
+export const MUSIC = ['playful', 'breezy-guitar', 'country-porch', 'sunny-whistle', 'happy-handclaps'];
 export const LENGTH = 30;
 
 // Shown when the address names no client (&c=). These are the kit's own words and colours.

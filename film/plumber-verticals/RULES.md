@@ -7,5 +7,5 @@ This template is used for vertical videos across industries. A new one follows a
 3. **Faces clear of the bar.** Frame the opening clip so the face sits to the right of the bar (`cx` in films.js).
 4. **Words follow the announcer.** Headline words appear at the pace of the wide ad's spoken opening line (`said` in films.js, first word at 1.63 s).
 5. **Room on the end card.** Clear space between the company name and "Call us today." They never touch.
-6. **No tones or bells on phone numbers.** The digits hop silently; the soundtrack is music only, no announcer.
+6. **No tones or bells on phone numbers.** The digits hop silently; the soundtrack is music only, no announcer. The admin's Details offers the other tracks; a new video gets the same menu.
 7. **Check before publishing.** Look at one frame of each opening and the end card.
