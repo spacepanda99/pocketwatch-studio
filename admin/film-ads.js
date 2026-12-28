@@ -37,7 +37,7 @@ addEventListener('message', (e) => {
     if (!f.isConnected) { frames.delete(f); continue; }
     if (f.contentWindow !== e.source) continue;
     if (e.data.pwReady) { s.ready = true; if (s.picks) post(f, { pwTakes: s.picks }); if (s.ask) { post(f, s.ask); s.ask = null; } }
-    if ('pwSegmentEnd' in e.data && e.data.pwSegmentEnd === s.ask_n) { s.active = 0; s.paint(); if (document.fullscreenElement === f) document.exitFullscreen(); }
+    if ('pwSegmentEnd' in e.data && e.data.pwSegmentEnd === s.ask_n) { s.active = 0; s.paint(); }
   }
 });
 const stopped = (f) => { const s = frames.get(f); if (s) { s.ready = false; s.ask = null; s.active = 0; s.paint(); } };
@@ -59,9 +59,7 @@ export async function setupFilm(card, ad, esc, api) {
   const f = card.querySelector('iframe'), list = card.querySelector('[data-lines]'), s = { ready: false, ask: null, ask_n: 0, active: 0, picks: null, paint() {} };
   frames.set(f, s);
   const tap = card.querySelector('[data-cover]');
-  tap.onclick = () => { s.ask = { pwSegment: { n: s.ask_n = ++asks, from: 0, to: 1e9 } }; startFilm(f);   // one press does it all (2026-12-28): fill the screen, show the loading watch (no second button), then play
-    f.requestFullscreen?.().catch(() => {});
-    f.addEventListener('load', () => { if (s.ask) f.contentDocument?.body.classList.add('waiting'); }, { once: true }); };
+  tap.onclick = () => { s.ask = { pwSegment: { n: s.ask_n = ++asks, from: 0, to: 1e9 } }; startFilm(f); };   // a tap on the cover loads the player and plays
   card.querySelector('.ad-det').addEventListener('toggle', (e) => { if (e.target.open) loadFrame(f); });   // Details change the look, so the player has to be there
   let lines, film, saved; try {
     [film, saved] = await Promise.all([json(FILM(ad.film) + 'film.json', { cache: 'no-cache' }), json(`${LOOKS}${filmId(ad)}/look.json?t=${Date.now()}`, { cache: 'no-store' }).catch(() => ({}))]);
