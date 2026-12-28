@@ -20,8 +20,8 @@ function tallField(key,test,n,x0,x1,y0,y1,hmin,hmax,s=1.25){
   pts.sort((a,b)=>a[1]-b[1]);
   for(let [x,y,i] of pts){let k=(y-560)/440,h=(hmin+(hmax-hmin)*hash(i*11))*(.55+.7*k);
    let lean=(hash(i*5)-.5)*h*.55;blade(x,y,h,3.2+5*k,lean,tallPal[Math.floor(hash(i*17)*6)],1+1.6*k);
-   if(hash(i*23)<.018){L(x,y,x+lean*.8,y-h*1.15,'#7f9a3e',2+k*1.5,1);E(x+lean*.8,y-h*1.15,(3+3.5*k),(3+3.5*k),hash(i*29)<.6?'#ffd23a':'#fff7e2',2)}
-   else if(hash(i*31)<.05){L(x,y,x+lean,y-h*1.2,'#b9a65a',2,1);E(x+lean,y-h*1.2,3,10+6*k,'#d8c477',1)}}
+   if(hash(i*23)<.12)tuft(x+3,y,h*.88,2+k*2,lean-8,tallPal[4])
+  }
  },s)}
 const weedy=(x,y,i)=>{};
 const probe=document.createElement('canvas').getContext('2d');
@@ -363,10 +363,15 @@ function gardenFence(){
   P('M0 0L34 32V302H26V36Z','#e6c695');
   for(let y of [73,203])E(0,y,4,4,'#a5794c',1)
  });
- R(0,320,2600,116,'#684023');
- for(let i=0;i<13;i++)bush(70+i*210,322,139,69+hash(i)*71,i%2?greens:cool,98,40);
- for(let i=0;i<96;i++)plant(12+27*i,402+rnd()*16,13+rnd()*19,one(petals));
- for(let i=0;i<36;i++)sprig(27+i*74,433,37+rnd()*48,rnd()-.5,cool,3)
+ R(0,325,2600,110,grad(325,110,'#236747','#194e38'));
+ for(let i=0;i<13;i++)bush(70+i*210,331,139,61+hash(i)*58,i%2?greens:cool,76,35);
+ for(let i=0;i<66;i++)sprig(12+i*40,416,38+rnd()*34,rnd()-.5,cool,3);
+ R(0,401,2600,30,grad(401,30,'#a16a39','#603b2a'));
+ for(let j=0;j<17;j++){
+  R(j*161,400,158,22,'#c88d50',4,2);
+  R(j*161,400,158,5,'#f4c585',2)
+ }
+ R(0,422,2600,9,'#315834')
 }
 // Layered folded blades. Their roots remain fixed as the deck runs over them.
 function turf(w,h){
@@ -382,13 +387,24 @@ function tuft(x,y,h,w,dx,c){
  p.quadraticCurveTo(x+w+dx*.24,y-h*.5,x+w,y);p.closePath();fill(p,c);
  p=new Path2D();p.moveTo(x,y);p.lineTo(x+dx,y-h);p.quadraticCurveTo(x+w+dx*.24,y-h*.5,x+w,y);fill(p,'#00383545')
 }
-function rough(w,h,deep){
- for(let j=0;j<deep;j++){
-  const y=h-(deep-j-1)*26;
-  for(let i=0;i<w/12;i++){
-   const x=i*12+16*rnd(),len=46+rnd()*70+19*cos(x*.049);
-   for(let k of [-1,0,1])tuft(x,y,len*(.63+.39*rnd()),5+rnd()*5,(k+rnd()-.5)*31,one(tallPal));
-   if(rnd()<.042){L(x,y,x+12,y-len-12,'#739633',3);daisy(x+12,y-len-12,10+rnd()*6,one([ivory,petals[2]]))}
+// Staggered bands of folded paper grass. Short blades in front break up
+// the baseline, taller ones behind them catch the light.
+function rough(w,h,rows,edge=false){
+ const shades=['#19533a','#286e39','#3e8739','#579a3a','#78af40','#a4c84e','#bed666'];
+ const pitch=edge?8:11;
+ for(let row=0;row<rows;row++){
+  const y=h-(rows-1-row)*(edge?10:24);
+  for(let i=0;i<w/pitch;i++){
+   const x=i*pitch+rnd()*pitch,drift=sin(.029*x+row)*6;
+   const height=(edge?59:82)*(1+.16*sin(.04*x)+.1*cos(.098*x))*(.65+.55*rnd());
+   const base=y-rnd()*(edge?5:11);
+   const tone=Math.floor(rnd()*2)+((row+1)%3);
+   for(let j=-1;j<=1;j++){
+    const dx=(j+rnd()-.5)*(edge?14:20)+drift;
+    const len=height*(.59+.53*rnd());
+    tuft(x,base,len,(edge?2.6:3.4)+rnd()*2.5,dx,shades[tone+j+1])
+   }
+   if(i%2===0)tuft(x+4,base,height*.88,1.7,drift+5,shades[5])
   }
  }
 }
@@ -439,7 +455,8 @@ function mowing(){
   layer('cut',-off,423,3000,505,()=>turf(3000,505));
   E(ax-70,ground-2,301,29,'#29482662',6);
   // The leading edge of the swath disappears beneath the housing.
-  g.save();g.beginPath();g.rect(ax+85,0,1600,900);g.clip();
+  g.save();g.beginPath();g.moveTo(ax+92,340);g.lineTo(ax+92,580);
+  g.quadraticCurveTo(ax+127,630,ax+178,658);g.lineTo(1800,658);g.lineTo(1800,340);g.clip();
   layer('high',-off,362,3000,291,()=>rough(3000,291,6));g.restore();
   landscaper(true,x,ground,dist,[[ax-315,345],[ax-373,346]],()=>{
    at(ax,ground,()=>{
@@ -448,75 +465,116 @@ function mowing(){
    })
   });
   clippings(ax-219,604,dist,20,85);
-  g.save();g.beginPath();g.rect(ax+175,0,1600,900);g.clip();
+  g.save();g.beginPath();g.moveTo(ax+201,450);
+  g.quadraticCurveTo(ax+155,587,ax+185,684);g.lineTo(1800,684);g.lineTo(1800,450);g.clip();
   layer('fringe',-off,485,3000,190,()=>rough(3000,190,2));g.restore();
   layer('frontRow',-off*1.07,743,3100,208,()=>rough(3100,208,2))
  })
 }
 
-// A vertical edging disc follows the seam. Its guide wheel rides on the
-// path while upright tufts ahead of the blade become a short, crisp lip.
+// One continuous cross-section of lawn and paving for edging and cleanup.
+// The curb slopes toward the camera. All cutting coordinates follow it.
+const slope=.054;
+function seamY(x){return 608+slope*(x-1040)}
 function border(){
- layer('borderPlants',0,-94,2600,435,gardenFence);
- layer('borderGrass',0,328,2600,290,()=>turf(2600,290));
- R(0,590,2600,46,'#57402c');
- for(let i=0;i<1500;i++)R(rnd()*2600,593+rnd()*20,3+rnd()*7,3,one(['#976342','#b18254','#362917']),1);
- R(0,580,2600,17,'#38653a',1,3);
- for(let i=0;i<1300;i++){
-  const x=i*2;
-  tuft(x,586+7*rnd(),10+13*rnd(),3.5,(rnd()-.5)*10,one(tallPal))
+ layer('fence',0,-94,2600,435,gardenFence);
+ layer('borderGrass',0,328,2600,410,()=>turf(2600,410));
+ g.save();g.transform(1,slope,0,1,0,seamY(0));
+ // A very short fringe above the dark reveal of the freshly cut soil.
+ R(0,-19,2600,31,grad(-19,31,'#4c3023','#845234','#462e20'));
+ for(let i=0;i<1950;i++)R(rnd()*2600,-13+rnd()*15,2+rnd()*7,1+rnd()*3,one(['#976342','#b18254','#362917']),1);
+ R(0,-24,2600,12,'#345f2d',1,2);
+ for(let i=0;i<1600;i++){
+  const x=i*1.64;
+  tuft(x,-13-3*rnd(),9+9*rnd(),3,(rnd()-.5)*7,one(tallPal))
  }
- R(0,613,2600,300,'#af9066');
- for(let j=-1;j<=8;j++){
-  let x=j*372;
-  at(x,615,()=>{
-   P('M6 0H366Q374 0 370 9L330 298H-40Z',grad(0,294,j%2?'#eacf99':'#f4dcaa','#fff0c9'),3);
-   L(12,4,362,4,'#fff7d5',5);L(369,9,328,297,'#c39d72',6)
-  })
- }
- for(let i=0;i<2200;i++)E(rnd()*2600,627+rnd()*275,rnd()*3,1+1.6*rnd(),one(['#b579453d','#ffffefa6','#9e6a4633']))
+ // Bevel the walk so the exposed edge stays legible in the wide shot.
+ R(0,0,2600,410,'#9f805f');
+ for(let j=-1;j<=8;j++)at(j*386,0,()=>{
+  P('M8 0H377Q386 0 385 11L338 405H-50L0 11Q1 0 8 0Z',grad(0,398,j%2?'#dac49e':'#e4d0ad','#f2deba','#fff1cf'),3);
+  P('M2 11Q3 1 10 1H376Q384 1 383 11L379 15H3Z','#fff0c9');
+  L(5,15,379,15,'#c2a27b',2);L(384,11,336,404,'#b29069',4);
+  L(6,14,-43,403,'#fff1d3',3)
+ });
+ for(let i=0;i<2600;i++)E(rnd()*2600,18+rnd()*370,rnd()*2.6,1+1.4*rnd(),one(['#b579453d','#ffffefa6','#9e6a4633']));
+ g.restore()
 }
 function edgeDisc(x,y,dist){
- E(x-22,y+7,137,12,'#4f351e67',4);
- tire(x-99,y-29,29,dist);
- at(x,y-49,()=>{
-  at(0,0,()=>{
-   E(0,0,53,53,'#607573',3);E(0,0,46,46,'#d7e6d4',2);
-   for(let j=0;j<8;j++)at(0,0,()=>P('M-8 -30L-4 -51L10 -49Z','#718987'),j*PI/4)
-  },dist/13);
-  P('M-76 7A76 76 0 0 1 76 7L57 6A57 57 0 0 0 -57 6Z','#d94a1e',6);
-  P('M-72 0A72 72 0 0 1 72 0Z',grad(-71,73,'#ffb532','#ee692a'),5);
-  L(-63,2,63,2,'#812e20',7,3);L(-101,16,0,-10,ink,11,3);
-  E(0,0,26,26,ink,4);E(0,0,15,15,'#a7bcb4',3);E(0,0,8,8,gold,2)
- })
+ // Keep the guide tire on top of the walk, and tuck the bottom
+ // of the steel blade into the groove behind the paving lip.
+ at(x,y,()=>{
+  E(-38,10,148,10,'#51362054',5);
+  tire(-114,-22,36,dist);
+  g.save();g.beginPath();g.rect(-160,-140,270,140);g.clip();
+  at(0,-49,()=>{
+   E(0,0,62,62,'#273e40',3);E(0,0,59,59,'#e0ece1',2);
+   E(0,0,53,53,grad(-53,106,'#91a9ae','#b6cac6','#778f94'));
+   at(0,0,()=>{
+    for(let j=0;j<3;j++)at(0,0,()=>{
+     P('M-7 22L-16 46Q1 53 16 46L7 22Z','#425c62');
+     P('M-21 31L-33 34L-32 29L-21 18Z','#e6f0e2')
+    },j*TAU/3)
+   },dist/14);
+   P('M-86 12A86 86 0 0 1 86 12L67 14L61 -1L-63 -1L-75 32L-97 30Z','#9b3a21',5);
+   P('M-82 6A82 82 0 0 1 82 6Z',grad(-78,86,'#ffc941','#f98520','#df521b'),6);
+   P('M-72 -12Q-45 -85 30 -63Q-37 -76 -72 -12Z','#fff5ad');
+   P('M-79 3H79V12H-83Z','#8f351d',2);
+   for(let i=0;i<3;i++)L(16+i*13,-40,10+i*13,-27,'#aa421f',5,1);
+   L(-114,27,-14,-1,ink,16,4);L(-111,23,-19,-4,'#789b92',4);
+   E(-114,27,9,9,honey,2);E(0,0,28,28,ink,4);E(0,0,19,19,'#a7bcb4',3);
+   E(0,0,10,10,gold,2);L(-4,3,4,-3,'#804219',3)
+  });
+  g.restore()
+ },Math.atan(slope))
+}
+// Each clipping starts at the blade, arcs back and lands in world space.
+// The blower picks up the very same pieces in the next shot.
+function cuttings(off,bladeX,air=-500,airborne=false){
+ for(let i=0;i<485;i++){
+  const root=5*i+hash(i)*5,travel=61+hash(2*i)*134;
+  const age=(bladeX-root)/travel;
+  if(age<0 || (age<1)!==airborne)continue;
+  const p=sat(age),landing=root-travel*(.53+hash(i*7)*.51);
+  const x=mix(root,landing,p)-off;
+  const y=seamY(x+off)-7+(.15+hash(i*11))*119*p*p-4*p*(1-p)*(28+hash(i*3)*89);
+  const gust=sat((air+100-x)/435);
+  if(gust>=1 || x>1650 || (x<-28 && !gust))continue;
+  const length=8+12*hash(i*13),angle=hash(i)*TAU+6*p+gust*11;
+  alpha(1-gust,()=>at(x+gust*(590+110*hash(i*9)),y-4*gust*(1-gust)*(43+96*hash(i*7))+131*gust*gust,()=>{
+   P('M0 0 Q5 -3 '+length+' 0 L2 4Z',tallPal[1+i%4],.7)
+  },angle))
+ }
 }
 function edging(){
  const u=t-11.34,dist=u*274,off=dist*.56,x=404+dist-off,hx=x+524;
- const push=ease(11.79,13.45);
- cam(mix(800,hx-114,push),450+101*push,1.015+.59*push,()=>{
+ const push=ease(11.68,13.34);
+ const hy=seamY(hx+off),feet=seamY(x+off)+61;
+ cam(mix(800,hx-73,push),mix(450,hy-33,push),1.03+.86*push,()=>{
   layer('border',-off,0,2600,910,border);
-  for(let i=0;i<115;i++){
-   const xx=hash(i*7)*1850-off;
-   if(xx<hx-60)at(xx,628+hash(i)*146,()=>R(-8,-2,15,5,tallPal[i%6],2,1),hash(i*4)*PI)
-  }
-  g.save();g.beginPath();g.rect(hx,0,1600,900);g.clip();
-  layer('untrimmed',-off,411,2600,201,()=>rough(2600,201,3));
+  g.save();
+  g.transform(1,slope,0,1,0,seamY(off));
+  // Only grass ahead of the moving cutter is long enough to overhang.
+  g.beginPath();g.moveTo(hx+11,-132);g.lineTo(1800,-132);g.lineTo(1800,15);g.lineTo(hx-3,15);g.closePath();g.clip();
+  layer('untrimmed',-off,-140,2600,144,()=>rough(2600,144,4,true));
   g.restore();
-  landscaper(false,x,649,dist,[[x+192,337],[x+63,329]],()=>{
-   at(x,0,()=>{
-    L(-55,269,524,564,'#28454a',20,4);L(-52,264,518,555,'#bed6cc',7);
-    at(-23,281,()=>{
+  cuttings(off,hx+off);
+  const height=hy-49-feet;
+  landscaper(false,x,feet,dist,[[x+192,feet-312],[x+63,feet-320]],()=>{
+   at(x,feet,()=>{
+    L(-55,-380,524,height,'#28454a',21,4);L(-52,-385,519,height-6,'#cce0d2',8);
+    at(-23,-368,()=>{
      R(-85,-36,120,77,ink,16,5);R(-72,-39,91,64,'#e6672e',14,4);
      for(let k=0;k<4;k++)R(-57+14*k,-25,7,36,'#883820',3,1)
     },.46);
-    L(25,307,95,343,ink,31,4);
-    L(140,369,161,329,ink,13,3);L(161,329,221,350,ink,21,3);L(221,350,210,403,ink,13,3);
-    L(411,507,504,552,'#145c5a',28,4);
-    L(425,508,502,546,'#40a38a',6);
+    L(25,-342,95,-306,ink,31,4);
+    L(140,-280,161,-320,ink,13,3);L(161,-320,221,-299,ink,21,3);L(221,-299,210,-246,ink,13,3);
+    L(406,height-61,524,height,'#145c5a',30,4);
+    L(415,height-64,504,height-18,'#40a38a',6);
+    for(let k=0;k<4;k++)L(450+k*9,height-48+k*4.5,444+k*9,height-38+k*4.5,ink,3)
    });
-   edgeDisc(hx,614,dist)
+   edgeDisc(hx,hy,dist)
   });
-  clippings(hx+27,596,dist*1.37,31,154)
+  cuttings(off,hx+off,-500,true)
  })
 }
 
@@ -524,20 +582,16 @@ function nozzleX(u){return mix(266,1720,ease(-.37,2.47,u))}
 function blowing(){
  const u=t-13.49,nx=nozzleX(u),ny=709+13*sin(8*u);
  const x=nx-446,off=u*136;
- layer('border',-330-off,0,2600,910,border);
- for(let i=0;i<170;i++){
-  const world=hash(i*9.1)*1810+18,y0=627+hash(i*3.7)*250;
-  let a=sat((nx+off+102-world)/458);
-  if(a>=1)continue;
-  const xx=world-off+620*a+92*hash(i*2)*a;
-  alpha(1-a,()=>leaf(xx,y0-156*a*hash(i*4)+240*a*a-66*a,16,7,hash(i)*6+a*14,greens[1+i%5],1))
- }
+ const scroll=330+off;
+ layer('border',-scroll,0,2600,910,border);
+ cuttings(scroll,Infinity,nx);
  for(let k=0;k<4;k++){
   const ph=(u*2.4+k/4)%1;
   alpha(.6*(1-ph),()=>{g.beginPath();g.moveTo(nx+20+ph*80,ny-10+k*8);g.quadraticCurveTo(nx+120+ph*160,ny-40+k*14,nx+220+ph*240,ny-6+k*10);g.strokeStyle='#fffbe8';g.lineWidth=4;g.lineCap='round';g.stroke()})
  }
- landscaper(true,x,649,off+nx-200,[[x+201,363],[x+116,371]],()=>{
-  at(x,0,()=>{
+ const dy=seamY(x+scroll)-585;
+ landscaper(true,x,649+dy,off+nx-200,[[x+201,363+dy],[x+116,371+dy]],()=>{
+  at(x,dy,()=>{
    L(184,422,380,ny-46,ink,46,5);
    L(181,411,370,ny-51,'#4c6863',12);
    L(366,ny-61,446,ny,'#f07f2e',47,5);
