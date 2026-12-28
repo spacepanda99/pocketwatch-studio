@@ -432,7 +432,7 @@ const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
-import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm, liveCard, liveSrc, loadFrame, dropFrame, LIVE_MUSIC } from './film-ads.js?v=back1';
+import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm, liveCard, liveSrc, loadFrame, dropFrame, LIVE_MUSIC } from './film-ads.js?v=normal1';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
