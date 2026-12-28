@@ -144,7 +144,6 @@ function shot1(){
   masked('yard',cx,cy,r,()=>scene(rd,()=>view(cx,cy,k*c,fx,fy,shotYard)));
   ring(cx,cy,r+3,10,0,TAU,'#fff8e2',4)
  }
- at(1080,1920,()=>ring(0,0,262,58,PI,1.5*PI,honey,7),-1.2*(1-easeT(.6,1.4)));
  dots(1030,1250,-1,1,7,9,34,brand+'88',8*easeT(.8,1.3));
  let px=-(PANEL+40)*(1-easeT(0,.42));
  at(px,0,()=>{
@@ -153,6 +152,10 @@ function shot1(){
   dots(PANEL-30,46,-1,1,12,10,30,brandDark,8.5);dots(24,1874,1,-1,12,10,30,brandDark,8.5);
   headline()
  })
+ // Sweep both corners in together, above the sliding headline panel.
+ const turn=-PI/2*(1-easeT(.6,1.4));
+ at(0,0,()=>ring(0,0,262,58,0,PI/2,honey,7),turn);
+ at(W,H,()=>ring(0,0,262,58,PI,1.5*PI,honey,7),turn);
 }
 
 // ---------- 2. The crew mows, with three bubbles of the client's pitch
