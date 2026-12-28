@@ -126,9 +126,16 @@ onAuthStateChanged(auth, async (user) => {
 // ---------------------------------------------------------------- routing
 let view = '', timer = null, turn = 0;
 const views = {};
+// Keep my place (the user, 2026-12-28): the last page and how far down each page was, through reloads and reopening.
+const SPOT = 'pwKeepSpot';
+let settled = false;   // false while a page loads, so its jump to the top isn't saved as the place
+const spot = () => { try { return JSON.parse(localStorage.getItem(SPOT)) || {}; } catch { return {}; } };
+const keepSpot = (patch) => { try { localStorage.setItem(SPOT, JSON.stringify({ ...spot(), ...patch })); } catch {} };
+addEventListener('scroll', () => { if (settled && view && !clientSession && !drawer.open) keepSpot({ y: { ...spot().y, [view]: Math.round(scrollY) } }); }, { passive: true });
 function route() {
   if (!auth.currentUser) return;
   if (clientSession) leaveClient();
+  if (!location.hash && spot().view) history.replaceState(null, '', location.pathname + location.search + '#' + spot().view);
   view = (location.hash.slice(1) || 'today').split('/')[0];
   if (view === 'music' || view === 'ads') view = 'production'; // Existing bookmarks
   if (view === 'pages' || view === 'completed') view = 'factory'; // folded into Status (2026-12-08)
@@ -148,7 +155,10 @@ function route() {
     row = rows.find((r) => lvl(r) === up && has(r, h));
   }
   clearTimeout(timer);
-  draw(true);
+  settled = false;
+  keepSpot({ view });
+  const here = view;
+  draw(true).then(() => { if (view !== here) return; if (!clientSession) scrollTo(0, (spot().y || {})[here] || 0); settled = true; });
   checkAlerts();
 }
 // Use the selected tab's own name, including nested tabs like Database.
@@ -2658,7 +2668,14 @@ views.campaigns = async (el) => {
   on(el, '[data-edit-price]', (b) => openPriceCampaign(prices.find((c) => c.id === b.dataset.editPrice)));
   on(el, '[data-default]', (b) => act(b, () => api('setDefaultPriceCampaign', { id: b.dataset.default }), 'New businesses start on it now.').then((r) => r && views.campaigns(el)));
   on(el, '[data-edit]', (b) => openCampaign(campaigns.find((c) => c.id === b.dataset.edit)));
+  // the editor was open when the page reloaded: bring it back
+  const was = drafts().open, found = campaigns.find((c) => c.id === was);
+  if (!drawer.open && (was === '' || found)) openCampaign(found || null);
 };
+// Unsaved campaign typing is kept on this device until it is saved. open = the campaign in the editor ('' = a new one).
+const DRAFTS = 'pwCampaignDrafts';
+const drafts = () => { try { return { d: {}, ...JSON.parse(localStorage.getItem(DRAFTS)) }; } catch { return { d: {} }; } };
+const putDrafts = (change) => { const x = drafts(); change(x); try { localStorage.setItem(DRAFTS, JSON.stringify(x)); } catch {} };
 function openPriceCampaign(c) {
   const body = $('#drawer-body');
   const pr = (c && c.prices) || { offer: {}, regular: {} };
@@ -2711,18 +2728,29 @@ async function openCampaign(c) {
     </form>`;
   if (!drawer.open) drawer.showModal();
   $('[data-close]', body).onclick = () => drawer.close();
+  const form = $('#campaign', body), cid = c ? c.id : '', draft = drafts().d[cid];
+  const keep = () => putDrafts((x) => { x.d[cid] = Object.fromEntries(new FormData(form)); });
+  const forget = () => putDrafts((x) => { delete x.d[cid]; });
+  if (draft) {
+    for (const [k, v] of Object.entries(draft)) if (form.elements[k]) form.elements[k].value = v;
+    form.insertAdjacentHTML('afterbegin', '<p class="small soft">Your unsaved text is back. <button type="button" class="link" data-discard>Discard it</button></p>');
+    $('[data-discard]', form).onclick = () => { forget(); openCampaign(c); };
+  }
+  form.addEventListener('input', keep);
+  putDrafts((x) => { x.open = cid; });
+  drawer.addEventListener('close', () => putDrafts((x) => { delete x.open; }), { once: true });
   // a field button types its {tag} where the cursor last was (mousedown is stopped so the box keeps the cursor)
   let field = $('[name="b0"]', body);
   on(body, '[data-field]', (x) => { field = x; }, 'focus');
   on(body, '[data-tag]', (b, e) => e.preventDefault(), 'mousedown');
-  on(body, '[data-tag]', (b) => { field.focus(); field.setRangeText(b.dataset.tag, field.selectionStart, field.selectionEnd, 'end'); });
+  on(body, '[data-tag]', (b) => { field.focus(); field.setRangeText(b.dataset.tag, field.selectionStart, field.selectionEnd, 'end'); keep(); });
   $('#campaign', body).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target.elements;
     const emails = EMAIL_DAYS.map((_, i) => ({ subject: i ? f['s' + i].value : '', body: f['b' + i].value }));
-    act($('button.red', e.target), () => api('saveCampaign', { id: c ? c.id : '', name: f.name.value, type: f.type.value, block: f.block.value, subjects: { A: f.A.value, B: f.B.value }, emails }),'Campaign saved.').then((r) => r && drawer.close());
+    act($('button.red', e.target), () => api('saveCampaign', { id: c ? c.id : '', name: f.name.value, type: f.type.value, block: f.block.value, subjects: { A: f.A.value, B: f.B.value }, emails }),'Campaign saved.').then((r) => { if (r) { forget(); drawer.close(); } });
   };
-  on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deleteCampaign', { id: c.id }), 'Deleted.').then((r) => r && drawer.close()));
+  on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deleteCampaign', { id: c.id }), 'Deleted.').then((r) => { if (r) { forget(); drawer.close(); } }));
 }
 
 // ---------------------------------------------------------------- what the paid AI calls cost
