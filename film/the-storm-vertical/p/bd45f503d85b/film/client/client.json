@@ -1,0 +1,195 @@
+{
+ "name": "Western Hemlock Tree & Stump Service",
+ "phone": "425-374-8996",
+ "website": "westernhemlockts.com",
+ "logo": "logo.png",
+ "logoNote": "black silhouette tree and lettering on clear; needs a cream or white paper plate or truck door behind it. Any shape works: the film reads its proportions from the picture",
+ "area": "Snohomish and King Counties, Washington (Cascade mountains)",
+ "timingNote": "Real times, measured from the recording (voice/place.mjs)",
+ "lines": [
+  {
+   "who": "announcer",
+   "from": 0.6,
+   "to": 2.63,
+   "text": "The storm hit at two in the morning.",
+   "wordTimes": [
+    {
+     "to": 2.63,
+     "at": [
+      0.6,
+      0.7,
+      1.13,
+      1.6,
+      1.8,
+      1.95,
+      2.03,
+      2.11
+     ]
+    }
+   ]
+  },
+  {
+   "who": "client",
+   "from": 4.4,
+   "to": 9.49,
+   "text": "Western Hemlock Tree and Stump Service cleans up storm damage in Snohomish and King Counties."
+  },
+  {
+   "who": "client",
+   "from": 9.69,
+   "to": 14.76,
+   "text": "ISA Certified Arborists and experienced crews remove broken limbs and haul the debris away."
+  },
+  {
+   "who": "client",
+   "from": 14.96,
+   "to": 19.66,
+   "text": "Licensed, bonded and insured, with free estimates and help with insurance documentation."
+  },
+  {
+   "who": "client",
+   "from": 19.86,
+   "to": 27.6,
+   "text": "Call Western Hemlock at 425-374-8996, or visit westernhemlockts.com.",
+   "phone": [
+    21.27,
+    24.62
+   ],
+   "website": [
+    25.6,
+    27.6
+   ]
+  }
+ ],
+ "graphics": [
+  {
+   "kind": "name plate",
+   "from": 4.5,
+   "to": 9.5,
+   "text": "Western Hemlock",
+   "small": "Tree & Stump Service"
+  },
+  {
+   "kind": "badge",
+   "from": 7,
+   "to": 9.4,
+   "text": "Storm Cleanup"
+  },
+  {
+   "kind": "contact bar",
+   "from": 10.2,
+   "to": 19.5
+  },
+  {
+   "kind": "logo",
+   "from": 10.2,
+   "to": 19.5
+  },
+  {
+   "kind": "badge",
+   "from": 10.1,
+   "to": 12.8,
+   "text": "ISA Certified Arborists"
+  },
+  {
+   "kind": "badge",
+   "from": 13.1,
+   "to": 14.9,
+   "text": "Debris Hauled Away"
+  },
+  {
+   "kind": "badge",
+   "from": 15,
+   "to": 16.9,
+   "text": "Licensed, Bonded & Insured"
+  },
+  {
+   "kind": "badge",
+   "from": 17,
+   "to": 19.5,
+   "text": "Free Estimates"
+  },
+  {
+   "kind": "end card",
+   "from": 19.7,
+   "to": 30
+  }
+ ],
+ "brand": "#2f6a48",
+ "brandDark": "#1d4a38",
+ "vertical": {
+  "style": "tree service",
+  "headline": {
+   "highlight": 4,
+   "wordTimes": [
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.72,
+    1.92,
+    2.12,
+    2.4
+   ],
+   "after": "Crack!",
+   "afterTime": 2.95
+  },
+  "bubbles": [
+   {
+    "from": 5.5,
+    "text": "Western Hemlock",
+    "small": "Tree & Stump Service"
+   },
+   {
+    "from": 6.75,
+    "text": "Cleans up storm damage"
+   },
+   {
+    "from": 7.35,
+    "text": "Snohomish & King Counties"
+   }
+  ],
+  "circleText": {
+   "line": 2,
+   "from": 10.4,
+   "wordsTo": 12.0,
+   "to": 14.1
+  },
+  "card": {
+   "text": "Licensed, bonded and insured.",
+   "cta": "Call for a free estimate.",
+   "from": 14.4,
+   "to": 18.05,
+   "wordsFrom": 0.3,
+   "wordsTo": 1.3
+  },
+  "digits": [
+   22.35,
+   22.55,
+   22.75,
+   23.1,
+   23.3,
+   23.5,
+   23.85,
+   24.05,
+   24.25,
+   24.45
+  ],
+  "urlTimes": [
+   24.9,
+   25.5
+  ],
+  "endCard": {
+   "name": "Western Hemlock",
+   "small": "Tree & Stump Service",
+   "windowY": 930,
+   "windowR": 370,
+   "fov": 1.9,
+   "span": 900,
+   "cx": 800,
+   "cy": 470
+  },
+  "lead": 0.9,
+  "duration": 29
+ }
+}

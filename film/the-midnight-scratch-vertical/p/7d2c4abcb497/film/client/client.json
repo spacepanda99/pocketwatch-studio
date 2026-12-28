@@ -1,0 +1,199 @@
+{
+ "name": "Western Hemlock Tree & Stump Service",
+ "phone": "425-374-8996",
+ "website": "westernhemlockts.com",
+ "logo": "logo.png",
+ "logoNote": "black silhouette tree and lettering on clear; needs a cream or white paper plate or truck door behind it. Any shape works: the film reads its proportions from the picture",
+ "area": "Snohomish and King Counties, Washington (Cascade mountains)",
+ "timingNote": "Real times from the recording (Sulafat, one take, 2026-12-24)",
+ "lines": [
+  {
+   "who": "announcer",
+   "from": 0.35,
+   "to": 4.02,
+   "text": "Every windy night, something scratched at her window.",
+   "wordTimes": [
+    {
+     "to": 4.02,
+     "at": [
+      0.35,
+      0.67,
+      1.1,
+      1.96,
+      2.44,
+      3.22,
+      3.4,
+      3.55
+     ]
+    }
+   ]
+  },
+  {
+   "who": "client",
+   "from": 5,
+   "to": 9.77,
+   "text": "Western Hemlock Tree and Stump Service prunes trees for clearance in Snohomish and King Counties."
+  },
+  {
+   "who": "client",
+   "from": 9.97,
+   "to": 16.21,
+   "text": "ISA Certified Arborists and experienced crews trim branches back from your home, reducing the risk of falling limbs."
+  },
+  {
+   "who": "client",
+   "from": 16.41,
+   "to": 20.26,
+   "text": "Licensed, bonded and insured, with free, no-obligation estimates."
+  },
+  {
+   "who": "client",
+   "from": 20.46,
+   "to": 27.6,
+   "text": "Call Western Hemlock at 425-374-8996, or visit westernhemlockts.com.",
+   "phone": [
+    21.98,
+    25.22
+   ],
+   "website": [
+    25.84,
+    27.59
+   ]
+  }
+ ],
+ "graphics": [
+  {
+   "kind": "name plate",
+   "from": 5.1,
+   "to": 9.75,
+   "text": "Western Hemlock",
+   "small": "Tree & Stump Service"
+  },
+  {
+   "kind": "badge",
+   "from": 6.9,
+   "to": 9.65,
+   "text": "Pruning for Clearance"
+  },
+  {
+   "kind": "contact bar",
+   "from": 10.05,
+   "to": 16.05
+  },
+  {
+   "kind": "logo",
+   "from": 10.05,
+   "to": 16.05
+  },
+  {
+   "kind": "badge",
+   "from": 10.05,
+   "to": 12.2,
+   "text": "ISA Certified Arborists"
+  },
+  {
+   "kind": "badge",
+   "from": 12.4,
+   "to": 15.9,
+   "text": "Experienced Crews"
+  },
+  {
+   "kind": "badge",
+   "from": 16.5,
+   "to": 18.5,
+   "text": "Licensed, Bonded & Insured"
+  },
+  {
+   "kind": "badge",
+   "from": 18.65,
+   "to": 20.9,
+   "text": "Free Estimates"
+  },
+  {
+   "kind": "end card",
+   "from": 20.46,
+   "to": 30
+  }
+ ],
+ "brand": "#2f6a48",
+ "brandDark": "#1d4a38",
+ "vertical": {
+  "style": "tree service",
+  "headline": {
+   "strips": [
+    3,
+    4
+   ],
+   "wordTimes": [
+    0.6,
+    0.82,
+    1.05,
+    1.32,
+    1.55,
+    1.8,
+    1.98,
+    2.15
+   ],
+   "after": "Scritch... scratch...",
+   "afterTime": 2.45,
+   "afterDur": 0.7
+  },
+  "bubbles": [
+   {
+    "from": 5.5,
+    "text": "Western Hemlock",
+    "small": "Tree & Stump Service"
+   },
+   {
+    "from": 6.75,
+    "text": "Prunes trees for clearance"
+   },
+   {
+    "from": 7.5,
+    "text": "Snohomish & King Counties"
+   }
+  ],
+  "circleText": {
+   "line": 2,
+   "from": 10.4,
+   "wordsTo": 12.0,
+   "to": 14.1
+  },
+  "card": {
+   "text": "Licensed, bonded and insured.",
+   "cta": "Call for a free estimate.",
+   "from": 14.4,
+   "to": 18.05,
+   "wordsFrom": 0.3,
+   "wordsTo": 1.3
+  },
+  "digits": [
+   22.35,
+   22.55,
+   22.75,
+   23.1,
+   23.3,
+   23.5,
+   23.85,
+   24.05,
+   24.25,
+   24.45
+  ],
+  "urlTimes": [
+   24.9,
+   25.5
+  ],
+  "endCard": {
+   "name": "Western Hemlock",
+   "small": "Tree & Stump Service",
+   "windowY": 930,
+   "windowR": 370,
+   "fov": 1.7,
+   "span": 900,
+   "cx": 820,
+   "cy": 470
+  },
+  "lead": 0.9,
+  "duration": 29
+ }
+}
