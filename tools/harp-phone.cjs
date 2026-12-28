@@ -104,7 +104,7 @@ function fit(old, music) {
 
 // landscaping verticals: the digits' own times (client.json), 0.9 s later for the black opening
 for (const film of [
-  { name: 'the-red-door-vertical', src: 'the-red-door-film', web: 'red-door-vertical-v4' },
+  // Red Door is music only. Rebuild with tools/red-door-vertical-music.py.
   { name: 'saturdays-back-vertical', src: 'saturdays-back-film', web: 'saturdays-back-vertical' },
 ]) {
   const dir = `${root}/Pocket Watch/film/${film.name}`, json = JSON.parse(fs.readFileSync(`${dir}/film.json`));

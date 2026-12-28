@@ -134,7 +134,7 @@ function shot1(){
  let c=pop(.05,.75),r=478*c,cx=680,cy=1050;
  if(r>1){
   fill(circlePath(cx,cy,r),cream,13);
-  let prog=easeT(2.95,4.75),k=mix(1.48,1.9,easeT(0,5)),fx=mix(842,800,easeT(0,5));
+  let prog=1.055*easeT(2.95,4.53),k=mix(1.48,1.9,easeT(0,5)),fx=mix(842,800,easeT(0,5));
   masked('door',cx,cy,r,()=>scene(3.75+T,()=>view(cx,cy,k*c,fx,452,()=>home(1,450,false,prog))));
   ring(cx,cy,r+3,10,0,TAU,'#fff8e2',4)
  }
@@ -170,20 +170,56 @@ function bubble(x,y,r,b,tuckA){
  },0,k)
 }
 function shot2(){
- let p=sat((T-4.95)/5.15),rd=Math.floor(mix(5.91,9.66,p)*12)/12;
+ let p=sat((T-5.22)/(10.1-5.22)),rd=Math.floor(mix(5.91,9.66,p)*12)/12;
  scene(rd,()=>view(540,960,2.1334,mix(470,850,ease(.05,1,p)),450,pruning));
  let b=D.vertical.bubbles;
  bubble(298,912,190,b[0],-.3);bubble(712,640,170,b[1],.2);bubble(696,1050,180,b[2],-.5);
 }
 
 // ---------- 3. Edging and planting, with the pitch in a big circle, then the card
+// Keep the phrases together and use the full width of the curved paper at
+// each baseline. The words still come from the client's copy.
 function circleText(){
- let ln=D.lines[D.vertical.circleText.line],k=pop(10.15,10.7)*(1-easeT(14.1,14.4));
+ const k=pop(10.15,10.68)*(1-easeT(14.1,14.4));
  if(k<=0)return;
- let f=fit(ln.text,800,440,370,68,36,1.16),times=spread(ln.text.split(' '),10.5,12.7);
- // the words shrink away with the circle, so nothing vanishes before it can be read
- at(250,1200,()=>{paperCircle(0,0,440);dots(300,-326,-1,1,6,6,30,brandDark,7);tuck(226,-380,.3,1.1);
-  g.translate(-250,-1200);block(f.lines,106,1040-f.lines.length*f.lh/2+f.size*.82,f.size,800,f.lh,ivory,'left',times)},0,k)
+ const copy=D.lines[D.vertical.circleText.line].text,words=copy.trim().split(/\s+/);
+ const rows=D.lang==='es'?[1,2,3,2,3]:[2,3,3,4,2,1];
+ let cursor=0;
+ const lines=rows.reduce((a,b)=>a+b,0)===words.length
+  ? rows.map(n=>{const start=cursor;cursor+=n;return words.slice(start,cursor).join(' ')})
+  : fit(copy,900,530,455,82,36,1.05).lines.map(ws=>ws.join(' '));
+ const r=386,gaps=Math.max(1,lines.length-1),step=Math.min(88,425/gaps);
+ at(448,964,()=>{
+  paperCircle(0,0,r);
+  tuck(224,-302,.48,1.2);
+  const y0=-(lines.length-1)*step/2;
+  lines.forEach((line,i)=>{
+   const y=y0+i*step,start=10.39+i*1.79/gaps;
+   const enter=pop(start,start+.36);
+   if(enter<=0)return;
+   const last=i===lines.length-1;
+   g.font='900 100px Round';
+   const width=Math.min(656,2*Math.sqrt((r-47)**2-(Math.abs(y)+49)**2));
+   const size=Math.min(last?98:87,100*width/g.measureText(line).width);
+   const accent=last||i===1;
+   // Each strip of type springs up from a slight tilt, then sits still.
+   const lift=1-easeT(start,start+.31);
+   at(0,y+28*lift,()=>{
+    g.transform(1,0,-.09,1,0,0);
+    text(line,0,5,size,width,'#244728');
+    text(line,0,0,size,width,accent?'#ffe087':ivory,'Round',1.8)
+   },(i%2?1:-1)*lift*.055,.86+.14*enter,enter)
+  });
+  // A drawn flourish and a pair of leaves finish the last word.
+  const u=easeT(12.44,12.86),y=-y0+62;
+  if(u>0){
+   g.beginPath();g.moveTo(-120,y);
+   g.quadraticCurveTo(-120+110*u,y+20*u,-120+220*u,y+40*u-35*u*u);
+   g.strokeStyle=honey;g.lineCap='round';g.lineWidth=8;g.stroke();
+   let grow=pop(12.7,13.04);
+   if(grow>0)tuck(100,y+5,1.1,.64*grow)
+  }
+ },0,k)
 }
 function work3(time){
  if(time<12.6)scene(Math.floor(mix(9.66,12.88,sat((time-10.1)/2.5))*12)/12,()=>view(540,960,2.1334,mix(1010,1060,sat((time-10.1)/2.5)),450,tending));
@@ -217,14 +253,14 @@ function shot3(){
 courier=()=>{};
 const TS=.6,TX=600,TY=925,TIN=18.25,TOUT=27.4;
 function street(a){alpha(a,()=>{R(-400,700,2400,600,'#617276');R(-400,700,2400,40,'#e4d2aa',2,5);for(let j=-2;j<8;j++)R(322*j-46,862,176,9,'#efdfaa',2)})}
-function truckNow(side=0){let v=960*(1-easeT(TIN,TIN+1.1))**1.4-2200*sat((T-TOUT)/1.5)**2,bob=3*sin((T-TIN)*14)*(1-easeT(TIN+.9,TIN+1.7));at(0,bob,()=>smallTruck(v,side))}
+function truckNow(){let v=960*(1-easeT(TIN,TIN+1.1))**1.4-2200*sat((T-TOUT)/1.5)**2,bob=3*sin((T-TIN)*14)*(1-easeT(TIN+.9,TIN+1.7));at(0,bob,()=>smallTruck(v))}
 function shot4(){scene(T,()=>view(540,960,mix(2.6,2.15,easeT(17.45,20.5)),800,mix(476,645,easeT(17.95,18.9)),()=>{home(1,450,true);street(easeT(TIN-.3,TIN+.1));truckNow()}))}
 
 // ---------- 5. End card: the payoff shrinks into a circle and the truck pulls up in it
-function smallTruck(v,side){
+function smallTruck(v){
  E(TX+v+736*TS,TY,786*TS,26*TS/.3,'#172a2b80',10);
  at(TX+v-53*TS,TY-822*TS,()=>{
-  layer('truck',0,0,1600,900,chassis);alpha(side,()=>badgeLogo(1025,440,760,290));
+  layer('truck',0,0,1600,900,()=>{chassis();badgeLogo(1025,411,760,238)});
   for(let x of [312,1252])at(x,692,()=>wheel(v/50));
  },0,TS)
 }
@@ -234,35 +270,46 @@ function endCard(){
  at(0,0,()=>ring(0,0,300,64,0,PI/2,honey,8),0,easeT(end+.3,end+.9));
  at(1080,1920,()=>ring(0,0,300,64,PI,1.5*PI,honey,8),0,easeT(end+.4,end+1));
  dots(1040,40,-1,1,8,8,32,brand+'99',8*easeT(end+.5,end+1));dots(40,1880,1,-1,8,8,32,brand+'99',8*easeT(end+.5,end+1));
- let r=mix(1180,230,k),cx=mix(540,495,k),cy=mix(960,716,k),zk=mix(2.15,.8*230/396,k),ly=mix(645,700,k),lx=mix(800,1040,k);
+ let r=mix(1180,321,k),cx=mix(540,495,k),cy=mix(960,614,k),zk=mix(2.15,.686,k),ly=mix(645,650,k),lx=mix(800,1040,k);
  fill(circlePath(cx,cy,r),cream,14);
  masked('end',cx,cy,r,()=>scene(T,()=>view(cx,cy,zk,lx,ly,()=>{
   home(1,450,true);butterfly(482+41*sin(T*3),610+35*sin(5*T),.73);
-  street(1);truckNow(sat((k-.65)/.35))
+  street(1);truckNow()
  })));
  ring(cx,cy,r+3,11,0,TAU,'#fff8e2',4);
- // logo on top, then the ask, which stays to the end
- let a=easeT(end+.55,end+1.05);
- alpha(a,()=>at(495,345-50*(1-a),()=>{R(-174,-52,360,116,'#e8d6a6',22,4);R(-180,-58,360,116,ivory,24,7);badgeLogo(0,0,316,96)}));
- let ask=(D.lines[D.vertical.card.line].text.match(/[^.!?]+[.!?]*/g)||['']).pop().trim().toUpperCase(),q=pop(end+.75,end+1.2);
- if(q>0){g.font='900 60px Round';let sz=Math.min(60,60*750/g.measureText(ask).width);at(495,450,()=>{g.transform(1,0,-.17,1,0,0);text(ask,0,0,sz,780,brand,'Round',1.6)},-.012,q)}
- let b=easeT(end+.7,end+1.2);
- alpha(b,()=>at(0,40*(1-b),()=>{
-  text(D.name,495,980,56,790,ink,'Garden',1.4);
-  L(155,1020,835,1020,'#db9d45',3);
-  responsive(D.phone,495,1083,112,780,ink,true);
+ // The logo and call to action frame the round window. All type stays
+ // inside the social app margins even while the digits bounce.
+ const a=easeT(end+.55,end+.94);
+ alpha(a,()=>at(495,351-45*(1-a),()=>{
+  R(-211,-60,430,136,'#e8d6a6',24,5);
+  R(-215,-66,430,132,ivory,24,8);
+  badgeLogo(0,0,390,115)
  }));
- let c=pop(end+.95,end+1.45);
- if(c>0)at(495,1185,()=>{
-  R(-384,-42,780,100,'#c98b1d',50,4);R(-390,-50,780,100,honey,50,8);E(-340,0,36,36,brand,3);
-  at(-340,0,()=>P('M-24 -4L26 -26L4 24L0 4Z',ivory,2),0,.75);
- },0,c);
- if(c>.98)responsive(D.website,525,1188,48,640,ink,false)
+ const ask=(D.lines[D.vertical.card.line].text.match(/[^.!?]+[.!?]*/g)||['']).pop().trim().toUpperCase();
+ const q=pop(end+.64,end+1.14);
+ if(q>0)at(495,884,()=>{
+  R(-390,-50,780,109,brandDark,34,5);
+  R(-394,-57,788,108,brand,34,7);
+  g.transform(1,0,-.09,1,0,0);
+  text(ask,0,-3,69,748,ivory,'Round',2)
+ },0,.94+.06*q,q);
+ const b=easeT(end+.76,end+1.16);
+ alpha(b,()=>at(0,22*(1-b),()=>{
+  text(D.name,495,986,67,804,ink,'Garden',1.4);
+  responsive(D.phone,495,1092,126,805,ink,true)
+ }));
+ const c=pop(end+.96,end+1.44);
+ if(c>0)at(495,1191,()=>{
+  R(-395,-46,800,107,'#c98b1d',53,4);
+  R(-402,-53,804,106,honey,53,8);
+  E(-350,0,38,38,brand,3);
+  at(-350,0,()=>P('M-24 -4L26 -26L4 24L0 4Z',ivory,2),0,.78);
+  responsive(D.website,36,0,61,674,ink,false)
+ },0,.95+.05*c,c)
 }
-
 function frameV(){
- if(T<4.95)shot1();
- else if(T<10.1){shot2();if(T<5.55)shrinkOut(shot1,4.95,5.55,600,1000)}
+ if(T<5.22)shot1();
+ else if(T<10.1){shot2();if(T<5.76)shrinkOut(shot1,5.22,5.76,600,1000)}
  else if(T<17.45){shot3();if(T<10.7)shrinkOut(shot2,10.1,10.7,330,1100)}
  else if(T<20.52){if(T<18.05){shot3();irisIn(shot4,17.45,18.05,540,760)}else shot4()}
  else endCard()
