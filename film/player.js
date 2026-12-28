@@ -94,7 +94,8 @@ async function segment({ n, from, to }) { if (!win && to > from) return ask(() =
 function pause() { segDone(); turns++; if (state !== 'playing') { if (!sound.paused && !asked) sound.pause(); return; } sound.pause(); now = clamp(sound.currentTime, 0, dur); setState('paused'); draw(now); showTime(); }
 function seek(t) { segDone(); over = false; now = clamp(t, 0, dur); sound.currentTime = Math.min(now, dur - .01); baseT = now; begun = false; baseAt = performance.now(); if (state === 'stopped' && now > 0) setState('paused'); if (state !== 'playing') draw(now); showTime(); }
 function toggle(show) { const p = state === 'playing'; if (p) pause(); else play(); if (show && state !== 'stopped') { const f = $('flash'); f.innerHTML = p ? I.pause : I.play; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
-sound.addEventListener('ended', () => { if (state !== 'playing') return; segDone(); over = true; now = 0; sound.currentTime = 0; setState('stopped'); draw(0); showTime(); if (FULL && (native() || expanded)) fullscreen(); });
+setInterval(() => { if (state === 'playing') tellParent({ pwAt: now, pwOf: dur }); }, 1000);   // the client page counts what was really watched
+sound.addEventListener('ended', () => { if (state !== 'playing') return; tellParent({ pwAt: dur, pwOf: dur }); segDone(); over = true; now = 0; sound.currentTime = 0; setState('stopped'); draw(0); showTime(); if (FULL && (native() || expanded)) fullscreen(); });
 
 sound.addEventListener('pause', () => { if (state === 'playing' && sound.paused && !sound.ended) pause(); });   // a phone call or another app took the sound: the picture stops with it
 

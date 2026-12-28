@@ -122,13 +122,14 @@ function pause() {
 }
 function tick() {
   t=Math.min(vid.length,start+Math.max(0,audibleTime(ctx)-when));
-  if (t>=vid.length) pause();
+  if (t>=vid.length) { tellParent({pwAt:vid.length,pwOf:vid.length}); pause(); }
   else {
     if (!music.paused && music.readyState>=2 && Math.abs(music.currentTime-t)>.2) music.currentTime=t;
     frame=requestAnimationFrame(tick);
   }
   draw();
 }
+setInterval(()=>{ if (running) tellParent({pwAt:t,pwOf:vid.length}); },1000);   // the client page counts what was really watched
 function play() {
   if (running) return;
   if (poster) { poster=false; vid.warm(); }
