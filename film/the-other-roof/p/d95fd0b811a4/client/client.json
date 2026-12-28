@@ -1,0 +1,63 @@
+{
+  "name": "Maple & Main Roofing",
+  "phone": "313-555-0142",
+  "website": "MapleAndMain.example",
+  "logo": "logo.svg",
+  "sample": true,
+  "lang": "en",
+  "lines": [
+    {
+      "role": "announcer",
+      "from": 0.21,
+      "to": 4.34,
+      "text": "Everyone in the family deserves a good roof over their head."
+    },
+    {
+      "role": "announcer",
+      "from": 5,
+      "to": 10.36,
+      "text": "At Maple and Main Roofing, we start with a close look at your roof."
+    },
+    {
+      "role": "announcer",
+      "from": 10.65,
+      "to": 15.29,
+      "text": "We’ll show you what we find and walk you through your options."
+    },
+    {
+      "role": "announcer",
+      "from": 15.89,
+      "to": 21.36,
+      "text": "From a small repair to a full replacement, we take care of every detail."
+    },
+    {
+      "role": "announcer",
+      "from": 22.16,
+      "to": 29.52,
+      "text": "Call Maple and Main Roofing at 313-555-0142."
+    }
+  ],
+  "graphics": [
+    {
+      "type": "end card",
+      "from": 22.4,
+      "to": 30
+    }
+  ],
+  "digits": [
+    24.61,
+    24.98,
+    25.3,
+    26.08,
+    26.48,
+    26.87,
+    27.57,
+    28.22,
+    28.59,
+    28.94
+  ],
+  "urlTimes": [
+    23.05,
+    24.12
+  ]
+}
