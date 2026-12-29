@@ -731,9 +731,12 @@ const AD_LIST = [
   { id: 'film-the-red-door', film: 'the-red-door', quote: 'The Red Door', tag: 'The Red Door', industry: 'landscaping', soundOnly: true },
   { id: 'film-saturdays-back', film: 'saturdays-back', quote: 'Saturdays Back', tag: 'Saturdays Back', industry: 'landscaping', soundOnly: true },
   { id: 'film-whole-family', film: 'whole-family', quote: 'The Whole Family Is Coming', tag: 'The Whole Family Is Coming', industry: 'landscaping', soundOnly: true },
-  // The Red Door recut for phones (9:16) in the text-and-shapes style, same words, voice and music (2026-12-27)
+  // Portrait landscaping films (9:16) with animated text and music only.
   { id: 'film-the-red-door-vertical', film: 'the-red-door-vertical', quote: 'The Red Door, vertical', tag: 'The Red Door, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-saturdays-back-vertical', film: 'saturdays-back-vertical', quote: 'Saturdays Back, vertical', tag: 'Saturdays Back, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-whole-family-vertical', film: 'whole-family-vertical', quote: 'The Whole Family Is Coming, vertical', tag: 'The Whole Family Is Coming, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-the-getaway-vertical', film: 'the-getaway-vertical', quote: 'The Getaway, vertical', tag: 'The Getaway, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-the-grand-opening-vertical', film: 'the-grand-opening-vertical', quote: 'The Grand Opening, vertical', tag: 'The Grand Opening, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-the-getaway', film: 'the-getaway', quote: 'The Getaway', tag: 'The Getaway', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-grand-opening', film: 'the-grand-opening', quote: 'The Grand Opening', tag: 'The Grand Opening', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-garden-path', film: 'the-garden-path', quote: 'The Garden Path', tag: 'The Garden Path', industry: 'landscaping', soundOnly: true },

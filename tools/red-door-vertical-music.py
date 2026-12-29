@@ -1,6 +1,6 @@
-"""Rebuild Red Door or Saturday's Back from the clean Red Door music tracks.
+"""Rebuild vertical landscaping mixes from the clean project music tracks.
 
-Pass --saturdays-back for the 29-second vertical.
+Use --saturdays-back for the 29-second vertical, or --film for the other stories.
 Use Python 3, NumPy and FFmpeg with the rubberband filter, then update
 the audio cache keys in the vertical's film.json when the files change.
 """
@@ -26,14 +26,20 @@ ACCENTS = {
 FFMPEG = ["ffmpeg", "-v", "error", "-nostdin"]
 
 
-def render(track, out=OUT, duration=30, lead=0, gain=5):
+# Each of these cuts shares its horizontal film's own music.
+STORIES = {"whole-family": 29.15, "the-getaway": 29.01, "the-grand-opening": 27.64}
+
+
+def render(track, out=OUT, duration=30, lead=0, gain=5, film="the-red-door"):
     stem = track["part"].split("?")[0]
-    source = FILMS / "the-red-door" / stem
+    source = FILMS / film / stem
     target = duration - .85  # 190 ms before the picture fades
-    tempo = ACCENTS[track["id"]] / (target - lead)
+    accent = STORIES[film] if film in STORIES else ACCENTS[track["id"]]
+    tempo = accent / (target - lead)
+    filters = [] if tempo == 1 else ["-af", f"rubberband=tempo={tempo}:channels=together"]
     # Preserve pitch and stereo alignment. Keep the opening audible.
     pcm = subprocess.check_output(FFMPEG + [
-        "-i", str(source), "-af", f"rubberband=tempo={tempo}:channels=together",
+        "-i", str(source), *filters,
         "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-",
     ])
     start = round(lead * RATE)
@@ -58,8 +64,15 @@ def render(track, out=OUT, duration=30, lead=0, gain=5):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--saturdays-back", action="store_true")
-    if parser.parse_args().saturdays_back:
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--saturdays-back", action="store_true")
+    choice.add_argument("--film", choices=STORIES)
+    args = parser.parse_args()
+    if args.film:
+        folder = FILMS / (args.film + "-vertical")
+        source = json.loads((FILMS / args.film / "film.json").read_text())
+        render({**source["music"][0], "sound": "sound.m4a"}, out=folder, gain=4.7, film=args.film)
+    elif args.saturdays_back:
         # This cut uses the same Playful recording with a 360 ms lead-in.
         folder = FILMS / "saturdays-back-vertical"
         film = json.loads((folder / "film.json").read_text())
