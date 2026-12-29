@@ -1,6 +1,6 @@
 // Open the invitation in the window, then follow the loose light strand.
 landscapeVertical({
- spanish:true,
+ spanish:false,
  opening(u,view){
   t=u;
   const pan=ease(2.5,4.36,u);
