@@ -1,0 +1,24 @@
+{
+ "title": "The Shingle Storm",
+ "poster": "poster.jpg?v=3ded8a529c6f",
+ "sound": "sound.m4a?v=c6d3309d8fd2",
+ "music": [
+  {
+   "id": "score",
+   "name": "Fetch",
+   "sound": "sound.m4a?v=c6d3309d8fd2",
+   "part": "part-score.m4a?v=4506c16424b9"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=ee385e89b3ff",
+  "effects": "part-effects.m4a?v=64e841859f7b"
+ },
+ "page": "p/8d41e538b623/index.html",
+ "pack": {
+  "url": "p/8d41e538b623/pack.bin",
+  "bytes": 285974
+ },
+ "aspect": "16:9",
+ "seconds": 30
+}
