@@ -61,10 +61,12 @@ goes through the admin-only `pwAdmin` function. The factory itself runs on the P
 `video-editor/pw-worker.mjs` (Windows task "Pocket Watch Worker") takes the jobs the panel queues.
 Bump `?v=` on `admin.css` / `admin.js` when they change.
 
-## Admin: Communication › Today, Replies, Wording, Health (2026-12-29)
+## Admin: Communication › Today, Campaigns, Replies, Wording, Health (2026-12-29)
 `admin/outreach.js` and `outreach.css`, all through the admin-only `pwOutreach` function (ProfilePilot `functions/pw-outreach.js`).
 It is in test mode: the only email it can send is a test to the admin's own address. The older pages moved one row down:
-One at a time (Outreach) is under Today, Inbox, Website form and Contacts are under Replies, Ad Campaigns and Pitches are under Wording.
+One at a time (Outreach) is under Today, Inbox, Website form and Contacts are under Replies, Pitches is under Wording.
+Campaigns shows each A/B campaign with its results and which business got which campaign and subject; new businesses get theirs by
+themselves, taking turns. The price campaigns are at the bottom of that page. Wording is by industry, for the whole set of commercials.
 
 ## Admin: Communication › Email, Contacts, Pitches (2026-12-20)
 

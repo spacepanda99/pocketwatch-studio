@@ -1941,11 +1941,12 @@ views.outreach = async (el) => {
 
 // Communication > Today, Replies, Wording and Health: the email campaigns (the user, 2026-12-29). Test mode: it can only write to the user's own addresses.
 const outFn = httpsCallable(getFunctions(app), 'pwOutreach', { timeout: 120000 });
-for (const name of ['emails', 'replies', 'wording', 'health']) views[name] = async (el) => {
+const outreach = async (el, name) => {
   const { mountOutreach } = await import('./outreach.js?v=1');
-  await mountOutreach(el, name, { esc, toast, act, openBusiness: (id) => openProspect(id),
+  await mountOutreach(el, name, { esc, toast, act, openBusiness: (id) => openProspect(id), editCampaign: (c) => openCampaign(c), runCampaign: (id, on) => api('runCampaign', { id, on }),
     call: async (action, data = {}) => (await outFn({ action, ...data })).data });
 };
+for (const name of ['emails', 'replies', 'wording', 'health']) views[name] = (el) => outreach(el, name);
 
 // Communication > Email Results (the user, 2026-12-28)
 views.results = async (el) => {
@@ -2680,9 +2681,8 @@ views.diagram = async (el) => {
 };
 
 // ---------------------------------------------------------------- ad campaigns
-// An A/B campaign compares two email subjects. Businesses are put on one from their details panel (Pitch); the first
-// `block` get subject A, the next `block` get B, and so on (functions/pw-admin.js setPitch).
-const CAMPAIGN_TYPES = { ab: 'A/B' };
+// An A/B campaign compares two email subjects. Each new business gets a running campaign for its industry by itself, and the subjects
+// take turns (functions/pw-campaigns.js, 2026-12-29).
 const usd = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
 // short price dropdown label: "$499 package −20% = $399" (the set's regular price, the discount, the introductory price)
 const pkgLabel = (pr) => {
@@ -2692,29 +2692,23 @@ const pkgLabel = (pr) => {
   return pct ? `${usd(reg)} package −${pct}% = ${usd(off)}` : `${usd(reg)} package`;
 };
 const priceLine = (pr) => pr ? `Introductory ${usd(pr.offer.pkg)} the set · then ${usd(pr.regular.pkg)}` : '';
+// The A/B campaigns, their results and who got what are in outreach.js (2026-12-29). The price campaigns are below them.
 views.campaigns = async (el) => {
-  const [{ campaigns }, { campaigns: prices }] = await Promise.all([api('listCampaigns'), api('listPriceCampaigns')]);
-  el.innerHTML = `<div class="head-row"><h1>Ad Campaigns</h1><button class="btn red" id="add-campaign">Add campaign</button></div>
-    ${campaigns.length ? campaigns.map((c) => `<div class="card"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(c.name)}</b> ${tag(CAMPAIGN_TYPES[c.type] || c.type)}<br>
-      <span class="small soft">${c.assigned || 0} business${c.assigned === 1 ? '' : 'es'} so far · switches subject every ${c.block || 50}</span></div>
-      <button class="btn ghost" data-edit="${esc(c.id)}">Edit</button></div>
-      <div class="scroll"><table><thead><tr><th></th><th>Subject</th><th>Businesses</th></tr></thead><tbody>
-        ${['A', 'B'].map((v) => `<tr><td><b>${v}</b></td><td>${esc((c.subjects || {})[v])}</td><td>${(c.counts || {})[v] || 0}</td></tr>`).join('')}
-      </tbody></table></div></div>`).join('') : '<div class="card"><p class="empty">No campaigns yet.</p></div>'}
-    <div class="head-row" style="margin-top:24px"><h1>Price campaigns</h1><button class="btn red" id="add-price">Add price campaign</button></div>
+  const box = document.createElement('div'), prices$ = document.createElement('div');
+  el.replaceChildren(box, prices$);
+  const [, { campaigns: prices }] = await Promise.all([outreach(box, 'campaigns').catch((e) => { box.innerHTML = `<div class="card"><p>${esc(errText(e))}</p></div>`; }), api('listPriceCampaigns')]);
+  prices$.innerHTML = `<div class="head-row" style="margin-top:24px"><h1>Price campaigns</h1><button class="btn red" id="add-price">Add price campaign</button></div>
     <p class="soft">Every business starts on the default and stays on it. Change one by hand from its details panel (Price). Its page charges these prices.</p>
     ${prices.length ? prices.map((c) => `<div class="card"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(c.name)}</b> ${c.isDefault ? tag('default') : ''}<br>
       <span class="small">${priceLine(c.prices)}</span><br><span class="small soft">${c.assigned || 0} business${c.assigned === 1 ? '' : 'es'}</span></div>
       ${c.isDefault ? '' : `<button class="btn ghost" data-default="${esc(c.id)}">Make default</button>`}
       <button class="btn ghost" data-edit-price="${esc(c.id)}">Edit</button></div></div>`).join('') : '<div class="card"><p class="empty">No price campaigns yet.</p></div>'}`;
-  $('#add-campaign', el).onclick = () => openCampaign(null);
   $('#add-price', el).onclick = () => openPriceCampaign(null);
-  on(el, '[data-edit-price]', (b) => openPriceCampaign(prices.find((c) => c.id === b.dataset.editPrice)));
-  on(el, '[data-default]', (b) => act(b, () => api('setDefaultPriceCampaign', { id: b.dataset.default }), 'New businesses start on it now.').then((r) => r && views.campaigns(el)));
-  on(el, '[data-edit]', (b) => openCampaign(campaigns.find((c) => c.id === b.dataset.edit)));
+  on(prices$, '[data-edit-price]', (b) => openPriceCampaign(prices.find((c) => c.id === b.dataset.editPrice)));
+  on(prices$, '[data-default]', (b) => act(b, () => api('setDefaultPriceCampaign', { id: b.dataset.default }), 'New businesses start on it now.').then((r) => r && views.campaigns(el)));
   // the editor was open when the page reloaded: bring it back
-  const was = drafts().open, found = campaigns.find((c) => c.id === was);
-  if (!drawer.open && (was === '' || found)) openCampaign(found || null);
+  const was = drafts().open;
+  if (!drawer.open && was !== undefined) { const { campaigns } = await api('listCampaigns'), found = campaigns.find((c) => c.id === was); if (was === '' || found) openCampaign(found || null); }
 };
 // Unsaved campaign typing is kept on this device until it is saved. open = the campaign in the editor ('' = a new one).
 const DRAFTS = 'pwCampaignDrafts';
@@ -2742,7 +2736,9 @@ function openPriceCampaign(c) {
   on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deletePriceCampaign', { id: c.id }), 'Deleted.').then((r) => r && drawer.close()));
 }
 // the four emails of a campaign, and the fields that are filled in for each business (pw-admin.js compose)
-const EMAIL_DAYS = ['first day', '3 days later', '7 days later', '13 days later'];
+// They go to people who have their link: they said yes, or they asked for it. The cold emails before that are in Wording, by industry.
+const EMAIL_DAYS = ['sends their commercials', 'next, if they haven\'t bought', 'then this one', 'last day of the price'];
+const CAMPAIGN_INDUSTRIES = [['', 'Every industry'], ['plumbing', 'Plumbing'], ['tree-service', 'Tree service'], ['landscaping', 'Landscaping'], ['roofing', 'Roofing'], ['hvac', 'HVAC'], ['house-cleaning', 'House cleaning'], ['other', 'Everything else']];
 const EMAIL_TAGS = [['Business name', '{business}'], ['City', '{city}'], ['Website', '{website}'], ['Commercial link', '{link}'], ['Price', '{price}'], ['Offer end date', '{offer_end}']];
 async function openCampaign(c) {
   const body = $('#drawer-body');
@@ -2754,13 +2750,21 @@ async function openCampaign(c) {
   const seen = (watchedSet || []).map((t, i) => { const own = (c && c.emailsWatched && c.emailsWatched[i]) || {}; return { subject: own.subject || t.subject, body: own.body || t.body }; });
   const box = (s, b, m) => `<label>Subject<input data-field name="${s}" maxlength="200" value="${esc(m.subject)}"></label>
       <label style="margin-top:8px">Message<textarea data-field name="${b}" rows="10" maxlength="4000">${esc(m.body)}</textarea></label>`;
-  body.innerHTML = `<div class="dhead"><h1>${c ? 'Edit campaign' : 'Add campaign'}</h1><button class="btn ghost" data-close>Close</button></div>
+  const locked = !!(c && c.id && c.results && (c.results.A.sent || c.results.B.sent)), diff = (a, t) => a && String(a).trim() !== String(t || '').trim();
+  const ownWords = !!c && (templates.some((t, i) => diff((c.emails || [])[i] && c.emails[i].body, t.body)) || (watchedSet || []).some((t, i) => diff((c.emailsWatched || [])[i] && c.emailsWatched[i].body, t.body)));
+  body.innerHTML = `<div class="dhead"><h1>${c && c.id ? 'Edit campaign' : 'Add campaign'}</h1><button class="btn ghost" data-close>Close</button></div>
     <form id="campaign" class="card">
       <div class="grid">
         <label>Campaign name<input name="name" required maxlength="80" value="${esc(c ? c.name : '')}" placeholder="Plumber Campaign 1"></label>
-        <label>Campaign type<select name="type">${Object.entries(CAMPAIGN_TYPES).map(([k, v]) => `<option value="${k}"${!c || c.type === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label>Switch subject every (businesses)<input name="block" type="number" min="1" max="1000" value="${c ? c.block || 50 : 50}"></label>
+        <label>Industry<select name="industry">${CAMPAIGN_INDUSTRIES.map(([k, v]) => `<option value="${k}"${(c && c.industry || '') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+        <input type="hidden" name="type" value="ab">
       </div>
+      <h2 style="margin-top:16px">The two subjects</h2>
+      <p class="small soft" style="margin:0 0 8px">Businesses take turns: A, B, A, B. The subject goes out word for word on the first email and its follow-ups. The message itself is in Wording, by industry.${locked ? ' Emails with these subjects have gone out, so they stay as they are. Copy the campaign to try new ones.' : ''}</p>
+      <label>Subject A<input data-field name="A" required maxlength="200" value="${esc(s.A || '')}"${locked ? ' readonly' : ''}></label>
+      <label style="margin-top:8px">Subject B<input data-field name="B" required maxlength="200" value="${esc(s.B || '')}"${locked ? ' readonly' : ''}></label>
+      <details style="margin-top:16px"${ownWords ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Emails after they say yes</summary>
+      <p class="small soft" style="margin:8px 0 0">Optional. Left as they are, these use the lines in Wording. Change one, and this campaign sends yours.</p>
       <div style="position:sticky;top:0;z-index:1;background:inherit;padding:10px 0;margin-top:12px">
         <p class="small soft" style="margin:0 0 6px">Click in a subject or message, then add a field:</p>
         <div class="row" style="flex-wrap:wrap;gap:6px">${EMAIL_TAGS.map(([t, v]) => `<button type="button" class="chip" data-tag="${v}">${t}</button>`).join('')}</div>
@@ -2769,15 +2773,13 @@ async function openCampaign(c) {
       ${i ? `<div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
         <div><h4>Hasn't watched a commercial</h4>${box('s' + i, 'b' + i, m)}</div>
         ${seen[i] ? `<div><h4>Watched a commercial</h4>${box('ws' + i, 'wb' + i, seen[i])}</div>` : ''}</div>`
-        : `<label>Subject A<input data-field name="A" required maxlength="200" value="${esc(s.A || '')}"></label>
-      <label style="margin-top:8px">Subject B<input data-field name="B" required maxlength="200" value="${esc(s.B || '')}"></label>
-      <label style="margin-top:8px">Message<textarea data-field name="b0" rows="10" maxlength="4000">${esc(m.body)}</textarea></label>`}`).join('')}
+        : `<label style="margin-top:8px">Message<textarea data-field name="b0" rows="10" maxlength="4000">${esc(m.body)}</textarea></label>`}`).join('')}</details>
       <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn red">Save campaign</button>
-        ${c && !c.assigned ? '<button type="button" class="link" data-delete>Delete campaign</button>' : ''}</div>
+        ${c && c.id && !c.assigned ? '<button type="button" class="link" data-delete>Delete campaign</button>' : ''}</div>
     </form>`;
   if (!drawer.open) drawer.showModal();
   $('[data-close]', body).onclick = () => drawer.close();
-  const form = $('#campaign', body), cid = c ? c.id : '', draft = drafts().d[cid];
+  const form = $('#campaign', body), cid = c ? c.id || 'copy of ' + c.name : '', draft = drafts().d[cid];
   const keep = () => putDrafts((x) => { x.d[cid] = Object.fromEntries(new FormData(form)); });
   const forget = () => putDrafts((x) => { delete x.d[cid]; });
   if (draft) {
@@ -2789,16 +2791,18 @@ async function openCampaign(c) {
   putDrafts((x) => { x.open = cid; });
   drawer.addEventListener('close', () => putDrafts((x) => { delete x.open; }), { once: true });
   // a field button types its {tag} where the cursor last was (mousedown is stopped so the box keeps the cursor)
-  let field = $('[name="b0"]', body);
+  let field = $('[name="A"]', body);
   on(body, '[data-field]', (x) => { field = x; }, 'focus');
   on(body, '[data-tag]', (b, e) => e.preventDefault(), 'mousedown');
   on(body, '[data-tag]', (b) => { field.focus(); field.setRangeText(b.dataset.tag, field.selectionStart, field.selectionEnd, 'end'); keep(); });
   $('#campaign', body).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target.elements;
-    const emails = EMAIL_DAYS.map((_, i) => ({ subject: i ? f['s' + i].value : '', body: f['b' + i].value }));
-    const emailsWatched = seen.length ? EMAIL_DAYS.map((_, i) => ({ subject: i ? f['ws' + i].value : '', body: i ? f['wb' + i].value : '' })) : undefined;
-    act($('button.red', e.target), () => api('saveCampaign', { id: c ? c.id : '', name: f.name.value, type: f.type.value, block: f.block.value, subjects: { A: f.A.value, B: f.B.value }, emails, emailsWatched }),'Campaign saved.').then((r) => { if (r) { forget(); drawer.close(); } });
+    // only what was really changed is saved as this campaign's own
+    const own = (v, std) => (v.trim() === String(std || '').trim() ? '' : v);
+    const emails = EMAIL_DAYS.map((_, i) => ({ subject: i ? own(f['s' + i].value, templates[i].subject) : '', body: own(f['b' + i].value, templates[i].body) }));
+    const emailsWatched = seen.length ? EMAIL_DAYS.map((_, i) => ({ subject: i ? own(f['ws' + i].value, watchedSet[i].subject) : '', body: i ? own(f['wb' + i].value, watchedSet[i].body) : '' })) : undefined;
+    act($('button.red', e.target), () => api('saveCampaign', { id: (c && c.id) || '', name: f.name.value, type: f.type.value, industry: f.industry.value, subjects: { A: f.A.value, B: f.B.value }, emails, emailsWatched }),'Campaign saved.').then((r) => { if (r) { forget(); drawer.close(); } });
   };
   on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deleteCampaign', { id: c.id }), 'Deleted.').then((r) => { if (r) { forget(); drawer.close(); } }));
 }
