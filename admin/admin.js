@@ -166,7 +166,7 @@ const dialSymbols = {
   home: 'M-13 0L0 -12L13 0M-10 -2V11H-3V3H3V11H10V-2',
   analysis: 'M-12 -11V11H13M-8 6V2M0 6V-4M8 6V-10',
   production: 'M-13 -9H13V9H-13ZM-5 -5L4 0L-5 5ZM-10 -5V-4M-10 0V1M-10 5V6M10 -5V-4M10 0V1M10 5V6',
-  inbox: 'M-13 -9H13V9H-13ZM-13 -8L0 2L13 -8M-12 8L-5 0M12 8L5 0',
+  emails: 'M-13 -9H13V9H-13ZM-13 -8L0 2L13 -8M-12 8L-5 0M12 8L5 0',
   costs: 'M0 -13V13M7 -6C7 -11 -7 -11 -7 -5S7 -1 7 5S-7 11 -7 6',
   orders: 'M0 -13L12 -7V7L0 13L-12 7V-7ZM-12 -7L0 -1L12 -7M0 -1V13M-6 -10L6 -4V1',
   ready: 'M-13 10V-9H-8V-1L1 -7V-1L12 -7V10ZM-7 5V3M0 5V3M7 5V3'
@@ -1937,6 +1937,14 @@ views.outreach = async (el) => {
   el.innerHTML = `<h1>Outreach</h1><p class="soft">Nothing is ever sent by itself. Open a business to read and send its next note. Notes go on day 0, 3, 7 and 13; the introductory price starts with the first one.</p>
     ${block('Follow-ups due', due, 'Nothing due.')}${block('Ready for the first contact', ready, 'No finished commercials waiting.')}${block('Waiting', waiting, 'Nobody is waiting.')}`;
   wireRows(el);
+};
+
+// Communication > Today, Replies, Wording and Health: the email campaigns (the user, 2026-12-29). Test mode: it can only write to the user's own addresses.
+const outFn = httpsCallable(getFunctions(app), 'pwOutreach', { timeout: 120000 });
+for (const name of ['emails', 'replies', 'wording', 'health']) views[name] = async (el) => {
+  const { mountOutreach } = await import('./outreach.js?v=1');
+  await mountOutreach(el, name, { esc, toast, act, openBusiness: (id) => openProspect(id),
+    call: async (action, data = {}) => (await outFn({ action, ...data })).data });
 };
 
 // Communication > Email Results (the user, 2026-12-28)
