@@ -21,38 +21,45 @@ function ySky(s){
  for(let [x,y,sc] of [[180,70,.8],[980,40,.55],[1420,110,.9]])at(x,y,()=>P('M-151 0 Q-140 -40 -86 -39 C-72 -106 36 -117 61 -53 Q109 -64 126 -23 Q158 -24 181 0Z',ivory,6),0,sc);
 }
 const ACROSS=[{x:-40,w:250,h:118,wall:'#e9c98f',roof:'#a8553a'},{x:330,w:230,h:112,wall:'#b7d3c9',roof:'#3f6b6e'},{x:760,w:270,h:124,wall:'#f0d9b5',roof:'#7a4a3a'},{x:1150,w:240,h:116,wall:'#c9b8d8',roof:'#4d5a7a'},{x:1500,w:240,h:120,wall:'#e8b69a',roof:'#5d6f4a'}];
-function yFar(s){
- ySky(s);
- let [pa,pb]=SEASON_PAL[s];
- for(let i=0;i<8;i++)bush(17+i%4,i*215+40,334,230,150+40*hash(i*3),i%2?pb:pa);
- for(let h of ACROSS){let b=330;
+function yFar(s){for(let part of yFarParts(s))part()}
+// in parts, so the opening can paint them one at a time
+function yFarParts(s){
+ let [pa,pb]=SEASON_PAL[s],parts=[()=>ySky(s)];
+ for(let i=0;i<8;i++)parts.push(()=>bush(17+i%4,i*215+40,334,230,150+40*hash(i*3),i%2?pb:pa));
+ for(let h of ACROSS)parts.push(()=>{let b=330;
   R(h.x,b-h.h,h.w,h.h,h.wall,2,5);
   P('M'+(h.x-16)+' '+(b-h.h+4)+' L'+(h.x+h.w/2)+' '+(b-h.h-62)+' L'+(h.x+h.w+16)+' '+(b-h.h+4)+'Z',h.roof,6);
   if(s===2)P('M'+(h.x-10)+' '+(b-h.h-2)+' L'+(h.x+h.w/2)+' '+(b-h.h-62)+' L'+(h.x+h.w+10)+' '+(b-h.h-2)+' L'+(h.x+h.w/2)+' '+(b-h.h-46)+'Z','#f6f8f4',2);
   for(let k of [.2,.62])R(h.x+h.w*k,b-h.h+26,h.w*.2,h.h*.36,'#30595f',3,2),R(h.x+h.w*k,b-h.h+26,h.w*.2,h.h*.08,trim,2,1);
-  R(h.x+h.w*.44,b-h.h*.52,h.w*.13,h.h*.52,'#b0523a',2,3)}
- for(let i=0;i<6;i++)bush(9+i%3,i*300+150,340,150,90,i%2?pb:pa);
+  R(h.x+h.w*.44,b-h.h*.52,h.w*.13,h.h*.52,'#b0523a',2,3)});
+ for(let i=0;i<6;i++)parts.push(()=>bush(9+i%3,i*300+150,340,150,90,i%2?pb:pa));
+ parts.push(()=>{
  // street, curbs, sidewalk, the verge in front of the fence
  R(0,330,1600,8,s===2?'#eef1ec':'#d8cba6',1,3);
  R(0,338,1600,60,'#617276');for(let j=0;j<7;j++)R(250*j-60,366,120,6,'#efdfaa',2);
  R(0,396,1600,10,s===2?'#f4f6f2':'#e4d2aa',2,5);R(0,406,1600,18,s===2?'#e7ece8':'#d9cfb5',1,2);
  R(0,424,1600,30,s===2?'#eef2ee':['#7fa947','#b39a4f','#eef2ee','#8cc05a'][s]);
+ });
+ return parts
 }
 function yFarLayer(s,hi){layer('yFar'+s+(hi?'h':''),0,0,1600,460,()=>yFar(s),hi?3.4:1.25)}
 // ------------------------------------------------------------ the picket fence with its gate (gate opens 0..1)
 const GATE=[1196,1286];
 function picket(x,top,base,c){P('M'+x+' '+(top+10)+' L'+(x+11)+' '+top+' L'+(x+22)+' '+(top+10)+' V'+base+' H'+x+'Z',c,3);L(x+6,top+16,x+6,base-4,'#ffffff70',1.5)}
 function yFence(gateOpen=0,snow=0){
- let rail=(x0,x1)=>{R(x0,FENCE_TOP+16,x1-x0,9,'#e7dcc4',2,3);R(x0,FENCE_BASE-24,x1-x0,9,'#e7dcc4',2,3)};
- rail(-20,GATE[0]);rail(GATE[1],1620);
- for(let x=-20,i=0;x<1620;x+=30,i++){if(x>GATE[0]-22&&x<GATE[1])continue;picket(x,FENCE_TOP+3*hash(i*7.3),FENCE_BASE,i%3?'#fbf4e2':'#f3ead3')}
- for(let px of [GATE[0]-6,GATE[1]])R(px-5,FENCE_TOP-12,16,FENCE_BASE-FENCE_TOP+14,'#efe5cd',3,4);
+ still('fence',-40,350,1680,120,yFenceStill);
  // the gate swings toward us on its left post
  at(GATE[0]+4,0,()=>{let w=GATE[1]-GATE[0]-12;
   R(0,FENCE_TOP+16,w,9,'#e7dcc4',2,3);R(0,FENCE_BASE-24,w,9,'#e7dcc4',2,3);L(4,FENCE_BASE-20,w-4,FENCE_TOP+22,'#e7dcc4',7,2);
   for(let x=2;x<w-10;x+=24)picket(x,FENCE_TOP+6,FENCE_BASE-2,'#fbf4e2')
  },0,Math.max(.12,1-1.1*gateOpen)*(gateOpen>.9?-1:1)*1,1);
  if(snow>0)alpha(snow,()=>{R(-20,FENCE_TOP+12,1640,6,'#ffffff',2);R(-20,FENCE_BASE-28,1640,6,'#ffffff',2)})
+}
+function yFenceStill(){
+ let rail=(x0,x1)=>{R(x0,FENCE_TOP+16,x1-x0,9,'#e7dcc4',2,3);R(x0,FENCE_BASE-24,x1-x0,9,'#e7dcc4',2,3)};
+ rail(-20,GATE[0]);rail(GATE[1],1620);
+ for(let x=-20,i=0;x<1620;x+=30,i++){if(x>GATE[0]-22&&x<GATE[1])continue;picket(x,FENCE_TOP+3*hash(i*7.3),FENCE_BASE,i%3?'#fbf4e2':'#f3ead3')}
+ for(let px of [GATE[0]-6,GATE[1]])R(px-5,FENCE_TOP-12,16,FENCE_BASE-FENCE_TOP+14,'#efe5cd',3,4);
 }
 // ------------------------------------------------------------ lawns
 function lawnBare(s){
@@ -93,7 +100,8 @@ function paver(p,k=1,lift=0){if(k<=0)return;let cx=patX((p.c+.5)/5,(p.r+.5)/4),c
 const BED='M-30 452 L700 452 Q690 476 640 492 Q470 548 250 556 Q90 560 -30 548Z';
 const BEDSHRUBS=[[5,70,548,190,150],[6,300,540,170,135],[7,520,505,140,110]];
 const BEDFLOWERS=[];{let old=seed;seed=777;for(let x=10;x<660;x+=26){let u=x/660,y=mix(556,488,u*u)+rnd()*6;BEDFLOWERS.push([x+rnd()*10,y-4,9+rnd()*5,one(petals),BEDFLOWERS.length])}seed=old}
-function bedSoil(k=1){if(k<=0)return;alpha(k,()=>{P(BED,'#5e3824',6);for(let i=0;i<500;i++){let x=-20+hash(i*2.3)*700,y=456+hash(i*3.9)*95;if(y<mix(560,480,(x/700)**2))R(x,y,4+6*hash(i),3,one(['#7a4527','#4a2a1b','#8f5631']),2,1)}})}
+function bedSoil(k=1){if(k>0)alpha(k,()=>still('soilBed',-60,430,790,150,bedSoil1))}
+function bedSoil1(){alpha(1,()=>{P(BED,'#5e3824',6);for(let i=0;i<500;i++){let x=-20+hash(i*2.3)*700,y=456+hash(i*3.9)*95;if(y<mix(560,480,(x/700)**2))R(x,y,4+6*hash(i),3,one(['#7a4527','#4a2a1b','#8f5631']),2,1)}})}
 function bedEdge(n=99){for(let i=0;i<Math.min(n,24);i++){let x=-10+i*29,u=x/700,y=mix(558,480,u*u)+2;R(x-13,y-6,26,10,i%2?'#d9c8a0':'#e8d9b4',4,3)}}
 function bedShrub(j,k=1){if(k<=0)return;let [m,x,b,w,h]=BEDSHRUBS[j];at(x,b,()=>layer('bedShrub'+j,-w*.8,-h*1.25,w*1.6,h*1.3,()=>{g.translate(w*.8,h*1.25);bush(m,0,0,w,h,m%2?cool:greens)},1.6),0,k,k)}
 function bedFlower(f,k=1){if(k<=0)return;let [x,y,r,c,i]=f;at(x,y,()=>{seed=500+i;plant(0,0,r,c)},0,k,k)}

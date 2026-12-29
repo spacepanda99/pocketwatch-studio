@@ -1,7 +1,7 @@
 // The Whole Family Is Coming. Built on The Red Door v6 paper kit (film.js, shrubs.js, garden.js unchanged):
 // same palette, cast shadows, grain, tree-maker plants, crew puppets, plates and truck. Dad is the Saturdays Back puppet.
 // Stage is 1600 x 900. Everything below is cut live from card except the house plate and the leaf/flower atlas.
-let bladeCount=0;function flushEvery(n=60){if(++bladeCount%n===0)g.getImageData(0,0,1,1)}
+let bladeCount=0;function flushEvery(n=60){if(g.canvas!==screenC&&++bladeCount%n===0)g.getImageData(0,0,1,1)}
 function blade(x,y,h,w,lean,c,d=1.2){flushEvery();let p=new Path2D();p.moveTo(x-w,y);p.quadraticCurveTo(x-w*.25+lean*.45,y-h*.6,x+lean,y-h);p.quadraticCurveTo(x+w*.35+lean*.45,y-h*.55,x+w,y);p.closePath();fill(p,c,d)}
 const tallPal=['#2f6b3c','#3f7f43','#5a9444','#78a646','#94b848','#b3c75a'];
 function cam(cx,cy,s,fn){at(800,450,()=>{g.translate(-cx,-cy);fn()},0,s)}

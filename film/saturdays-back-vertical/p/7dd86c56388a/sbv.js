@@ -363,7 +363,7 @@ function frameV(){
 // start, so every shape and word animates in from an empty page. T is the film's clock (the shot times above);
 // V is the real clock, T = V - LEAD. The time comes out of the end card's hold; the fade to black is on V.
 function paperBg(){R(0,0,W,H,grad(0,H,'#fff6dc','#ffefc8'))}
-function grainV(){g.save();g.resetTransform();g.globalCompositeOperation='overlay';g.globalAlpha=.3;g.fillStyle=g.createPattern(bake('grain',512,512,grain,1),'repeat');g.fillRect(0,0,screenC.width,screenC.height);g.restore();
+function grainV(){g.save();g.resetTransform();g.globalCompositeOperation='overlay';g.globalAlpha=.3;g.fillStyle=window.grainFill||=g.createPattern(bake('grain',512,512,grain,1),'repeat');g.fillRect(0,0,screenC.width,screenC.height);g.restore();
  let v=g.createRadialGradient(540,900,380,540,960,1250);v.addColorStop(0,'#61370000');v.addColorStop(1,'#35172c40');R(0,0,W,H,v)}
 function finishV(){grainV();alpha(ease(DUR-.66,DUR-.12,V),()=>R(0,0,W,H,'black'))}
 window.duration=DUR;
@@ -391,7 +391,7 @@ window.filmReady=(async()=>{
  flora=new Image();flora.src='folds.webp';
  mark=new Image();mark.src='client/'+D.logo;
  await Promise.all([porchPlate.decode(),flora.decode(),mark.decode(),document.fonts.load('900 64px Garden'),document.fonts.load('900 64px Round'),document.fonts.load('700 64px Round')]);
- for(let time of [1,3,6,8,10.5,13,15,18,22,25])renderAt(time);
+ for(let time of [1,3,6,8,10.5,13,15,18,22,25]){renderAt(time);await new Promise(r=>setTimeout(r,20))}
  renderAt(opt.has('t')?Number(opt.get('t')):1.9);
  if(!window.noClick){screenC.onclick=toggleV;window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();toggleV()}}}
  if(opt.has('play'))toggleV()

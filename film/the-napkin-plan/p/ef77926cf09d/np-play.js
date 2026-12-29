@@ -170,11 +170,14 @@ function people(time){
  if(time>=17.35)drawGirl();
 }
 let napHeld=false;
-function kitchen(time,hi,zoom=1){
- room();clockHands(time);
+function kitchen(time,hi,zoom=1,cx=800,cy=450){
+ // the window fills the picture: nothing of the room can be seen, so none of it is painted
+ let out=cx-800/zoom>=GLASS.x-.01&&cx+800/zoom<=GLASS.x+GLASS.w+.01&&cy-450/zoom>=GLASS.y-.01&&cy+450/zoom<=GLASS.y+GLASS.h+.01;
+ if(!out){if(zoom<1.05)still('room',0,0,1600,900,room);else room();clockHands(time)}
  g.save();g.beginPath();g.rect(GLASS.x,GLASS.y,GLASS.w,GLASS.h);g.clip();
  at(GLASS.x,GLASS.y,()=>yardView(time,hi),0,.4);
  g.restore();if(zoom<2.45)alpha(1-ease(2.0,2.45,zoom),glassShine);sill();
+ if(out){if(time>17.3&&time<18.1)people(time);return}
  if(!(time>11.15&&time<16.9))phoneFlat();
  fridge();spares();photos(time);
  if(time>=PIN)at(SHEET.x,SHEET.y,()=>sheet(),.03);
@@ -203,11 +206,14 @@ function drawScene(seconds,resolution){
  R(0,0,1600,900,ink);
  let c=t<12.85?camAt(t):t<17.85?workCam(t):povCam(t);
  let hi=c[2]>1.6;
- cam(c[0],c[1],c[2],()=>kitchen(t,hi,c[2]));
+ cam(c[0],c[1],c[2],()=>kitchen(t,hi,c[2],c[0],c[1]));
  povNapkin(t);
  plates();finish()
 }
-window.renderAt=function(seconds){drawScene(seconds,1.2)};
+// inside the player the picture is drawn at the size of its frame, so a slow device can ask for a smaller one; on its own it is always 1920 x 1080
+window.renderAt=function(seconds){
+ if(parent!==window&&innerWidth>200){let w=Math.min(1920,innerWidth),h=Math.round(w*9/16);if(screenC.width!==w||screenC.height!==h){screenC.width=w;screenC.height=h}}
+ drawScene(seconds,screenC.width/1600)};
 let movingFrame;
 function draftFrame(seconds){if(!movingFrame){movingFrame=document.createElement('canvas');movingFrame.width=960;movingFrame.height=540}
  let full=g;g=movingFrame.getContext('2d',{alpha:false});try{drawScene(seconds,.6)}finally{g=full}
@@ -227,7 +233,9 @@ window.filmReady=(async()=>{
  flora=new Image();flora.src='folds.webp';mark=new Image();mark.src='client/'+D.logo;
  await Promise.all([flora.decode(),mark.decode(),document.fonts.load('900 64px Garden'),document.fonts.load('900 64px Round')]);
  layoutTiles();
- for(let time of [1,5,9,12,13,15,16.5,19,23])renderAt(time);
+ // the street backdrop is by far the slowest thing to paint: a part at a time, all four seasons, before the first picture
+ for(let [s,h] of [[0,'h'],[0,''],[1,''],[2,''],[3,'']])await bakeParts('yFar'+s+h,1600,460,yFarParts(s),h?3.4:1.25);
+ for(let time of [1,5,9,12,13,15,16.5,19,23]){renderAt(time);await new Promise(r=>setTimeout(r,20))} // a breath between pictures, so the page around the film keeps working
  renderAt(opt.has('t')?Number(opt.get('t')):opt.has('play')?0:19.8);
  screenC.onclick=toggle;window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();toggle()}};
  if(opt.has('play'))toggle()
