@@ -1950,8 +1950,8 @@ for (const name of ['emails', 'replies', 'health']) views[name] = (el) => outrea
 
 // Factory > Owl Tower: finished commercials wait here for a Looks good, then go out by contact form or email (the user, 2026-12-29).
 views.tower = async (el) => {
-  const { mountTower } = await import('./owl-tower.js?v=1');
-  return mountTower(el, { esc, toast, act, api, on, when, pageUrl, openBusiness: (id) => openProspect(id) });
+  const { mountTower } = await import('./owl-tower.js?v=2');
+  return mountTower(el, { esc, toast, act, api, on, when, pageUrl, errText, openBusiness: (id) => openProspect(id) });
 };
 
 // Communication > Email Results (the user, 2026-12-28)

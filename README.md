@@ -191,3 +191,21 @@ The editor subtracts the two decoded stems from the mix for the orchestra
 lane so all three sum to the original. Separation is approximate. The
 model can put an instrument into more than one part. Local FLAC overrides
 must be the same performance with identical timing.
+
+## Owl Tower: Quick review
+
+`admin/tower-review.js` shows one business at a time, contact-form businesses
+first. Its four pictures are the real ad player held at one moment
+(`hold=end|corner|phone` on the wide player, `hold=end` in music/vertical.html),
+so they are always the ad that would be sent. No image files are made. The
+name, number, website and spoken name are read from the ads and compared with
+the client's record; a difference is named above the pictures. The voice row
+plays only the sentence with the name and number.
+
+- Looks good and Remake call the same server actions as the Tower's own
+  buttons (approveVideos, queueJob). Undo calls unapproveVideos.
+- Looks good stays off until every picture and the details are on the screen,
+  and ignores taps for 0.7 s after a new business appears.
+- A business with a missing picture can only be approved from Full ads.
+- The button appears once listTower sends `ads` with each business
+  (ProfilePilot, functions/pw-forms.js), so deploy ProfilePilot first.
