@@ -10,11 +10,7 @@
 // Looks good stays off until every picture is really on the screen. If one can't be shown, it is decided under Full ads.
 const STORE = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/', PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const COMPOSITE = 'https://firebasestorage.googleapis.com/v0/b/skillsprouts-f2787.firebasestorage.app/o/';
-const AHEAD = (navigator.deviceMemory || 4) >= 6 ? 2 : 1;   // how many businesses are loaded ahead of the one on the screen
-const FIRST_LOOK = 700;                                     // ms a business is on the screen before a tap counts, so a double tap can't pass the next one
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ICON = { close: 'M5 5l14 14M19 5L5 19', undo: 'M9 5L4 10l5 5M4 10h10a5 5 0 010 10h-3', sound: 'M4 9v6h4l5 5V4L8 9zM16 8a5 5 0 010 8M18.5 5a9.5 9.5 0 010 14', mute: 'M4 9v6h4l5 5V4L8 9zM17 9l5 6M22 9l-5 6', play: 'M7 4v16l13-8z', stop: 'M6 6h12v12H6z' };
-const icon = (k) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="${k === 'play' || k === 'stop' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k]}"/></svg>`;
+import { AHEAD, FIRST_LOOK, esc, icon, openShell } from './review-shell.js?v=1';
 
 // ---------------------------------------------------------------- comparing
 export const phoneKey = (v) => String(v || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
@@ -97,11 +93,8 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
   const queue = [...items.filter(isForm), ...items.filter((x) => !isForm(x))], total = queue.length;
   const done = [], waits = new Set(), cards = new Map();   // done: approved here, newest last, for Undo
   let now = null, playing = null, over = false, sound = true, left = 0; try { sound = localStorage.pwReviewSound !== '0'; } catch {}
-  const root = document.createElement('div'); root.className = 'pwo pwq'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Quick review');
-  root.innerHTML = `<header><button class="pwq-i" data-q="close" aria-label="Close">${icon('close')}</button><b data-count></b><button class="pwq-i" data-q="sound"></button><button class="pwq-undo" data-q="undo" hidden>${icon('undo')}<span></span></button></header>
-    <div class="pwq-deck"></div><footer></footer><div class="pwq-big" hidden></div>`;
-  const $ = (s, el = root) => el.querySelector(s), deck = $('.pwq-deck'), foot = $('footer'), big = $('.pwq-big');
-  document.body.append(root); document.documentElement.classList.add('pwq-on');
+  const { root, $, deck, foot, big, undoFor } = openShell({ label: 'Quick review', tools: '<button class="pwq-i" data-q="sound"></button>', gone: leave,
+    escape: () => { if (!root.querySelector('.pwq-pic.big') && big.hidden) return false; unzoom(); paint(); return true; } });
 
   // ---- one business
   const PICTURES = { end: 'The last card', corner: 'Number and logo', phone: 'Their website', tall: 'The vertical ads' };
@@ -165,7 +158,7 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
   // ---- what is on the screen
   function paint() {
     $('[data-count]').textContent = now ? `${queue.length} to go` : ''; const b = $('[data-q="sound"]'); b.innerHTML = icon(sound ? 'sound' : 'mute'); b.setAttribute('aria-label', sound ? 'The name plays by itself. Turn off' : 'The name doesn\'t play by itself. Turn on');
-    const u = $('[data-q="undo"]'), l = done.at(-1); u.hidden = !l; if (l) { $('span', u).textContent = 'Undo'; u.setAttribute('aria-label', `Undo Looks good for ${l.business}`); }
+    const l = done.at(-1); undoFor(l && `Looks good for ${l.business}`);
     if (!now) return;
     const c = now, bad = c.bad || Object.values(c.need).includes('bad'), ok = shown(c);
     if (c.facts) $('[data-claims]', c.el).innerHTML = [c.facts.place, ...c.facts.claims].filter((t, i, a) => t && a.findIndex((y) => y.toLowerCase() === t.toLowerCase()) === i).map((t) => `<li>${esc(t)}</li>`).join('');
@@ -234,14 +227,10 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
     DO[b.dataset.q](b);
   });
   const heard = (e) => { for (const c of cards.values()) c.heard(e); }, hide = () => { if (document.hidden) { hush(); if (now) paint(); } };
-  const keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); if (root.querySelector('.pwq-pic.big') || !big.hidden) { unzoom(); paint(); } else history.back(); } };
   async function leave() {
-    if (over) return; over = true; hush(); removeEventListener('message', heard); removeEventListener('popstate', leave); removeEventListener('hashchange', leave); document.removeEventListener('visibilitychange', hide); document.removeEventListener('keydown', keys);
-    for (const c of [...cards.values()]) drop(c); root.remove(); document.documentElement.classList.remove('pwq-on'); await Promise.all([...waits]); closed({ approved: done.length });
+    if (over) return; over = true; hush(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', hide);
+    for (const c of [...cards.values()]) drop(c); await Promise.all([...waits]); closed({ approved: done.length });
   }
-  // the phone's Back closes this screen and stays on the Owl Tower
-  history.pushState({ pwReview: 1 }, ''); addEventListener('popstate', leave); addEventListener('hashchange', leave);
-  addEventListener('message', heard); document.addEventListener('visibilitychange', hide); document.addEventListener('keydown', keys);
+  addEventListener('message', heard); document.addEventListener('visibilitychange', hide);
   show();
-  return { leave };
 }
