@@ -247,17 +247,20 @@ async function build() {
   const watch = () => { if (w.document === doc) return; doc = w.document; for (const n of ['error', 'unhandledrejection']) w.addEventListener(n, () => { broke = true; }, true); };   // a file that never came
   watch(); await packing; meter(.72, 4);
   while (!w.filmReady) { watch(); if (broke || performance.now() > until) throw new Error('film did not start'); await sleep(40); }
-  await Promise.race([w.filmReady, sleep(30000).then(() => { throw new Error('film did not finish'); })]); meter(.85, 2.5); await heard; dur = w.duration || 30; w.filmLook = lookFor(look);
+  // a slow computer gets the time it needs: starting over would only do the same work again. Give up only when nothing has moved for a long time (filmStep: 0 to 1, told by films that count their steps)
+  let done = false; const ready = w.filmReady.then(() => { done = true; }); ready.catch(() => { done = true; });
+  for (let step = -1, moved = performance.now(); !done; await Promise.race([ready, sleep(200)])) { const s = w.filmStep ?? -1; if (s !== step) { step = s; moved = performance.now(); meter(.72 + .13 * s, .4); } if (performance.now() - moved > 90000) throw new Error('film did not finish'); }
+  await ready; meter(.85, 2.5); await heard; dur = w.duration || 30; w.filmLook = lookFor(look);
   const canvas = w.document.querySelector('canvas'), gl = canvas.getContext('webgl2'), gone = () => { if (gl?.isContextLost()) throw new Error('picture lost'); };
   // put every picture on the graphics chip, in small bites so the page stays alive, then draw the next few seconds once: nothing stutters when it first appears
   let bite = performance.now(); for (const step of w.warm?.() || []) { step(); if (performance.now() - bite > 24) { await sleep(); gone(); bite = performance.now(); } }
   meter(.95, 1.5);   // a film that is a video underneath (noWarm) skips the practice drawing: jumping around it would only fetch more of it
-  if (!w.noWarm) { const from = performance.now(); for (const t of [.1, .8, 1.6, 2.6, 4]) { w.renderAt(Math.min(now + t, dur)); await sleep(); if (performance.now() - from > 2500) break; } }   // a slow device starts sooner instead
+  if (!w.noWarm && !w.artReady) { const from = performance.now(); for (const t of [.1, .8, 1.6, 2.6, 4]) { w.renderAt(Math.min(now + t, dur)); await sleep(); if (performance.now() - from > 2500) break; } }   // a slow device starts sooner instead
   if (!sized && !w.noWarm) {   // see how fast this device draws, and pick the sharpness now: changing it during the first seconds would show
     const px = new Uint8Array(4), took = [], dot = document.createElement('canvas'); dot.width = dot.height = 1; const dc = dot.getContext('2d', { willReadFrequently: true });
     const done = () => { if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); else { dc.drawImage(canvas, 0, 0, 1, 1); dc.getImageData(0, 0, 1, 1); } };   // wait until the picture is really drawn, also for a film without WebGL
-    for (const t of [12, 18, 2, 12, 18]) { const a = performance.now(); w.renderAt(t); done(); took.push(performance.now() - a); await sleep(); }
-    const ms = took.slice(2).sort((a, b) => a - b)[1]; if (ms > 28) quality = clamp(Math.sqrt(28 / ms), .45, 1); sized = true;
+    const from = performance.now(); for (const t of [12, 18, 2, 12, 18]) { const a = performance.now(); w.renderAt(t); done(); took.push(performance.now() - a); await sleep(); if (performance.now() - from > 1500) break; }
+    const ms = took.length > 4 ? took.slice(2).sort((a, b) => a - b)[1] : took[took.length - 1]; if (ms > 28) quality = clamp(Math.sqrt(28 / ms), .45, 1); sized = true;
   }
   gone(); win = w; fit(); draw(now); canvas.addEventListener('webglcontextlost', () => lose(w));
 }
@@ -274,7 +277,7 @@ function start() {
   })().finally(() => { starting = null; });
 }
 // while nobody has pressed play, quietly draw the rest of the film once behind the poster
-async function warmRest(w) { if (w.noWarm) return; for (let t = 5; t < dur; t++) { await sleep(120); if (win !== w || state !== 'stopped' || document.hidden) return; const a = performance.now(); w.renderAt(t); const ms = performance.now() - a; if (ms > 400) break; if (ms > 45) await sleep(ms * 2); } if (win === w && state === 'stopped') draw(now); }
+async function warmRest(w) { if (w.noWarm || w.artReady) return; for (let t = 5; t < dur; t++) { await sleep(120); if (win !== w || state !== 'stopped' || document.hidden) return; const a = performance.now(); w.renderAt(t); const ms = performance.now() - a; if (ms > 400) break; if (ms > 45) await sleep(ms * 2); } if (win === w && state === 'stopped') draw(now); }
 
 // ---- leaving and coming back: a phone throws the picture away when the page is out of sight. It is rebuilt by itself, at the same moment, behind a photo of where it was. ----
 let losses = 0;

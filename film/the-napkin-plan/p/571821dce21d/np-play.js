@@ -211,8 +211,10 @@ function drawScene(seconds,resolution){
  plates();finish()
 }
 // inside the player the picture is drawn at the size of its frame, so a slow device can ask for a smaller one; on its own it is always 1920 x 1080
+function sizeCanvas(){
+ if(parent!==window&&innerWidth>200){let w=Math.min(1920,innerWidth),h=Math.round(w*9/16);if(screenC.width!==w||screenC.height!==h){screenC.width=w;screenC.height=h}}}
 window.renderAt=function(seconds){
- if(parent!==window&&innerWidth>200){let w=Math.min(1920,innerWidth),h=Math.round(w*9/16);if(screenC.width!==w||screenC.height!==h){screenC.width=w;screenC.height=h}}
+ sizeCanvas();if(window.artReady&&artSize<artWants(screenC.width))loadArt(1).catch(()=>{});
  drawScene(seconds,screenC.width/1600)};
 let movingFrame;
 function draftFrame(seconds){if(!movingFrame){movingFrame=document.createElement('canvas');movingFrame.width=960;movingFrame.height=540}
@@ -228,14 +230,12 @@ function toggle(){
  tick()
 }
 window.filmReady=(async()=>{
- D=await (await fetch('client/'+'client.json')).json();
+ D=JSON.parse(await (await held('client/client.json')).text());
  END=D.graphics.find(e=>e.type==='end card').from;
- flora=new Image();flora.src='folds.webp';mark=new Image();mark.src='client/'+D.logo;
+ let [fb,mb]=await Promise.all([held('folds.webp'),held('client/'+D.logo)]);flora=new Image();flora.src=URL.createObjectURL(fb);mark=new Image();mark.src=URL.createObjectURL(mb);
  await Promise.all([flora.decode(),mark.decode(),document.fonts.load('900 64px Garden'),document.fonts.load('900 64px Round')]);
  layoutTiles();
- // the street backdrop is by far the slowest thing to paint: a part at a time, all four seasons, before the first picture
- for(let [s,h] of [[0,'h'],[0,''],[1,''],[2,''],[3,'']])await bakeParts('yFar'+s+h,1600,460,yFarParts(s),h?3.4:1.25);
- for(let time of [1,5,9,12,13,15,16.5,19,23]){renderAt(time);await new Promise(r=>setTimeout(r,20))} // a breath between pictures, so the page around the film keeps working
+ sizeCanvas();await loadArt(artWants(screenC.width)).catch(e=>console.warn('art:',e));window.artReady=true;
  renderAt(opt.has('t')?Number(opt.get('t')):opt.has('play')?0:19.8);
  screenC.onclick=toggle;window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();toggle()}};
  if(opt.has('play'))toggle()

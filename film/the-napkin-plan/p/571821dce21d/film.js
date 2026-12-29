@@ -21,6 +21,20 @@ function L(x,y,u,v,c,w=3,d=0){if(d)cast(d);g.beginPath();g.moveTo(x,y);g.lineTo(
 function text(str,x,y,font,max,c,face='Round',d=0){g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';g.font='900 '+font+'px '+face;if(d)cast(d);g.fillText(str,x,y,max);if(d)cast(0)}
 function badgeLogo(x,y,w,h){let k=Math.min(w/mark.width,h/mark.height);g.drawImage(mark,x-mark.width*k/2,y-mark.height*k/2,mark.width*k,mark.height*k)}
 let tiles=new Map();
+// The painted pieces come ready-made (art/, listed in art/list.json, made by tools/bake-art.md), so opening the film paints nothing. A piece that is missing is still painted on the spot.
+// Unpacking happens outside the page's own thread. A small picture gets them at half size; if it grows (full screen), the full size is fetched behind it and swapped in.
+const art=new Set();let artSize=0,artList=null;
+async function held(u){let b=null;try{b=await parent.filmPack?.(u)}catch{}if(b)return b;let r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);return r.blob()}
+const artWants=w=>w<=1000?.5:1;
+async function loadArt(k){
+ artSize=k;artList||=JSON.parse(await (await held('art/list.json')).text());let todo=artList.slice(),n=0;
+ let work=async()=>{for(let a;a=todo.shift();){
+  if(artSize!==k)return;let half=k<1&&a.w>600;
+  if(!(art.has(a.k)&&a.w<=600)){let b=await held('art/'+a.f),m=await createImageBitmap(b,half?{resizeWidth:Math.round(a.w*k),resizeHeight:Math.round(a.h*k),resizeQuality:'medium'}:{}),was=tiles.get(a.k);
+   if(artSize!==k){m.close();return}tiles.set(a.k,m);art.add(a.k);was?.close?.()}
+  window.filmStep=++n/artList.length}};
+ await Promise.all([work(),work()])
+}
 function bake(key,w,h,fn,s=1.25){if(tiles.has(key))return tiles.get(key);let old=g,o=document.createElement('canvas'),save=seed;o.width=w*s;o.height=h*s;g=o.getContext('2d');g.scale(s,s);seed=141;fn();g=old;seed=save;tiles.set(key,o);return o}
 // The same as bake, but it gives the page a turn whenever 40 ms have gone by.
 async function bakeParts(key,w,h,parts,s){
@@ -29,10 +43,12 @@ async function bakeParts(key,w,h,parts,s){
   if(performance.now()-from>40){await new Promise(r=>setTimeout(r,8));from=performance.now()}}
  tiles.set(key,o)
 }
-function layer(key,x,y,w,h,fn,s=1.25){g.drawImage(bake(key,w,h,fn,s),x,y,w,h)}
+// Careful shrinking costs a lot without a graphics chip, and a piece shown at more than half its size doesn't need it.
+function stamp(o,x,y,w,h){let m=g.getTransform();g.imageSmoothingQuality=o.width<2*w*Math.hypot(m.a,m.b)?'low':'high';g.drawImage(o,x,y,w,h);g.imageSmoothingQuality='high'}
+function layer(key,x,y,w,h,fn,s=1.25){stamp(bake(key,w,h,fn,s),x,y,w,h)}
 // A thing that never changes, painted once for each of a few sizes and then stamped: the size on the canvas now picks which.
 const SIZES=[.3,.6,1.2,2,2.8,4];
-function still(key,x,y,w,h,fn){let m=g.getTransform(),k=Math.hypot(m.a,m.b),s=SIZES.find(v=>v>=k*.98)||4,full=SIZES.find(v=>v>=k/small()*.98)||4;
+function still(key,x,y,w,h,fn){let m=g.getTransform(),k=Math.hypot(m.a,m.b),s=SIZES.find(v=>v>=k*.98)||4,full=SIZES.find(v=>v>=k/small()*.98)||4,own=key+'@'+full+'/'+full;if(art.has(own)){stamp(tiles.get(own),x,y,w,h);return}
  layer(key+'@'+s+'/'+full,x,y,w,h,()=>{let was=shade;shade=s/full;g.translate(-x,-y);fn();shade=was},s)}
 const greens=['#185544','#247150','#38884e','#649c43','#94b643','#bbcb4b'],cool=['#123f40','#105a50','#217968','#469875','#83b164','#b5ce76'];
 function piece(sx,sy){
@@ -62,9 +78,11 @@ function grain(){
  let old=seed;seed=54321;let data=g.createImageData(512,512),a=data.data;
  for(let i=0;i<a.length;i+=4){let u=(rnd()+rnd()+rnd()-1.5)*54+128;a[i]=a[i+1]=a[i+2]=u;a[i+3]=255}g.putImageData(data,0,0);
  for(let i=0;i<8000;i++){let x=rnd()*512,y=rnd()*512;L(x,y,x+rnd()*10-5,y+rnd()*8-4,one(['#21110937','#ffffff42']),.7)}seed=old}
-let grainFill;
+let grainFill,grainAt=0;
+// the grain at the size it is shown, made once for each picture size
+function grainTile(px){let o=document.createElement('canvas');o.width=o.height=px;let c=o.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(bake('grain',512,512,grain,1),0,0,px,px);return o}
 function finish(){
- g.save();g.resetTransform();g.globalCompositeOperation='overlay';g.globalAlpha=.32;g.fillStyle=grainFill||=g.createPattern(bake('grain',512,512,grain,1),'repeat');grainFill.setTransform(new DOMMatrix().scale(g.canvas===screenC?small():1));g.fillRect(0,0,g.canvas.width,g.canvas.height);
+ g.save();g.resetTransform();g.globalCompositeOperation='overlay';g.globalAlpha=.32;let px=Math.max(32,Math.round(512*(g.canvas===screenC?small():1)));if(grainAt!==px){grainAt=px;grainFill=g.createPattern(px===512?bake('grain',512,512,grain,1):grainTile(px),'repeat')}g.fillStyle=grainFill;g.fillRect(0,0,g.canvas.width,g.canvas.height);
  g.restore();let v=g.createRadialGradient(775,395,210,800,400,1010);v.addColorStop(0,'#61370000');v.addColorStop(1,'#35172c55');R(0,0,1600,900,v);
  alpha(1-ease(0,.19)+ease(29.34,29.88),()=>R(0,0,1600,900,'black'))}
 function sky(){
