@@ -1,40 +1,42 @@
-# The Crying Elephant
+# The Crying Elephant · The mobile
 
-A 30-second Pocket Watch roofing spot in layered paper. The English opening reads “We called the stain the elephant. Then one night, it cried.” The studio supplies the soundtrack. Maple & Main Roofing is the sample client.
+A 30-second Pocket Watch roofing spot in layered paper. This revision opens on the ceiling and ends on a sunny country road. The studio supplies the soundtrack. Maple & Main Roofing is the sample client.
 
-## Direction
+## Picture timing
 
-| Time | Picture |
+| Time | Direction |
 |---|---|
-| 0–3.51 s | The elephant appears over the bed. The quilt colors repeat inside ELEPHANT. A drop gathers at its eye as the words change. |
-| 3.51–5.13 s | Blue paper waves fill CRIED. The tear lands at about 3.84 seconds. The camera backs through the bedroom window and rises past the eaves as the rain clears. Two roofers are at work by five seconds. |
-| 5.13–15.68 s | Follow six worn shingles above the window. The crew lifts them one by one, patches the exposed area and fits the replacements. |
-| 15.68–18.53 s | Rain returns. Follow the same window back to the clean ceiling. |
-| 18.53–21 s | Tilt down to the child holding an elephant with the same curled trunk. |
-| 21–30 s | Pull back to the street. The complete lettering travels with the truck. The digits and website lift in sequence before it drives away. |
+| 0–3.05 s | Look up past a hanging mobile. A patch of moisture has a loose, trunk-like shape on one side. A drop swells as the second sentence begins. |
+| 3.05–4.23 s | Tilt with the drop. It lands on the sleeping girl's forehead at 3.79 seconds as water fills the letters of CRIED. Pull back through the window. |
+| 4.23–7.38 s | Rain gives way to daylight. One roofer is on the ladder by five seconds. Follow him over the eaves. |
+| 7.38–14.5 s | The roofer kneels, lifts one worn shingle, slips the replacement in, taps it twice and takes the old one down the ladder. |
+| 14.5–19.24 s | Another rainy night. Return through the window, see the clean ceiling and tilt down to the stuffed elephant in the child's arms. |
+| 19.24–22.42 s | Rise to the mobile and approach its sun. A paper cloud fills the frame, hiding the change of scenery at 21.55 seconds. |
+| 22.42–30 s | The same sun hangs over rolling hills. The truck crosses a daylight landscape. The name, phone and website stay on the truck from entry through exit. |
 
-## Playing and editing
+## Preview and edit
 
-Serve the extracted directory with a static HTTP server. Open `web/?play` for a continuous preview, `web/?t=3.82` for a still or `web/?play&clean` to view without the contact graphics. The bare page waits at black. The studio player awaits `window.filmReady` and calls `window.renderAt(seconds)` against its audio clock. The canvas is 1920 × 1080. Standalone playback caps the width at 1280. Use the 24 fps MP4 to judge timing independently of browser speed.
+Serve this directory with a static HTTP server. Open `web/?play` for a continuous preview, `web/?t=3.76` for a still or `web/?play&clean` to hide the client graphics. The bare page waits at black. The studio player awaits `window.filmReady` and calls `window.renderAt(seconds)` against its audio clock. The canvas is 1920 × 1080. Standalone playback caps the width at 1280. Use the 24 fps movie to judge timing independently of browser speed.
 
-Replace the sample logo and data in `web/client/client.json` before client use. The opening layout expects these eleven words. Set the line times and `wordStarts` to the recorded read, then check that the drop still lands before the window clears. The camera follows fixed picture times. Use `digits` and `urlTimes` for contact emphasis. The sample has one end card.
+Replace the sample logo and data in `web/client/client.json` before client use. The opening layout expects the approved eleven words. Set line times and `wordStarts` to the final read. Check the drop against the fixed camera tilt before exporting. Use `digits` and `urlTimes` to match the contact emphasis to the client read. The sample uses one end card.
 
-- `web/opening.js` draws the animated typography.
-- `web/room.js` draws the bedroom, tear, child and both versions of the elephant using a shared outline.
-- `web/film.js` moves the camera, lines up the window, changes the weather and carries the truck lettering.
-- `web/repair.js` controls the six shingles and both workers.
+- `web/stain.js` generates the soft watercolor edges. The drawing of the stuffed elephant lives separately in `web/room.js`.
+- `web/mobile.js` draws the mobile, including the sun and cloud shared with `web/country.js`.
+- `web/opening.js` draws the animated words.
+- `web/film.js` controls the camera, weather and truck.
+- `web/repair.js` controls the solitary roofer, ladder and shingle.
 - `web/load.js` loads local assets and supports the studio player's filmPack function.
 
 ## Review
 
-The web folder needs no build step. To repeat the checks, use Python with Playwright, Pillow, NumPy, Chromium at /usr/bin/chromium and FFmpeg on PATH. Run the following from the extracted folder.
+The web folder needs no build step. To reproduce the checks, use Python with Playwright, Pillow, NumPy, Chromium at /usr/bin/chromium and FFmpeg on PATH. From the extracted directory run
 
 ```sh
 python inspect_film.py check
 python inspect_film.py play
 python inspect_film.py film
 python review.py
-python inspect_film.py 1.08 2.14 3.22 3.82 4.11 4.77 5.15 7.4 9.67 12.43 15.82 17.28 18.45 20.78 22.88 24.23
+python inspect_film.py 2.14 3.11 3.62 3.76 4.51 5.35 7.94 10.23 13.36 16.98 18.8 20.46 21.04 22.23 22.92 25.05
 ```
 
-These scripts check the truck lettering, repair timing, shuffled seeks, cue edits, sample client swap and live resizing. They write movies and review stills to `out/`. Playback was tested in desktop Chromium. Final voice sync awaits the studio read.
+Review files go into `out/`. Checks cover the wipe, roof actions, lettering throughout the drive, shuffled seeks, cue edits, sample client swap and live resizing in desktop Chromium. The voice timing is provisional.

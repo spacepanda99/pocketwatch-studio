@@ -33,7 +33,7 @@ def capture():
    import subprocess
    inputs='ffmpeg -loglevel error -y -threads 1 -framerate 24 -f image2pipe -vcodec mjpeg -i -'.split()
    encoder='-pix_fmt yuv420p -c:v libx264 -threads 1 -preset veryfast -movflags +faststart -crf'.split()
-   outputs=encoder+['17','out/preview.mp4','-vf','scale=1280:720:flags=lanczos']+encoder+['20','out/The-Crying-Elephant.mp4']
+   outputs=encoder+['17','out/preview.mp4','-vf','scale=1280:720:flags=lanczos']+encoder+['20','out/The-Crying-Elephant-Mobile.mp4']
    vid=subprocess.Popen(inputs+outputs,stdin=subprocess.PIPE)
    for i in range(720):
     vid.stdin.write(snap(i/24,1920))
@@ -43,7 +43,7 @@ def capture():
   elif 'check' in sys.argv:
    print(p.evaluate(Path("check-motion.js").read_text()),flush=True)
    import random
-   times=[.83,2.14,3.71,3.825,4.23,4.85,5.0,7.13,8.5,10.75,11.1,13.6,14.2,17.8,18.84,20.1,22.7,24.5,28.8,29.22]
+   times=[.83,2.14,3.71,3.825,4.23,4.85,5.0,7.13,8.5,10.75,11.1,13.6,14.2,17.8,18.84,20.1,20.39,21.28,21.55,22.07,22.7,24.5,28.8,29.22]
    frames={s:snap(s,fmt="image/png") for s in times}
    random.Random(38).shuffle(times)
    mismatches=[]

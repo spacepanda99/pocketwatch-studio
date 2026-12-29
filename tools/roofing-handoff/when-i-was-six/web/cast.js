@@ -13,16 +13,14 @@ function bundle(x,y,w,h){
  for(let i=0;i<3;i++)at(x+w/2+(i-1)*32,y+h*.52,()=>P('M-13 4L0 -9L13 4L8 8L0 0L-8 8Z',navy))
 }
 // Knee, boot, shoulder and glove pivots. The tether stays at the back of the vest.
-function roofer(x,y,k,b,dir,grip,high=0,standing=false){
+function roofer(x,y,k,b,dir,grip,high=0,standing=false,stride=0){
  at(x,y,()=>{
   let [ax,ay,bx,by]=grip;
-  if(!standing){
-   stroke('M-79 174Q-264 359 -425 304','#714325',13);stroke('M-79 174Q-264 359 -425 304',saffron,7);
-   R(-455,291,58,31,navy,6,3);E(-425,301,17,17,'#d3dbcf',3);E(-425,301,8,8,navy)
-  }
   let foot=standing?805:543;
   for(let j of [-1,1]){
    let hip=j*69, knee=standing?hip:j===1?136:-63, heel=standing?hip+j*18:j===1?120:-239;
+   knee+=stride*j*38;heel+=stride*j*59;
+   foot=standing?805:543-47*Math.max(0,j*stride);
    cuff(hip,338,knee,standing?586:453,jean,104,7);
    cuff(knee,standing?580:453,heel,foot-41,'#2b5f70',89,7);
    R(knee-39,(standing?577:455)-36,87,76,'#283e50',22,5);

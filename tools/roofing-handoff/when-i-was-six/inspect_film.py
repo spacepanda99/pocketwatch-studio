@@ -4,6 +4,8 @@ import http.server,threading,sys,base64,os,io
 from PIL import Image, ImageDraw,ImageFont
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a): pass
+out=Path("v2")
+out.mkdir(exist_ok=True)
 def capture():
  srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),Quiet)
  threading.Thread(target=srv.serve_forever,daemon=True).start()
@@ -29,15 +31,19 @@ def capture():
    print('Preview played to black',p.evaluate('[T,g.getImageData(140,70,1,1).data[0]]'))
   elif 'film' in sys.argv:
    import subprocess
-   vid=subprocess.Popen('ffmpeg -loglevel error -y -framerate 24 -f image2pipe -vcodec mjpeg -i - -pix_fmt yuv420p -c:v libx264 -threads 2 -crf 15 -preset veryfast -movflags +faststart preview.mp4'.split(),stdin=subprocess.PIPE)
+   inputs='ffmpeg -loglevel error -y -threads 1 -framerate 24 -f image2pipe -vcodec mjpeg -i -'.split()
+   encoder='-pix_fmt yuv420p -c:v libx264 -threads 1 -preset veryfast -movflags +faststart -crf'.split()
+   outputs=encoder+['17','v2/preview.mp4','-vf','scale=1280:720:flags=lanczos']+encoder+['20','v2/When-I-Was-Six-v2.mp4']
+   vid=subprocess.Popen(inputs+outputs,stdin=subprocess.PIPE)
    for i in range(720):
     vid.stdin.write(snap(i/24,1920))
     if i%48==0:print(i,flush=True)
    vid.stdin.close()
    assert vid.wait()==0
   elif 'check' in sys.argv:
+   print(p.evaluate(Path("check-motion.js").read_text()),flush=True)
    import random
-   times=[.83,3.8,5.9,7.13,8.5,10.75,11.1,13.6,14.2,17.8,20.1,24.5,28.8]
+   times=[.83,3.8,5.9,7.13,8.5,10.75,11.1,13.6,14.2,17.8,20.1,22.7,24.5,28.8,29.22]
    frames={s:snap(s) for s in times}
    random.Random(38).shuffle(times)
    assert all(snap(s)==frames[s] for s in times)
@@ -48,7 +54,7 @@ def capture():
    assert snap(1.5)!=hook and snap(22.5)!=truck
    print('Retiming passed')
    p.evaluate('''async()=>{D.name="Sample Residential Roofing and Exterior Renovations";D.phone="000-000-0000";D.website="LongSampleCompanyName.example";mark=new Image();mark.src="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="450" height="68"><rect fill="teal" width="450" height="68"/></svg>');await mark.decode();tiles.delete("truck")}''')
-   Path('swap-test.jpg').write_bytes(snap(25))
+   (out/'swap-test.jpg').write_bytes(snap(25))
    print('Long name and wide logo rendered')
    print('Peak cached canvas MiB',p.evaluate('Array.from(tiles.values()).reduce((s,q)=>s+q.width*q.height*4,0)/2**20'))
   else:
@@ -59,12 +65,12 @@ def capture():
    sheet=Image.new('RGB',(n*w,(h+26)*((len(times)+n-1)//n)),'#112f3a')
    d=ImageDraw.Draw(sheet)
    for i,s in enumerate(times):
-    im=Image.open(io.BytesIO(snap(s,1600)))
-    if s==4.95:im.save('poster.jpg',quality=96)
+    im=Image.open(io.BytesIO(snap(s,1600 if len(times)==16 else 960)))
+    if s==4.95:im.save(out/'poster.jpg',quality=96)
     x,y=i%n*w,i//n*(h+26)
     sheet.paste(im.resize((w,h),Image.Resampling.LANCZOS),(x,y))
     d.text((x+12,y+h+4),f'{s:05.2f} s',font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',14),fill='#fff4cd')
-   sheet.save('contact-sheet.jpg' if len(times)==16 else 'proof.jpg',quality=94)
+   sheet.save(out/('contact-sheet.jpg' if len(times)==16 else 'proof.jpg'),quality=94)
   b.close()
  srv.shutdown()
 if __name__=='__main__':capture()

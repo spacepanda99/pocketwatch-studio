@@ -21,36 +21,12 @@ function crescent(x,y,size){
   stitch('M7 -93C-98 -72 -100 73 4 85Q49 87 73 53','#fffac1',3);
  },-.18,size)
 }
-// One profile used for both the tidemark and the sewn toy.
+// The stuffed elephant wears stitched paper panels.
 const outline='M-61 -72C-111 -101 -160 -69 -161 -17Q-161 39 -187 36Q-204 35 -199 10Q-212 3 -225 10C-237 91 -151 103 -129 44L-119 31Q-115 44 -98 51L-97 93Q-95 106 -52 101L-40 65Q1 80 47 62L57 99Q72 105 107 100L109 49C158 -1 108 -90 33 -83Q-7 -94 -61 -72Z';
 const ear='M-95 -48C-67 -105 25 -99 6 -29C-4 18 -44 49 -69 25Q-89 7 -95 -48Z';
-function stain(){
- // Bleed successive water rings into the ceiling paper.
- at(1140,138,()=>{
-  const shape=new Path2D(outline);
-  g.lineJoin='round';
-  for(let [w,c] of [[39,'#ad71492b'],[33,'#7543266b'],[29,'#e0a969'],[19,'#a36238'],[13,'#ca8f59'],[5,'#784129']]){
-   g.lineWidth=w;g.strokeStyle=c;g.stroke(shape)
-  }
-  fill(shape,grad(-100,199,'#874622','#af6331','#98502b','#713e2a'));
-  g.save();g.clip(shape);
-  seed=713;
-  for(let i=0;i<570;i++)E(-250+410*rnd(),-100+220*rnd(),1+rnd()**4*20,1+rnd()**4*14,one(['#501e1423','#ffea9c17','#5725141a']));
-  g.restore();
-  P(ear,'#cc895c89');stroke(ear,'#7634198f',4);
-  stroke('M113 -28Q153 -8 145 45','#8e522c',10);
-  E(145,46,8,14,'#915431');
-  E(-120,-13,11,10,'#613421');
-  E(-120,-14,6.5,7,'#38242a');
-  for(let i=0;i<35;i++){
-   const a=rnd()*TAU,k=1+.13*rnd();
-   E(-30+194*cos(a)*k,109*sin(a)*k,1+rnd()*4,1+rnd()*3,'#a06a3f65')
-  }
- },0,1.13,1.02)
-}
 function plush(){
  at(915,720,()=>{
-  // A small patch sewn on the same profile as the stain, with the same left curl.
+
   P('M-59 28L-49 94Q-39 100 -15 92L-9 32M5 44L11 91Q26 100 46 93L63 35Z','#51597b',5);
   stroke('M94 -34Q153 -39 140 25','#575577',11);E(141,28,11,17,'#8e98b7',4);
   P(outline,grad(-86,185,'#bbcfe0','#90a8c6','#7890b1'),11);
@@ -73,19 +49,18 @@ function nursery(){
   star(x,y,3+rnd()*7,one(['#fbe7a168','#cfdfff45','#f3df9e75']),i,0)
  }
  glow(1280,556,599,'#f8ad664f');
- // Coving converges toward the bed.
- P('M-70 -150L1700 -150V329L730 292L-70 108Z',grad(-20,348,'#eec7a1','#f0d4b4','#d4b9aa'),6);
- for(let x of [100,545,828,1420,1610])L(x-240,-90,x,Math.min(284,(x/730)*166+108),'#ad766736',3);
- stroke('M-65 97L730 282L1680 318','#946055',22);
- stroke('M-65 89L730 274L1680 310','#f7ddb7',18);
- stroke('M-65 105L730 290L1680 326','#efa773',6);
- // Paper mobiles on gold thread.
- for(let [x,y,r] of [[86,279,27],[203,226,49],[692,332,24],[1487,408,31],[790,403,18],[389,231,20]]){
-  L(x,-68,x,y,midnight+'88',3);
-  L(x-1,-68,x-1,y,'#fad796',1.45);
-  if(r===49){glow(x,y,154,'#ffbe4647');crescent(x,y,.65)}
-  else star(x,y,r,golden,x*.41,4)
- }
+ // Back and side walls converge around the overhead plane.
+ R(-460,-1080,2540,1390,grad(-811,1120,'#0c1c44','#283961','#192952'));
+ P('M-380 -950L314 235V970H-380Z M2050 -950L1362 235V950H2050Z','#090d344f');
+ for(const x of [314,1362])L(x,230,x,940,'#fdf7d441',4);
+ const top='M-154 -1080L314 235H1362L1850 -1080Z';
+ P(top,grad(-816,1070,'#907178','#b49490','#e7c4a0','#c19787'));
+ g.save();g.clip(new Path2D(top));
+ glow(1092,-129,680,'#ffedbaea','#f7dfb500');
+ for(let i=0;i<1400;i++)E(rnd()*1630,rnd()*982-747,1+rnd()*3,1.4,'#5537450d');
+ g.restore();
+ const rim='M-154 -1080L314 235H1362L1850 -1080';
+ for(const [h,w,c] of [[10,55,'#25163277'],[3,46,'#7e514c'],[0,37,'#f1bc8b'],[-6,24,'#ffe2af'],[-16,6,'#b67956'],[12,6,'#fff4ce']])at(0,h,()=>stroke(rim,c,w));
  // A cherry spindle bed, cream piping and a puffy layered pillow.
  P('M665 946V650Q663 594 755 591L1375 568L1447 483Q1499 418 1633 466L1648 961Z','#802e3a',11);
  P('M706 879V673Q700 620 785 620L1420 585L1468 501Q1510 449 1635 499V890Z','#bc4e48',7);
@@ -163,33 +138,33 @@ function embrace(){
   for(let j=0;j<3;j++)L(-157,1+j*11,-132,-1+j*11,'#cd6f57',2)
  },-.12)
 }
+function tearTime(){return D.lines[0].from+D.wordStarts[10]-D.wordStarts[0]}
 function tear(){
- const hook=D.lines[0],start=hook.from+D.wordStarts[10]-D.wordStarts[0];
- const fall=go(start-.18,start+.36),pop=go(start-1.02,start-.16);
- const flight=sat((T-start+.18)/.54);
- const y=126+31*pop+341*flight*flight;
- if(pop&&flight<1)at(1004+22*fall,y,()=>{
-  let drop='M0 -40C-5 -21 -27 2 -25 15C-22 50 23 50 26 16Q27 3 0 -40Z';
-  stroke(drop,'#c5ffff',5);
-  P(drop,grad(-29,67,'#b4f9ff','#35d5ff','#1871ca'),5);
+ const start=tearTime(),pop=go(start-1.27,start-.43);
+ const flight=sat((T-start+.43)/.74);
+ const y=-122+36*pop+602*flight*flight;
+ if(pop&&flight<1)at(1038+8*flight,y,()=>{
+  const drop='M0 -40C-5 -21 -27 2 -25 15C-22 50 23 50 26 16Q27 3 0 -40Z';
+  glow(0,0,80,'#83eaff59');stroke(drop,'#c5ffff',5);
+  P(drop,grad(-29,67,'#c8fdff','#33d2f7','#1563b9'),4);
   P('M-2 -32C-3 -6 -28 7 -14 28Q-8 33 -6 29Q-17 7 -2 -32Z','#ecffff');
   E(10,25,5,4,'#a8ffff')
- },0,pop*(1-.17*fall),pop*(1+.19*fall));
- const splash=go(start+.339,start+.62);
- if(splash>0&&splash<1)for(let j=-2;j<=2;j++)at(1026,529,()=>{
-  E(41*j*splash,-42*sin(splash*PI)+12*splash,7,12,'#6cdffc',2)
- },.23,1-splash)
+ },0,pop*(1-.17*flight),pop*(1+.19*flight));
+ const splash=go(start+.30,start+.63);
+ if(splash>0&&splash<1)at(1046,516,()=>{
+  for(let j=-2;j<=2;j++)at(57*j*splash,(-59+5*j*j)*sin(splash*PI)+12*splash,()=>{
+   E(0,0,9,14,'#d6ffff',1);E(1,2,7,12,'#57d1fa');
+  },j*.49,1-splash*.94);
+  E(0,3,39*splash,7*(1-splash),'#5dcefb')
+ })
 }
 function room(later){
- layer('nursery',0,0,1600,900,nursery,1.35);
- if(!later)layer('stain',766,0,670,305,()=>at(-766,0,stain),1.55);
- layer('bed',0,270,1600,630,()=>at(0,-270,()=>{E(1130,734,165,107,berry,5);girl();covers()}),1.6);
- if(later)layer('hug',558,522,805,377,()=>at(-558,-522,()=>{plush();embrace()}),1.8);
- layer('moonlight',0,0,1600,900,()=>{
-  let b=g.createRadialGradient(1095,461,56,1040,460,860);
-  b.addColorStop(0,'#0f214709');b.addColorStop(.6,'#10165337');b.addColorStop(1,'#0d205175');R(0,0,1600,900,b);
-  glow(182,208,145,'#ffb42233');
-  glow(1055,580,430,'#ffbc5b14');
- },.65);
- if(!later){tear();alpha(1-go(D.lines[0].to-.18,D.lines[0].to+.08),letters)}
+ layer('nursery',-200,-840,2000,1770,()=>at(200,840,nursery),1.17);
+ if(!later)layer('blot',774,-409,760,554,waterMark,1);
+ if(T<5||T>16){
+  layer('bed',0,270,1600,630,()=>at(0,-270,()=>{E(1130,734,165,107,berry,5);girl();covers()}),1.6);
+  if(later)layer('hug',558,522,805,377,()=>at(-558,-522,()=>{plush();embrace()}),1.8);
+ }
+ if(T<3.92||T>15)strings();
+ if(!later)tear()
 }

@@ -25,18 +25,35 @@
  }
  g=original;T=t=originalTime;
  const delays=repair.map(p=>p.lift),lands=repair.map(p=>p.land);
- assert(repair.length===6&&new Set(delays).size===6&&new Set(lands).size===6,'Repair scope or timing');
+ assert(repair.length===1&&new Set(delays).size===1&&new Set(lands).size===1,'Repair scope or timing');
  assert(Math.max(...delays)<Math.min(...lands),'Repair order');
  assert(D.lines[0].text==='We called the stain the elephant. Then one night, it cried.','Opening copy');
  assert(D.lines[0].to<5&&D.wordStarts.length===11,'Hook duration');
  const trace=[];
- const originalWorker=window.roofer;
- window.roofer=(...args)=>{trace.push(args[3]);originalWorker(...args)};
+ const originalWorker=window.fixRoof;
+ window.fixRoof=()=>{trace.push(T);originalWorker()};
  renderAt(5);
- window.roofer=originalWorker;
- assert(trace.length===2,'Roofer count at 5s');
+ assert(trace.length===1,'Roofer count at 5s');
  assert(nightLevel()===0,'Night at work site');
- renderAt(17.8);assert(nightLevel()===1,'Day after weather return');
- renderAt(0);
- return {letteredFrames:n,repairCount:repair.length,workersAt5:trace.length};
+ for(const i of [6.35,7.5,9.72,11.58,13.24]){
+  const before=trace.length;
+  renderAt(i);assert(trace.length===before+1,'Single worker at '+i)
+ }
+ window.fixRoof=originalWorker;
+ renderAt(17.8);assert(nightLevel()===1,'Night after weather return');
+ const origSun=window.solar,origHouse=window.houseView,suns=[],home=[];
+ window.solar=(...v)=>{suns.push([T,...v]);origSun(...v)};
+ window.houseView=()=>{home.push(T);origHouse()};
+ for(const i of [2.14,16.96,20.55,21.549,21.55,24,28.4])renderAt(i);
+ window.solar=origSun;window.houseView=origHouse;
+ assert(suns.length===7,'Consistent sun');
+ assert(home.length===4&&Math.max(...home)<cues.from-.4,'Truck clear of bedroom');
+ assert(suns[3].slice(1).join()==='690,-272,95'&&suns[4].slice(1).join()==='800,450,370.5','Sun position at push');
+ // Confirm that the whole frame is hidden by the cloud at the scene change.
+ const wipe=document.createElement('canvas');wipe.width=960;wipe.height=540;
+ g=wipe.getContext('2d');g.scale(.6,.6);T=t=21.55;foreground();
+ const rgba=g.getImageData(0,0,960,540).data;
+ for(let i=3;i<rgba.length;i+=4)assert(rgba[i]===255,'Incomplete wipe at '+i);
+ g=original;renderAt(0);
+ return {letteredFrames:n,repairCount:repair.length,singleWorkerChecks:trace.length,cloudFullyOpaque:true};
 }

@@ -2,7 +2,8 @@
 import subprocess, numpy as np
 from PIL import Image, ImageDraw
 from pathlib import Path
-video=Path('preview.mp4')
+outdir=Path("v2")
+video=outdir/"preview.mp4"
 raw=subprocess.check_output(['ffmpeg','-loglevel','error','-i',str(video),'-vf','scale=320:180','-pix_fmt','rgb24','-f','rawvideo','-'])
 frames=np.frombuffer(raw,dtype=np.uint8).reshape((-1,180,320,3))
 assert len(frames)==720
@@ -20,6 +21,6 @@ def sheet(name,indices):
         x,y=i%5*320,i//5*200
         out.paste(Image.fromarray(frames[n]),(x,y))
         draw.text((x+6,y+181),f'{n/24:.3f} s',fill='white')
-    out.save(name,quality=95)
+    out.save(outdir/name,quality=95)
 sheet('every-second.jpg',list(range(12,720,24)))
-sheet('joins.jpg',[*range(136,152,2),*range(249,270,2),*range(436,465,4),*range(528,552,3)])
+sheet('joins.jpg',[*range(263,336,5),*range(348,433,6),*range(539,554,3),*range(692,707,3)])

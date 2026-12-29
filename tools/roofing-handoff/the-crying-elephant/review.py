@@ -23,4 +23,5 @@ def sheet(name,indices):
         draw.text((x+6,y+181),f'{n/24:.3f} s',fill='white')
     out.save(outdir/name,quality=95)
 sheet('every-second.jpg',list(range(12,720,24)))
-sheet('joins.jpg',[*range(85,125,2),*range(381,451,5),455,466,475,482,489,500])
+sheet('joins.jpg',[*range(73,122,3),*range(359,423,5),*range(475,551,4)])
+sheet('ladder.jpg',[*range(118,172,4),*range(176,284,6),*range(284,335,4)])
