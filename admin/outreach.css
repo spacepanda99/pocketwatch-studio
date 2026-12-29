@@ -40,3 +40,45 @@ color-scheme:dark;color:var(--ink);font:15px/1.45 Arial,sans-serif;background:re
 .pwo-tower article .in{padding:12px;border-top:1px solid var(--line)}.pwo-tower textarea{width:100%;min-height:190px;resize:vertical}.pwo-tower [data-note]{field-sizing:content;max-height:70vh}
 .pwo-tower .away{margin-left:auto}
 .pwo.pwo-tower [data-note]{min-height:min(44vh,300px)}.pwo-tower .in .pwo-row{margin:4px 0 12px}
+
+/* Factory > Owl Tower > Quick review (tower-review.js): one business fills the phone, nothing to scroll */
+.pwo-pace [data-review]{margin-top:12px;width:100%;max-width:420px;min-height:52px;font-size:16px}
+.pwq-on{overflow:hidden}
+.pwo.pwq{position:fixed;inset:0;z-index:900;border-radius:0;padding:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;overflow:hidden;height:100dvh;--pw:calc(min(100vw,520px) - 20px)}
+.pwq>:is(header,footer,.pwq-deck){width:min(100%,520px);box-sizing:border-box}
+.pwq>header{display:flex;align-items:center;gap:4px;padding:4px 6px;min-height:48px;color:var(--soft);font-size:14px}.pwq>header b{flex:1;font-weight:400}
+.pwq-i,.pwq-undo{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;border:0;background:none;color:var(--ink);font:700 14px Arial,sans-serif;cursor:pointer;touch-action:manipulation}.pwq-undo{color:#ffb373;padding:0 10px}.pwq-undo[hidden]{display:none}
+.pwq-deck{position:relative}
+.pwq-card{position:absolute;inset:0;overflow:hidden;padding:0 10px 8px;opacity:0;pointer-events:none;display:flex;flex-direction:column;gap:7px}.pwq-card.now{opacity:1;pointer-events:auto;z-index:1}
+.pwq-name{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}.pwq-name h2{display:block;margin:0;font-size:19px;line-height:1.15;color:#ffe3bd;overflow-wrap:anywhere}.pwq-name h2::before,.pwq-name h2::after{display:none}.pwq-name p{display:flex;align-items:center;gap:7px;margin:3px 0 0;font-size:13px;color:var(--soft)}.pwq-name p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pwq-name .ab{margin:0;flex:none}.pwq-name .pwo-btn{grid-area:1/2/3/3;padding:0 13px}
+.pwq-pics{flex:0 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:23fr 42fr 35fr;grid-template-rows:calc(var(--pw)*.5625) calc(var(--pw)*.219) minmax(112px,176px);gap:6px}
+.pwq-pic{position:relative;overflow:hidden;border:0;padding:0;border-radius:7px;background:#0c0d0f;cursor:zoom-in;color:var(--soft);font:13px Arial,sans-serif;--w:100%;--x:0%;--y:0%}
+.pwq-pic .fr{position:absolute;aspect-ratio:16/9;width:var(--w);left:var(--x);top:var(--y);opacity:0}.pwq-pic.on .fr{opacity:1}.pwq-pic .fr :is(iframe,div.cp){width:100%;height:100%;border:0;display:block;pointer-events:none}.pwq-pic .wait{position:absolute;inset:0;display:grid;place-items:center}.pwq-pic.on .wait{display:none}.pwq-pic.bad .wait{color:#ffb0a6}
+.pwq-pic .cp :is(.cp-bar,.cp-pre,.cp-big,.cp-len){display:none!important}.pwq-pic .cp-stage{position:relative;width:100%;height:100%}.pwq-pic :is(.cp-stage video,.cp-ov,.cp-ov iframe){position:absolute;inset:0;width:100%;height:100%;border:0}
+.pwq-pic.end{grid-column:1/-1}
+.pwq-pic.corner{grid-column:1/-1;--y:auto}.pwq-pic.corner .fr{bottom:0}
+.pwq-pic.phone .fr{width:auto;height:104%;left:50%;top:-2%;transform:translateX(-60.3%)}   /* the phone stands right of the middle of the picture */
+.pwq-pic.tall .fr{aspect-ratio:9/16;top:auto;bottom:0}
+.pwq-say{font-size:12.5px;line-height:1.25;overflow:auto;background:#1e2026;border:1px solid var(--line);border-radius:7px;padding:7px 9px}.pwq-say b{color:#ffc28c}.pwq-say ul{list-style:none;margin:3px 0 0;padding:0}.pwq-say li{padding:2px 0;overflow-wrap:anywhere}
+.pwq-pics.few .pwq-say{grid-column:1/-1}.pwq-say:not(:has(li)){visibility:hidden}@media(max-height:700px){.pwq-pics{grid-template-rows:calc(var(--pw)*.5625) calc(var(--pw)*.16) minmax(86px,176px)}}
+.pwq-pic.big{position:fixed;inset:0;z-index:5;border-radius:0;background:#000;cursor:zoom-out}.pwq-pic.big .fr{inset:0;margin:auto;transform:none;width:min(100vw,177.78dvh);height:fit-content}.pwq-pic.big.tall .fr{width:min(100vw,56.25dvh)}
+.pwq-notes{flex:none;max-height:34%;overflow:auto}.pwq-notes p{margin:0 0 6px;font-size:14px;max-width:none}.pwq-notes p:last-child{margin:0}
+.pwq-voice{flex:none;margin-top:auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}.pwq-voice p{margin:0;font-size:13px;line-height:1.3;overflow-wrap:anywhere}.pwq-voice .pwo-btn{min-width:92px;gap:6px;background:linear-gradient(175deg,#b56a26,#7c4312 50%,#4d2908)}
+.pwq>footer{padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}.pwq-acts{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px}.pwq-acts .pwo-btn{min-height:56px;font-size:15px}.pwq-acts .go{font-size:18px}
+.pwq>footer[data-mode=say] .pwq-acts{grid-template-columns:auto minmax(0,1fr)}.pwq>footer[data-mode=say] .go{font-size:15px}.pwq-fix{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.pwq-fix .pwo-chip:disabled{opacity:.5}.pwo.pwq textarea{min-height:64px}.pwq>footer p{margin:6px 0}
+.pwq-big{position:fixed;inset:0;z-index:6;background:#131518;display:grid;grid-template-rows:minmax(0,1fr) auto}.pwq-big[hidden]{display:none}.pwq-big iframe{width:100%;height:100%;border:0;background:#fff}.pwq-big .pwq-acts{padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
+.pwq-end{align-items:flex-start;justify-content:center;padding:20px}.pwq-end h2{display:block;font-size:24px;color:#ffe3bd;margin:0}.pwq-end h2::before,.pwq-end h2::after{display:none}
+.pwq-on #toast{z-index:1000;bottom:auto;top:54px}
+/* the Quest's quick review (quest-review.js) */
+.quest .pwq-pics.q{flex:1 1 auto;max-height:470px;grid-template-columns:52fr 48fr;grid-template-rows:calc(var(--pw)*.574) minmax(72px,1fr);overflow:hidden}.pwq-pics.q .pwq-pic[hidden]{display:none}.pwq-pics.q:has(.end[hidden]) .plate{grid-column:1/-1}.pwq-pics.q .end .fr{aspect-ratio:auto;height:100%}.pwq-pics.q canvas{display:block;width:100%;height:100%;object-fit:contain}
+.pwq-pics.q .plate .fr{aspect-ratio:auto;inset:0;width:auto;height:auto;background:#fff}.pwq-pics.q .plate :is(canvas,img){position:absolute;inset:12px;width:calc(100% - 24px);height:calc(100% - 24px);object-fit:contain}.pwq-pics.q .pwq-pic.big .fr{width:100vw;height:100dvh;inset:0;aspect-ratio:auto}
+.pwq-facts{margin:0;background:#1e2026;border:1px solid var(--line);border-radius:7px;padding:7px 9px;font-size:13px;line-height:1.25;overflow:auto}.pwq-facts div{margin:0 0 5px}.pwq-facts dt{display:inline;color:#ffc28c}.pwq-facts dt::after{content:' '}.pwq-facts dd{display:inline;margin:0;overflow-wrap:anywhere}
+.quest .pwq-name p a{color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:24px}.quest .pwq-name .ab{width:auto;padding:0 8px}.quest .ab.none{background:#6d2c26;color:#ffd9d3}.quest .ab.mail{background:#2f4a36;color:#c9f5d4}
+.pwq-call{flex:none;margin-top:auto;display:grid;gap:6px}.pwo.pwq .pwq-call label{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;margin:0;font-size:13px;color:#ffc28c}.pwo.pwq :is(.pwq-call,.pwq-sheet) :is(input,textarea){display:block;width:100%;box-sizing:border-box;min-height:42px;margin:0;font-size:16px}
+.pwq-acts.q{grid-template-columns:auto auto auto minmax(0,1fr);gap:6px}.pwq-acts.q .pwo-btn{padding:0 11px}.pwq-acts.q .go{font-size:17px}.pwq-acts .no{background:linear-gradient(175deg,#8d322a,#5c1b15 55%,#3a0f0b)}
+.pwq-sheet{overflow:auto;padding:16px 14px;width:min(100%,520px);box-sizing:border-box;margin:0 auto}.pwq-sheet h2{display:block;margin:0 0 12px;font-size:20px;color:#ffe3bd}.pwq-sheet h2::before,.pwq-sheet h2::after{display:none}.pwq-sheet>label{display:block;margin:12px 0 0;font-size:13.5px}.pwo.pwq .pwq-sheet>label :is(input,textarea){margin-top:4px}.pwq-sheet label.pwo-btn{display:inline-flex;align-items:center;margin:0}
+.quest-quick{margin:0 0 0 auto;font-size:14px;min-height:44px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+@media(max-height:700px){.quest .pwq-pics.q{grid-template-rows:calc(var(--pw)*.44) minmax(72px,1fr)}.quest .pwq-notes p{padding-block:6px}}
+/* "The manager learned: ..." on the Owl Tower and the Quest (learned.js), and the reason after a Reject in the quick review */
+.learned{background:#1c2622;border:1px solid #4d8a6b;border-radius:9px;padding:12px 14px;margin:0 0 12px;color:#f7f8fa}.learned p{margin:0 0 6px;max-width:none;overflow-wrap:anywhere}.learned b{color:#70ffb2}.learned .from{font-size:13px;color:#bcc2cc}.learned div{display:flex;gap:8px;margin-top:10px}.learned .btn{min-height:44px;min-width:96px}
+.pwq-why{margin:0 0 4px}.pwq>footer .pwq-why p{margin:0 0 6px;font-size:13.5px;color:var(--soft);max-width:none;overflow-wrap:anywhere}

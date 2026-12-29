@@ -191,3 +191,50 @@ The editor subtracts the two decoded stems from the mix for the orchestra
 lane so all three sum to the original. Separation is approximate. The
 model can put an instrument into more than one part. Local FLAC overrides
 must be the same performance with identical timing.
+
+## Owl Tower: Quick review
+
+`admin/tower-review.js` shows one business at a time, contact-form businesses
+first. Its four pictures are the real ad player held at one moment
+(`hold=end|corner|phone` on the wide player, `hold=end` in music/vertical.html),
+so they are always the ad that would be sent. No image files are made. The
+name, number, website and spoken name are read from the ads and compared with
+the client's record; a difference is named above the pictures. The voice row
+plays only the sentence with the name and number.
+
+- Looks good and Remake call the same server actions as the Tower's own
+  buttons (approveVideos, queueJob). Undo calls unapproveVideos.
+- Looks good stays off until every picture and the details are on the screen,
+  and ignores taps for 0.7 s after a new business appears.
+- A business with a missing picture can only be approved from Full ads.
+- The button appears once listTower sends `ads` with each business
+  (ProfilePilot, functions/pw-forms.js), so deploy ProfilePilot first.
+
+## Quest: Quick review
+
+`admin/quest-review.js` shows the Problematic and Approved lists one business
+at a time. The full-screen frame, Undo and Back are in `admin/review-shell.js`,
+which the Owl Tower's review uses too.
+
+- `admin/quest-actions.js` holds what Approve, Reject and Make ad do. The
+  client panel and the quick review both use it, so they always do the same.
+  `node --test tools/quest-actions.test.mjs` checks the order of the calls.
+- Nothing here spends money. An approved business waits in the Cauldron until
+  Abracadabra is pressed, and Undo works until then.
+- The next business shows at once and the save runs behind it. If a save fails,
+  that business comes back to the front with the reason.
+- Taps in the first 0.7 s of a new business are ignored. The time is taken from
+  the tap itself and counts from when the business is drawn (`seen()` in
+  review-shell.js), so a slow phone can't decide one nobody has seen.
+- After a Reject, "Why not X?" offers four reasons. Answering is optional.
+
+## What the manager learns from both reviews
+
+- Each answer is kept in `pwDecisions` (ProfilePilot, functions/pw-admin.js),
+  with the reason if one was given. It is a record only: nothing acts on it.
+- Remake on the Owl Tower tells the manager that it had passed that ad, so it
+  can write the rule that would have caught the mistake.
+- `admin/learned.js` shows "The manager learned: ..." on the Quest and the Owl
+  Tower for 14 days, or until Keep is pressed on that device. Undo removes the
+  rule for every later ad.
+- The manager can't approve, reject or pitch by itself.

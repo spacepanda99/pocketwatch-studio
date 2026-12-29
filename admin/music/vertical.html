@@ -32,13 +32,14 @@ footer output{font-variant-numeric:tabular-nums}
 .render #stage{width:1080px;height:1920px;margin:0;cursor:none}
 .render canvas{width:1080px;height:1920px}
 .render :is(#notice,#start,#grow,footer){display:none!important}
+.held :is(#notice,#start,#grow,footer){display:none!important}
 </style>
 <main><div class="ad-picture"><div id="stage"><canvas width="720" height="1280"></canvas><div class="ms-captions"></div><div id="notice" role="status">Loading…</div><button id="start" type="button" aria-label="Play" hidden><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button><button id="grow" type="button" aria-label="Full screen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5 M15 4h5v5 M4 15v5h5 M20 15v5h-5"/></svg></button></div></div>
 <footer><button id="toggle" disabled>Play</button><input type="range" min="0" step=".01" value="0" aria-label="Seek video"><output>0.0</output><button type="button" data-fullscreen></button></footer></main>
 <script type="module">
 import {setupFullscreen} from './fullscreen.js?v=1';
 setupFullscreen(document.querySelector('main'));
-import {addFrameButtons,makeAdVideo,media} from './video.js?v=27';
+import {addFrameButtons,makeAdVideo,media} from './video.js?v=28';
 import {scheduleBells,audibleTime} from './chimes.js?v=6';
 import {savedLook} from './captions.js?v=8';
 const STORE='https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/', TL=STORE+'timelines/';
@@ -50,11 +51,15 @@ const c=/^lead-[a-z0-9-]{2,80}-v[1-4](-es)?$/.test(q.get('c') ?? '') ? q.get('c'
 // &render=1 is for the video-file renderer (video-editor/mp4/export.mjs, after a purchase): the same ad at 1080x1920 with
 // no buttons, stepped frame by frame through window.__seek. Anything missing is an error there, never a quiet stand-in.
 const render=!!c && q.get('render')==='1';
+// &hold=end is one still picture of the end card for the Owl Tower's Quick review (admin/tower-review.js): no sound and no buttons. The page around it is
+// told { pwHeld } once the picture is really there, or { pwGone } when it isn't.
+const hold=!!c && q.get('hold')==='end', tellHold=m=>{ if (hold && parent!==window) parent.postMessage({hold:'tall',...m},'*'); };
 let client=null;
 if (c) {
   document.body.classList.add(render ? 'render' : 'client');
   client=await fetch(TL+c+'/vertical.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
-  if (!client) { notice.textContent='This ad isn’t ready yet'; if (render) window.__error='no vertical.json'; throw new Error('no vertical.json for '+c); }
+  if (!client) { tellHold({pwGone:true}); notice.textContent='This ad isn’t ready yet'; if (render) window.__error='no vertical.json'; throw new Error('no vertical.json for '+c); }
+  if (hold) document.body.classList.add('held');
   if (client.lang) document.documentElement.lang=client.lang;
 }
 const n=client ? client.ad : Number(q.get('ad'));
@@ -72,7 +77,8 @@ const music=new Audio(!c && n===1 && /^[sgj]?[1-5]$/.test(score) ? '../ross/scor
   : mine.music ? STORE+mine.music
   : 'https://profilepilot-e9d73.web.app/admin/vertical/music-shower-score.mp3?v=2');
 // in a client page's frame the score comes from Cloudflare too; a tap that beats the download plays it from where it already is
-if (window.parent!==window && !render) { const from=music.src; music.preload='none'; media(from).then(u=>{ if (music.paused && u!==from) { music.addEventListener('error',()=>{ if (music.src===u) music.src=from; },{once:true}); music.src=u; } music.preload='auto'; }); }
+if (hold) music.preload='none';
+else if (window.parent!==window && !render) { const from=music.src; music.preload='none'; media(from).then(u=>{ if (music.paused && u!==from) { music.addEventListener('error',()=>{ if (music.src===u) music.src=from; },{once:true}); music.src=u; } music.preload='auto'; }); }
 music.volume=Math.max(0,Math.min(1,look.musicVol??1));
 const bellGain=Math.max(0,Math.min(1,look.musicVol??1))*mine.bellVol;
 let ctx, running=false, frame, t=0, start, when, nodes=[], state='loading', resume=false;
@@ -87,7 +93,7 @@ function status(s=state) {
   notice.textContent=s==='loading'?'Loading…':s==='error'?'Clip unavailable':'';
 }
 const spec={...sample};
-if (client) Object.assign(spec,{lazy:!render,biz:client.biz,top:client.top,mid:client.mid,end:client.end,tap:client.tap});
+if (client) Object.assign(spec,{lazy:!render,hold,biz:client.biz,top:client.top,mid:client.mid,end:client.end,tap:client.tap});
 if (render) {
   Object.assign($('canvas'),{width:1080,height:1920});
   // Caption sizes are measured when they are made, so the fonts have to be in first.
@@ -104,7 +110,7 @@ const updateFrames=addFrameButtons(button,time=>{
   draw();
 });
 // Ads fade in from black, so before the first play a client's page shows a moment with a picture in it.
-let poster=!!c && !render;
+let poster=!!c && !render && !hold;
 function draw() {
   updateFrames(t,vid.length);
   slider.value=t;
@@ -168,6 +174,15 @@ slider.oninput=()=>{
 slider.onchange=()=>{ if (resume) play(); resume=false; };
 addEventListener('pagehide',pause);
 draw();
+if (hold) {
+  t=vid.length-.35;
+  vid.only(t);
+  const stop=performance.now()+40000, wait=setInterval(()=>{
+    draw();
+    if (state==='error' || performance.now()>stop) { clearInterval(wait); tellHold({pwGone:true}); }
+    else if (vid.shown===t && document.fonts.status==='loaded') { clearInterval(wait); setTimeout(()=>tellHold({pwHeld:true}),120); }
+  },100);
+}
 if (render) {
   const until=async(ok,ms,what)=>{ for (const stop=performance.now()+ms; !ok();) {
     if (vid.loaded==='error') throw new Error('a clip in the ad did not load');

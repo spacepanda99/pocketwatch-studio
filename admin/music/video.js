@@ -81,7 +81,7 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     s.start = total; total += s.dur;
     if (!s.tap) {
       const v = s.v = document.createElement('video');
-      v.muted = true; v.playsInline = true; v.preload = spec.lazy && total > s.dur ? 'none' : 'auto';
+      v.muted = true; v.playsInline = true; v.preload = spec.hold || spec.lazy && total > s.dur ? 'none' : 'auto';
       const from = url(a[0]);
       v.addEventListener('error', () => { if (v.src.startsWith(CDN)) v.src = from; }, { once: true });
       if (cdnList) media(from).then(u => { if (!dead) v.src = u; }); else v.src = from;
@@ -90,7 +90,8 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
   });
   const wake = spec.wakeMotion ? shots[1] : null;
   const tapAt = shots.find((s) => s.tap), last = shots[shots.length - 1];
-  loadTapScript(base).then(() => window.PhoneTap(url(spec.tap))).then((t) => { tap = t; if (!dead) draw(lastT); }).catch(() => { tapFailed = true; if (!dead) draw(lastT); });
+  // spec.hold: one held picture (vertical.html?hold=end), so neither the phone nor any other shot is fetched
+  if (!spec.hold) loadTapScript(base).then(() => window.PhoneTap(url(spec.tap))).then((t) => { tap = t; if (!dead) draw(lastT); }).catch(() => { tapFailed = true; if (!dead) draw(lastT); });
   for (const [i,s] of shots.entries()) if (s.v) {
     s.rate=1;
     s.span=s.dur+(shots[i+1]?.overlap || 0);
@@ -203,6 +204,8 @@ export function makeAdVideo(canvas, spec, base, onState, look, commit) {
     warm() { for (const x of shots) if (x.v && x.v.preload !== 'auto') { x.v.preload = 'auto'; x.v.load(); } },
     // For the video-file renderer (vertical.html?render=1): the exact time now on the canvas, and whether every clip is in.
     get shown() { return displayedT; },
+    // Fetch only the shot that is on at this moment (?hold=end).
+    only(t) { const { s } = layers(t); if (s.v) { s.v.preload = 'auto'; s.v.load(); } },
     get loaded() {
       if (tapFailed || shots.some(x => x.v?.error)) return 'error';
       return tap && shots.every(x => !x.v || x.v.readyState >= 4) ? 'ready' : 'loading';

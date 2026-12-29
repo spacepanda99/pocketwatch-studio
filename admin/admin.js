@@ -440,6 +440,7 @@ const wireRows = (el, encounter = null) => {
 // client pages use (watch/watch.js). The player frame asks this page to fill the screen where the phone can't (iPhone).
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
+import { questActions } from './quest-actions.js?v=1';
 import { setFs } from '../watch/vid-fs.js?v=1';
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
@@ -651,7 +652,8 @@ const readyList = (which) => async (el, loading) => {
     }
     el.className = 'process-console';
     el.innerHTML = `<div class="process-top"><h1>${notready ? 'Rejected' : 'Quest'}</h1>
-      <select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select></div>
+      <select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select>${notready ? '' : `<label class="check quest-quick"><input type="checkbox" id="quest-quick"${questQuick ? ' checked' : ''}> Quick review</label>`}</div>
+      ${notready ? '' : '<div data-learned></div>'}
       ${(!notready || all.length) ? queue('pipe-start', notready ? 'Process not ready' : 'Approved', all.length ? shown() : 0, notready ? icons('logo?', 'name?') : icons('logo', 'name', 'email'), 'primary') : '<p class="soft">No clients in this queue.</p>'}
       ${queues.length ? `<h2 class="queue-heading">Review encounters</h2><div class="queues">${queues.join('')}</div>` : ''}
       ${!notready && (!rej || !forms) ? '<p class="queue-warning">Some queues could not load. <button class="link" data-retry-queues>Retry</button></p>' : ''}
@@ -668,7 +670,9 @@ const readyList = (which) => async (el, loading) => {
       ${!notready ? '' : `<div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`}`;
+    if (!notready) import('./learned.js?v=1').then((L) => L.showLearned($('[data-learned]', el), { api, toast, errText })).catch(() => {});
     on(el, '[data-retry-queues]', () => draw(true));
+    if ($('#quest-quick', el)) $('#quest-quick', el).onchange = (e) => { questQuick = e.target.checked; try { localStorage.pwQuestQuick = questQuick ? '1' : '0'; } catch {} };
     $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; listPage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); settle(); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
@@ -692,11 +696,11 @@ const readyList = (which) => async (el, loading) => {
       if (!list.length) { toast('Nothing to process in that list.', true); return; }
       for (const p of list) known.set(p.id, p);
       const rr = list.filter((p) => p.rejected); review = rr.length ? { mode: 'names', items: new Map(rr.map((x) => [x.domain, x])) } : null;
-      order = list.map((p) => p.id); openProspect(order[0], 'pipe-notready');
+      order = list.map((p) => p.id); openQueue('pipe-notready');
     });
     if ($('#pipe-prob', el)) $('#pipe-prob', el).onclick = () => startReview(el, 'logo', probList(), 'pipe-prob');
-    if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openProspect(order[0], 'pipe-forms'); else toast('Nothing to process in that list.', true); };
-    if (all.length && $('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0], notready ? 'pipe-notready' : 'pipe-start'); };
+    if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openQueue('pipe-forms'); else toast('Nothing to process in that list.', true); };
+    if (all.length && $('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openQueue(notready ? 'pipe-notready' : 'pipe-start'); };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
     if ($('#pipe-next', el)) $('#pipe-next', el).onclick = () => goPage(pipePage + 1);
@@ -1557,6 +1561,7 @@ const R = { tab: 'names', cat: '', why: '', q: '', page: 0, help: false, done: '
 let review = null;
 // businesses confirmed as rejected (pwConfig/rejectDone): domain -> tab; loaded with the page
 let rejectDone = {};
+const quest = questActions({ api, note: (id, tab) => { if (tab) rejectDone[id] = tab; else delete rejectDone[id]; } });
 const sameName = (s) => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').replace(/\b(llc|inc|co|corp|ltd|the)\b/g, '').trim();
 // the Rejected lists (names, logo, several...), shared by the Rejected view and the Factory floor's Process buttons
 async function buildRejected() {
@@ -1566,14 +1571,14 @@ async function buildRejected() {
   const items = pool ? pool.items : [], stopped = pool ? pool.rejected || [] : [];
   const byDomain = new Map([...stopped, ...items].map((i) => [i.domain, i]));
   const fromPool = (i, reason) => ({ id: i.domain, name: i.name, domain: i.domain, category: i.category, city: i.city, state: i.state, reason, src: i });
+  // a decision made on this page (pwConfig/rejectDone): "kept" = approved, any other value = rejected
+  const decided = (d, fallback) => rejectDone[d] === 'kept' ? 'approved' : rejectDone[d] ? 'rejected' : fallback;
   // Flagged names live here now (the user, 2026-12-02: moved off Factory floor), every status, with Keep / Reject.
   const named = new Map();
   for (const n of names) {
     const i = byDomain.get(n.domain || n.id) || {};
-    named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status || 'pending', say: n.say || '', updatedAt: n.updatedAt, flagged: true, src: i });
+    named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status && n.status !== 'pending' ? n.status : decided(n.domain || n.id, 'pending'), say: n.say || '', updatedAt: n.updatedAt, flagged: true, src: i });
   }
-  // a decision made on this page (pwConfig/rejectDone): "kept" = approved, any other value = rejected
-  const decided = (d, fallback) => rejectDone[d] === 'kept' ? 'approved' : rejectDone[d] ? 'rejected' : fallback;
   // a name that failed the check (hardName 1) is still to decide; only hardName 2 (excluded-names.json) is rejected for good.
   // Pools built before 2026-12-02 evening used 1 for both: there, a failed check carries the words it worried about (note).
   for (const i of items) if (i.hardName && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, i.note || 'The voice got it wrong'), status: decided(i.domain, i.hardName === 2 || !i.note ? 'rejected' : 'pending') });
@@ -1602,7 +1607,22 @@ function startReview(el, kind, list, encounter = kind) {
   wireRows(el);
   review = { mode: kind, items: new Map(list.map((x) => [x.domain, x])) };
   order = list.map((x) => x.domain);
-  openProspect(order[0], encounter);
+  openQueue(encounter);
+}
+// A queue opens in the quick review (the user, 2026-12-29), or in the client panel when Quick review is switched off on the Quest. Same businesses, same
+// order, same actions. Details in the quick review carries on in the panel from the business it is on.
+let questQuick = true; try { questQuick = localStorage.pwQuestQuick !== '0'; } catch {}
+async function openQueue(encounter) {
+  if (!questQuick) return openProspect(order[0], encounter);
+  if (!auth.currentUser || clientSession || drawer.open || $('.pwq')) return;
+  unlockCues();
+  const rv = review, from = view, ids = order, Q = await import('./quest-review.js?v=2').catch(() => null);
+  if (!Q) { toast('Quick review didn\'t load, so this is the client panel.', true); return openProspect(ids[0], encounter); }
+  const items = ids.map((id) => { const item = rv && rv.items.get(id); return item ? { id, name: item.name || item.business || id, item, mode: item.mode || rv.mode, add: { ...addItem(item), domain: id } } : { id, name: (known.get(id) || {}).business || id }; });
+  Q.openQuest({ api, actions: quest, toast, errText, toPng, plainName, cleanSay, web, cue: playCue, items, title: 'Quick review',
+    why: (x) => (x.item ? WHY[(x.item.src || {}).why] || '' : ''),
+    details: (rest) => { if (view !== from) return; order = rest; review = rv; openProspect(rest[0], encounter); },
+    closed: () => { if (view === from && !clientSession) draw(false); } });
 }
 views.rejected = async (el) => {
   const { lists } = await buildRejected();
@@ -1950,8 +1970,8 @@ for (const name of ['emails', 'replies', 'health']) views[name] = (el) => outrea
 
 // Factory > Owl Tower: finished commercials wait here for a Looks good, then go out by contact form or email (the user, 2026-12-29).
 views.tower = async (el) => {
-  const { mountTower } = await import('./owl-tower.js?v=1');
-  return mountTower(el, { esc, toast, act, api, on, when, pageUrl, openBusiness: (id) => openProspect(id) });
+  const { mountTower } = await import('./owl-tower.js?v=4');
+  return mountTower(el, { esc, toast, act, api, on, when, pageUrl, errText, openBusiness: (id) => openProspect(id) });
 };
 
 // Communication > Email Results (the user, 2026-12-28)
@@ -2118,6 +2138,7 @@ function slideLogo(previous, body) {
   setTimeout(() => { old.remove(); bay.classList.remove('switching'); }, 650);
 }
 
+const plainName = (n) => String(n || '').replace(/[,\s]+(L\.?L\.?C\.?|Inc\.?|Incorporated|Corp\.?|Corporation|Co\.|Ltd\.?|L\.?L\.?P\.?|P\.?L\.?L\.?C\.?|LC)\s*$/i, '').trim();
 // Keep the opponent local to the queue. The same client can appear in different battles.
 function clientIdentity(p, encounter) {
   const [level, name, portrait] = typeof encounter === 'string' && Object.hasOwn(encounters, encounter)
@@ -2201,7 +2222,6 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   // the words the name check flagged, written as "Word = " so the user only types how it sounds (the user, 2026-12-08)
   const riskyWords = ((rv && rvMode === 'names' && item.reason ? String(item.reason).split(' — ')[0] : '') || ((((d.jobs || []).find((j) => j.status === 'failed') || {}).error || '').match(/pronounced right[^(]*(([^)]*))/) || [])[1] || '').split(',').map((w) => w.trim()).filter((w) => w && w.length < 40);
   const sayStart = riskyWords.map((w) => w + ' = ').join(', ');
-  const plainName = (n) => String(n || '').replace(/[,\s]+(L\.?L\.?C\.?|Inc\.?|Incorporated|Corp\.?|Corporation|Co\.|Ltd\.?|L\.?L\.?P\.?|P\.?L\.?L\.?C\.?|LC)\s*$/i, '').trim();
   const specialBox = `<label class="small" for="special" style="display:block;margin:0 0 4px"><b>Special instructions</b> <span class="soft">for the factory (the script writer and the manager read this)</span></label><textarea id="special" rows="3" maxlength="1000" placeholder="e.g. Say they are family owned. Ignore the 24/7 claim, the website backs it up." style="width:100%;margin:0 0 8px">${esc(p.specialInstructions || '')}</textarea>`;
   body.innerHTML = `
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
@@ -2440,17 +2460,9 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
   on(body, '[data-say-help]', (b) => { const tip = $('.say-tip', body); tip.hidden = !tip.hidden; b.setAttribute('aria-expanded', String(!tip.hidden)); });
   // Advance = the whole run on the factory PC (pw-worker.mjs runAd): script, manager check, voice, video, client page
-  on(body, '[data-advance]', (b) => { const spell = castSpellEffect(b, audioBus()); return act(b, async () => {
-    await api('saveProspect', { id, patch: { ...details(), ...special() } });
-    const say = await saveSay();
-    return api('queueBatch', {
-      id, paid: true, confirmPaid: true,
-      // a remake or a pronunciation note records the voice again, so the note is really used
-      redo: p.composite || say ? ['voice', 'music'] : [],
-      forceName: !!$('#force', body)?.checked,
-      skipManager: !!$('#skip-manager', body)?.checked
-    });
-  }, 'Added to the batch queue. The count is under Status.').then((r) => castDone(spell, r)); });
+  on(body, '[data-advance]', (b) => { const spell = castSpellEffect(b, audioBus()); return act(b, () => quest.make({
+    id, p, patch: { ...details(), ...special() }, saveSay, force: $('#force', body)?.checked, skip: $('#skip-manager', body)?.checked
+  }), 'Added to the batch queue. The count is under Status.').then((r) => castDone(spell, r)); });
   // review (Process rejected names / logos)
   let pastedPng = null;
   onPasteImage = rv ? async (blob) => {
@@ -2481,20 +2493,8 @@ async function paintProspect(id, retainDraft = false, spell = null) {
     const spell = p.canMake || pastedPng ? castSpellEffect(b, audioBus()) : null;   // no logo: only the message below
     return act(b, async () => {
       if (!p.canMake && !pastedPng) throw new Error('Paste a logo first: the factory has no usable logo for this business.');
-      const patch = { ...details(), ...special() }; if (['skip', 'review', 'gone'].includes(p.stage)) patch.stage = 'picked';
-      await api('saveProspect', { id, patch });
-      const say = await saveSay();
-      const pasted = !!pastedPng;
-      if (pasted) { await api('pasteLogo', { id, png: pastedPng }); pastedPng = null; }
-      const r = await api('queueBatch', {
-        id, paid: true, confirmPaid: true,
-        redo: p.composite ? ['voice', 'music', ...(pasted ? ['video'] : [])] : say ? ['voice', 'music'] : [],
-        forceName: rvMode === 'names' || !!$('#force', body)?.checked,
-        skipManager: !!$('#skip-manager', body)?.checked
-      });
-      // off the to-decide list, now and after a reload (the pool keeps listing it until it next rebuilds)
-      item.status = 'approved'; rejectDone[id] = 'kept';
-      await api('markRejectDone', { ids: [id], tab: 'kept' }).catch(() => {});
+      const r = await quest.approve({ id, p, item, mode: rvMode, patch: { ...details(), ...special() }, saveSay, png: pastedPng, force: $('#force', body)?.checked, skip: $('#skip-manager', body)?.checked });
+      pastedPng = null;
       return r;
     }, 'Approved. It is in the batch queue; the count is under Cauldron.').then((r) => {
       if (r) decision('approve', r);
@@ -2504,22 +2504,10 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
   on(body, '[data-rv-reject]', (b) => {
     unlockCues();
-    return act(b, async () => {
-      const was = { stage: p.stage, status: item.status, flagged: rvMode === 'names' && item.flagged };
-      if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'rejected', say: cleanSay($('#say', body).value) });
-      // names from the pool that aren't on the Flagged list (other trades) are remembered here like logos
-      if (!was.flagged) { await api('markRejectDone', { ids: [id], tab: rvMode }); rejectDone[id] = rvMode; }
-      item.status = 'rejected';
-      if (p.stage !== 'gone') await api('saveProspect', { id, patch: { stage: 'gone' } });
-      await api('removeBatch', { id }).catch(() => {});
-      return was;
-    }).then((was) => {
+    return act(b, () => quest.reject({ id, p, item, mode: rvMode, say: cleanSay($('#say', body).value) })).then((was) => {
       if (!was) return;
       toast(`Rejected ${p.business}.`, false, () => act(null, async () => {
-        if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'pending', say: item.say || '' });
-        if (!was.flagged) { await api('unmarkRejectDone', { id }); delete rejectDone[id]; }
-        await api('saveProspect', { id, patch: { stage: was.stage || 'review' } });
-        item.status = was.status;
+        await quest.unreject({ id, item, was });
         session.reviewed.delete(id);
         session === clientSession ? paintProspect(id) : draw(false);
       }, 'Put back.'));
@@ -2530,16 +2518,10 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   on(body, '[data-reject]', (b) => {
     unlockCues();
     // out of every list for good, like a review reject (the user, 2026-12-21; it used to stay listed at stage "skip")
-    return act(b, async () => {
-      await api('saveProspect', { id, patch: { stage: 'gone' } });
-      await Promise.all([api('markRejectDone', { ids: [id], tab: 'hand' }), api('removeBatch', { id })].map((x) => x.catch(() => {})));
-      rejectDone[id] = 'hand';
-      return true;
-    }).then((r) => {
+    return act(b, () => quest.drop({ id })).then((r) => {
       if (!r) return;
       toast(`Rejected ${p.business}.`, false, () => act(null, async () => {
-        await api('unmarkRejectDone', { id }); delete rejectDone[id];
-        await api('saveProspect', { id, patch: { stage: p.stage || 'picked' } });
+        await quest.undrop({ id, p });
         session === clientSession ? paintProspect(id) : draw(false);
       }, 'Put back.'));
       decision('reject');
