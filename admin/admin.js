@@ -119,7 +119,7 @@ onAuthStateChanged(auth, async (user) => {
   const admin = user && (await user.getIdTokenResult()).claims.admin === true;
   $('#login').hidden = !!admin; $('#app').hidden = !admin;
   if (user && !admin) { $('#login-msg').textContent = 'That account isn\'t an admin.'; await signOut(auth); }
-  if (admin) { route(); restoreSession(); }
+  if (admin) { try { localStorage.pwAdmin = '1'; } catch {} route(); restoreSession(); }   // the client pages don't count this browser (watch.js)
   else if (clientSession) leaveClient();
 });
 
@@ -1934,6 +1934,13 @@ views.outreach = async (el) => {
   wireRows(el);
 };
 
+// Communication > Email Results (the user, 2026-12-28)
+views.results = async (el) => {
+  const { mountEmailResults } = await import('./email-results.js?v=1');
+  await mountEmailResults(el, { api, esc, wireRows });
+  $('[data-reload]', el).onclick = () => draw(false);
+};
+
 // ---------------------------------------------------------------- one business
 const drawer = $('#drawer');
 let player = null;
@@ -2174,6 +2181,7 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   // the words the name check flagged, written as "Word = " so the user only types how it sounds (the user, 2026-12-08)
   const riskyWords = ((rv && rvMode === 'names' && item.reason ? String(item.reason).split(' — ')[0] : '') || ((((d.jobs || []).find((j) => j.status === 'failed') || {}).error || '').match(/pronounced right[^(]*(([^)]*))/) || [])[1] || '').split(',').map((w) => w.trim()).filter((w) => w && w.length < 40);
   const sayStart = riskyWords.map((w) => w + ' = ').join(', ');
+  const plainName = (n) => String(n || '').replace(/[,\s]+(L\.?L\.?C\.?|Inc\.?|Incorporated|Corp\.?|Corporation|Co\.|Ltd\.?|L\.?L\.?P\.?|P\.?L\.?L\.?C\.?|LC)\s*$/i, '').trim();
   const specialBox = `<label class="small" for="special" style="display:block;margin:0 0 4px"><b>Special instructions</b> <span class="soft">for the factory (the script writer and the manager read this)</span></label><textarea id="special" rows="3" maxlength="1000" placeholder="e.g. Say they are family owned. Ignore the 24/7 claim, the website backs it up." style="width:100%;margin:0 0 8px">${esc(p.specialInstructions || '')}</textarea>`;
   body.innerHTML = `
     <div class="dclient"><div class="dtop"><button class="btn ghost" data-close>Close</button><div class="dcolours">${(p.logoColors || []).map((c) => `<button type="button" class="swatch" data-swatch="${esc(c)}" style="background:${esc(c)}" title="Use ${esc(c)} in the commercial"></button>`).join('')}<input id="brand-color" type="color" title="Commercial colour" aria-label="Commercial colour" value="${esc(p.color || (p.logoColors || [])[0] || '#b51417')}"${p.color ? ' data-had="1"' : ''}></div><button class="btn" data-next${nextId ? '' : ' disabled'}>Next client →</button></div>
@@ -2196,6 +2204,8 @@ async function paintProspect(id, retainDraft = false, spell = null) {
         ${rv ? `<span class="small client-warning">${rvMode === 'names' ? 'Turned down: name' : rvMode === 'logo' ? 'Turned down: logo' : 'Stopped earlier'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}<span class="row client-email"><span class="small" data-email-status></span><button type="button" class="btn ghost" data-paste-email style="padding:3px 10px;font-size:12px">Paste email</button></span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
+      <label for="friendly" style="display:block;margin:0 0 4px"><b>Friendly name</b> <span class="small soft">what a person would call them. Used in the voice and the emails; the commercial still shows the business name</span></label>
+      <input id="friendly" maxlength="120" value="${esc(p.friendlyName || plainName(p.business))}" style="width:100%;margin-bottom:12px">
       <div class="say-wrap"><input id="say" value="${esc(p.say || sayStart)}" placeholder="How to say it, in your own words (Claude writes the respelling)" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
       <div class="say-tip" hidden>
         <p><b>Just say it in plain words.</b> For example: <i>"Zachow is said Zack-cow"</i> or <i>"the second word sounds like Jerr-it"</i>. Claude turns it into the exact respelling the voice reads, when the commercial is made.</p>
@@ -2236,7 +2246,7 @@ async function paintProspect(id, retainDraft = false, spell = null) {
     <div class="card"><h2>Details</h2>
       <form id="details">
         <div class="grid">
-          ${field('business', 'Name (as said and shown)', p.business)}${field('phone', 'Phone', p.phone)}${field('email', 'Email', p.email, 'email')}
+          ${field('business', 'Business name (as shown)', p.business)}${field('phone', 'Phone', p.phone)}${field('email', 'Email', p.email, 'email')}
           ${field('city', 'City', p.city)}${field('state', 'State', p.state)}${field('contactForm', 'Contact form address', p.contactForm)}
           <label>Stage<select name="stage">${STAGES.map((s) => `<option${s === p.stage ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         </div>
@@ -2246,11 +2256,16 @@ async function paintProspect(id, retainDraft = false, spell = null) {
       </form>
     </div>
 
+    ${d.watch && (d.watch.videos.length || Object.keys(d.watch.clicks).length) ? `<div class="card"><h2>What they watched</h2>
+      <p>${d.watch.watched} of ${d.watch.of} commercials${Object.keys(d.watch.clicks).length ? `. Clicked email ${Object.keys(d.watch.clicks).join(', ')}` : ''}.</p>
+      ${d.watch.videos.length ? `<ul class="small">${d.watch.videos.map((v) => `<li>${esc(v.title || 'Untitled')}: ${v.percent}% through, ${Math.round(v.secs)} seconds, ${when(v.lastAt)}</li>`).join('')}</ul>` : ''}</div>` : ''}
+
     <div class="card"><h2>Outreach</h2>
       ${p.unsubscribed ? '<p class="warn">They unsubscribed. Don\'t contact them again.</p>' : ''}
       ${(p.touches || []).length ? `<ul class="small">${p.touches.map((t) => `<li>Note ${t.n + 1} by ${esc(t.how)}, ${when(t.at)}${t.subject ? `: ${esc(t.subject)}` : ''}</li>`).join('')}</ul>` : ''}
       ${stopped ? '<p class="soft">Follow-ups are stopped.</p>' : !mail ? '<p class="soft">All four notes are done.</p>' : !p.slug ? '<p class="soft">Make the commercial first, so there is a page to send.</p>' : `
         <p class="small soft">Note ${mail.n + 1} of 4${p.nextTouchAt ? `, due ${when(p.nextTouchAt)}` : ''}. Read it before it goes.</p>
+        ${mail.n ? `<p class="small">${mail.version === 'watched' ? 'This is the version for people who <b>watched</b> a commercial.' : 'This is the version for people who <b>haven\'t watched</b> a commercial yet.'}</p>` : ''}
         <label>Subject<input id="subject" value="${esc(mail.subject)}"></label>
         <label style="margin-top:8px">Message<textarea id="message" rows="9">${esc(mail.body)}</textarea></label>
         <div class="row" style="margin-top:10px">
@@ -2267,7 +2282,7 @@ async function paintProspect(id, retainDraft = false, spell = null) {
 
   body.dataset.id = id;
   if (retainDraft && previous.dataset.id === id) {
-    for (const field of $$('#say, #special, #subject, #message, #details input, #details textarea', previous)) {
+    for (const field of $$('#say, #friendly, #special, #subject, #message, #details input, #details textarea', previous)) {
       if (field.value === field.defaultValue) continue;
       const replacement = field.id ? $('#' + CSS.escape(field.id), body) :
         field.form?.id === 'details' && $('#details', body).elements.namedItem(field.name);
@@ -2327,9 +2342,12 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   } else if (token) player = window.PWPlayer.mount($('#player', body), token);
   $('[data-close]', body).onclick = closeClient;
   on(body, '[data-reload]', again);
+  // left as the business name = nothing of its own, so it follows a later change of the business name
+  const friendly = (business = p.business) => { const v = $('#friendly', body).value.trim(); return [plainName(business), plainName(p.business), business, p.business].includes(v) ? '' : v; };
   const details = () => {
     const f = $('#details', body), patch = {};
     for (const k of ['business', 'phone', 'email', 'city', 'state', 'contactForm', 'notes']) patch[k] = f.elements[k].value;
+    patch.friendlyName = friendly(patch.business);
     const c = $('#brand-color', body);
     if (c.dataset.had || c.dataset.touched) patch.color = c.value;
     if (f.elements.stage.value !== p.stage) patch.stage = f.elements.stage.value;
@@ -2385,6 +2403,19 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   // Special instructions (the user, 2026-12-08): typed above Reject / Approve, kept on the business, read by the factory's script writer and manager
   const special = () => { const s = $('#special', body); return s ? { specialInstructions: s.value.trim() } : {}; };
   on(body, '#special', (s) => { if (s.value.trim() !== (p.specialInstructions || '')) act(null, () => api('saveProspect', { id, patch: special() }), 'Instructions saved.').then((r) => r && (p.specialInstructions = s.value.trim())); }, 'change');
+  on(body, '#friendly', (f) => {
+    const next = friendly(), before = p.friendlyName || plainName(p.business);
+    if (next === (p.friendlyName || '')) { f.value = before; return; }
+    act(null, () => api('saveProspect', { id, patch: { friendlyName: next } }), 'Friendly name saved.').then((r) => {
+      if (!r) return;
+      p.friendlyName = next;
+      const now = next || plainName(p.business);
+      if (!current()) return;
+      f.value = now;
+      // the email on this panel says it at once, with anything typed into it kept
+      for (const k of ['#subject', '#message']) { const m = $(k, body); if (m && before) m.value = m.value.split(before).join(now); }
+    });
+  }, 'change');
   const saveSay = async () => { const say = cleanSay($('#say', body).value); if (say !== (p.say || '')) { await api('savePronunciation', { id, say }); p.say = say; } return say; };
   on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
   on(body, '[data-say-help]', (b) => { const tip = $('.say-tip', body); tip.hidden = !tip.hidden; b.setAttribute('aria-expanded', String(!tip.hidden)); });
@@ -2512,9 +2543,9 @@ async function paintProspect(id, retainDraft = false, spell = null) {
     };
     setTimeout(look, 3000);
   }
-  on(body, '[data-send]', (b) => confirm(`Send this email to ${p.email}?`) && act(b, () => api('sendEmail', { id, subject: $('#subject', body).value, body: $('#message', body).value }), 'Sent.').then((r) => r && again()));
+  on(body, '[data-send]', (b) => confirm(`Send this email to ${p.email}?`) && act(b, () => api('sendEmail', { id, subject: $('#subject', body).value, body: $('#message', body).value, version: mail.version }), 'Sent.').then((r) => r && again()));
   on(body, '[data-copy]', () => navigator.clipboard.writeText($('#message', body).value).then(() => toast('Copied.'), () => toast('Couldn\'t copy.', true)));
-  on(body, '[data-log]', (b) => confirm(`Record that you contacted them (${b.dataset.log})?`) && act(b, () => api('logTouch', { id, how: b.dataset.log }), 'Recorded.').then((r) => r && again()));
+  on(body, '[data-log]', (b) => confirm(`Record that you contacted them (${b.dataset.log})?`) && act(b, () => api('logTouch', { id, how: b.dataset.log, version: mail.version }), 'Recorded.').then((r) => r && again()));
 }
 
 // ---------------------------------------------------------------- lead data
@@ -2703,10 +2734,13 @@ const EMAIL_TAGS = [['Business name', '{business}'], ['City', '{city}'], ['Websi
 async function openCampaign(c) {
   const body = $('#drawer-body');
   const s = (c && c.subjects) || {};
-  let templates;
-  try { templates = (await api('getSettings')).settings.templates; } catch (e) { toast(errText(e), true); return; }
+  let templates, watchedSet;
+  try { ({ templates, templatesWatched: watchedSet } = (await api('getSettings')).settings); } catch (e) { toast(errText(e), true); return; }
   // blank parts show the Settings wording, which is what would be sent
   const mails = templates.map((t, i) => { const own = (c && c.emails && c.emails[i]) || {}; return { subject: own.subject || t.subject, body: own.body || t.body }; });
+  const seen = (watchedSet || []).map((t, i) => { const own = (c && c.emailsWatched && c.emailsWatched[i]) || {}; return { subject: own.subject || t.subject, body: own.body || t.body }; });
+  const box = (s, b, m) => `<label>Subject<input data-field name="${s}" maxlength="200" value="${esc(m.subject)}"></label>
+      <label style="margin-top:8px">Message<textarea data-field name="${b}" rows="10" maxlength="4000">${esc(m.body)}</textarea></label>`;
   body.innerHTML = `<div class="dhead"><h1>${c ? 'Edit campaign' : 'Add campaign'}</h1><button class="btn ghost" data-close>Close</button></div>
     <form id="campaign" class="card">
       <div class="grid">
@@ -2719,10 +2753,12 @@ async function openCampaign(c) {
         <div class="row" style="flex-wrap:wrap;gap:6px">${EMAIL_TAGS.map(([t, v]) => `<button type="button" class="chip" data-tag="${v}">${t}</button>`).join('')}</div>
       </div>
       ${mails.map((m, i) => `<h2 style="margin-top:16px">Email ${i + 1} <span class="small soft">${EMAIL_DAYS[i]}</span></h2>
-      ${i ? `<label>Subject<input data-field name="s${i}" maxlength="200" value="${esc(m.subject)}"></label>`
+      ${i ? `<div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
+        <div><h4>Hasn't watched a commercial</h4>${box('s' + i, 'b' + i, m)}</div>
+        ${seen[i] ? `<div><h4>Watched a commercial</h4>${box('ws' + i, 'wb' + i, seen[i])}</div>` : ''}</div>`
         : `<label>Subject A<input data-field name="A" required maxlength="200" value="${esc(s.A || '')}"></label>
-      <label style="margin-top:8px">Subject B<input data-field name="B" required maxlength="200" value="${esc(s.B || '')}"></label>`}
-      <label style="margin-top:8px">Message<textarea data-field name="b${i}" rows="10" maxlength="4000">${esc(m.body)}</textarea></label>`).join('')}
+      <label style="margin-top:8px">Subject B<input data-field name="B" required maxlength="200" value="${esc(s.B || '')}"></label>
+      <label style="margin-top:8px">Message<textarea data-field name="b0" rows="10" maxlength="4000">${esc(m.body)}</textarea></label>`}`).join('')}
       <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn red">Save campaign</button>
         ${c && !c.assigned ? '<button type="button" class="link" data-delete>Delete campaign</button>' : ''}</div>
     </form>`;
@@ -2748,7 +2784,8 @@ async function openCampaign(c) {
     e.preventDefault();
     const f = e.target.elements;
     const emails = EMAIL_DAYS.map((_, i) => ({ subject: i ? f['s' + i].value : '', body: f['b' + i].value }));
-    act($('button.red', e.target), () => api('saveCampaign', { id: c ? c.id : '', name: f.name.value, type: f.type.value, block: f.block.value, subjects: { A: f.A.value, B: f.B.value }, emails }),'Campaign saved.').then((r) => { if (r) { forget(); drawer.close(); } });
+    const emailsWatched = seen.length ? EMAIL_DAYS.map((_, i) => ({ subject: i ? f['ws' + i].value : '', body: i ? f['wb' + i].value : '' })) : undefined;
+    act($('button.red', e.target), () => api('saveCampaign', { id: c ? c.id : '', name: f.name.value, type: f.type.value, block: f.block.value, subjects: { A: f.A.value, B: f.B.value }, emails, emailsWatched }),'Campaign saved.').then((r) => { if (r) { forget(); drawer.close(); } });
   };
   on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deleteCampaign', { id: c.id }), 'Deleted.').then((r) => { if (r) { forget(); drawer.close(); } }));
 }

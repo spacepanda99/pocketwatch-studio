@@ -94,6 +94,7 @@ window.addEventListener("message",function(e){if(e.data&&typeof e.data.__t==="nu
       { const clips = project.video.filter((c) => c.status !== 'pending' && c.src), at = clipIndexAt(t), n = clips.indexOf(project.video[at]) + 1;
         q('.cp-pre').textContent = `${t.toFixed(1)}s / ${project._total.toFixed(1)}s` + (n ? `  ·  shot ${n}/${clips.length}` : ''); }
     }
+    let told = 0;
     function tick(now) {
       requestAnimationFrame(tick);
       const dt = lastWall ? (now - lastWall) / 1000 : 0; lastWall = now;
@@ -103,7 +104,8 @@ window.addEventListener("message",function(e){if(e.data&&typeof e.data.__t==="nu
         t = c._start + Math.max(0, video.currentTime - (c.in || 0));
         if (video.currentTime >= (c.out ?? c.duration) - 0.04 || video.ended) t = c._start + vlen(c) + 0.001;
       } else t += Math.min(dt, 0.25);
-      if (t >= project._total) { t = project._total; setPlaying(false); }
+      const end = t >= project._total; if (end) { t = project._total; setPlaying(false); }
+      if (end || now - told >= 1000) { told = now; el.dispatchEvent(new CustomEvent('pwat', { bubbles: true, detail: { pwAt: t, pwOf: project._total } })); }   // the client page counts what was really watched
       sync(false);
     }
     function setPlaying(p) {
