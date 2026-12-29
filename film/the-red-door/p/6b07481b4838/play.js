@@ -1,3 +1,4 @@
+let shrubData;
 window.renderAt=function(seconds){
  t=30*sat(seconds/30);seed=45;const wide=Math.max(960,Math.min(1920,Math.round(innerWidth/16)*16));if(screenC.width!==wide){screenC.width=wide;screenC.height=wide*9/16}g.setTransform(wide/1600,0,0,wide/1600,0,0);g.imageSmoothingQuality='high';
  R(0,0,1600,900,ink);
@@ -20,6 +21,7 @@ window.filmReady=(async()=>{
  porchPlate=new Image();porchPlate.src='house.webp';
  flora=new Image();flora.src='folds.webp';
  mark=new Image();mark.src='client/'+D.logo;
+ shrubData=await (await fetch('shrub.json')).json();
  await Promise.all([porchPlate.decode(),flora.decode(),mark.decode(),document.fonts.load('900 64px Garden'),document.fonts.load('900 64px Round')]);
  for(let time of [1,6,10,13,17,23])renderAt(time);
  renderAt(opt.has('t')?Number(opt.get('t')):opt.has('play')?0:2.8);

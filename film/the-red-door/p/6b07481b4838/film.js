@@ -155,43 +155,25 @@ function houseScene(){
  layer('sky',0,0,1600,900,sky);layer('yard',0,0,1600,900,yard);
  layer('house',0,0,1600,900,porch,2.2)
 }
-function foreground(side){
- layer('wild'+side,-610,-580,1220,850,()=>{seed=77+side*54;
- bush(610,514,427,325,side===1?cool:greens,850,62);
- for(let i=0;i<13;i++)sprig(275+rnd()*660,470,190+rnd()*202,(rnd()-.5)*1.56,i%3?cool:greens);
- for(let i=0;i<5;i++)bush(270+i*145,542+rnd()*93,153,165+rnd()*148,i%2?greens:cool,190,55);
- for(let i=0;i<10;i++)sprig(290+rnd()*650,772,180+rnd()*144,rnd()*2-1,greens);
- })
-}
-// The door, hedge and pruner all share the same camera. The nearest
-// branches move faster and clear the lens as the camera tracks left.
+// The door, roots and worker use the same camera transform.
 function reveal(){
- const grow=ease(2.86,4.72),pull=ease(4.46,6.32);
- const zoom=1+.8*(1-ease(2.67,6.32))+.045*ease(6.32,9.66);
- const cx=mix(1152,800,pull),cy=mix(367,450,ease(2.8,6.32));
+ const pull=ease(4.25,5.75);
+ const zoom=1+.8*(1-ease(2.67,5.75))+.045*ease(6.32,9.66);
+ const cx=mix(1152,810,pull),cy=mix(367,455,ease(2.8,5.75));
  at(800,450,()=>{
   g.translate(-cx,-cy);
   at(-240,-503,houseScene,0,1.74);
-  if(grow>0){
-   at(0,550*(1-grow),()=>{
-    layer('hedge',0,0,2100,950,()=>{
-     bush(72,757,262,188,cool,165,67);
-     bush(1310,780,570,286,cool,960,60);bush(1155,763,420,235,greens,450,54)
-    });
-    const clock=t;t=Math.floor(t*12)/12;
-    pruning(1-ease(4.21,5.34));t=clock
-   })
+  {
+   layer('garden-edge',0,0,2100,950,()=>{
+    bush(72,757,262,188,cool,165,67);
+    bush(1570,790,225,155,cool,270,47);
+    bush(1495,808,142,108,greens,170,45)
+   });
+   shrubs()
   }
+  if(t>4.46)pruning()
  },0,zoom);
- if(t<6.32){
-  for(let j of [-1,1]){
-   const clear=ease(j<0?4.69:4.76,j<0?6.05:6.3);
-   at(800+j*(388+(1-grow)*1180)+clear*(j*590+280),
-    687+(1-grow)*510+clear*805,()=>foreground(j),
-    j*(.028*sin(t*1.4+j)+.19*clear),1.65-.65*grow-.19*clear)
-  }
-  if(t<3.65)openingTitle()
- }
+ if(t<3.65)openingTitle()
 }
 // Cut-paper puppets. Hands use tool-space coordinates, elbows are solved on each pose.
 const jean='#184a53',gold='#f8ae25',leather='#bf5c2b';
@@ -243,23 +225,74 @@ function shears(x,y,a){
  L(-45,0,-180,0,ink,24,3);L(-118,0,-191,0,'#da5827',31,3)},j*a);
  E(x,y,21,21,jean,4);E(x,y,12,12,honey,3);L(x-5,y+2,x+5,y-2,leather)
 }
-function pruning(enter){
- let p=sat((t-5.91)/3.75);
- let phase=(t-6.04)/1.13,cycle=sat(phase-Math.floor(phase)),a=.04+.38*(1-ease(.22,.39,cycle)+ease(.62,.92,cycle));
- let x=712+p*275,y=475+18*sin(phase*TAU);
- for(let i=0;i<3;i++){
- let atX=891+i*115,drop=(t-(6.46+i*1.13))/.84;
- if(drop<1)at(atX+Math.max(drop,0)*258,492+Math.max(drop,0)**2*490,()=>{
- layer('clip'+i,-275,-300,550,390,()=>{seed=95+i*456;L(275,287,275,380,cool[1],10,2);for(let z=0;z<3;z++)sprig(275,318,142+66*rnd(),-.54+.51*z,z%2?greens:cool,4)})
- },Math.max(drop,0)*2.1);
- if(drop>0&&drop<1)for(let k=0;k<9;k++)leaf(atX+sin(k*5)*drop*267,467+drop*drop*655-290*drop*sin(k),49,21,k+drop*8,greens[k%6])
+// Each cutting owns the twigs and foliage from one simulator limb. Draw
+// the same cached piece on the stem and in the fall, rotating about the cut.
+const snips=[
+ {x:1040,y:542,time:5.74,scale:1.12,tint:0},
+ {x:1263,y:553,time:6.75,scale:1.13,tint:1},
+ {x:1044,y:791,time:7.78,scale:1.17,tint:1},
+ {x:1263,y:795,time:8.80,scale:1.17,tint:0}
+];
+function shrubLimb(tint){
+ const palette=tint?greens:cool;
+ layer('simulator-limb'+tint,-249,-491,498,521,()=>at(249,491,()=>{
+  for(const branch of shrubData.wood)for(let i=1;i<branch.length;i++){
+   const [x,y,r]=branch[i-1],[nextX,nextY]=branch[i];
+   L(x*2.18,y*3.25,nextX*2.18,nextY*3.25,palette[1],Math.max(2,1.8*r),1)
+  }
+  // The inner leaves form a dense crown. They leave with their own limb.
+  for(const [x,y,w,h] of [[0,-298,133,130],[-76,-326,93,83],[74,-323,101,89],[0,-221,126,65],[0,-165,103,58],[-55,-178,69,55],[57,-177,75,58]])
+   E(x,y,w,h,palette[1],5);
+  for(let i=0;i<9;i++){
+   const angle=-1.45+i*.36;
+   leaf(82*sin(angle),-145+33*cos(angle),72,39,angle+PI,palette[2+i%4])
+  }
+  // The folded paper leaves follow the simulator's point and orientation.
+  for(const [x,y,a,c] of shrubData.leaves){
+   const size=79+(c%3)*8;
+   leaf(x*2.35,y*3.25,size,size*.53,a,palette[1+c%5])
+  }
+ }),1.5)
+}
+function shrubs(){
+ // The upper growth shares the lower stem until that stem is cut.
+ for(let side=0;side<2;side++){
+  const upper=snips[side],lower=snips[side+2];
+  const tip=t<lower.time?upper:lower;
+  L(lower.x+26,850,tip.x,tip.y,'#513e31',16,4);
+  L(lower.x+24,845,tip.x,tip.y,'#8c754c',5);
+  if(t>=tip.time)E(tip.x,tip.y,7,4,'#e4c389',1)
  }
- let ox=300+p*220,oy=271+7*sin(phase*TAU);
- at(ox-875*enter,oy,()=>{
- let h=x-ox-151*cos(a),v=y-oy;
- arm(50,97,h,v-151*sin(a),false,false);
- at(0,0,()=>worker(false,Math.abs(t-7.79)<.059),.09+.03*sin(phase*TAU));
- shears(x-ox,v,a);glove(h,v-151*sin(a),a);arm(-44,123,h,v+151*sin(a),false,true)
+ for(const [index,cut] of snips.entries()){
+  const fall=t-cut.time;
+  if(fall>=.85)continue;
+  const age=Math.max(0,fall);
+  const tip=cut.y;
+  const dir=index%2?1:-1;
+  at(cut.x+dir*240*age,tip+1550*age*age,()=>shrubLimb(cut.tint),dir*age*2.7,cut.scale,cut.scale)
+ }
+}
+function pruning(){
+ const index=snips.findIndex((cut,i)=>i===snips.length-1||t<(cut.time+snips[i+1].time)/2);
+ const cut=snips[index],next=snips[index+1]??cut;
+ const travel=next===cut?0:ease(cut.time+.18,(cut.time+next.time)/2);
+ const prev=snips[index-1];
+ // Travel to each marked twig and close the blades at the detachment time.
+ const approach=prev?ease((prev.time+cut.time)/2,cut.time-.19):ease(4.67,5.47);
+ const startX=prev?mix(prev.x,cut.x,.48):cut.x-248;
+ const startY=prev?mix(prev.y,cut.y,.48):cut.y+34;
+ const open=.035+.24*(1-ease(cut.time-.20,cut.time)+ease(cut.time+.03,cut.time+.20));
+ const x=mix(mix(startX,cut.x,approach),mix(cut.x,next.x,.48),travel)-232;
+ const y=mix(mix(startY,cut.y,approach),mix(cut.y,next.y,.48),travel);
+ const walk=ease(4.46,5.40);
+ const ox=x-282-440*(1-walk),oy=Math.min(448,y-196);
+ at(ox,oy,()=>{
+  const handle=x-ox-152*cos(open),v=y-oy;
+  arm(51,98,handle,v-152*sin(open),false,false);
+  at(0,0,()=>worker(false,Math.abs(t-7.79)<.059),.06);
+  shears(x-ox,v,open);
+  glove(handle,v-152*sin(open),open);
+  arm(-43,123,handle,v+152*sin(open),false,true)
  })
 }
 function bedBack(){
