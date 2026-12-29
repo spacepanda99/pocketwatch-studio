@@ -2,7 +2,7 @@
 // its logo on the van the way the ad will show it (quest-preview.js), why it was stopped, what the voice will call it, and how it can be reached.
 // Approve, Make ad and Reject are the client panel's own (quest-actions.js). Approving spends nothing: it waits in the Cauldron, so Undo can take it back.
 // There is no voice to play here, because none is recorded before the ad is made, and a sample would be a paid call.
-import { AHEAD, FIRST_LOOK, esc, openShell } from './review-shell.js?v=1';
+import { AHEAD, FIRST_LOOK, esc, openShell, seen } from './review-shell.js?v=2';
 import { fit, onVan, picture } from './quest-preview.js?v=1';
 const CHECKS = 20, BETWEEN = 3000;   // the factory PC sends a logo within seconds; look for it for a minute
 
@@ -22,7 +22,7 @@ export function reasons({ p, x, busy, last, why }) {
 
 // items: [{ id, name, item?, mode?, add? }] in order. item, mode and add are there when it was turned down (see openQueue in admin.js).
 export function openQuest({ api, actions, toast, errText, toPng, plainName, cleanSay, web, why, cue, details, items, title, closed }) {
-  const queue = [...items], done = [], waits = new Set(), cards = new Map(); let now = null, over = false, n = { made: 0, no: 0, skip: 0 }, waiting = null;
+  const queue = [...items], done = [], waits = new Set(), cards = new Map(); let turned = null, now = null, over = false, n = { made: 0, no: 0, skip: 0 }, waiting = null;
   const { root, $, deck, foot, big, undoFor } = openShell({ label: title, gone: leave, escape: () => { if (big.hidden && !root.querySelector('.pwq-pic.big')) return false; shut(); return true; } });
   root.classList.add('quest');
 
@@ -86,24 +86,31 @@ export function openQuest({ api, actions, toast, errText, toPng, plainName, clea
     $('.pwq-notes', c.el).innerHTML = notes.map((t) => `<p class="pwo-warn">${esc(t)}</p>`).join('') || (p ? '<p class="pwo-ok">The name and logo passed the checks</p>' : '<p class="soft">Loading</p>');
     const wait = $('.pwq-pic.end .wait', c.el); wait.textContent = c.logo === 'wait' ? (p ? 'Waiting for the logo' : 'Loading') : 'No logo to show';
     const ok = p && !c.busy && c.logo === 'ok'; if (foot.dataset.mode === 'busy') return;
-    foot.innerHTML = `<div class="pwq-acts q"><button class="pwo-btn no" data-q="reject"${p && !c.busy ? '' : ' disabled'}>Reject</button><button class="pwo-btn" data-q="fix"${p ? '' : ' disabled'}>Fix</button><button class="pwo-btn" data-q="skip">Skip</button><button class="pwo-btn go" data-q="yes"${ok ? '' : ' disabled'}>${ok ? (!p.canMake ? 'Use this logo' : p.composite ? 'Remake ad' : c.x.item ? 'Approve' : 'Make ad') : c.busy ? 'Being made' : c.logo === 'wait' ? 'Loading' : 'Needs a logo'}</button></div>`;
+    foot.innerHTML = `${whyHtml()}<div class="pwq-acts q"><button class="pwo-btn no" data-q="reject"${p && !c.busy ? '' : ' disabled'}>Reject</button><button class="pwo-btn" data-q="fix"${p ? '' : ' disabled'}>Fix</button><button class="pwo-btn" data-q="skip">Skip</button><button class="pwo-btn go" data-q="yes"${ok ? '' : ' disabled'}>${ok ? (!p.canMake ? 'Use this logo' : p.composite ? 'Remake ad' : c.x.item ? 'Approve' : 'Make ad') : c.busy ? 'Being made' : c.logo === 'wait' ? 'Loading' : 'Needs a logo'}</button></div>`;
   }
   function show() {
     shut(); const x = queue[0]; for (const c of [...cards.values()]) if (!queue.slice(0, AHEAD + 2).includes(c.x)) drop(c);
     if (!x) { now = null; return end(); }
-    now = build(x); for (const c of cards.values()) { c.el.classList.toggle('now', c === now); c.el.inert = c !== now; } now.seenAt = performance.now(); paint(); for (const y of queue.slice(1, AHEAD + 2)) build(y);
+    now = build(x); for (const c of cards.values()) { c.el.classList.toggle('now', c === now); c.el.inert = c !== now; } seen(now); paint(); for (const y of queue.slice(1, AHEAD + 2)) build(y);
   }
   function end() {
-    paint(); foot.innerHTML = ''; deck.innerHTML = `<section class="pwq-card now pwq-end"><h2>That's the whole queue</h2><p>${n.made} approved, ${n.no} rejected${n.skip ? `, ${n.skip} skipped` : ''}.${waiting ? ` ${waiting.queued} wait in the Cauldron. ${waiting.queued >= waiting.size ? 'Abracadabra is ready.' : `Abracadabra lights up at ${waiting.size}.`}` : ''}</p><button class="pwo-btn go" data-q="close">Back to the Quest</button></section>`;
+    paint(); foot.innerHTML = whyHtml(); deck.innerHTML = `<section class="pwq-card now pwq-end"><h2>That's the whole queue</h2><p>${n.made} approved, ${n.no} rejected${n.skip ? `, ${n.skip} skipped` : ''}.${waiting ? ` ${waiting.queued} wait in the Cauldron. ${waiting.queued >= waiting.size ? 'Abracadabra is ready.' : `Abracadabra lights up at ${waiting.size}.`}` : ''}</p><button class="pwo-btn go" data-q="close">Back to the Quest</button></section>`;
   }
+
+  // ---- why you turned one down: one tap if you like, above the buttons so they stay where they are. It goes when you decide the next one.
+  const WHYS = ['The logo', 'The name', 'Not our kind of business', 'Something else'];
+  const whyHtml = () => (turned ? `<div class="pwq-why"><p>Why not ${esc(turned.x.name)}?</p><div class="pwq-fix">${WHYS.map((t) => `<button class="pwo-chip" data-q="because">${t}</button>`).join('')}</div></div>` : '');
+  const because = (b) => { const r = turned; if (!r) return; turned = null; b.closest('.pwq-why').remove(); r.saved.then(() => done.includes(r) && noted(r, 'reject', [b.textContent])); };
+  // kept with your other answers (noteQuest), one after the other so the last one stands; it never holds up or undoes the answer itself
+  const noted = (r, answer, reasons = []) => { const p = r.note = (r.note || Promise.resolve()).then(() => api('noteQuest', { id: r.x.id, answer, reasons })).catch(() => {}).finally(() => waits.delete(p)); waits.add(p); };
 
   // ---- deciding. The next one shows at once and the answer is saved behind it. If saving fails, this one comes back to the front.
   let tapAt = 0;   // when the finger went down, not when a slow phone got to it
   const fresh = () => tapAt - now.seenAt < FIRST_LOOK;
   const again = (x) => { if (over || queue.includes(x)) return; queue.unshift(x); drop(cards.get(x.id)); if (!now) deck.innerHTML = ''; show(); };
   function decide(what, key, work, back) {
-    const c = now, { x } = c, rec = { x, what }; queue.shift(); done.push(rec); n[key]++;
-    const p = work(c).then((r) => { rec.was = r; if (r && r.size) { waiting = r; now ? paint() : end(); } }).catch((e) => { const i = done.indexOf(rec); if (i >= 0) done.splice(i, 1); n[key]--; toast(`${x.name}: ${errText(e)}`, true); again(x); }).finally(() => waits.delete(p));
+    const c = now, { x } = c, rec = { x, what }; queue.shift(); done.push(rec); n[key]++; turned = key === 'no' ? rec : null;
+    const p = work(c).then((r) => { rec.was = r; noted(rec, key === 'no' ? 'reject' : 'approve'); if (r && r.size) { waiting = r; now ? paint() : end(); } }).catch((e) => { const i = done.indexOf(rec); if (i >= 0) done.splice(i, 1); if (turned === rec) turned = null; n[key]--; toast(`${x.name}: ${errText(e)}`, true); again(x); }).finally(() => waits.delete(p));
     waits.add(p); rec.saved = p; rec.back = async () => { await back(c, rec.was); n[key]--; }; show();
   }
   const typed = (c) => { const friendly = $('[data-in="friendly"]', c.el).value.trim(), say = cleanSay($('[data-in="say"]', c.el).value); return { friendly: [plainName(c.p.business), c.p.business].includes(friendly) ? '' : friendly, say }; };
@@ -119,7 +126,7 @@ export function openQuest({ api, actions, toast, errText, toPng, plainName, clea
   let undoing = false;
   async function undo() {
     const r = done.at(-1); if (!r || undoing) return; undoing = true;
-    try { await r.saved; if (!done.includes(r)) return; await r.back(); done.splice(done.indexOf(r), 1); if (waiting && r.what === 'approving') waiting.queued--; again(r.x); } catch (e) { toast(errText(e), true); } finally { undoing = false; }
+    try { await r.saved; if (!done.includes(r)) return; await r.back(); noted(r, 'undone'); if (turned === r) turned = null; done.splice(done.indexOf(r), 1); if (waiting && r.what === 'approving') waiting.queued--; again(r.x); } catch (e) { toast(errText(e), true); } finally { undoing = false; }
   }
 
   // ---- fixing: what is wrong on file, or another logo
@@ -138,7 +145,7 @@ export function openQuest({ api, actions, toast, errText, toPng, plainName, clea
   async function paste() { try { for (const it of await navigator.clipboard.read()) { const t = it.types.find((y) => y.startsWith('image/')); if (t) return newLogo(await it.getType(t)); } toast('There is no picture on the clipboard. Copy the logo first.', true); } catch { toast('The browser would not read the clipboard. Use Choose a picture instead.', true); } }
   function shut() { for (const p of root.querySelectorAll('.pwq-pic.big')) p.classList.remove('big'); big.hidden = true; big.innerHTML = ''; }
 
-  const DO = { close: () => history.back(), undo, reject: no, yes, skip: () => { if (fresh()) return; const x = queue.shift(), c = now; if (c.p) { x.friendly = $('[data-in="friendly"]', c.el).value; x.say = $('[data-in="say"]', c.el).value; } n.skip++; cue('next'); show(); }, fix, save, shut, paste, details: () => { const rest = queue.map((x) => x.id); after = () => details(rest); history.back(); } };
+  const DO = { close: () => history.back(), undo, reject: no, yes, skip: () => { if (fresh()) return; const x = queue.shift(), c = now; if (c.p) { x.friendly = $('[data-in="friendly"]', c.el).value; x.say = $('[data-in="say"]', c.el).value; } n.skip++; turned = null; cue('next'); show(); }, fix, save, shut, paste, because, details: () => { const rest = queue.map((x) => x.id); after = () => details(rest); history.back(); } };
   let after = null;
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-q],[data-pic]'); if (!b || b.disabled) return;

@@ -10,7 +10,7 @@
 // Looks good stays off until every picture is really on the screen. If one can't be shown, it is decided under Full ads.
 const STORE = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/', PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const COMPOSITE = 'https://firebasestorage.googleapis.com/v0/b/skillsprouts-f2787.firebasestorage.app/o/';
-import { AHEAD, FIRST_LOOK, esc, icon, openShell } from './review-shell.js?v=1';
+import { AHEAD, FIRST_LOOK, esc, icon, openShell, seen } from './review-shell.js?v=2';
 
 // ---------------------------------------------------------------- comparing
 export const phoneKey = (v) => String(v || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
@@ -171,7 +171,7 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
     hush(); const x = queue[0]; for (const c of [...cards.values()]) if (!queue.slice(0, AHEAD + 1).includes(c.x)) drop(c);
     delete foot.dataset.mode; unzoom();
     if (!x) return end();
-    now = build(x); for (const c of cards.values()) { c.el.classList.toggle('now', c === now); c.el.inert = c !== now; } now.seenAt = performance.now(); 
+    now = build(x); for (const c of cards.values()) { c.el.classList.toggle('now', c === now); c.el.inert = c !== now; } seen(now); 
     paint(); if (sound && now.voice) say('parts'); ahead();
   }
   // the next ones load one at a time, after everything before them is in
@@ -206,7 +206,9 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
     const x = done.pop(); if (!x) return; paint(); await x.saved; if (queue.includes(x)) return;   // saving it had failed, so it is back already
     await send(x, () => api('unapproveVideos', { id: x.id }).then(() => again(x)), () => { done.push(x); paint(); });
   }
-  const FIXES = ['The logo is wrong', 'The logo is hard to see', 'The name is said wrong', 'The number is wrong', 'The website is wrong'];
+  // a reason, and the start of the half that only you know: "The number is wrong" alone comes straight back as an alert, because the manager can't guess the right one
+  const FIX = { 'The logo is hard to see': '', 'The name is said wrong': 'Say it like', 'The number is wrong': 'It should be', 'The website is wrong': 'It should be', 'The logo is wrong': 'It should' }, FIXES = Object.keys(FIX);
+  const unfinished = (m) => /(Say it like|It should be|It should)[\s.]*($|The (logo|name|number|website) is )/.test(m);
   function ask() {
     hush(); foot.dataset.mode = 'say'; foot.innerHTML = `<div class="pwq-fix">${FIXES.map((t) => `<button class="pwo-chip" data-fix>${t}</button>`).join('')}</div><label>What should change?<textarea data-say rows="2" maxlength="600"></textarea></label>
       <p class="soft small">Making it again costs a few cents.</p><div class="pwq-acts"><button class="pwo-btn" data-q="keep">Never mind</button><button class="pwo-btn go" data-q="remake-go">Send to the factory</button></div>`;
@@ -214,7 +216,9 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
   }
   function remake() {
     const x = now.x, message = $('[data-say]').value.trim(); if (!message) return toast('Say what should change first.', true);
-    queue.shift(); send(x, () => api('queueJob', { id: x.id, type: 'produce', paid: true, confirmPaid: true, redo: [], message }).then(() => toast(`${x.business} is back in the factory.`)), () => again(x)); delete foot.dataset.mode; show();
+    if (unfinished(message)) { $('[data-say]').focus(); return toast('Finish the sentence, so the manager knows what is right.', true); }
+    const reasons = FIXES.filter((t) => message.includes(t));   // watched: the manager is told that it had passed this one
+    queue.shift(); send(x, () => api('queueJob', { id: x.id, type: 'produce', paid: true, confirmPaid: true, redo: [], message, watched: true, reasons }).then(() => toast(`${x.business} is back in the factory.`)), () => again(x)); delete foot.dataset.mode; show();
   }
   // ---- larger, and the full ads
   function unzoom() { for (const p of root.querySelectorAll('.pwq-pic.big')) p.classList.remove('big'); if (!big.hidden) { big.hidden = true; big.innerHTML = ''; } }
@@ -225,7 +229,7 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-q],[data-pic],[data-fix]'); if (!b || b.disabled) { if (e.target.closest('.pwq-pic')) unzoom(); return; } if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
     if (b.dataset.pic) { const on = b.classList.contains('big'); unzoom(); if (!on) b.classList.add('big'); return; }
-    if ('fix' in b.dataset) { const t = $('[data-say]'); t.value = [t.value.trim(), b.textContent + '.'].filter(Boolean).join(' '); b.disabled = true; return; }
+    if ('fix' in b.dataset) { const t = $('[data-say]'); const half = FIX[b.textContent]; t.value = [t.value.trim(), b.textContent + '.', half].filter(Boolean).join(' ') + (half ? ' ' : ''); b.disabled = true; if (half) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } return; }
     tapAt = e.timeStamp; DO[b.dataset.q](b);
   });
   const heard = (e) => { for (const c of cards.values()) c.heard(e); }, hide = () => { if (document.hidden) { hush(); if (now) paint(); } };

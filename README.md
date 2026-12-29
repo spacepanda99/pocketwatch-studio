@@ -224,4 +224,17 @@ which the Owl Tower's review uses too.
 - The next business shows at once and the save runs behind it. If a save fails,
   that business comes back to the front with the reason.
 - Taps in the first 0.7 s of a new business are ignored. The time is taken from
-  the tap itself, so a slow phone can't approve two with one double tap.
+  the tap itself and counts from when the business is drawn (`seen()` in
+  review-shell.js), so a slow phone can't decide one nobody has seen.
+- After a Reject, "Why not X?" offers four reasons. Answering is optional.
+
+## What the manager learns from both reviews
+
+- Each answer is kept in `pwDecisions` (ProfilePilot, functions/pw-admin.js),
+  with the reason if one was given. It is a record only: nothing acts on it.
+- Remake on the Owl Tower tells the manager that it had passed that ad, so it
+  can write the rule that would have caught the mistake.
+- `admin/learned.js` shows "The manager learned: ..." on the Quest and the Owl
+  Tower for 14 days, or until Keep is pressed on that device. Undo removes the
+  rule for every later ad.
+- The manager can't approve, reject or pitch by itself.

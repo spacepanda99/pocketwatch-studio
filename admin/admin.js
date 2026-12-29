@@ -653,6 +653,7 @@ const readyList = (which) => async (el, loading) => {
     el.className = 'process-console';
     el.innerHTML = `<div class="process-top"><h1>${notready ? 'Rejected' : 'Quest'}</h1>
       <select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select>${notready ? '' : `<label class="check quest-quick"><input type="checkbox" id="quest-quick"${questQuick ? ' checked' : ''}> Quick review</label>`}</div>
+      ${notready ? '' : '<div data-learned></div>'}
       ${(!notready || all.length) ? queue('pipe-start', notready ? 'Process not ready' : 'Approved', all.length ? shown() : 0, notready ? icons('logo?', 'name?') : icons('logo', 'name', 'email'), 'primary') : '<p class="soft">No clients in this queue.</p>'}
       ${queues.length ? `<h2 class="queue-heading">Review encounters</h2><div class="queues">${queues.join('')}</div>` : ''}
       ${!notready && (!rej || !forms) ? '<p class="queue-warning">Some queues could not load. <button class="link" data-retry-queues>Retry</button></p>' : ''}
@@ -669,6 +670,7 @@ const readyList = (which) => async (el, loading) => {
       ${!notready ? '' : `<div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`}`;
+    if (!notready) import('./learned.js?v=1').then((L) => L.showLearned($('[data-learned]', el), { api, toast, errText })).catch(() => {});
     on(el, '[data-retry-queues]', () => draw(true));
     if ($('#quest-quick', el)) $('#quest-quick', el).onchange = (e) => { questQuick = e.target.checked; try { localStorage.pwQuestQuick = questQuick ? '1' : '0'; } catch {} };
     $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; listPage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); settle(); all = withExtra(); paint(); };
@@ -1614,7 +1616,7 @@ async function openQueue(encounter) {
   if (!questQuick) return openProspect(order[0], encounter);
   if (!auth.currentUser || clientSession || drawer.open || $('.pwq')) return;
   unlockCues();
-  const rv = review, from = view, ids = order, Q = await import('./quest-review.js?v=1').catch(() => null);
+  const rv = review, from = view, ids = order, Q = await import('./quest-review.js?v=2').catch(() => null);
   if (!Q) { toast('Quick review didn\'t load, so this is the client panel.', true); return openProspect(ids[0], encounter); }
   const items = ids.map((id) => { const item = rv && rv.items.get(id); return item ? { id, name: item.name || item.business || id, item, mode: item.mode || rv.mode, add: { ...addItem(item), domain: id } } : { id, name: (known.get(id) || {}).business || id }; });
   Q.openQuest({ api, actions: quest, toast, errText, toPng, plainName, cleanSay, web, cue: playCue, items, title: 'Quick review',
@@ -1968,7 +1970,7 @@ for (const name of ['emails', 'replies', 'health']) views[name] = (el) => outrea
 
 // Factory > Owl Tower: finished commercials wait here for a Looks good, then go out by contact form or email (the user, 2026-12-29).
 views.tower = async (el) => {
-  const { mountTower } = await import('./owl-tower.js?v=3');
+  const { mountTower } = await import('./owl-tower.js?v=4');
   return mountTower(el, { esc, toast, act, api, on, when, pageUrl, errText, openBusiness: (id) => openProspect(id) });
 };
 

@@ -1,6 +1,8 @@
 // The frame both quick reviews share: the Owl Tower's (tower-review.js) and the Quest's (quest-review.js). One business fills the screen, the answer
 // sits at the bottom under the thumb, Undo is at the top, and the phone's Back closes it. The look is in outreach.css (.pwq).
 export const AHEAD = (navigator.deviceMemory || 4) >= 6 ? 2 : 1;   // how many businesses are loaded ahead of the one on the screen
+// the look starts when the business is drawn, not when a slow phone's code gets to it: until then no tap counts
+export const seen = (c) => { c.seenAt = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { c.seenAt = performance.now(); })); };
 export const FIRST_LOOK = 700;                                     // ms a business is on the screen before a tap counts, so a double tap can't pass the next one
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICON = { close: 'M5 5l14 14M19 5L5 19', undo: 'M9 5L4 10l5 5M4 10h10a5 5 0 010 10h-3', sound: 'M4 9v6h4l5 5V4L8 9zM16 8a5 5 0 010 8M18.5 5a9.5 9.5 0 010 14', mute: 'M4 9v6h4l5 5V4L8 9zM17 9l5 6M22 9l-5 6', play: 'M7 4v16l13-8z', stop: 'M6 6h12v12H6z' };

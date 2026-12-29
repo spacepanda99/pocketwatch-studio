@@ -1,5 +1,6 @@
 // Factory > Owl Tower. Finished commercials wait here until you have watched them. Looks good lets the business be written to: by its contact form
 // (the Pocket Watch Forms app on the phone) or by the regular emails. Quick review does the same one screen at a time (tower-review.js). The rules and the contact record are on the server (functions/pw-forms.js).
+import { showLearned } from './learned.js?v=1';
 const APP = 'studio.pocketwatch.forms';
 const S = { open: '', remake: '', all: {} };   // stays while you look at other tabs
 
@@ -30,13 +31,14 @@ export async function mountTower(el, { esc, toast, act, api, on, when, pageUrl, 
 
   function paint() {
     const y = scrollY, quick = d.check.filter((x) => x.ads), all = [...d.check, ...d.ready, ...d.sent], byForm = d.ready.filter((x) => x.how === 'form').length;
-    el.innerHTML = `<section class="pwo pwo-tower"><h1>The Owl Tower</h1>
+    el.innerHTML = `<section class="pwo pwo-tower"><h1>The Owl Tower</h1><div data-learned></div>
       <div class="pwo-card pwo-pace"><b>${d.check.length ? `${plural(d.check.length, 'business', 'businesses')} to look at` : 'Nothing to look at'}</b><p>${d.ready.length ? `${plural(d.ready.length, 'business', 'businesses')} ready to pitch, ${byForm} by contact form.` : 'Nobody is ready to pitch yet.'}${d.making ? ` ${plural(d.making, 'more is', 'more are')} in the factory.` : ''} Nobody is written to before you press Looks good.</p>${quick.length ? `<button class="pwo-btn go" data-review>Quick review</button>` : ''}</div>
       ${d.missing.length ? `<p class="pwo-warn">Your ${esc(new Intl.ListFormat('en').format(d.missing))} ${d.missing.length === 1 ? 'is' : 'are'} not filled in yet, so forms that ask for ${d.missing.length === 1 ? 'it' : 'them'} stay partly empty. <a href="#settings">Add in Settings</a>.</p>` : ''}
       <h2>Watch the commercials</h2>${list('check', d.check, (x) => plural(x.videos, 'video'), check, 'Businesses land here when the factory finishes their commercials.')}
       <h2 data-ready>Ready to pitch</h2>${list('ready', d.ready, (x) => (x.how === 'form' ? '<i class="ab form">Form</i>' : 'Email'), ready, 'Businesses move here when you press Looks good.')}
       <h2>Pitched by form</h2>${list('sent', d.sent, (x) => esc(when(x.at)), sent, 'Forms you filled in the last 14 days show here, with Undo.')}
       ${d.full ? '<p class="soft small">Only the first 400 of each kind are shown.</p>' : ''}</section>`;
+    showLearned(el.querySelector('[data-learned]'), { api, toast, errText });
     on(el, '[data-review]', (b) => review(b, quick));
     const at = (b) => all.find((x) => x.id === b.closest('article').querySelector('[data-open]').dataset.open);
     on(el, '[data-open]', (b) => { S.open = S.open === b.dataset.open ? '' : b.dataset.open; S.remake = ''; paint(); });
@@ -47,7 +49,7 @@ export async function mountTower(el, { esc, toast, act, api, on, when, pageUrl, 
     const DO = {
       good: (b, x) => run(b, x, 'approveVideos', { live: x.live }, 'Ready to pitch.', after(x, d.check)),
       ask: (b, x) => { S.remake = x.id; paint(); }, keep: () => { S.remake = ''; paint(); },
-      remake: (b, x) => { const message = el.querySelector('[data-say]').value.trim(); if (!message) return toast('Say what should change first.', true); return run(b, x, 'queueJob', { type: 'produce', paid: true, confirmPaid: true, redo: [], message }, 'Sent to the factory. It comes back here when it is finished.', after(x, d.check)); },
+      remake: (b, x) => { const message = el.querySelector('[data-say]').value.trim(); if (!message) return toast('Say what should change first.', true); return run(b, x, 'queueJob', { type: 'produce', paid: true, confirmPaid: true, redo: [], message, watched: true }, 'Sent to the factory. It comes back here when it is finished.', after(x, d.check)); },
       email: (b, x) => run(b, x, 'setTowerWay', { how: 'email' }, 'The regular emails will write to them.'), form: (b, x) => run(b, x, 'setTowerWay', { how: 'form' }, 'Their form goes first.'),
       note: (b, x) => run(b, x, 'saveFormNote', { note: typed.has(x.id) ? typed.get(x.id) : x.note }, 'Note saved.').then(() => typed.delete(x.id)).then(paint),
       standard: (b, x) => { typed.delete(x.id); return run(b, x, 'saveFormNote', { note: '' }, 'Back to the standard note.'); },
@@ -62,7 +64,7 @@ export async function mountTower(el, { esc, toast, act, api, on, when, pageUrl, 
   }
   // Quick review: one screen a business (tower-review.js). The sound is unlocked inside this tap.
   async function review(b, items) {
-    b.disabled = true; const R = await import('./tower-review.js?v=2').catch(() => null); b.disabled = false; if (!R) return toast('Quick review didn\'t load. Try again.', true);
+    b.disabled = true; const R = await import('./tower-review.js?v=3').catch(() => null); b.disabled = false; if (!R) return toast('Quick review didn\'t load. Try again.', true);
     R.unlock(); R.openReview({ api, toast, errText, pageUrl, items, closed: async ({ approved }) => { S.open = ''; await reload(); if (approved && mine()) el.querySelector('[data-ready]').scrollIntoView(); } });
   }
   async function reload() { const fresh = await api('listTower').catch(() => null); if (fresh && mine()) { d = fresh; paint(); } }
