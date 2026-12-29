@@ -1942,11 +1942,17 @@ views.outreach = async (el) => {
 // Communication > Today, Replies, Wording and Health: the email campaigns (the user, 2026-12-29). Test mode: it can only write to the user's own addresses.
 const outFn = httpsCallable(getFunctions(app), 'pwOutreach', { timeout: 120000 });
 const outreach = async (el, name) => {
-  const { mountOutreach } = await import('./outreach.js?v=1');
+  const { mountOutreach } = await import('./outreach.js?v=2');
   return mountOutreach(el, name, { esc, toast, act, openBusiness: (id) => openProspect(id), editCampaign: (c) => openCampaign(c), runCampaign: (id, on) => api('runCampaign', { id, on }),
     call: async (action, data = {}) => (await outFn({ action, ...data })).data });
 };
 for (const name of ['emails', 'replies', 'health']) views[name] = (el) => outreach(el, name);
+
+// Factory > Owl Tower: finished commercials wait here for a Looks good, then go out by contact form or email (the user, 2026-12-29).
+views.tower = async (el) => {
+  const { mountTower } = await import('./owl-tower.js?v=1');
+  return mountTower(el, { esc, toast, act, api, on, when, pageUrl, openBusiness: (id) => openProspect(id) });
+};
 
 // Communication > Email Results (the user, 2026-12-28)
 views.results = async (el) => {
@@ -2277,7 +2283,7 @@ async function paintProspect(id, retainDraft = false, spell = null) {
     <div class="card"><h2>Outreach</h2>
       ${p.unsubscribed ? '<p class="warn">They unsubscribed. Don\'t contact them again.</p>' : ''}
       ${(p.touches || []).length ? `<ul class="small">${p.touches.map((t) => `<li>Note ${t.n + 1} by ${esc(t.how)}, ${when(t.at)}${t.subject ? `: ${esc(t.subject)}` : ''}</li>`).join('')}</ul>` : ''}
-      ${stopped ? '<p class="soft">Follow-ups are stopped.</p>' : !mail ? '<p class="soft">All four notes are done.</p>' : !p.slug ? '<p class="soft">Make the commercial first, so there is a page to send.</p>' : `
+      ${stopped ? '<p class="soft">Follow-ups are stopped.</p>' : !mail ? `<p class="soft">${(p.touches || []).some((t) => t.how === 'form') ? 'They were pitched by form and have had their one follow-up.' : 'All four notes are done.'}</p>` : !p.slug ? '<p class="soft">Make the commercial first, so there is a page to send.</p>' : `
         <p class="small soft">Note ${mail.n + 1} of 4${p.nextTouchAt ? `, due ${when(p.nextTouchAt)}` : ''}. Read it before it goes.</p>
         ${mail.n ? `<p class="small">${mail.version === 'watched' ? 'This is the version for people who <b>watched</b> a commercial.' : 'This is the version for people who <b>haven\'t watched</b> a commercial yet.'}</p>` : ''}
         <label>Subject<input id="subject" value="${esc(mail.subject)}"></label>
@@ -3469,6 +3475,11 @@ views.settings = async (el) => {
       ${check('sendingEnabled', 'Allow sending from this panel')}
       <div class="grid" style="margin-top:10px"><label>Sender name<input name="senderName" value="${esc(s.senderName)}"></label>
         <label>Your mailing address (goes in every pitch)<input name="mailingAddress" value="${esc(s.mailingAddress)}"></label>${num('dailyEmailCap', 'Pitch emails a day at most (50 max)', s.dailyEmailCap)}</div></div>
+    <div class="card"><h2>Contact forms</h2><p class="small soft">What the Pocket Watch Forms app puts in a business's contact form. A form box with no answer here is left empty.</p>
+      <div class="grid">${[['name', 'Your name'], ['company', 'Company'], ['email', 'Email', 'email'], ['phone', 'Phone', 'tel'], ['street', 'Street address'], ['city', 'City'], ['state', 'State'], ['zip', 'Zip code']].map(([k, label, type]) => `<label>${label}<input data-form="${k}" type="${type || 'text'}" value="${esc(s.forms[k])}"></label>`).join('')}</div>
+      <label style="margin-top:10px">Subject<input data-form="subject" value="${esc(s.forms.subject)}"></label>
+      <label style="margin-top:6px">Note<textarea data-form="note" rows="9">${esc(s.forms.note)}</textarea></label>
+      <p class="small soft">You can use {business}, {city}, {ads}, {link}, {price} and {offer_end}. You can change the note for one business in the Owl Tower. Clear it here to get the standard one back.</p></div>
     <div class="card"><h2>Fallback prices</h2><p class="small soft">Used only by a page with no price campaign. Set real prices under Ad Campaigns, Price campaigns.</p><div class="grid">
       ${num('op', 'Introductory, the set ($)', s.prices.offer.pkg, 0.01)}${num('rp', 'Regular, the set ($)', s.prices.regular.pkg, 0.01)}
       ${num('offerDays', 'Introductory price lasts (days)', s.offerDays)}</div></div>
@@ -3496,6 +3507,7 @@ views.settings = async (el) => {
     const patch = {
       paused: f.paused.checked, paidAllowed: f.paidAllowed.checked, sendingEnabled: f.sendingEnabled.checked,
       senderName: f.senderName.value, mailingAddress: f.mailingAddress.value,
+      forms: Object.fromEntries($$('[data-form]', e.target).map((x) => [x.dataset.form, x.value])),
       dailyJobCap: f.dailyJobCap.value, dailyPaidCap: f.dailyPaidCap.value, dailyEmailCap: f.dailyEmailCap.value, offerDays: f.offerDays.value,
       prices: { offer: { pkg: f.op.value }, regular: { pkg: f.rp.value } },
       templates: s.templates.map((_, i) => ({ subject: $(`[data-subject="${i}"]`, el).value, body: $(`[data-body="${i}"]`, el).value }))

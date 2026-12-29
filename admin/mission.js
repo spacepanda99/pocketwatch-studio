@@ -95,8 +95,8 @@ export function missionStats(data, now = new Date()) {
       if (baseline && !(+date >= campaignStart)) continue;
       if (touch.n === 0) pitches.add(id);
       // Count actual outreach records, including follow-ups and manual email logs.
-      // A call, contact form or copied message never moves the mage.
-      if (trade(p) !== 'plumbing' || touch.how !== 'email') continue;
+      // A contact form is a pitch like an email (the user, 2026-12-29). A call or a copied message never moves the mage.
+      if (trade(p) !== 'plumbing' || !['email', 'form'].includes(touch.how)) continue;
       if (date.getFullYear() === 2027 && date.getMonth() === 0) {
         mail.add(JSON.stringify([id, touch.id ?? touch.n, +date]));
       }

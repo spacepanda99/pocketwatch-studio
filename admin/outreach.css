@@ -33,3 +33,10 @@ color-scheme:dark;color:var(--ink);font:15px/1.45 Arial,sans-serif;background:re
 .pwo-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;align-items:end;margin-bottom:8px}
 .pwo-mails+.pwo-btn{margin-bottom:12px}
 @media(max-width:760px){.pwo-camp dl{grid-template-columns:repeat(3,minmax(0,1fr))}.pwo-who button{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.pwo-who button>:nth-child(2){grid-row:2;grid-column:1/-1}.pwo{padding:14px 11px 22px}.pwo-two{grid-template-columns:minmax(0,1fr)}.pwo-plate{grid-template-columns:66px minmax(0,1fr);padding:10px}.pwo-plate img{width:66px}.pwo-ramp{gap:3px}.pwo-ramp small{font-size:10.5px}}
+
+/* Factory > Owl Tower (owl-tower.js) */
+.pwo .ab.form{width:auto;padding:0 7px;background:#9ad7ff}
+.pwo-tower iframe{display:block;width:100%;height:min(78vh,760px);border:1px solid var(--line);border-radius:8px;background:#fff;margin-bottom:12px}
+.pwo-tower article .in{padding:12px;border-top:1px solid var(--line)}.pwo-tower textarea{width:100%;min-height:190px;resize:vertical}.pwo-tower [data-note]{field-sizing:content;max-height:70vh}
+.pwo-tower .away{margin-left:auto}
+.pwo.pwo-tower [data-note]{min-height:min(44vh,300px)}.pwo-tower .in .pwo-row{margin:4px 0 12px}
