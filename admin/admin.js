@@ -732,15 +732,19 @@ const AD_LIST = [
   { id: 'film-the-red-door', film: 'the-red-door', quote: 'The Red Door', tag: 'The Red Door', industry: 'landscaping', soundOnly: true },
   { id: 'film-saturdays-back', film: 'saturdays-back', quote: 'Saturdays Back', tag: 'Saturdays Back', industry: 'landscaping', soundOnly: true },
   { id: 'film-whole-family', film: 'whole-family', quote: 'The Whole Family Is Coming', tag: 'The Whole Family Is Coming', industry: 'landscaping', soundOnly: true },
-  // The Red Door recut for phones (9:16) in the text-and-shapes style, same words, voice and music (2026-12-27)
+  // Portrait landscaping films (9:16) with animated text and music only.
   { id: 'film-the-red-door-vertical', film: 'the-red-door-vertical', quote: 'The Red Door, vertical', tag: 'The Red Door, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-saturdays-back-vertical', film: 'saturdays-back-vertical', quote: 'Saturdays Back, vertical', tag: 'Saturdays Back, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-whole-family-vertical', film: 'whole-family-vertical', quote: 'The Whole Family Is Coming, vertical', tag: 'The Whole Family Is Coming, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-the-grand-opening-vertical', film: 'the-grand-opening-vertical', quote: 'The Grand Opening, vertical', tag: 'The Grand Opening, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-other-side-vertical', film: 'other-side-vertical', quote: 'The Other Side of the Fence, vertical', tag: 'The Other Side of the Fence, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-the-getaway', film: 'the-getaway', quote: 'The Getaway', tag: 'The Getaway', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-grand-opening', film: 'the-grand-opening', quote: 'The Grand Opening', tag: 'The Grand Opening', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-garden-path', film: 'the-garden-path', quote: 'The Garden Path', tag: 'The Garden Path', industry: 'landscaping', soundOnly: true },
   { id: 'film-other-side', film: 'other-side', quote: 'The Other Side of the Fence', tag: 'The Other Side of the Fence', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-napkin-plan', film: 'the-napkin-plan', quote: 'The Napkin Plan', tag: 'The Napkin Plan', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-other-roof', film: 'the-other-roof', quote: 'The Other Roof', tag: 'The Other Roof', industry: 'roofing', soundOnly: true },
+  { id: 'film-the-shingle-storm', film: 'the-shingle-storm', quote: 'The Shingle Storm', tag: 'The Shingle Storm', industry: 'roofing', soundOnly: true },
   // Plumbing verticals drawn live with each client's own words (film/plumber-verticals/). The older four stay in the editor's slots.
   ...['Ignoring Problems', 'Scary Noises', 'Lose Sleep', 'Cold Shoulder'].map((quote, i) => ({ id: 'live-plumber-vertical-' + (i + 1), live: i + 1, quote, tag: 'New vertical ' + (i + 1), industry: 'plumbing', tall: true })),
   // The old cut of vertical 1, which opens on the towel: inactive (the user, 2026-12-27)
