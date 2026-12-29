@@ -180,6 +180,6 @@ function photos(time){
  PHOTOS.forEach((p,k)=>{let t0=photoTime(k),u=ease(t0-.4,t0,time);if(u<=0)return;
   // Mom's hand carries each photo in from the left edge of the picture and presses it on
   let x=mix(-120,p.x,u),y=mix(p.y+160,p.y,u);
-  at(x,y,()=>photo(k),mix(-.5,p.a,u));
+  at(x,y,()=>still('photo'+k,-50,-60,100,120,()=>photo(k)),mix(-.5,p.a,u));
   let back=ease(t0+.08,t0+.42,time);if(back<1){let hx=mix(x,-160,back),hy=mix(y+30,y+150,back);reachArm(-240,hy+120,hx-30,hy+30,62)}})
 }

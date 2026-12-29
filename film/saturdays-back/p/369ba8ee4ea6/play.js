@@ -25,7 +25,7 @@ window.filmReady=(async()=>{
  flora=new Image();flora.src='folds.webp';
  mark=new Image();mark.src='client/'+D.logo;
  await Promise.all([porchPlate.decode(),flora.decode(),mark.decode(),document.fonts.load('900 64px Garden'),document.fonts.load('900 64px Round')]);
- for(let time of [1,6,10,12,14,17,19,23])renderAt(time);
+ for(let time of [1,6,10,12,14,17,19,23]){renderAt(time);await new Promise(r=>setTimeout(r,20))}
  renderAt(opt.has('t')?Number(opt.get('t')):opt.has('play')?0:1.0);
  screenC.onclick=toggle;window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();toggle()}};
  if(opt.has('play'))toggle()

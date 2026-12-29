@@ -19,6 +19,7 @@ const STRIPE_KEY = 'pk_live_51U7g0q25dTAGrbc02SiAnZsrhQdT5MtBvNGjSqc8kuFYaMfkEh3
 const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
+import { setFs } from './vid-fs.js?v=1';
 import {plumberAds} from '../admin/horizontal/plumber-ads.js';
 // record: the ad is an ad record (records/<id>.json, 2026-12-23), drawn live by the same player
 // a film the browser draws itself (timeline "film-<name>", 2026-12-23) plays in ../film/. Films are samples for now: no price, no empty places, no Spanish
@@ -45,7 +46,7 @@ window.addEventListener('message', (e) => {
     for (const x of frames) if (x !== f) { try { x.contentWindow.postMessage({ pwPause: true }, '*'); } catch (err) {} }
     if (window.PWPlayer && PWPlayer.pauseAll) PWPlayer.pauseAll();
   }
-  if ('pwFs' in e.data) { const on = !!e.data.pwFs; f.parentElement.classList.toggle('vid-tl-fs', on); document.documentElement.classList.toggle('vid-fs-open', on); }
+  if ('pwFs' in e.data) setFs(f, !!e.data.pwFs);
 });
 // ONE PLAYER AT A TIME (2026-12-26): every video used to start loading at once (8 players, 54 MB), so the first one took about a minute on a
 // phone. Now the first loads alone; each of the others starts when it is near the screen and the one before it has all it needs (pwLoaded,

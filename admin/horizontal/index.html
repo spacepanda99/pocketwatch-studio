@@ -564,6 +564,7 @@
     try { await screen.orientation.lock("landscape"); } catch (e) {}   // only works inside full screen, and only on some browsers
     refresh();
   };
+  window.addEventListener("message", (e) => { if (e.source === parent && e.origin === location.origin && e.data && e.data.pwFsOff && faux) { faux = false; player.classList.remove("fs"); refresh(); } });   // closed from the page around it
   const onFsChange = () => { if (fsEl()) player.classList.add("fs"); else if (!faux) { player.classList.remove("fs"); try { screen.orientation.unlock(); } catch (e) {} } refresh(); };
   document.addEventListener("fullscreenchange", onFsChange); document.addEventListener("webkitfullscreenchange", onFsChange);
   window.addEventListener("resize", () => show(t));

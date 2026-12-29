@@ -1,7 +1,8 @@
 // The Whole Family Is Coming. Built on The Red Door v6 paper kit (film.js, shrubs.js, garden.js unchanged):
 // same palette, cast shadows, grain, tree-maker plants, crew puppets, plates and truck. Dad is the Saturdays Back puppet.
 // Stage is 1600 x 900. Everything below is cut live from card except the house plate and the leaf/flower atlas.
-let bladeCount=0;function flushEvery(n=60){if(++bladeCount%n===0)g.getImageData(0,0,1,1)}
+let bladeCount=0;// Only while baking: reading the live picture back stalls the whole page, several times a frame.
+function flushEvery(n=60){if(g.canvas!==screenC&&++bladeCount%n===0)g.getImageData(0,0,1,1)}
 function blade(x,y,h,w,lean,c,d=1.2){flushEvery();let p=new Path2D();p.moveTo(x-w,y);p.quadraticCurveTo(x-w*.25+lean*.45,y-h*.6,x+lean,y-h);p.quadraticCurveTo(x+w*.35+lean*.45,y-h*.55,x+w,y);p.closePath();fill(p,c,d)}
 const tallPal=['#2f6b3c','#3f7f43','#5a9444','#78a646','#94b848','#b3c75a'];
 function cam(cx,cy,s,fn){at(800,450,()=>{g.translate(-cx,-cy);fn()},0,s)}
@@ -98,14 +99,15 @@ function bedPlants(){
   for(let [m,x,w] of b.shrubs)bush(m,x,600,w,w*.72,m%2?cool:greens);
   seed=900+b.x0;for(let x=b.x0+20;x<b.x1;x+=34)plant(x+rnd()*14,598+rnd()*14,11+rnd()*6,one(petals))}
 }
-function weedClump(x,y,s,i){
- at(x,y,()=>{
+function weedClump(x,y,s,i){at(x,y,()=>still('weed'+i,-130,-210,260,240,()=>weedClump1(i)),0,s)}
+function weedClump1(i){
+ at(0,0,()=>{
   for(let k=0;k<7;k++){let a=-PI/2+(k-3)*.42+(hash(i*7+k)-.5)*.2,len=58+30*hash(i+k);
    at(0,0,()=>{let p=new Path2D();p.moveTo(0,0);for(let j=1;j<=6;j++){let yy=-len*j/6,w=(j%2?13:6)*(1-j/8);p.lineTo(w,yy)}p.lineTo(0,-len-6);for(let j=6;j>=1;j--){let yy=-len*j/6,w=(j%2?13:6)*(1-j/8);p.lineTo(-w,yy)}p.closePath();fill(p,tallPal[(k+i)%4],2)},a+PI/2)}
   for(let k=0;k<14;k++){let h=50+60*hash(i*3+k);blade((k-7)*4,0,h,3.5,(hash(i*5+k)-.5)*60,tallPal[1+(k+i)%5],1.4)}
   let h=110+40*hash(i);L(4,0,14,-h,'#6c8f3a',4,2);
   if(i%2)daisy(14,-h,15,'#ffbc21',i);else{E(14,-h,17,17,'#fbf7ea',3);E(14,-h,6,6,'#cdbf98');for(let q=0;q<10;q++)L(14,-h,14+cos(q*.63)*16,-h+sin(q*.63)*16,'#e9e2cc',1.2)}
- },0,s)
+ })
 }
 function bedWeeds(){for(let b of beds)for(let x=b.x0+30,i=0;x<b.x1-10;x+=58,i++)weedClump(x+18*hash(i+b.x0),604+8*hash(i*3),.62+.25*hash(i*5),i+(b.x0>0?20:0))}
 function patio(){P('M362 576 H866 L916 664 H312Z','#e9dcbc',6);for(let i=1;i<5;i++)L(mix(362,312,i/5),576+88*i/5,mix(866,916,i/5),576+88*i/5,'#cdbd96',2.5);

@@ -440,6 +440,7 @@ const wireRows = (el, encounter = null) => {
 // client pages use (watch/watch.js). The player frame asks this page to fill the screen where the phone can't (iPhone).
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
+import { setFs } from '../watch/vid-fs.js?v=1';
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
 import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm, liveCard, liveSrc, loadFrame, dropFrame, LIVE_MUSIC } from './film-ads.js?v=normal1';
@@ -447,7 +448,7 @@ const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
   const f = [...document.querySelectorAll('.vid-tl iframe')].find((x) => x.contentWindow === e.source);
-  if (f) f.parentElement.classList.toggle('vid-tl-fs', !!e.data.pwFs);
+  if (f) setFs(f, !!e.data.pwFs);
 });
 let notReason = '';
 const NOT_WHY = { form: 'Contact form, no email', none: 'No email or form', logo: 'Has email, no usable logo', rnames: 'Name turned down', rlogo: 'Logo turned down' };

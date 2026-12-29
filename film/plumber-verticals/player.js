@@ -704,6 +704,7 @@ async function fullscreen() {
   expanded = !expanded; if (parent !== window) parent.postMessage({ pwFs: expanded }, location.origin); fsIcon();
 }
 fsBtn.onclick = fullscreen;
+addEventListener('message', (e) => { if (e.source === parent && e.origin === location.origin && e.data?.pwFsOff && expanded) { expanded = false; fsIcon(); } });   // closed from the page around it
 for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, fsIcon);
 ui.addEventListener('click', (e) => { e.stopPropagation(); wake(); });
 stage.addEventListener('pointermove', wake);
