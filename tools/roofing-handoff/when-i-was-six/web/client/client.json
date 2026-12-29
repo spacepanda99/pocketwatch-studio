@@ -1,0 +1,12 @@
+{
+  "name":"Maple & Main Roofing",
+  "phone":"313-555-0142",
+  "website":"MapleAndMain.example",
+  "logo":"logo.svg",
+  "sample":true, "lang":"en",
+  "lines":[{"role":"announcer","text":"The last time this house got a new roof, I was six years old.","from":0.25,"to":4.95}],
+  "wordStarts":[0.25,0.47,0.78,1.10,1.36,1.71,1.93,2.08,2.42,3.10,3.28,3.57,4.04,4.43],
+  "graphics":[{"type":"end card","from":22.1,"to":30}],
+  "digits":[24.0,24.25,24.5,24.95,25.2,25.45,25.9,26.15,26.4,26.65],
+  "urlTimes":[27.1,28.35]
+}

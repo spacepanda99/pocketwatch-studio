@@ -1,0 +1,9 @@
+out/
+v2/
+__pycache__/
+*.mp4
+*.zip
+swap-test.jpg
+proof.jpg
+every-second.jpg
+joins.jpg
