@@ -27,7 +27,7 @@ FFMPEG = ["ffmpeg", "-v", "error", "-nostdin"]
 
 
 # Each of these cuts shares its horizontal film's own music.
-STORIES = {"whole-family": 29.15, "the-getaway": 29.01, "the-grand-opening": 27.64}
+STORIES = {"whole-family": 29.15, "the-grand-opening": 27.64, "other-side": 29.54}
 
 
 def render(track, out=OUT, duration=30, lead=0, gain=5, film="the-red-door"):
@@ -37,6 +37,10 @@ def render(track, out=OUT, duration=30, lead=0, gain=5, film="the-red-door"):
     accent = STORIES[film] if film in STORIES else ACCENTS[track["id"]]
     tempo = accent / (target - lead)
     filters = [] if tempo == 1 else ["-af", f"rubberband=tempo={tempo}:channels=together"]
+    # Speeding up the Fence mix brings its final hit ahead of the fade.
+    # Pad the trailing silence to keep the player clock at 30 seconds.
+    if tempo > 1:
+        filters[-1] += f",apad=whole_dur={duration}"
     # Preserve pitch and stereo alignment. Keep the opening audible.
     pcm = subprocess.check_output(FFMPEG + [
         "-i", str(source), *filters,

@@ -117,6 +117,9 @@ function home(scale,cy,finished,progress=1){
 // Cut-paper puppets. Hands use tool-space coordinates, elbows are solved on each pose.
 const jean='#184a53',gold='#f8ae25',leather='#bf5c2b';
 function worker(b,blink){
+ layer('crew'+b+blink,-261,-192,483,1086,()=>at(261,192,()=>paperWorker(b,blink)),1)
+}
+function paperWorker(b,blink){
  let skin=b?'#efaa72':'#a75435',hair=b?'#753d29':'#321f25',shirt=b?'#e17737':'#339785';
  R(-117,281,104,573,jean,44,9);R(14,268,98,588,'#245965',36,7);
  P('M-68 63Q-147 69 -144 208L-137 365L124 365L102 124Q102 67 50 60Z',shirt,10);
@@ -142,6 +145,9 @@ function worker(b,blink){
  at(31,-122,()=>{leaf(0,20,41,19,-.55,ivory);leaf(2,20,30,17,.69,cream)})
 }
 function glove(x,y,a,k=1){
+ cameo('leatherGlove',142,105,()=>paperGlove(0,0,0),x,y,k,a,k,2)
+}
+function paperGlove(x,y,a,k=1){
  at(x,y,()=>{R(-59,-34,38,72,leather,7,4);R(-37,-35,78,72,gold,20,4);for(let j=0;j<4;j++)R(13,-34+j*17,41-j*3,19,'#ffc147',9,2);
  at(-16,-10,()=>R(-10,-14,54,26,'#ffcb4f',12,4),-.57)},a,k)
 }
@@ -167,11 +173,10 @@ function shears(x,y,a){
 function pruning(){
  let p=sat((t-5.91)/3.75);
  layer('prune',0,0,1600,900,()=>{
- kitchen();
+ g.translate(-240,-503);g.scale(1.74,1.74);layer('sky',0,0,1600,900,sky);layer('yard',0,0,1600,900,yard);layer('house',0,0,1600,900,porch,2.2);
  g.setTransform(1.25,0,0,1.25,0,0);bush(72,757,262,188,cool,165,67);
- bush(1310,795,570,266,cool,960,60);bush(1155,786,420,218,greens,450,54)
+ bush(1310,780,570,286,cool,960,60);bush(1155,763,420,235,greens,450,54)
  });
- if(window.watchWindow)watchWindow();
  let phase=(t-6.04)/1.13,cycle=sat(phase-Math.floor(phase)),a=.04+.38*(1-ease(.22,.39,cycle)+ease(.62,.92,cycle));
  let x=712+p*275,y=475+18*sin(phase*TAU);
  for(let i=0;i<3;i++){
@@ -203,7 +208,10 @@ function tending(){
  let u=Math.max(0,(t-9.66)/1.61),p=u-Math.floor(u),v=ease(.2,.83,p),s=430+v*398,y=504+34*sin(PI*p)-85*(1-ease(0,.23,p)+ease(.83,1,p));
  for(let i=0;i<2;i++){
  let k=ease(i+.18,i+.82,u);
- at(495+i*45,566+63*i,()=>{for(let z=0;z<78;z++)R(187*rnd()-73+z*1.4,-67*rnd(),22+rnd()*25,10,one(['#ac5c32','#783721','#d69250']),3,1.8)},0,1+k*.8,1-.88*k)
+ at(495+i*45,566+63*i,()=>layer('mulch'+i,-80,-78,371,104,()=>{
+ seed+=i*22;
+ for(let z=0;z<78;z++)R(187*rnd()+7+z*1.4,78-67*rnd(),22+rnd()*25,10,one(['#ac5c32','#783721','#d69250']),3,1.8)
+ },1),0,1+k*.8,1-.88*k)
  }
  let ox=1064-45*(1-v),oy=244+15*cos(p*TAU);
  at(ox,oy,()=>{

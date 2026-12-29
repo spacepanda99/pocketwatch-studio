@@ -9,8 +9,8 @@
   {
    "role": "announcer",
    "from": 0.45,
-   "to": 7.15,
-   "text": "We hired Gibbs Landscape Company to landscape our backyard. Our eight-year-old saw a business opportunity."
+   "to": 4.98,
+   "text": "We all want a beautiful lawn and landscape like this."
   },
   {
    "role": "client",
@@ -40,7 +40,7 @@
  "graphics": [
   {
    "type": "end card",
-   "from": 23.0,
+   "from": 23.12,
    "to": 30
   }
  ],
@@ -61,43 +61,41 @@
   26.23
  ],
  "brand": "#4d7b2b",
- "closing": [
-  "We’re thinking of",
-  "extending",
-  "our stay."
- ],
  "vertical": {
   "headline": {
-   "highlight": 1,
-   "text": "We redid our backyard.",
+   "highlight": 2,
+   "text": "We all want a lawn like this.",
    "wordTimes": [
-    0.38,
-    0.75,
-    1.1,
-    1.44
+    0.35,
+    0.53,
+    0.74,
+    0.98,
+    1.2,
+    1.48,
+    1.74
    ],
-   "after": "Our kid opened a resort.",
-   "afterTime": 2.48
+   "after": "Especially the neighbors.",
+   "afterTime": 3.18
   },
   "bubbles": [
    {
-    "x": 296,
-    "y": 1000,
+    "x": 285,
+    "y": 1320,
     "r": 190,
     "text": "Gibbs",
     "small": "Landscape Company",
     "from": 5.55
    },
    {
-    "x": 718,
-    "y": 520,
-    "r": 165,
+    "x": 818,
+    "y": 212,
+    "r": 147,
     "text": "Since 1964",
     "from": 6.68
    },
    {
-    "x": 696,
-    "y": 1050,
+    "x": 717,
+    "y": 1325,
     "r": 180,
     "text": "Caring for Atlanta gardens",
     "from": 7.85
