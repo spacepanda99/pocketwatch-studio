@@ -61,12 +61,14 @@ goes through the admin-only `pwAdmin` function. The factory itself runs on the P
 `video-editor/pw-worker.mjs` (Windows task "Pocket Watch Worker") takes the jobs the panel queues.
 Bump `?v=` on `admin.css` / `admin.js` when they change.
 
-## Admin: Communication › Today, Campaigns, Replies, Wording, Health (2026-12-29)
+## Admin: Communication › Today, Campaigns, Replies, Health (2026-12-29)
 `admin/outreach.js` and `outreach.css`, all through the admin-only `pwOutreach` function (ProfilePilot `functions/pw-outreach.js`).
-It is in test mode: the only email it can send is a test to the admin's own address. The older pages moved one row down:
-One at a time (Outreach) is under Today, Inbox, Website form and Contacts are under Replies, Pitches is under Wording.
-Campaigns shows each A/B campaign with its results and which business got which campaign and subject; new businesses get theirs by
-themselves, taking turns. The price campaigns are at the bottom of that page. Wording is by industry, for the whole set of commercials.
+It is in test mode: the only email it can send is a test to the admin's own address. Every email comes from the business's ad campaign:
+four in a row, each with its own subject and message. Only email 1 has two subjects, and new businesses take turns between them.
+Campaigns shows the results per subject, the four emails, and which business got which. Editing is still `openCampaign` in `admin.js`.
+While links are off (a switch in Health), the link in a campaign email goes out as a line asking for a reply. The saved campaign stays as it is.
+The older pages moved one row down: One at a time (Outreach) is under Today, Inbox, Website form and Contacts are under Replies,
+Pitches is under Campaigns, and the price campaigns are at the bottom of Campaigns.
 
 ## Admin: Communication › Email, Contacts, Pitches (2026-12-20)
 
