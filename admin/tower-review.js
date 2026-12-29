@@ -194,8 +194,10 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
   // The next business shows at once; the answer is saved behind it. If saving fails, this one comes back to the front.
   const send = (x, work, back) => { const p = work().catch((e) => { toast(`${x.business}: ${errText(e)}`, true); back(); }).finally(() => waits.delete(p)); waits.add(p); return p; };
   const again = (x) => { if (over || queue.includes(x)) return; queue.unshift(x); const c = cards.get(x.id); if (c) drop(c); if (!now) deck.innerHTML = ''; show(); };
+  let tapAt = 0;   // when the finger went down, not when a slow phone got to it
+  const fresh = () => tapAt - now.seenAt < FIRST_LOOK;
   function good(full) {
-    const c = now; if (!c || performance.now() - c.seenAt < FIRST_LOOK || !(full || shown(c))) return;
+    const c = now; if (!c || fresh() || !(full || shown(c))) return;
     const x = c.x, rec = Object.assign(x, { saved: null }); queue.shift(); done.push(rec);
     x.saved = send(x, () => api('approveVideos', { id: x.id, live: x.live }), () => { const i = done.lastIndexOf(rec); if (i >= 0) done.splice(i, 1); again(x); });
     show();
@@ -219,12 +221,12 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
   function full() { hush(); big.hidden = false; big.innerHTML = `<iframe src="${esc(pageUrl(now.x.slug))}" title="${esc(now.x.business)}: their page" allow="autoplay; fullscreen" allowfullscreen></iframe><div class="pwq-acts"><button class="pwo-btn" data-q="back">Back</button><button class="pwo-btn" data-q="remake">Remake</button><button class="pwo-btn go" data-q="good-full">Looks good</button></div>`; paint(); }
 
   const DO = { close: () => history.back(), sound: () => { sound = !sound; try { localStorage.pwReviewSound = sound ? '1' : '0'; } catch {} if (sound) say('parts'); else hush(); paint(); }, undo, play: () => (playing ? (hush(), paint()) : say('parts')), whole: () => say('whole'),
-    good: () => good(false), 'good-full': () => good(true), skip: () => { if (performance.now() - now.seenAt < FIRST_LOOK) return; queue.shift(); left++; show(); }, remake: ask, keep: () => { delete foot.dataset.mode; paint(); }, 'remake-go': remake, full, back: () => { unzoom(); paint(); } };
+    good: () => good(false), 'good-full': () => good(true), skip: () => { if (fresh()) return; queue.shift(); left++; show(); }, remake: ask, keep: () => { delete foot.dataset.mode; paint(); }, 'remake-go': remake, full, back: () => { unzoom(); paint(); } };
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-q],[data-pic],[data-fix]'); if (!b || b.disabled) { if (e.target.closest('.pwq-pic')) unzoom(); return; } if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
     if (b.dataset.pic) { const on = b.classList.contains('big'); unzoom(); if (!on) b.classList.add('big'); return; }
     if ('fix' in b.dataset) { const t = $('[data-say]'); t.value = [t.value.trim(), b.textContent + '.'].filter(Boolean).join(' '); b.disabled = true; return; }
-    DO[b.dataset.q](b);
+    tapAt = e.timeStamp; DO[b.dataset.q](b);
   });
   const heard = (e) => { for (const c of cards.values()) c.heard(e); }, hide = () => { if (document.hidden) { hush(); if (now) paint(); } };
   async function leave() {

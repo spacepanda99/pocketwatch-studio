@@ -1569,14 +1569,14 @@ async function buildRejected() {
   const items = pool ? pool.items : [], stopped = pool ? pool.rejected || [] : [];
   const byDomain = new Map([...stopped, ...items].map((i) => [i.domain, i]));
   const fromPool = (i, reason) => ({ id: i.domain, name: i.name, domain: i.domain, category: i.category, city: i.city, state: i.state, reason, src: i });
+  // a decision made on this page (pwConfig/rejectDone): "kept" = approved, any other value = rejected
+  const decided = (d, fallback) => rejectDone[d] === 'kept' ? 'approved' : rejectDone[d] ? 'rejected' : fallback;
   // Flagged names live here now (the user, 2026-12-02: moved off Factory floor), every status, with Keep / Reject.
   const named = new Map();
   for (const n of names) {
     const i = byDomain.get(n.domain || n.id) || {};
-    named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status || 'pending', say: n.say || '', updatedAt: n.updatedAt, flagged: true, src: i });
+    named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status && n.status !== 'pending' ? n.status : decided(n.domain || n.id, 'pending'), say: n.say || '', updatedAt: n.updatedAt, flagged: true, src: i });
   }
-  // a decision made on this page (pwConfig/rejectDone): "kept" = approved, any other value = rejected
-  const decided = (d, fallback) => rejectDone[d] === 'kept' ? 'approved' : rejectDone[d] ? 'rejected' : fallback;
   // a name that failed the check (hardName 1) is still to decide; only hardName 2 (excluded-names.json) is rejected for good.
   // Pools built before 2026-12-02 evening used 1 for both: there, a failed check carries the words it worried about (note).
   for (const i of items) if (i.hardName && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, i.note || 'The voice got it wrong'), status: decided(i.domain, i.hardName === 2 || !i.note ? 'rejected' : 'pending') });

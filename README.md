@@ -209,3 +209,19 @@ plays only the sentence with the name and number.
 - A business with a missing picture can only be approved from Full ads.
 - The button appears once listTower sends `ads` with each business
   (ProfilePilot, functions/pw-forms.js), so deploy ProfilePilot first.
+
+## Quest: Quick review
+
+`admin/quest-review.js` shows the Problematic and Approved lists one business
+at a time. The full-screen frame, Undo and Back are in `admin/review-shell.js`,
+which the Owl Tower's review uses too.
+
+- `admin/quest-actions.js` holds what Approve, Reject and Make ad do. The
+  client panel and the quick review both use it, so they always do the same.
+  `node --test tools/quest-actions.test.mjs` checks the order of the calls.
+- Nothing here spends money. An approved business waits in the Cauldron until
+  Abracadabra is pressed, and Undo works until then.
+- The next business shows at once and the save runs behind it. If a save fails,
+  that business comes back to the front with the reason.
+- Taps in the first 0.7 s of a new business are ignored. The time is taken from
+  the tap itself, so a slow phone can't approve two with one double tap.

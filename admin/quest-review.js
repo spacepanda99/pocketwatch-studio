@@ -98,7 +98,8 @@ export function openQuest({ api, actions, toast, errText, toPng, plainName, clea
   }
 
   // ---- deciding. The next one shows at once and the answer is saved behind it. If saving fails, this one comes back to the front.
-  const fresh = () => performance.now() - now.seenAt < FIRST_LOOK;
+  let tapAt = 0;   // when the finger went down, not when a slow phone got to it
+  const fresh = () => tapAt - now.seenAt < FIRST_LOOK;
   const again = (x) => { if (over || queue.includes(x)) return; queue.unshift(x); drop(cards.get(x.id)); if (!now) deck.innerHTML = ''; show(); };
   function decide(what, key, work, back) {
     const c = now, { x } = c, rec = { x, what }; queue.shift(); done.push(rec); n[key]++;
@@ -107,7 +108,7 @@ export function openQuest({ api, actions, toast, errText, toPng, plainName, clea
   }
   const typed = (c) => { const friendly = $('[data-in="friendly"]', c.el).value.trim(), say = cleanSay($('[data-in="say"]', c.el).value); return { friendly: [plainName(c.p.business), c.p.business].includes(friendly) ? '' : friendly, say }; };
   function yes() {
-    const c = now; if (!c || !c.p || c.busy || c.logo !== 'ok' || fresh()) return; const { p, x } = c, t = typed(c), id = x.id, was = { stage: p.stage, status: x.item && x.item.status, noted: !!t.say && t.say !== (p.say || '') };
+    const c = now; if (!c || !c.p || c.busy || c.logo !== 'ok' || fresh()) return; const { p, x } = c, t = typed(c), id = x.id, was = { stage: p.stage, status: x.item && x.item.status, noted: x.mode === 'names' && !!t.say && t.say !== (p.say || '') };
     const patch = t.friendly === (p.friendlyName || '') ? {} : { friendlyName: t.friendly }, png = c.png && (c.mine || !p.canMake) ? c.png.b64 : null, saveSay = async () => { if (t.say !== (p.say || '')) await api('savePronunciation', { id, say: t.say }); return t.say; };
     cue('approve'); decide('approving', 'made', () => (x.item ? actions.approve({ id, p, item: x.item, mode: x.mode, patch, saveSay, png }) : actions.make({ id, p, patch, saveSay, png })), () => actions.unqueue({ id, p, item: x.item, was }));
   }
@@ -142,7 +143,7 @@ export function openQuest({ api, actions, toast, errText, toPng, plainName, clea
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-q],[data-pic]'); if (!b || b.disabled) return;
     if (b.dataset.pic) { const on = b.classList.contains('big'); shut(); if (!on && b.classList.contains('on')) b.classList.add('big'); return; }
-    DO[b.dataset.q](b);
+    tapAt = e.timeStamp; DO[b.dataset.q](b);
   });
   const pasted = (e) => { const f = [...(e.clipboardData?.files || [])].find((y) => y.type.startsWith('image/')); if (f && now) { e.preventDefault(); newLogo(f); } }; document.addEventListener('paste', pasted);
   async function leave() { over = true; document.removeEventListener('paste', pasted); await Promise.all([...waits]); after ? after() : closed({ ...n }); }
