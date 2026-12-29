@@ -1,0 +1,52 @@
+{
+  "name": "Maple & Main Roofing",
+  "phone": "313-555-0142",
+  "website": "MapleAndMain.example",
+  "logo": "logo.svg",
+  "sample": true,
+  "lang": "en",
+  "lines": [
+    {
+      "role": "announcer",
+      "text": "We called the stain the elephant. Then one night, it cried.",
+      "from": 0.12,
+      "to": 4.23
+    }
+  ],
+  "wordStarts": [
+    0.12,
+    0.37,
+    0.69,
+    0.86,
+    1.28,
+    1.46,
+    2.31,
+    2.55,
+    2.78,
+    3.25,
+    3.48
+  ],
+  "graphics": [
+    {
+      "type": "end card",
+      "from": 22.7,
+      "to": 30
+    }
+  ],
+  "digits": [
+    24.0,
+    24.25,
+    24.5,
+    24.95,
+    25.2,
+    25.45,
+    25.9,
+    26.15,
+    26.4,
+    26.65
+  ],
+  "urlTimes": [
+    27.1,
+    28.35
+  ]
+}
