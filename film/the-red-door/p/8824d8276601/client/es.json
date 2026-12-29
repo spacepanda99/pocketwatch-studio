@@ -1,0 +1,102 @@
+{
+  "name": "Gibbs Landscape Company",
+  "phone": "770-432-7761",
+  "website": "GibbsLandscape.com",
+  "logo": "logo.png",
+  "area": "Atlanta, Georgia",
+  "lang": "es",
+  "lines": [
+    {
+      "role": "announcer",
+      "from": 0.13,
+      "to": 2.98,
+      "text": "Antes éramos la casa de la puerta roja."
+    },
+    {
+      "role": "client",
+      "from": 3.24,
+      "to": 7.68,
+      "text": "Gibbs Landscape Company cuida los jardines de Atlanta desde 1964."
+    },
+    {
+      "role": "client",
+      "from": 7.95,
+      "to": 13.65,
+      "text": "Podamos a mano, perfilamos el césped y plantamos flores de temporada."
+    },
+    {
+      "role": "client",
+      "from": 13.92,
+      "to": 18.45,
+      "text": "Elija mantenimiento semanal o limpieza de temporada. Pida su presupuesto."
+    },
+    {
+      "role": "client",
+      "from": 18.85,
+      "to": 28.06,
+      "text": "Llame a Gibbs Landscape Company al 770-432-7761 o visite GibbsLandscape.com."
+    }
+  ],
+  "ribbon": [
+    "Antes éramos la casa de la",
+    "puerta roja."
+  ],
+  "graphics": [
+    {
+      "type": "name plate",
+      "from": 5.2,
+      "to": 9.42,
+      "text": "Gibbs",
+      "small": "Landscape Company"
+    },
+    {
+      "type": "contact bar",
+      "from": 9.72,
+      "to": 16.57
+    },
+    {
+      "type": "logo",
+      "from": 9.72,
+      "to": 16.57
+    },
+    {
+      "type": "badge",
+      "from": 6.45,
+      "to": 9.12,
+      "text": "Desde 1964"
+    },
+    {
+      "type": "badge",
+      "from": 10.05,
+      "to": 12.96,
+      "text": "Bordes de césped"
+    },
+    {
+      "type": "badge",
+      "from": 13.88,
+      "to": 16.51,
+      "text": "Por temporada"
+    },
+    {
+      "type": "end card",
+      "from": 20.52,
+      "to": 30
+    }
+  ],
+  "digits": [
+    21.52,
+    21.88,
+    22.22,
+    22.69,
+    23.04,
+    23.37,
+    23.8,
+    24.12,
+    24.46,
+    24.76
+  ],
+  "urlTimes": [
+    25.9,
+    28.06
+  ]
+}
