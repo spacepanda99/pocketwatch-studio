@@ -2,7 +2,7 @@
 // ?f=1..4 picks the film and &c=<client id> fills it from that client's public ad record (no c = the Capeway sample).
 // &t=<seconds> draws one still frame and sets window.__ready, for checking a frame against the kit's.
 // The sound is the clock: every position below is worked out from the time alone. Coordinates are the kit's 1080x1920.
-import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS } from './films.js?v=tall';
+import { MEDIA_BASE, RECORDS, SOUND, LENGTH, SAMPLE, BELLS, END_CARD, FILMS, MUSIC } from './films.js?v=music';
 
 const W = 1080, H = 1920, S = 2 / 3, D = Math.PI / 180;
 const CREAM = '#fff5dc';
@@ -274,42 +274,17 @@ function scene(i, t, v) {
   }
 }
 
-// Full screen on the cupboard: the doors creep open on his eyes, and the headline lands on the left door, a paper
-// strip for each pluck.
-const PEEK_PLUCKS = { 5: [1.63, 2.45, 2.98, 3.8, 4.62], 6: [1.63, 1.9, 2.45, 2.98, 3.8, 4.62], 7: [1.63, 1.9, 2.17, 2.45, 2.98, 3.8, 4.62] };
-function peekOpening(shot, t, v) {
-  rect(0, 0, W, H, P.dark);
-  pic(v, Math.trunc(shot.cx * 1254) - 202, 0, 405, 720, 0, 0, W, H);
-  logo(540, 372 - Math.trunc(480 * (1 - ease((t - 0.7) / 0.5))));
-  const words = F.headline, count = words.length;
-  words.forEach((s, j) => {
-    const y = 1190 - 106 * (count - 1 - j), a = PEEK_PLUCKS[count][j] - 0.05;
-    if (t <= a) return;
-    const set = label(s, 100, 296, CREAM);
-    const ex = 80 + Math.trunc(((set ? set.w : 0) + 36) * ease((t - a) / 0.19));
-    poly([[86, y - 40], [ex + 6, y - 46], [ex + 1, y + 58], [84, y + 62]], P.shadow);
-    poly([[80, y - 48], [ex, y - 54], [ex - 5, y + 50], [78, y + 54]], j >= count - 2 ? P.flag : P.brand);
-    txt(s, 98, y, 100, 296, j === 1 ? P.gold : CREAM, 940, true, -1, a);
-  });
-}
-
-function opening(shot, t, p, v) {
-  paper();
-  if (t <= 0.9) return;
-  const k = ease((t - 1) / 0.65), left = Math.max(0, Math.trunc(shot.cx * 1254 - 370 + 24 * p));
-  if (k > 0.01) roundpic(v, left, 0, 720, 644, 1050, Math.trunc(476 * k));
-  logo(SAFE ? 650 : 770, (SAFE ? 372 : 150) - Math.trunc((SAFE ? 430 : 260) * (1 - ease((t - 1) / 0.5))));
-  ring(1080, 1920, Math.trunc(262 * ease((t - 1.4) / 0.6)) + 1);
+// The blue bar down the left with the headline on it, the same in all four openings. Each word arrives when the
+// wide ad's announcer says it (F.said).
+function titleBar(t) {
   const x = Math.trunc(-470 * (1 - ease((t - 0.9) / 0.42)));
   rect(x, 0, 454, H, '#aa8047'); rect(x, 0, 447, H, P.gold); rect(x, 0, 433, H, P.brand);
   dots(x + 30, 26, 1, 1, 13, P.dark);
   dots(x + 29, 1890, 1, -1, 13, P.dark);
   for (let j = 20; j < 1920; j += 24) line(x + 411, j, x + 411, j + 12, P.dashA, 3);
-  // each word lands on a pluck of the opening music (read from the kit's music.wav)
-  const PLUCKS = { 5: [1.63, 2.45, 2.98, 3.8, 4.62], 6: [1.63, 1.9, 2.45, 2.98, 3.8, 4.62], 7: [1.63, 1.9, 2.17, 2.45, 2.98, 3.8, 4.62] };
-  const words = F.headline, count = words.length, dx = SAFE ? 30 : 0, wide = SAFE ? 325 : 348;
+  const words = F.headline, count = words.length, said = F.said || FILMS[0].said, dx = SAFE ? 30 : 0, wide = SAFE ? 325 : 348;
   words.forEach((s, j) => {
-    const y = (SAFE ? 1180 : 1272) - 109 * (count - 1 - j), a = PLUCKS[count][j] - 0.05;
+    const y = (SAFE ? 1180 : 1272) - 109 * (count - 1 - j), a = said[j] - 0.05;
     if (j >= count - 2 && t > a) {
       const set = label(s, 105, wide, CREAM);
       const ex = 25 + dx + Math.trunc(Math.min(376, (set ? set.w : 0) + 37) * ease((t - a) / 0.19));
@@ -317,8 +292,31 @@ function opening(shot, t, p, v) {
     }
     txt(s, 43 + dx, y, 105, wide, j === 1 ? P.gold : CREAM, 940, true, -1, a);
   });
-  stroke(44 + dx, SAFE ? 1240 : 1358, 334, 3.57);
-  rays(382, 1110, 3.01, -1.14);
+  stroke(44 + dx, SAFE ? 1240 : 1358, 334, said[count - 1] + 0.25);
+  rays(382, 1110, said[count - 2], -1.14);
+}
+
+// The company name is drawn after the bar, so it sits on top of it.
+function titleName(t) {
+  logo(SAFE ? 650 : 770, (SAFE ? 372 : 150) - Math.trunc((SAFE ? 430 : 260) * (1 - ease((t - 1) / 0.5))));
+}
+
+// Full screen on the cupboard: the doors creep open on his eyes, then the bar slides in beside him.
+function peekOpening(shot, t, v) {
+  rect(0, 0, W, H, P.dark);
+  pic(v, Math.trunc(shot.cx * 1254) - 202, 0, 405, 720, 0, 0, W, H);
+  titleBar(t);
+  if (t > 0.9) titleName(t);
+}
+
+function opening(shot, t, p, v) {
+  paper();
+  if (t <= 0.9) return;
+  const k = ease((t - 1) / 0.65), left = Math.max(0, Math.trunc(shot.cx * 1254 - 370 + 24 * p));
+  if (k > 0.01) roundpic(v, left, 0, 720, 644, 1050, Math.trunc(476 * k));
+  ring(1080, 1920, Math.trunc(262 * ease((t - 1.4) / 0.6)) + 1);
+  titleBar(t);
+  titleName(t);
 }
 
 // The tool bag end card (every business without its own van): the whole bag sits in the circle, and the phone
@@ -377,8 +375,8 @@ function endCard(t, u, v) {
     roundpic(v, center - half, 360 - half, 2 * half, 540, cy, r);
   }
   if (t <= 22.04) return;
-  logo(540, (high ? 372 : 145) - Math.trunc((high ? 490 : 270) * (1 - ease((t - 22.04) / 0.43))));
-  const top = high ? 505 : 340;
+  logo(540, (high ? 326 : 145) - Math.trunc((high ? 490 : 270) * (1 - ease((t - 22.04) / 0.43))));
+  const top = high ? 512 : 340;
   txt(C.cta.toUpperCase(), 540, top, 85, high ? 720 : 963, P.brand, 1000, true, 0, 22.16);
   const low = bag && !high ? 123 : 0;   // the bigger circle pushes the name down
   txt(C.name, 540, high ? 1000 : 1332 + low, 66, high ? 720 : 960, P.dark, 1, false, 0, 22.28);
@@ -555,6 +553,16 @@ function follow(v, i, t) {
 }
 
 /* ---------- playing ---------- */
+let track = SOUND;
+// the music picked for this video in the Pocket Watch admin (Creative > Details); none or no answer: the video as made
+async function pickedTrack() {
+  try {
+    const n = FILMS.indexOf(F) + 1;
+    const r = await fetch(`${MEDIA_BASE.replace('shared/plumber-verticals/', '')}film-plumber-vertical-${n}/look.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    const id = r.ok ? (await r.json()).music : '';
+    return MUSIC.includes(id) ? `music-${id}.m4a` : SOUND;
+  } catch { return SOUND; }
+}
 const sound = new Audio();
 sound.preload = 'auto';
 let state = 'loading', waiting = 0, stalled = 0, heard = 0, heardAt = 0, shown = -1, raf = 0;
@@ -621,7 +629,7 @@ function pause() {
 function play() {
   if (state === 'loading' || state === 'playing') return;
   if (state === 'poster' || state === 'ended' || sound.failed) {
-    if (sound.failed) { sound.failed = false; source(sound, MEDIA_BASE + SOUND); }
+    if (sound.failed) { sound.failed = false; source(sound, MEDIA_BASE + track); }
     for (const j of [...videos.keys()]) if (j > 0) release(j);
     const first = load(0);
     first.first = undefined;
@@ -696,6 +704,7 @@ async function fullscreen() {
   expanded = !expanded; if (parent !== window) parent.postMessage({ pwFs: expanded }, location.origin); fsIcon();
 }
 fsBtn.onclick = fullscreen;
+addEventListener('message', (e) => { if (e.source === parent && e.origin === location.origin && e.data?.pwFsOff && expanded) { expanded = false; fsIcon(); } });   // closed from the page around it
 for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, fsIcon);
 ui.addEventListener('click', (e) => { e.stopPropagation(); wake(); });
 stage.addEventListener('pointermove', wake);
@@ -821,7 +830,8 @@ async function init() {
 
   const at = sourceTime(0, POSTER_AT).at;
   const first = load(0, at);
-  source(sound, MEDIA_BASE + SOUND);
+  track = await pickedTrack();
+  source(sound, MEDIA_BASE + track);
   show('poster');
   render(POSTER_AT);
   await seekTo(first, at);

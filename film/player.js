@@ -46,18 +46,20 @@ function clock() {
   baseT = guess + (a - guess) * .05; baseAt = at; return baseT;
 }
 let last = 0, slow = [], settle = 0;
+// The film shares one thread with the page around it. A slow picture is followed by a rest, so buttons, scrolling and the Back button always get their turn.
+let raf = 0, resting = 0;
+function next(rest = 0) { clearTimeout(resting); cancelAnimationFrame(raf); if (rest) resting = setTimeout(() => next(), rest); else raf = requestAnimationFrame(frame); }
 function frame(at) {
   if (state !== 'playing') return;
   if (segTo !== null) {   // a sentence on its own ends on the sound's own clock: the last picture is left out when drawing it would take longer than what is left
     const left = segTo - sound.currentTime, one = Math.min(1.5, Math.max(16, at - last) / 1000) * 1.3;
     if (left <= one) { const n = segN, end = segTo; setTimeout(() => { if (segTo === end && segN === n && state === 'playing') pause(); }, Math.max(0, left * 1000)); return; }
   }
-  requestAnimationFrame(frame);
-  now = clamp(clock(), 0, dur); draw(now); showTime();
+  const t0 = performance.now(); now = clamp(clock(), 0, dur); draw(now); showTime(); const cost = performance.now() - t0; next(cost > 45 ? Math.min(250, cost * .6) : 0);
   // a slow phone gets a softer picture instead of a jerky one: under about 24 pictures a second, draw fewer dots
   const gap = at - last; last = at;
-  if (gap > 0 && gap < 1000 && at > settle) slow.push(gap);
-  if (slow.length >= 24) { const m = slow.sort((a, b) => a - b)[12]; slow = []; if (m > 42 && quality > .45) { quality = Math.max(.45, quality * .78); settle = at + 400; fit(); } }
+  if (gap > 0 && at > settle) slow.push(Math.min(gap, 1000));
+  if (slow.length >= (gap > 150 ? 6 : 24)) { const m = slow.sort((a, b) => a - b)[slow.length >> 1]; slow = []; if (m > 42 && quality > .45) { quality = Math.max(.45, quality * .78); settle = at + 400; fit(); } }
 }
 function showTime() {
   const p = clamp(now / dur, 0, 1) * 100; $('pPlayed').style.width = $('pThumb').style.left = p + '%';
@@ -85,7 +87,7 @@ async function play() {
   const turn = ++turns; try { await sound.play(); } catch (e) { if (turn !== turns) return; console.warn('play:', e.name, e.message); window.playError = e.name + ': ' + e.message; return; }          // the browser wants a tap first
   if (turn !== turns || !win) { if (!win) sound.pause(); return; }
   baseT = now; begun = false; baseAt = last = performance.now(); slow = []; settle = baseAt + 500;
-  over = false; setState('playing'); shade(now); if (FULL) hush(); tellParent({ pwPlay: true }); requestAnimationFrame(frame);
+  over = false; setState('playing'); shade(now); if (FULL) hush(); tellParent({ pwPlay: true }); next();
 }
 // one sentence on its own (the admin's numbered list): plays from its start and stops at its end. Any other press of play, pause or the bar ends it.
 let segTo = null, segN = 0, segAsk = 0;   // segAsk: only the newest press counts while a new sound is being made
@@ -94,7 +96,8 @@ async function segment({ n, from, to }) { if (!win && to > from) return ask(() =
 function pause() { segDone(); turns++; if (state !== 'playing') { if (!sound.paused && !asked) sound.pause(); return; } sound.pause(); now = clamp(sound.currentTime, 0, dur); setState('paused'); draw(now); showTime(); }
 function seek(t) { segDone(); over = false; now = clamp(t, 0, dur); sound.currentTime = Math.min(now, dur - .01); baseT = now; begun = false; baseAt = performance.now(); if (state === 'stopped' && now > 0) setState('paused'); if (state !== 'playing') draw(now); showTime(); }
 function toggle(show) { const p = state === 'playing'; if (p) pause(); else play(); if (show && state !== 'stopped') { const f = $('flash'); f.innerHTML = p ? I.pause : I.play; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
-sound.addEventListener('ended', () => { if (state !== 'playing') return; segDone(); over = true; now = 0; sound.currentTime = 0; setState('stopped'); draw(0); showTime(); if (FULL && (native() || expanded)) fullscreen(); });
+setInterval(() => { if (state === 'playing') tellParent({ pwAt: now, pwOf: dur }); }, 1000);   // the client page counts what was really watched
+sound.addEventListener('ended', () => { if (state !== 'playing') return; tellParent({ pwAt: dur, pwOf: dur }); segDone(); over = true; now = 0; sound.currentTime = 0; setState('stopped'); draw(0); showTime(); if (FULL && (native() || expanded)) fullscreen(); });
 
 sound.addEventListener('pause', () => { if (state === 'playing' && sound.paused && !sound.ended) pause(); });   // a phone call or another app took the sound: the picture stops with it
 
@@ -118,7 +121,7 @@ stage.addEventListener('click', (e) => {
   const at = performance.now(); if (!touch && at - tapT < 300) { tapT = 0; return; } tapT = at;
   toggle(!e.target.closest('#bigPlay'));
 });
-stage.addEventListener('dblclick', () => { if (win && !touch && !FULL) { toggle(); fullscreen(); } });
+// Full screen comes only from its own button or the f key: a double click used to do it too, so clicking again on a slow film filled the screen (the user, 2026-12-28).
 $('uPlay').onclick = () => toggle();
 function mute(m) { sound.muted = m; $('uMute').innerHTML = m || !sound.volume ? I.muted : I.loud; $('uMute').title = m ? 'Unmute (m)' : 'Mute (m)'; $('uMute').setAttribute('aria-label', $('uMute').title); $('uVol').value = m ? 0 : sound.volume; }
 $('uMute').onclick = () => { if (!sound.volume) sound.volume = 1; mute(!sound.muted); };
@@ -144,12 +147,13 @@ $('uFs').onclick = fullscreen;
 for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { fsIcon(); fit(); });
 addEventListener('resize', fit);
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && expanded) { e.preventDefault(); return fullscreen(); }   // also while the film is loading
   if (!win || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
   if (k === ' ' && e.target.closest?.('button')) return;
-  const a = { ' ': toggle, k: toggle, f: fullscreen, m: () => $('uMute').click(), arrowleft: () => seek(now - 5), arrowright: () => seek(now + 5), j: () => seek(now - 10), l: () => seek(now + 10), arrowup: () => volume(sound.volume + .1), arrowdown: () => volume(sound.volume - .1), home: () => seek(0), end: () => seek(dur), escape: () => expanded && fullscreen() }[k] || (/^[0-9]$/.test(k) && (() => seek(dur * k / 10)));
+  const a = { ' ': toggle, k: toggle, f: fullscreen, m: () => $('uMute').click(), arrowleft: () => seek(now - 5), arrowright: () => seek(now + 5), j: () => seek(now - 10), l: () => seek(now + 10), arrowup: () => volume(sound.volume + .1), arrowdown: () => volume(sound.volume - .1), home: () => seek(0), end: () => seek(dur) }[k] || (/^[0-9]$/.test(k) && (() => seek(dur * k / 10)));
   if (a) { e.preventDefault(); a(); wake(); }
 });
-addEventListener('message', (e) => { if (e.source !== parent || e.origin !== location.origin) return; if (e.data?.pwPause) { segAsk++; asked = null; body.classList.remove('waiting'); pause(); } if (Number.isInteger(e.data?.pwMusic) && F?.music?.[e.data.pwMusic]) hear({ ...wanted(), music: F.music[e.data.pwMusic].id });
+addEventListener('message', (e) => { if (e.source !== parent || e.origin !== location.origin) return; if (e.data?.pwFsOff && expanded) { expanded = false; fsIcon(); } if (e.data?.pwPause) { segAsk++; asked = null; body.classList.remove('waiting'); pause(); } if (Number.isInteger(e.data?.pwMusic) && F?.music?.[e.data.pwMusic]) hear({ ...wanted(), music: F.music[e.data.pwMusic].id });
   if (e.data?.pwTakes && F) { const l = { ...wanted(), takes: { ...wanted().takes, ...e.data.pwTakes } }; if (heardIn(l) !== heardIn(wanted())) { pause(); hear(l); } } if (e.data?.pwSegment) segment(e.data.pwSegment); if (e.data?.pwLook) setLook(e.data.pwLook); });
 
 // ---- the look and the sound: what the admin's Details saved (timelines/film-<name>/look.json), or the film as made ----
@@ -243,15 +247,20 @@ async function build() {
   const watch = () => { if (w.document === doc) return; doc = w.document; for (const n of ['error', 'unhandledrejection']) w.addEventListener(n, () => { broke = true; }, true); };   // a file that never came
   watch(); await packing; meter(.72, 4);
   while (!w.filmReady) { watch(); if (broke || performance.now() > until) throw new Error('film did not start'); await sleep(40); }
-  await Promise.race([w.filmReady, sleep(30000).then(() => { throw new Error('film did not finish'); })]); meter(.85, 2.5); await heard; dur = w.duration || 30; w.filmLook = lookFor(look);
+  // a slow computer gets the time it needs: starting over would only do the same work again. Give up only when nothing has moved for a long time (filmStep: 0 to 1, told by films that count their steps)
+  let done = false; const ready = w.filmReady.then(() => { done = true; }); ready.catch(() => { done = true; });
+  for (let step = -1, moved = performance.now(); !done; await Promise.race([ready, sleep(200)])) { const s = w.filmStep ?? -1; if (s !== step) { step = s; moved = performance.now(); meter(.72 + .13 * s, .4); } if (performance.now() - moved > 90000) throw new Error('film did not finish'); }
+  await ready; meter(.85, 2.5); await heard; dur = w.duration || 30; w.filmLook = lookFor(look);
   const canvas = w.document.querySelector('canvas'), gl = canvas.getContext('webgl2'), gone = () => { if (gl?.isContextLost()) throw new Error('picture lost'); };
   // put every picture on the graphics chip, in small bites so the page stays alive, then draw the next few seconds once: nothing stutters when it first appears
   let bite = performance.now(); for (const step of w.warm?.() || []) { step(); if (performance.now() - bite > 24) { await sleep(); gone(); bite = performance.now(); } }
   meter(.95, 1.5);   // a film that is a video underneath (noWarm) skips the practice drawing: jumping around it would only fetch more of it
-  if (!w.noWarm) for (const t of [.1, .8, 1.6, 2.6, 4]) { w.renderAt(Math.min(now + t, dur)); await sleep(); }
-  if (!sized && gl && !w.noWarm) {   // see how fast this device draws, and pick the sharpness now: changing it during the first seconds would show
-    const px = new Uint8Array(4), took = []; for (const t of [12, 18, 2, 12, 18]) { const a = performance.now(); w.renderAt(t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); took.push(performance.now() - a); await sleep(); }
-    const ms = took.slice(2).sort((a, b) => a - b)[1]; if (ms > 28) quality = clamp(Math.sqrt(28 / ms), .45, 1); sized = true;
+  if (!w.noWarm && !w.artReady) { const from = performance.now(); for (const t of [.1, .8, 1.6, 2.6, 4]) { w.renderAt(Math.min(now + t, dur)); await sleep(); if (performance.now() - from > 2500) break; } }   // a slow device starts sooner instead
+  if (!sized && !w.noWarm) {   // see how fast this device draws, and pick the sharpness now: changing it during the first seconds would show
+    const px = new Uint8Array(4), took = [], dot = document.createElement('canvas'); dot.width = dot.height = 1; const dc = dot.getContext('2d', { willReadFrequently: true });
+    const done = () => { if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); else { dc.drawImage(canvas, 0, 0, 1, 1); dc.getImageData(0, 0, 1, 1); } };   // wait until the picture is really drawn, also for a film without WebGL
+    const from = performance.now(); for (const t of [12, 18, 2, 12, 18]) { const a = performance.now(); w.renderAt(t); done(); took.push(performance.now() - a); await sleep(); if (performance.now() - from > 1500) break; }
+    const ms = took.length > 4 ? took.slice(2).sort((a, b) => a - b)[1] : took[took.length - 1]; if (ms > 28) quality = clamp(Math.sqrt(28 / ms), .45, 1); sized = true;
   }
   gone(); win = w; fit(); draw(now); canvas.addEventListener('webglcontextlost', () => lose(w));
 }
@@ -268,7 +277,7 @@ function start() {
   })().finally(() => { starting = null; });
 }
 // while nobody has pressed play, quietly draw the rest of the film once behind the poster
-async function warmRest(w) { if (w.noWarm) return; for (let t = 5; t < dur; t++) { await sleep(120); if (win !== w || state !== 'stopped' || document.hidden) return; w.renderAt(t); } if (win === w && state === 'stopped') draw(now); }
+async function warmRest(w) { if (w.noWarm || w.artReady) return; for (let t = 5; t < dur; t++) { await sleep(120); if (win !== w || state !== 'stopped' || document.hidden) return; const a = performance.now(); w.renderAt(t); const ms = performance.now() - a; if (ms > 400) break; if (ms > 45) await sleep(ms * 2); } if (win === w && state === 'stopped') draw(now); }
 
 // ---- leaving and coming back: a phone throws the picture away when the page is out of sight. It is rebuilt by itself, at the same moment, behind a photo of where it was. ----
 let losses = 0;

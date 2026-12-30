@@ -4,7 +4,9 @@
 
 export const MEDIA_BASE = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/shared/plumber-verticals/';
 export const RECORDS = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/records/';
-export const SOUND = 'mix-2.m4a'; // music and a harp pluck on each phone digit, no announcer
+export const SOUND = 'mix-3.m4a'; // music only: no announcer, no tones on the phone digits
+// other tracks the admin's Details can pick for a video (music-<id>.m4a beside SOUND)
+export const MUSIC = ['playful', 'breezy-guitar', 'country-porch', 'sunny-whistle', 'happy-handclaps'];
 export const LENGTH = 30;
 
 // Shown when the address names no client (&c=). These are the kit's own words and colours.
@@ -15,7 +17,7 @@ export const SAMPLE = {
   phone: '508-888-3882', website: 'CapewayPlumbingAndHeating.com', cta: 'Call us today.', logo: null,
 };
 
-// One bell and one hopping phone digit at each of these.
+// One hopping phone digit at each of these (silent).
 export const BELLS = [23.49, 23.79, 24.09, 24.414, 24.666, 24.852, 25.14, 25.53, 25.74, 25.95];
 
 // A shot: at = when it starts, clip = file name without .mp4, lo..hi = the seconds of the clip it plays,
@@ -29,16 +31,18 @@ export const END_CARD = { van: shot(18.35, 'van', 0, 5, 0.66), other: shot(18.35
 export const FILMS = [
   {
     name: 'Ignoring Problems',
+    said: [1.63, 2.2, 2.95, 3.27, 3.56, 3.85, 3.99], // when each word is spoken in the wide ad's opening line, from 1.63 s
     headline: ['IGNORING', 'PROBLEMS', 'DOESN’T', 'MAKE', 'THEM', 'GO', 'AWAY.'],
     services: ['Drain cleaning', '& water', 'heaters'],
     payoff: 'Now that’s a relief!',
     // Opens on Ross's eyes as he opens the cupboard, as the wide cut does. The old towel shot is not used.
     peek: true, safe: true,
-    shots: [shot(0, 'clip2', 0.08, 2.78, 0.512), shot(5.85, 'clip3', 0.8, 2.45, 0.373), shot(8.55, 'clip3', 2.45, 3.98, 0.373),
+    shots: [shot(0, 'clip2', 0.08, 2.78, 0.45), shot(5.85, 'clip3', 0.8, 2.45, 0.373), shot(8.55, 'clip3', 2.45, 3.98, 0.373),
       shot(11, 'clip4', 0, 5.85, 0.515), shot(15.3, 'clip6', 0.1, 3.95, 0.505)],
   },
   {
     name: 'Scary Noises',
+    said: [1.63, 1.91, 2.5, 2.95, 3.23], // when each word is spoken in the wide ad's opening line, from 1.63 s
     safe: true,
     closeBadges: [[250, 1080, 155], [750, 1090, 145], [500, 1125, 100]], payoffZoom: 1.15,
     headline: ['NEED', 'SAVING', 'FROM', 'SCARY', 'NOISES?'],
@@ -50,6 +54,7 @@ export const FILMS = [
   },
   {
     name: 'Lose Sleep',
+    said: [1.63, 2.13, 2.67, 2.82, 3.29, 3.63, 4.02], // when each word is spoken in the wide ad's opening line, from 1.63 s
     safe: true,
     closeBadges: [[250, 1080, 155], [750, 1090, 145], [500, 1125, 100]],
     headline: ['PLUMBING', 'PROBLEMS', 'ARE', 'NOTHING', 'TO LOSE', 'SLEEP', 'OVER.'],
@@ -61,6 +66,7 @@ export const FILMS = [
   },
   {
     name: 'Cold Shoulder',
+    said: [1.63, 1.97, 2.27, 2.7, 3.29, 3.59], // when each word is spoken in the wide ad's opening line, from 1.63 s
     safe: true,
     headline: ['IS YOUR', 'WATER', 'HEATER', 'GIVING YOU', 'THE COLD', 'SHOULDER?'],
     services: ['Time for a', 'new water', 'heater?'],

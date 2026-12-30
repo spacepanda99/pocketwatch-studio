@@ -1,0 +1,14 @@
+/* Communication > Email Results (email-results.js). One bar colour: the bars show size, the words beside them say what. */
+.er-two { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
+.er-bars { display: grid; grid-template-columns: minmax(70px, max-content) minmax(60px, 1fr) max-content; gap: 12px 12px; align-items: center; font-size: 14px; }
+.er-name { max-width: 190px; overflow-wrap: anywhere; }
+.er-n { font-variant-numeric: tabular-nums; }
+.er-track { height: 12px; border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.er-track i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #d9822b; }
+.er-table td { font-size: 13.5px; }
+.er-table [data-open] { text-align: left; font-weight: 600; }
+.er-mail { white-space: nowrap; }
+.er-yes { color: var(--ok); font-weight: 600; }
+.er-table summary { cursor: pointer; }
+.er-ad { display: grid; grid-template-columns: minmax(110px, 1fr) 90px max-content; gap: 10px; align-items: center; padding: 5px 0; min-width: 330px; }
+.er-ad .er-track { height: 8px; }

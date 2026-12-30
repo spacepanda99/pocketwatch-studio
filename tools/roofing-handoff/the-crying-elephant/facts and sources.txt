@@ -1,0 +1,17 @@
+THE CRYING ELEPHANT
+
+The opening and story follow the supplied family anecdote concept. The replacement of a single shingle illustrates one local repair in this fictional story. It makes no claim about the scope of any other leak. The clean ceiling shows the room later. The film makes no offer, warranty or claim about interior restoration.
+
+Maple & Main Roofing, 313-555-0142 and MapleAndMain.example are the studio's fictional sample. Replace the logo and contact information before client use.
+
+Production references
+• Pocket Watch “READ THIS FIRST - map and latest rules” and “START HERE - how to make a Pocket Watch film” in the supplied studio library.
+• The View, The Midnight Scratch and The Sunny Room informed the animated lettering. The stitched letter shapes and water fill are drawn here in web/opening.js.
+  https://github.com/spacepanda99/pocketwatch-studio/blob/main/film/western-hemlock/p/8d1c02cc9a0d/opening.js
+  https://github.com/spacepanda99/pocketwatch-studio/blob/main/film/the-midnight-scratch/p/fe04ce201f14/opening.js
+  https://github.com/spacepanda99/pocketwatch-studio/blob/main/film/the-sunny-room/p/04c3b18e05b4/gfx.js
+• The house, crew, truck, sample branding, folded paper atlas and fonts use the studio's shared assets from When I Was Six and The Shingle Storm.
+  https://github.com/spacepanda99/pocketwatch-studio/tree/main/film/the-shingle-storm/p/8d41e538b623
+• The tree uses the stored joints and leaf coordinates from The View.
+  https://github.com/spacepanda99/pocketwatch-studio/blob/main/film/western-hemlock/p/8d1c02cc9a0d/tree-view.json
+• See web/fonts/OFL.txt for the font credits and license.

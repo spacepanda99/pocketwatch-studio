@@ -515,10 +515,11 @@
     if (holding) { holding = false; document.body.classList.remove("buffering"); const vt = s.start + (s.el.currentTime - (s.in || 0)) / (s.speed || 1); if (vt > t && vt < s.start + s.duration) t = vt;
       resuming = true; startAudio(t).then(() => { resuming = false; last = performance.now(); }, () => { resuming = false; }); }
     if (resuming) { last = now; tickId = requestAnimationFrame(tick); return; }
-    const ac = audioClock(); if (ac != null) t = ac; else t += (now - last) / 1000; last = now; if (t >= Math.min(total, previewEnd)) { t = Math.min(total, previewEnd); show(t); stop(); return; } show(t); tickId = requestAnimationFrame(tick);
+    const ac = audioClock(); if (ac != null) t = ac; else t += (now - last) / 1000; last = now; if (t >= Math.min(total, previewEnd)) { t = Math.min(total, previewEnd); show(t); tellParent({ pwAt: t, pwOf: t }); stop(); return; } show(t); tickId = requestAnimationFrame(tick);
   }
   const inFrame = (() => { try { return window.parent !== window; } catch (e) { return true; } })();
   const tellParent = (m) => { if (inFrame && !loopMode) try { parent.postMessage(m, "*"); } catch (e) {} };
+  setInterval(() => { if (playing && total) tellParent({ pwAt: t, pwOf: Math.min(total, previewEnd) }); }, 1000);   // the client page counts what was really watched
   play.onclick = () => {
     if (playing) return stop();
     if (!isReady) return;   // still loading: the loader is showing, the play button is not
@@ -563,6 +564,7 @@
     try { await screen.orientation.lock("landscape"); } catch (e) {}   // only works inside full screen, and only on some browsers
     refresh();
   };
+  window.addEventListener("message", (e) => { if (e.source === parent && e.origin === location.origin && e.data && e.data.pwFsOff && faux) { faux = false; player.classList.remove("fs"); refresh(); } });   // closed from the page around it
   const onFsChange = () => { if (fsEl()) player.classList.add("fs"); else if (!faux) { player.classList.remove("fs"); try { screen.orientation.unlock(); } catch (e) {} } refresh(); };
   document.addEventListener("fullscreenchange", onFsChange); document.addEventListener("webkitfullscreenchange", onFsChange);
   window.addEventListener("resize", () => show(t));

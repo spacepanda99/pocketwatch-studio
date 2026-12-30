@@ -19,6 +19,7 @@ const STRIPE_KEY = 'pk_live_51U7g0q25dTAGrbc02SiAnZsrhQdT5MtBvNGjSqc8kuFYaMfkEh3
 const API = 'https://us-central1-skillsprouts-f2787.cloudfunctions.net/';
 
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
+import { setFs } from './vid-fs.js?v=1';
 import {plumberAds} from '../admin/horizontal/plumber-ads.js';
 // record: the ad is an ad record (records/<id>.json, 2026-12-23), drawn live by the same player
 // a film the browser draws itself (timeline "film-<name>", 2026-12-23) plays in ../film/. Films are samples for now: no price, no empty places, no Spanish
@@ -38,13 +39,14 @@ window.addEventListener('message', (e) => {
   if (!e.data || typeof e.data !== 'object') return;
   const frames = [...document.querySelectorAll('.vid-tl iframe')], f = frames.find((x) => x.contentWindow === e.source);
   if (!f || !f.src || e.origin !== new URL(f.src).origin) return;
+  if ('pwAt' in e.data) watching.at(f, e.data);
   if (e.data.pwReady) players.ready(f, e.data.more);
   if (e.data.pwLoaded) players.ready(f);
   if (e.data.pwPlay) {
     for (const x of frames) if (x !== f) { try { x.contentWindow.postMessage({ pwPause: true }, '*'); } catch (err) {} }
     if (window.PWPlayer && PWPlayer.pauseAll) PWPlayer.pauseAll();
   }
-  if ('pwFs' in e.data) { const on = !!e.data.pwFs; f.parentElement.classList.toggle('vid-tl-fs', on); document.documentElement.classList.toggle('vid-fs-open', on); }
+  if ('pwFs' in e.data) setFs(f, !!e.data.pwFs);
 });
 // ONE PLAYER AT A TIME (2026-12-26): every video used to start loading at once (8 players, 54 MB), so the first one took about a minute on a
 // phone. Now the first loads alone; each of the others starts when it is near the screen and the one before it has all it needs (pwLoaded,
@@ -103,6 +105,40 @@ async function call(name, data, begun) {
   if (!r.ok || j.error) { const e = new Error((j.error && j.error.message) || 'Something went wrong.'); e.status = j.error && j.error.status; throw e; }
   return j.result;
 }
+
+// WHAT THEY WATCHED (the user, 2026-12-28): each player says where it is once a second, and this adds up what really played (a skip ahead
+// doesn't count) and tells the server (pwWatch in ProfilePilot's functions/pw-watch.js). ?e=2 in the address says email 2 brought them; it
+// counts once the page has been open and seen for 2 seconds, because mail scanners open links too. Never on the admin's own looks.
+const watching = (() => {
+  let mine = preview; try { mine = mine || localStorage.pwAdmin === '1'; } catch (e) {}   // admin.js marks the browser the admin signs in on
+  const ads = new Map(), email = /^[1-4]$/.test(params.get('e') || '') ? +params.get('e') : 0;
+  const send = (report) => fetch(API + 'pwWatch', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { token, ...report } }) }).catch(() => {});
+  function flush() {
+    const videos = [];
+    for (const [id, a] of ads) if (a.secs >= .5 || a.plays) { videos.push({ id, secs: a.secs, best: a.best, len: a.len, plays: a.plays }); a.secs = 0; a.plays = 0; }
+    if (videos.length) send({ videos });
+  }
+  function at(el, { pwAt, pwOf }) {
+    const box = el.closest('.vid'), id = box && box.dataset.id;
+    if (mine || !id || !(pwAt >= 0) || !(pwOf > 0)) return;
+    let a = ads.get(id);
+    if (!a) ads.set(id, a = { secs: 0, best: 0, len: 0, plays: 1, last: 0 });
+    else if (pwAt < 2 && a.last > pwOf * .9) { a.plays++; a.last = 0; }   // from the top again after the end
+    const moved = pwAt - a.last;
+    if (moved > 0 && moved <= 3) a.secs += moved;
+    a.last = pwAt; a.len = pwOf; a.best = Math.max(a.best, pwAt);
+    if (a.secs >= 10 || (a.secs && pwAt >= pwOf)) flush();
+  }
+  document.addEventListener('pwat', (e) => at(e.target, e.detail));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  addEventListener('pagehide', flush);
+  return { at, opened() {
+    if (!email) return;
+    const u = new URL(location.href); u.searchParams.delete('e'); history.replaceState(null, '', u);   // a reload or a shared address isn't another click
+    if (mine) return;
+    let seen = 0; const timer = setInterval(() => { if (!document.hidden && ++seen >= 4) { clearInterval(timer); send({ email }); } }, 500);
+  } };
+})();
 
 function missing() { $('loading').hidden = true; $('app').hidden = true; $('missing').hidden = false; }
 
@@ -490,5 +526,6 @@ addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
     }
     if (sessionId) history.replaceState(null, '', window.PW_ID ? location.pathname : location.pathname + '?id=' + encodeURIComponent(token));
     render(d);
+    watching.opened();
   } catch (e) { missing(); }
 })();

@@ -119,16 +119,23 @@ onAuthStateChanged(auth, async (user) => {
   const admin = user && (await user.getIdTokenResult()).claims.admin === true;
   $('#login').hidden = !!admin; $('#app').hidden = !admin;
   if (user && !admin) { $('#login-msg').textContent = 'That account isn\'t an admin.'; await signOut(auth); }
-  if (admin) { route(); restoreSession(); }
+  if (admin) { try { localStorage.pwAdmin = '1'; } catch {} route(); restoreSession(); }   // the client pages don't count this browser (watch.js)
   else if (clientSession) leaveClient();
 });
 
 // ---------------------------------------------------------------- routing
 let view = '', timer = null, turn = 0;
 const views = {};
+// Keep my place (the user, 2026-12-28): the last page and how far down each page was, through reloads and reopening.
+const SPOT = 'pwKeepSpot';
+let settled = false;   // false while a page loads, so its jump to the top isn't saved as the place
+const spot = () => { try { return JSON.parse(localStorage.getItem(SPOT)) || {}; } catch { return {}; } };
+const keepSpot = (patch) => { try { localStorage.setItem(SPOT, JSON.stringify({ ...spot(), ...patch })); } catch {} };
+addEventListener('scroll', () => { if (settled && view && !clientSession && !drawer.open) keepSpot({ y: { ...spot().y, [view]: Math.round(scrollY) } }); }, { passive: true });
 function route() {
   if (!auth.currentUser) return;
   if (clientSession) leaveClient();
+  if (!location.hash && spot().view) history.replaceState(null, '', location.pathname + location.search + '#' + spot().view);
   view = (location.hash.slice(1) || 'today').split('/')[0];
   if (view === 'music' || view === 'ads') view = 'production'; // Existing bookmarks
   if (view === 'pages' || view === 'completed') view = 'factory'; // folded into Status (2026-12-08)
@@ -148,7 +155,10 @@ function route() {
     row = rows.find((r) => lvl(r) === up && has(r, h));
   }
   clearTimeout(timer);
-  draw(true);
+  settled = false;
+  keepSpot({ view });
+  const here = view;
+  draw(true).then(() => { if (view !== here) return; if (!clientSession) scrollTo(0, (spot().y || {})[here] || 0); settled = true; });
   checkAlerts();
 }
 // Use the selected tab's own name, including nested tabs like Database.
@@ -156,7 +166,7 @@ const dialSymbols = {
   home: 'M-13 0L0 -12L13 0M-10 -2V11H-3V3H3V11H10V-2',
   analysis: 'M-12 -11V11H13M-8 6V2M0 6V-4M8 6V-10',
   production: 'M-13 -9H13V9H-13ZM-5 -5L4 0L-5 5ZM-10 -5V-4M-10 0V1M-10 5V6M10 -5V-4M10 0V1M10 5V6',
-  inbox: 'M-13 -9H13V9H-13ZM-13 -8L0 2L13 -8M-12 8L-5 0M12 8L5 0',
+  emails: 'M-13 -9H13V9H-13ZM-13 -8L0 2L13 -8M-12 8L-5 0M12 8L5 0',
   costs: 'M0 -13V13M7 -6C7 -11 -7 -11 -7 -5S7 -1 7 5S-7 11 -7 6',
   orders: 'M0 -13L12 -7V7L0 13L-12 7V-7ZM-12 -7L0 -1L12 -7M0 -1V13M-6 -10L6 -4V1',
   ready: 'M-13 10V-9H-8V-1L1 -7V-1L12 -7V10ZM-7 5V3M0 5V3M7 5V3'
@@ -430,14 +440,16 @@ const wireRows = (el, encounter = null) => {
 // client pages use (watch/watch.js). The player frame asks this page to fill the screen where the phone can't (iPhone).
 const TIMELINE_PLAYER = 'https://profilepilot-e9d73.web.app/admin/timeline/';
 const HORIZONTAL_PLAYER = new URL('./horizontal/', import.meta.url).href;
+import { questActions } from './quest-actions.js?v=1';
+import { setFs } from '../watch/vid-fs.js?v=1';
 import {plumberSign} from './horizontal/plumber-signs.js?v=2';
 import {plumberAds} from './horizontal/plumber-ads.js';
-import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm, liveCard, liveSrc, loadFrame, dropFrame } from './film-ads.js?v=10';
+import { filmCard, filmLookHtml, setupFilm, reloadFilm, tellFilm, liveCard, liveSrc, loadFrame, dropFrame, LIVE_MUSIC } from './film-ads.js?v=normal1';
 const [AD_SAMPLE, AD_SAMPLE2, AD_SAMPLE3, AD_SAMPLE4] = plumberAds;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object' || !('pwFs' in e.data)) return;
   const f = [...document.querySelectorAll('.vid-tl iframe')].find((x) => x.contentWindow === e.source);
-  if (f) f.parentElement.classList.toggle('vid-tl-fs', !!e.data.pwFs);
+  if (f) setFs(f, !!e.data.pwFs);
 });
 let notReason = '';
 const NOT_WHY = { form: 'Contact form, no email', none: 'No email or form', logo: 'Has email, no usable logo', rnames: 'Name turned down', rlogo: 'Logo turned down' };
@@ -640,7 +652,8 @@ const readyList = (which) => async (el, loading) => {
     }
     el.className = 'process-console';
     el.innerHTML = `<div class="process-top"><h1>${notready ? 'Rejected' : 'Quest'}</h1>
-      <select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select></div>
+      <select id="pipe-cat" aria-label="Industry"><option value="">Every industry</option>${cats.filter(listed).map((c) => `<option value="${esc(c)}"${c === catFilter ? ' selected' : ''}>${esc(tradeName(c))} (${totalN(c).toLocaleString()})</option>`).join('')}</select>${notready ? '' : `<label class="check quest-quick"><input type="checkbox" id="quest-quick"${questQuick ? ' checked' : ''}> Quick review</label>`}</div>
+      ${notready ? '' : '<div data-learned></div>'}
       ${(!notready || all.length) ? queue('pipe-start', notready ? 'Process not ready' : 'Approved', all.length ? shown() : 0, notready ? icons('logo?', 'name?') : icons('logo', 'name', 'email'), 'primary') : '<p class="soft">No clients in this queue.</p>'}
       ${queues.length ? `<h2 class="queue-heading">Review encounters</h2><div class="queues">${queues.join('')}</div>` : ''}
       ${!notready && (!rej || !forms) ? '<p class="queue-warning">Some queues could not load. <button class="link" data-retry-queues>Retry</button></p>' : ''}
@@ -657,7 +670,9 @@ const readyList = (which) => async (el, loading) => {
       ${!notready ? '' : `<div class="card">
         ${list.length ? prospectTable(list, true, notready) + `<div class="row"><span class="grow soft">${pipePage * PIPE_PAGE + 1}–${pipePage * PIPE_PAGE + list.length} of ${all.length}${all.length >= 500 ? ' (first 500 loaded)' : ''}</span><button class="btn ghost" id="pipe-prev"${pipePage ? '' : ' disabled'}>Previous</button><button class="btn ghost" id="pipe-next"${pipePage < pages - 1 ? '' : ' disabled'}>Next</button></div>` : `<p class="empty">${notready ? 'Nothing missing here.' : 'Nothing ready. Pick businesses under Database.'}</p>`}
       </div>`}`;
+    if (!notready) import('./learned.js?v=1').then((L) => L.showLearned($('[data-learned]', el), { api, toast, errText })).catch(() => {});
     on(el, '[data-retry-queues]', () => draw(true));
+    if ($('#quest-quick', el)) $('#quest-quick', el).onchange = (e) => { questQuick = e.target.checked; try { localStorage.pwQuestQuick = questQuick ? '1' : '0'; } catch {} };
     $('#pipe-cat', el).onchange = async (e) => { catFilter = e.target.value; pipePage = 0; listPage = 0; [res, forms] = await Promise.all([load(cats), loadForms()]); settle(); all = withExtra(); paint(); };
     on(el, '[data-process]', (b) => startReview(el, b.dataset.process, rejectToDo(rej.lists, b.dataset.process, catFilter, procContact)));
     on(el, '[data-why]', async (b) => { notReason = b.dataset.why; pipePage = 0; res = await load(cats); all = withExtra(); paint(); });
@@ -681,11 +696,11 @@ const readyList = (which) => async (el, loading) => {
       if (!list.length) { toast('Nothing to process in that list.', true); return; }
       for (const p of list) known.set(p.id, p);
       const rr = list.filter((p) => p.rejected); review = rr.length ? { mode: 'names', items: new Map(rr.map((x) => [x.domain, x])) } : null;
-      order = list.map((p) => p.id); openProspect(order[0], 'pipe-notready');
+      order = list.map((p) => p.id); openQueue('pipe-notready');
     });
     if ($('#pipe-prob', el)) $('#pipe-prob', el).onclick = () => startReview(el, 'logo', probList(), 'pipe-prob');
-    if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openProspect(order[0], 'pipe-forms'); else toast('Nothing to process in that list.', true); };
-    if (all.length && $('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openProspect(order[0], notready ? 'pipe-notready' : 'pipe-start'); };
+    if ($('#pipe-forms', el)) $('#pipe-forms', el).onclick = () => { review = null; for (const p of forms.prospects) known.set(p.id, p); order = forms.prospects.map((p) => p.id); if (order.length) openQueue('pipe-forms'); else toast('Nothing to process in that list.', true); };
+    if (all.length && $('#pipe-start', el)) $('#pipe-start', el).onclick = () => { review = null; reviewAll(); order = all.map((p) => p.id); openQueue(notready ? 'pipe-notready' : 'pipe-start'); };
     const goPage = (n) => { pipePage = n; paint(); el.scrollIntoView?.({ block: 'start' }); };
     if ($('#pipe-prev', el)) $('#pipe-prev', el).onclick = () => goPage(pipePage - 1);
     if ($('#pipe-next', el)) $('#pipe-next', el).onclick = () => goPage(pipePage + 1);
@@ -702,22 +717,38 @@ const AD_LIST = [
   { id: AD_SAMPLE4, quote: 'Is your water heater giving you the cold shoulder?', tag: 'plumber ad 4', industry: 'plumbing' },
   // Papercraft films, drawn live by film/ (film-ads.js). The number a film is called by is its place inside its industry.
   { id: 'film-western-hemlock', film: 'western-hemlock', quote: 'The View', tag: 'The View', industry: 'tree-service' },
+  // Tree service verticals (9:16, cut wood style), music only, beside their wide films (2026-12-28)
+  { id: 'film-the-view-vertical', film: 'the-view-vertical', quote: 'The View, vertical', tag: 'The View, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-view-rendered', film: 'the-view-rendered', quote: 'The View Rendered', tag: 'The View Rendered', industry: 'tree-service' },
   { id: 'film-the-storm', film: 'the-storm', quote: 'The Storm', tag: 'The Storm', industry: 'tree-service' },
+  { id: 'film-the-storm-vertical', film: 'the-storm-vertical', quote: 'The Storm, vertical', tag: 'The Storm, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-kite-eater', film: 'the-kite-eater', inactive: true, quote: 'The Kite Eater', tag: 'The Kite Eater', industry: 'tree-service' },
+  // The Kite Eater vertical goes in Inactive (the user, 2026-12-28)
+  { id: 'film-the-kite-eater-vertical', film: 'the-kite-eater-vertical', inactive: true, quote: 'The Kite Eater, vertical', tag: 'The Kite Eater, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-midnight-scratch', film: 'the-midnight-scratch', quote: 'The Midnight Scratch', tag: 'The Midnight Scratch', industry: 'tree-service' },
+  { id: 'film-the-midnight-scratch-vertical', film: 'the-midnight-scratch-vertical', quote: 'The Midnight Scratch, vertical', tag: 'The Midnight Scratch, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-sunny-room', film: 'the-sunny-room', quote: 'The Sunny Room', tag: 'The Sunny Room', industry: 'tree-service' },
+  { id: 'film-the-sunny-room-vertical', film: 'the-sunny-room-vertical', quote: 'The Sunny Room, vertical', tag: 'The Sunny Room, vertical', industry: 'tree-service', soundOnly: true, tall: true },
+  // Over the Fence: no voice yet, The View's music (2026-12-28)
+  { id: 'film-over-the-fence', film: 'over-the-fence', quote: 'Over the Fence', tag: 'Over the Fence', industry: 'tree-service', soundOnly: true },
+  { id: 'film-over-the-fence-vertical', film: 'over-the-fence-vertical', quote: 'Over the Fence, vertical', tag: 'Over the Fence, vertical', industry: 'tree-service', soundOnly: true, tall: true },
   { id: 'film-the-pop-up-book', film: 'the-pop-up-book', inactive: true, quote: 'The Pop-Up Book', tag: 'The Pop-Up Book', industry: 'tree-service' },
   { id: 'film-the-red-door', film: 'the-red-door', quote: 'The Red Door', tag: 'The Red Door', industry: 'landscaping', soundOnly: true },
   { id: 'film-saturdays-back', film: 'saturdays-back', quote: 'Saturdays Back', tag: 'Saturdays Back', industry: 'landscaping', soundOnly: true },
   { id: 'film-whole-family', film: 'whole-family', quote: 'The Whole Family Is Coming', tag: 'The Whole Family Is Coming', industry: 'landscaping', soundOnly: true },
-  // The Red Door recut for phones (9:16) in the text-and-shapes style, same words, voice and music (2026-12-27)
+  // Portrait landscaping films (9:16) with animated text and music only.
   { id: 'film-the-red-door-vertical', film: 'the-red-door-vertical', quote: 'The Red Door, vertical', tag: 'The Red Door, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-saturdays-back-vertical', film: 'saturdays-back-vertical', quote: 'Saturdays Back, vertical', tag: 'Saturdays Back, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-whole-family-vertical', film: 'whole-family-vertical', quote: 'The Whole Family Is Coming, vertical', tag: 'The Whole Family Is Coming, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-the-grand-opening-vertical', film: 'the-grand-opening-vertical', quote: 'The Grand Opening, vertical', tag: 'The Grand Opening, vertical', industry: 'landscaping', soundOnly: true, tall: true },
+  { id: 'film-other-side-vertical', film: 'other-side-vertical', quote: 'The Other Side of the Fence, vertical', tag: 'The Other Side of the Fence, vertical', industry: 'landscaping', soundOnly: true, tall: true },
   { id: 'film-the-getaway', film: 'the-getaway', quote: 'The Getaway', tag: 'The Getaway', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-grand-opening', film: 'the-grand-opening', quote: 'The Grand Opening', tag: 'The Grand Opening', industry: 'landscaping', soundOnly: true },
   { id: 'film-the-garden-path', film: 'the-garden-path', quote: 'The Garden Path', tag: 'The Garden Path', industry: 'landscaping', soundOnly: true },
   { id: 'film-other-side', film: 'other-side', quote: 'The Other Side of the Fence', tag: 'The Other Side of the Fence', industry: 'landscaping', soundOnly: true },
+  { id: 'film-the-napkin-plan', film: 'the-napkin-plan', quote: 'The Napkin Plan', tag: 'The Napkin Plan', industry: 'landscaping', soundOnly: true },
+  { id: 'film-the-other-roof', film: 'the-other-roof', quote: 'The Other Roof', tag: 'The Other Roof', industry: 'roofing', soundOnly: true },
+  { id: 'film-the-shingle-storm', film: 'the-shingle-storm', quote: 'The Shingle Storm', tag: 'The Shingle Storm', industry: 'roofing', soundOnly: true },
   { id: 'film-the-crew', film: 'the-crew', quote: 'The Crew', tag: 'The Crew', industry: 'landscaping', soundOnly: true },
   // Plumbing verticals drawn live with each client's own words (film/plumber-verticals/). The older four stay in the editor's slots.
   ...['Ignoring Problems', 'Scary Noises', 'Lose Sleep', 'Cold Shoulder'].map((quote, i) => ({ id: 'live-plumber-vertical-' + (i + 1), live: i + 1, quote, tag: 'New vertical ' + (i + 1), industry: 'plumbing', tall: true })),
@@ -1346,7 +1377,7 @@ views.production = (el) => {
   const format = $('#ad-shape',el), industry = $('#ad-cat',el), status = $('#ad-status',el);
   status.value = adInactive ? 'inactive' : '';
   const shown = () => AD_LIST.filter((a) => isInactive(a) === adInactive);
-  const slots = () => (adInactive ? {} : AD_VERTICAL_SLOTS);   // the editor's slots are all active
+  const slots = () => (adInactive ? AD_VERTICAL_SLOTS : {});   // the editor's slots, their previews and shared settings are all inactive (2026-12-27)
   const previews = $('.production-previews',el), gallery = $('#ad-vertical',el), editor = $('[data-editor]',el);
   format.value = shape;
   let studio;
@@ -1409,7 +1440,7 @@ views.production = (el) => {
   }
   function paint() {
     const vertical = shape!=='horizontal';   // shows the vertical editor and previews
-    const edits = vertical && !adInactive && (!adFilter || !!AD_VERTICAL_SLOTS[adFilter]);   // the editor and previews are only for industries with editor slots
+    const edits = vertical && adInactive && (!adFilter || !!AD_VERTICAL_SLOTS[adFilter]);   // the editor and previews are only for industries with editor slots
     if (!edits) previews.open=false;
     previews.hidden=!edits;
     showEditor(edits);
@@ -1436,6 +1467,24 @@ views.production = (el) => {
     addStatusButtons(list);
     if (!list.length) $('#ad-list', el).innerHTML = `<p class="small soft">No ${adInactive ? 'inactive' : 'active'} videos here.</p>`;
   };
+  // the music of a live vertical, saved like a film's look; the player reads it when it loads
+  function liveMusic(det, frame, ad) {
+    const id = 'film-plumber-vertical-' + ad.live, label = document.createElement('label'), note = document.createElement('p');
+    label.innerHTML = 'Music<select disabled>' + LIVE_MUSIC.map(([v, n]) => `<option value="${v}">${n}</option>`).join('') + '</select>';
+    note.className = 'small soft'; note.textContent = 'Saves by itself. Press play above to hear it.';
+    det.append(label, note);
+    const pick = $('select', label);
+    getPublic(TL_BUCKET + id + '/look.json').catch(() => null).then((look) => { pick.value = look?.music || ''; pick.disabled = false; });
+    pick.onchange = async () => {
+      pick.disabled = true; note.textContent = 'Saving…';
+      try {
+        await api('saveAdLook', { id, look: pick.value ? { music: pick.value } : {} });
+        note.textContent = 'Saved. Press play above to hear it.';
+        if (frame.dataset.on) frame.src = frame.dataset.src;
+      } catch (e) { note.textContent = 'Not saved: ' + errText(e); }
+      pick.disabled = false;
+    };
+  }
   // called after the Details listeners are on, so the Details made here for a live vertical only holds its button
   function addStatusButtons(list) {
     for (const card of $$('#ad-list > .card', el)) {
@@ -1447,6 +1496,7 @@ views.production = (el) => {
       const row = document.createElement('p'), b = document.createElement('button'), label = () => (isInactive(ad) ? 'Make active' : 'Make inactive');
       row.style.margin = '10px 0'; b.type = 'button'; b.className = 'btn ghost'; b.style.padding = '8px 14px'; b.textContent = label();
       row.append(b); $('summary', det).after(row);
+      if (ad.live) liveMusic(det, frame, ad);
       b.onclick = async () => {
         const inactive = !isInactive(ad);
         b.disabled = true; b.textContent = 'Saving…';
@@ -1512,6 +1562,7 @@ const R = { tab: 'names', cat: '', why: '', q: '', page: 0, help: false, done: '
 let review = null;
 // businesses confirmed as rejected (pwConfig/rejectDone): domain -> tab; loaded with the page
 let rejectDone = {};
+const quest = questActions({ api, note: (id, tab) => { if (tab) rejectDone[id] = tab; else delete rejectDone[id]; } });
 const sameName = (s) => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').replace(/\b(llc|inc|co|corp|ltd|the)\b/g, '').trim();
 // the Rejected lists (names, logo, several...), shared by the Rejected view and the Factory floor's Process buttons
 async function buildRejected() {
@@ -1521,14 +1572,14 @@ async function buildRejected() {
   const items = pool ? pool.items : [], stopped = pool ? pool.rejected || [] : [];
   const byDomain = new Map([...stopped, ...items].map((i) => [i.domain, i]));
   const fromPool = (i, reason) => ({ id: i.domain, name: i.name, domain: i.domain, category: i.category, city: i.city, state: i.state, reason, src: i });
+  // a decision made on this page (pwConfig/rejectDone): "kept" = approved, any other value = rejected
+  const decided = (d, fallback) => rejectDone[d] === 'kept' ? 'approved' : rejectDone[d] ? 'rejected' : fallback;
   // Flagged names live here now (the user, 2026-12-02: moved off Factory floor), every status, with Keep / Reject.
   const named = new Map();
   for (const n of names) {
     const i = byDomain.get(n.domain || n.id) || {};
-    named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status || 'pending', say: n.say || '', updatedAt: n.updatedAt, flagged: true, src: i });
+    named.set(n.domain || n.id, { id: n.id, name: n.name || i.name || n.id, domain: n.domain || n.id, category: i.category || '', city: i.city || '', state: i.state || '', reason: n.reason || '', status: n.status && n.status !== 'pending' ? n.status : decided(n.domain || n.id, 'pending'), say: n.say || '', updatedAt: n.updatedAt, flagged: true, src: i });
   }
-  // a decision made on this page (pwConfig/rejectDone): "kept" = approved, any other value = rejected
-  const decided = (d, fallback) => rejectDone[d] === 'kept' ? 'approved' : rejectDone[d] ? 'rejected' : fallback;
   // a name that failed the check (hardName 1) is still to decide; only hardName 2 (excluded-names.json) is rejected for good.
   // Pools built before 2026-12-02 evening used 1 for both: there, a failed check carries the words it worried about (note).
   for (const i of items) if (i.hardName && !named.has(i.domain)) named.set(i.domain, { ...fromPool(i, i.note || 'The voice got it wrong'), status: decided(i.domain, i.hardName === 2 || !i.note ? 'rejected' : 'pending') });
@@ -1557,7 +1608,22 @@ function startReview(el, kind, list, encounter = kind) {
   wireRows(el);
   review = { mode: kind, items: new Map(list.map((x) => [x.domain, x])) };
   order = list.map((x) => x.domain);
-  openProspect(order[0], encounter);
+  openQueue(encounter);
+}
+// A queue opens in the quick review (the user, 2026-12-29), or in the client panel when Quick review is switched off on the Quest. Same businesses, same
+// order, same actions. Details in the quick review carries on in the panel from the business it is on.
+let questQuick = true; try { questQuick = localStorage.pwQuestQuick !== '0'; } catch {}
+async function openQueue(encounter) {
+  if (!questQuick) return openProspect(order[0], encounter);
+  if (!auth.currentUser || clientSession || drawer.open || $('.pwq')) return;
+  unlockCues();
+  const rv = review, from = view, ids = order, Q = await import('./quest-review.js?v=2').catch(() => null);
+  if (!Q) { toast('Quick review didn\'t load, so this is the client panel.', true); return openProspect(ids[0], encounter); }
+  const items = ids.map((id) => { const item = rv && rv.items.get(id); return item ? { id, name: item.name || item.business || id, item, mode: item.mode || rv.mode, add: { ...addItem(item), domain: id } } : { id, name: (known.get(id) || {}).business || id }; });
+  Q.openQuest({ api, actions: quest, toast, errText, toPng, plainName, cleanSay, web, cue: playCue, items, title: 'Quick review',
+    why: (x) => (x.item ? WHY[(x.item.src || {}).why] || '' : ''),
+    details: (rest) => { if (view !== from) return; order = rest; review = rv; openProspect(rest[0], encounter); },
+    closed: () => { if (view === from && !clientSession) draw(false); } });
 }
 views.rejected = async (el) => {
   const { lists } = await buildRejected();
@@ -1894,6 +1960,28 @@ views.outreach = async (el) => {
   wireRows(el);
 };
 
+// Communication > Today, Replies, Wording and Health: the email campaigns (the user, 2026-12-29). Test mode: it can only write to the user's own addresses.
+const outFn = httpsCallable(getFunctions(app), 'pwOutreach', { timeout: 120000 });
+const outreach = async (el, name) => {
+  const { mountOutreach } = await import('./outreach.js?v=2');
+  return mountOutreach(el, name, { esc, toast, act, openBusiness: (id) => openProspect(id), editCampaign: (c) => openCampaign(c), runCampaign: (id, on) => api('runCampaign', { id, on }),
+    call: async (action, data = {}) => (await outFn({ action, ...data })).data });
+};
+for (const name of ['emails', 'replies', 'health']) views[name] = (el) => outreach(el, name);
+
+// Factory > Owl Tower: finished commercials wait here for a Looks good, then go out by contact form or email (the user, 2026-12-29).
+views.tower = async (el) => {
+  const { mountTower } = await import('./owl-tower.js?v=4');
+  return mountTower(el, { esc, toast, act, api, on, when, pageUrl, errText, openBusiness: (id) => openProspect(id) });
+};
+
+// Communication > Email Results (the user, 2026-12-28)
+views.results = async (el) => {
+  const { mountEmailResults } = await import('./email-results.js?v=1');
+  await mountEmailResults(el, { api, esc, wireRows });
+  $('[data-reload]', el).onclick = () => draw(false);
+};
+
 // ---------------------------------------------------------------- one business
 const drawer = $('#drawer');
 let player = null;
@@ -2051,6 +2139,7 @@ function slideLogo(previous, body) {
   setTimeout(() => { old.remove(); bay.classList.remove('switching'); }, 650);
 }
 
+const plainName = (n) => String(n || '').replace(/[,\s]+(L\.?L\.?C\.?|Inc\.?|Incorporated|Corp\.?|Corporation|Co\.|Ltd\.?|L\.?L\.?P\.?|P\.?L\.?L\.?C\.?|LC)\s*$/i, '').trim();
 // Keep the opponent local to the queue. The same client can appear in different battles.
 function clientIdentity(p, encounter) {
   const [level, name, portrait] = typeof encounter === 'string' && Object.hasOwn(encounters, encounter)
@@ -2156,6 +2245,8 @@ async function paintProspect(id, retainDraft = false, spell = null) {
         ${rv ? `<span class="small client-warning">${rvMode === 'names' ? 'Turned down: name' : rvMode === 'logo' ? 'Turned down: logo' : 'Stopped earlier'}${item.reason ? ` (${esc(item.reason)})` : ''}</span>` : ''}<span class="row client-email"><span class="small" data-email-status></span><button type="button" class="btn ghost" data-paste-email style="padding:3px 10px;font-size:12px">Paste email</button></span>${p.stage === 'picked' ? '' : tag(p.stage)}</div></div>
 
     <div class="card">
+      <label for="friendly" style="display:block;margin:0 0 4px"><b>Friendly name</b> <span class="small soft">what a person would call them. Used in the voice and the emails; the commercial still shows the business name</span></label>
+      <input id="friendly" maxlength="120" value="${esc(p.friendlyName || plainName(p.business))}" style="width:100%;margin-bottom:12px">
       <div class="say-wrap"><input id="say" value="${esc(p.say || sayStart)}" placeholder="How to say it, in your own words (Claude writes the respelling)" aria-label="Pronunciation note"><button type="button" class="say-help" data-say-help aria-label="How to write a pronunciation note" aria-expanded="false" title="How to write it">?</button></div>
       <div class="say-tip" hidden>
         <p><b>Just say it in plain words.</b> For example: <i>"Zachow is said Zack-cow"</i> or <i>"the second word sounds like Jerr-it"</i>. Claude turns it into the exact respelling the voice reads, when the commercial is made.</p>
@@ -2196,7 +2287,7 @@ async function paintProspect(id, retainDraft = false, spell = null) {
     <div class="card"><h2>Details</h2>
       <form id="details">
         <div class="grid">
-          ${field('business', 'Name (as said and shown)', p.business)}${field('phone', 'Phone', p.phone)}${field('email', 'Email', p.email, 'email')}
+          ${field('business', 'Business name (as shown)', p.business)}${field('phone', 'Phone', p.phone)}${field('email', 'Email', p.email, 'email')}
           ${field('city', 'City', p.city)}${field('state', 'State', p.state)}${field('contactForm', 'Contact form address', p.contactForm)}
           <label>Stage<select name="stage">${STAGES.map((s) => `<option${s === p.stage ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         </div>
@@ -2206,11 +2297,16 @@ async function paintProspect(id, retainDraft = false, spell = null) {
       </form>
     </div>
 
+    ${d.watch && (d.watch.videos.length || Object.keys(d.watch.clicks).length) ? `<div class="card"><h2>What they watched</h2>
+      <p>${d.watch.watched} of ${d.watch.of} commercials${Object.keys(d.watch.clicks).length ? `. Clicked email ${Object.keys(d.watch.clicks).join(', ')}` : ''}.</p>
+      ${d.watch.videos.length ? `<ul class="small">${d.watch.videos.map((v) => `<li>${esc(v.title || 'Untitled')}: ${v.percent}% through, ${Math.round(v.secs)} seconds, ${when(v.lastAt)}</li>`).join('')}</ul>` : ''}</div>` : ''}
+
     <div class="card"><h2>Outreach</h2>
       ${p.unsubscribed ? '<p class="warn">They unsubscribed. Don\'t contact them again.</p>' : ''}
       ${(p.touches || []).length ? `<ul class="small">${p.touches.map((t) => `<li>Note ${t.n + 1} by ${esc(t.how)}, ${when(t.at)}${t.subject ? `: ${esc(t.subject)}` : ''}</li>`).join('')}</ul>` : ''}
-      ${stopped ? '<p class="soft">Follow-ups are stopped.</p>' : !mail ? '<p class="soft">All four notes are done.</p>' : !p.slug ? '<p class="soft">Make the commercial first, so there is a page to send.</p>' : `
+      ${stopped ? '<p class="soft">Follow-ups are stopped.</p>' : !mail ? `<p class="soft">${(p.touches || []).some((t) => t.how === 'form') ? 'They were pitched by form and have had their one follow-up.' : 'All four notes are done.'}</p>` : !p.slug ? '<p class="soft">Make the commercial first, so there is a page to send.</p>' : `
         <p class="small soft">Note ${mail.n + 1} of 4${p.nextTouchAt ? `, due ${when(p.nextTouchAt)}` : ''}. Read it before it goes.</p>
+        ${mail.n ? `<p class="small">${mail.version === 'watched' ? 'This is the version for people who <b>watched</b> a commercial.' : 'This is the version for people who <b>haven\'t watched</b> a commercial yet.'}</p>` : ''}
         <label>Subject<input id="subject" value="${esc(mail.subject)}"></label>
         <label style="margin-top:8px">Message<textarea id="message" rows="9">${esc(mail.body)}</textarea></label>
         <div class="row" style="margin-top:10px">
@@ -2227,7 +2323,7 @@ async function paintProspect(id, retainDraft = false, spell = null) {
 
   body.dataset.id = id;
   if (retainDraft && previous.dataset.id === id) {
-    for (const field of $$('#say, #special, #subject, #message, #details input, #details textarea', previous)) {
+    for (const field of $$('#say, #friendly, #special, #subject, #message, #details input, #details textarea', previous)) {
       if (field.value === field.defaultValue) continue;
       const replacement = field.id ? $('#' + CSS.escape(field.id), body) :
         field.form?.id === 'details' && $('#details', body).elements.namedItem(field.name);
@@ -2287,9 +2383,12 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   } else if (token) player = window.PWPlayer.mount($('#player', body), token);
   $('[data-close]', body).onclick = closeClient;
   on(body, '[data-reload]', again);
+  // left as the business name = nothing of its own, so it follows a later change of the business name
+  const friendly = (business = p.business) => { const v = $('#friendly', body).value.trim(); return [plainName(business), plainName(p.business), business, p.business].includes(v) ? '' : v; };
   const details = () => {
     const f = $('#details', body), patch = {};
     for (const k of ['business', 'phone', 'email', 'city', 'state', 'contactForm', 'notes']) patch[k] = f.elements[k].value;
+    patch.friendlyName = friendly(patch.business);
     const c = $('#brand-color', body);
     if (c.dataset.had || c.dataset.touched) patch.color = c.value;
     if (f.elements.stage.value !== p.stage) patch.stage = f.elements.stage.value;
@@ -2345,21 +2444,26 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   // Special instructions (the user, 2026-12-08): typed above Reject / Approve, kept on the business, read by the factory's script writer and manager
   const special = () => { const s = $('#special', body); return s ? { specialInstructions: s.value.trim() } : {}; };
   on(body, '#special', (s) => { if (s.value.trim() !== (p.specialInstructions || '')) act(null, () => api('saveProspect', { id, patch: special() }), 'Instructions saved.').then((r) => r && (p.specialInstructions = s.value.trim())); }, 'change');
+  on(body, '#friendly', (f) => {
+    const next = friendly(), before = p.friendlyName || plainName(p.business);
+    if (next === (p.friendlyName || '')) { f.value = before; return; }
+    act(null, () => api('saveProspect', { id, patch: { friendlyName: next } }), 'Friendly name saved.').then((r) => {
+      if (!r) return;
+      p.friendlyName = next;
+      const now = next || plainName(p.business);
+      if (!current()) return;
+      f.value = now;
+      // the email on this panel says it at once, with anything typed into it kept
+      for (const k of ['#subject', '#message']) { const m = $(k, body); if (m && before) m.value = m.value.split(before).join(now); }
+    });
+  }, 'change');
   const saveSay = async () => { const say = cleanSay($('#say', body).value); if (say !== (p.say || '')) { await api('savePronunciation', { id, say }); p.say = say; } return say; };
   on(body, '[data-say]', (b) => act(b, saveSay, 'Note saved. The voice uses it next time it records.'));
   on(body, '[data-say-help]', (b) => { const tip = $('.say-tip', body); tip.hidden = !tip.hidden; b.setAttribute('aria-expanded', String(!tip.hidden)); });
   // Advance = the whole run on the factory PC (pw-worker.mjs runAd): script, manager check, voice, video, client page
-  on(body, '[data-advance]', (b) => { const spell = castSpellEffect(b, audioBus()); return act(b, async () => {
-    await api('saveProspect', { id, patch: { ...details(), ...special() } });
-    const say = await saveSay();
-    return api('queueBatch', {
-      id, paid: true, confirmPaid: true,
-      // a remake or a pronunciation note records the voice again, so the note is really used
-      redo: p.composite || say ? ['voice', 'music'] : [],
-      forceName: !!$('#force', body)?.checked,
-      skipManager: !!$('#skip-manager', body)?.checked
-    });
-  }, 'Added to the batch queue. The count is under Status.').then((r) => castDone(spell, r)); });
+  on(body, '[data-advance]', (b) => { const spell = castSpellEffect(b, audioBus()); return act(b, () => quest.make({
+    id, p, patch: { ...details(), ...special() }, saveSay, force: $('#force', body)?.checked, skip: $('#skip-manager', body)?.checked
+  }), 'Added to the batch queue. The count is under Status.').then((r) => castDone(spell, r)); });
   // review (Process rejected names / logos)
   let pastedPng = null;
   onPasteImage = rv ? async (blob) => {
@@ -2390,20 +2494,8 @@ async function paintProspect(id, retainDraft = false, spell = null) {
     const spell = p.canMake || pastedPng ? castSpellEffect(b, audioBus()) : null;   // no logo: only the message below
     return act(b, async () => {
       if (!p.canMake && !pastedPng) throw new Error('Paste a logo first: the factory has no usable logo for this business.');
-      const patch = { ...details(), ...special() }; if (['skip', 'review', 'gone'].includes(p.stage)) patch.stage = 'picked';
-      await api('saveProspect', { id, patch });
-      const say = await saveSay();
-      const pasted = !!pastedPng;
-      if (pasted) { await api('pasteLogo', { id, png: pastedPng }); pastedPng = null; }
-      const r = await api('queueBatch', {
-        id, paid: true, confirmPaid: true,
-        redo: p.composite ? ['voice', 'music', ...(pasted ? ['video'] : [])] : say ? ['voice', 'music'] : [],
-        forceName: rvMode === 'names' || !!$('#force', body)?.checked,
-        skipManager: !!$('#skip-manager', body)?.checked
-      });
-      // off the to-decide list, now and after a reload (the pool keeps listing it until it next rebuilds)
-      item.status = 'approved'; rejectDone[id] = 'kept';
-      await api('markRejectDone', { ids: [id], tab: 'kept' }).catch(() => {});
+      const r = await quest.approve({ id, p, item, mode: rvMode, patch: { ...details(), ...special() }, saveSay, png: pastedPng, force: $('#force', body)?.checked, skip: $('#skip-manager', body)?.checked });
+      pastedPng = null;
       return r;
     }, 'Approved. It is in the batch queue; the count is under Cauldron.').then((r) => {
       if (r) decision('approve', r);
@@ -2413,22 +2505,10 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   // Reject = gone for good: out of the pipeline (stage "gone") and off the to-decide list (the user, 2026-12-02)
   on(body, '[data-rv-reject]', (b) => {
     unlockCues();
-    return act(b, async () => {
-      const was = { stage: p.stage, status: item.status, flagged: rvMode === 'names' && item.flagged };
-      if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'rejected', say: cleanSay($('#say', body).value) });
-      // names from the pool that aren't on the Flagged list (other trades) are remembered here like logos
-      if (!was.flagged) { await api('markRejectDone', { ids: [id], tab: rvMode }); rejectDone[id] = rvMode; }
-      item.status = 'rejected';
-      if (p.stage !== 'gone') await api('saveProspect', { id, patch: { stage: 'gone' } });
-      await api('removeBatch', { id }).catch(() => {});
-      return was;
-    }).then((was) => {
+    return act(b, () => quest.reject({ id, p, item, mode: rvMode, say: cleanSay($('#say', body).value) })).then((was) => {
       if (!was) return;
       toast(`Rejected ${p.business}.`, false, () => act(null, async () => {
-        if (was.flagged) await api('saveFlaggedName', { id: item.id, status: 'pending', say: item.say || '' });
-        if (!was.flagged) { await api('unmarkRejectDone', { id }); delete rejectDone[id]; }
-        await api('saveProspect', { id, patch: { stage: was.stage || 'review' } });
-        item.status = was.status;
+        await quest.unreject({ id, item, was });
         session.reviewed.delete(id);
         session === clientSession ? paintProspect(id) : draw(false);
       }, 'Put back.'));
@@ -2439,16 +2519,10 @@ async function paintProspect(id, retainDraft = false, spell = null) {
   on(body, '[data-reject]', (b) => {
     unlockCues();
     // out of every list for good, like a review reject (the user, 2026-12-21; it used to stay listed at stage "skip")
-    return act(b, async () => {
-      await api('saveProspect', { id, patch: { stage: 'gone' } });
-      await Promise.all([api('markRejectDone', { ids: [id], tab: 'hand' }), api('removeBatch', { id })].map((x) => x.catch(() => {})));
-      rejectDone[id] = 'hand';
-      return true;
-    }).then((r) => {
+    return act(b, () => quest.drop({ id })).then((r) => {
       if (!r) return;
       toast(`Rejected ${p.business}.`, false, () => act(null, async () => {
-        await api('unmarkRejectDone', { id }); delete rejectDone[id];
-        await api('saveProspect', { id, patch: { stage: p.stage || 'picked' } });
+        await quest.undrop({ id, p });
         session === clientSession ? paintProspect(id) : draw(false);
       }, 'Put back.'));
       decision('reject');
@@ -2472,9 +2546,9 @@ async function paintProspect(id, retainDraft = false, spell = null) {
     };
     setTimeout(look, 3000);
   }
-  on(body, '[data-send]', (b) => confirm(`Send this email to ${p.email}?`) && act(b, () => api('sendEmail', { id, subject: $('#subject', body).value, body: $('#message', body).value }), 'Sent.').then((r) => r && again()));
+  on(body, '[data-send]', (b) => confirm(`Send this email to ${p.email}?`) && act(b, () => api('sendEmail', { id, subject: $('#subject', body).value, body: $('#message', body).value, version: mail.version }), 'Sent.').then((r) => r && again()));
   on(body, '[data-copy]', () => navigator.clipboard.writeText($('#message', body).value).then(() => toast('Copied.'), () => toast('Couldn\'t copy.', true)));
-  on(body, '[data-log]', (b) => confirm(`Record that you contacted them (${b.dataset.log})?`) && act(b, () => api('logTouch', { id, how: b.dataset.log }), 'Recorded.').then((r) => r && again()));
+  on(body, '[data-log]', (b) => confirm(`Record that you contacted them (${b.dataset.log})?`) && act(b, () => api('logTouch', { id, how: b.dataset.log, version: mail.version }), 'Recorded.').then((r) => r && again()));
 }
 
 // ---------------------------------------------------------------- lead data
@@ -2596,9 +2670,8 @@ views.diagram = async (el) => {
 };
 
 // ---------------------------------------------------------------- ad campaigns
-// An A/B campaign compares two email subjects. Businesses are put on one from their details panel (Pitch); the first
-// `block` get subject A, the next `block` get B, and so on (functions/pw-admin.js setPitch).
-const CAMPAIGN_TYPES = { ab: 'A/B' };
+// An A/B campaign compares two email subjects. Each new business gets a running campaign for its industry by itself, and the subjects
+// take turns (functions/pw-campaigns.js, 2026-12-29).
 const usd = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
 // short price dropdown label: "$499 package −20% = $399" (the set's regular price, the discount, the introductory price)
 const pkgLabel = (pr) => {
@@ -2608,27 +2681,28 @@ const pkgLabel = (pr) => {
   return pct ? `${usd(reg)} package −${pct}% = ${usd(off)}` : `${usd(reg)} package`;
 };
 const priceLine = (pr) => pr ? `Introductory ${usd(pr.offer.pkg)} the set · then ${usd(pr.regular.pkg)}` : '';
+// The A/B campaigns, their results and who got what are in outreach.js (2026-12-29). The price campaigns are below them.
 views.campaigns = async (el) => {
-  const [{ campaigns }, { campaigns: prices }] = await Promise.all([api('listCampaigns'), api('listPriceCampaigns')]);
-  el.innerHTML = `<div class="head-row"><h1>Ad Campaigns</h1><button class="btn red" id="add-campaign">Add campaign</button></div>
-    ${campaigns.length ? campaigns.map((c) => `<div class="card"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(c.name)}</b> ${tag(CAMPAIGN_TYPES[c.type] || c.type)}<br>
-      <span class="small soft">${c.assigned || 0} business${c.assigned === 1 ? '' : 'es'} so far · switches subject every ${c.block || 50}</span></div>
-      <button class="btn ghost" data-edit="${esc(c.id)}">Edit</button></div>
-      <div class="scroll"><table><thead><tr><th></th><th>Subject</th><th>Businesses</th></tr></thead><tbody>
-        ${['A', 'B'].map((v) => `<tr><td><b>${v}</b></td><td>${esc((c.subjects || {})[v])}</td><td>${(c.counts || {})[v] || 0}</td></tr>`).join('')}
-      </tbody></table></div></div>`).join('') : '<div class="card"><p class="empty">No campaigns yet.</p></div>'}
-    <div class="head-row" style="margin-top:24px"><h1>Price campaigns</h1><button class="btn red" id="add-price">Add price campaign</button></div>
+  const box = document.createElement('div'), prices$ = document.createElement('div');
+  el.replaceChildren(box, prices$);
+  const [, { campaigns: prices }] = await Promise.all([outreach(box, 'campaigns').catch((e) => { box.innerHTML = `<div class="card"><p>${esc(errText(e))}</p></div>`; }), api('listPriceCampaigns')]);
+  prices$.innerHTML = `<div class="head-row" style="margin-top:24px"><h1>Price campaigns</h1><button class="btn red" id="add-price">Add price campaign</button></div>
     <p class="soft">Every business starts on the default and stays on it. Change one by hand from its details panel (Price). Its page charges these prices.</p>
     ${prices.length ? prices.map((c) => `<div class="card"><div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(c.name)}</b> ${c.isDefault ? tag('default') : ''}<br>
       <span class="small">${priceLine(c.prices)}</span><br><span class="small soft">${c.assigned || 0} business${c.assigned === 1 ? '' : 'es'}</span></div>
       ${c.isDefault ? '' : `<button class="btn ghost" data-default="${esc(c.id)}">Make default</button>`}
       <button class="btn ghost" data-edit-price="${esc(c.id)}">Edit</button></div></div>`).join('') : '<div class="card"><p class="empty">No price campaigns yet.</p></div>'}`;
-  $('#add-campaign', el).onclick = () => openCampaign(null);
   $('#add-price', el).onclick = () => openPriceCampaign(null);
-  on(el, '[data-edit-price]', (b) => openPriceCampaign(prices.find((c) => c.id === b.dataset.editPrice)));
-  on(el, '[data-default]', (b) => act(b, () => api('setDefaultPriceCampaign', { id: b.dataset.default }), 'New businesses start on it now.').then((r) => r && views.campaigns(el)));
-  on(el, '[data-edit]', (b) => openCampaign(campaigns.find((c) => c.id === b.dataset.edit)));
+  on(prices$, '[data-edit-price]', (b) => openPriceCampaign(prices.find((c) => c.id === b.dataset.editPrice)));
+  on(prices$, '[data-default]', (b) => act(b, () => api('setDefaultPriceCampaign', { id: b.dataset.default }), 'New businesses start on it now.').then((r) => r && views.campaigns(el)));
+  // the editor was open when the page reloaded: bring it back
+  const was = drafts().open;
+  if (!drawer.open && was !== undefined) { const { campaigns } = await api('listCampaigns'), found = campaigns.find((c) => c.id === was); if (was === '' || found) openCampaign(found || null); }
 };
+// Unsaved campaign typing is kept on this device until it is saved. open = the campaign in the editor ('' = a new one).
+const DRAFTS = 'pwCampaignDrafts';
+const drafts = () => { try { return { d: {}, ...JSON.parse(localStorage.getItem(DRAFTS)) }; } catch { return { d: {} }; } };
+const putDrafts = (change) => { const x = drafts(); change(x); try { localStorage.setItem(DRAFTS, JSON.stringify(x)); } catch {} };
 function openPriceCampaign(c) {
   const body = $('#drawer-body');
   const pr = (c && c.prices) || { offer: {}, regular: {} };
@@ -2650,30 +2724,79 @@ function openPriceCampaign(c) {
   };
   on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deletePriceCampaign', { id: c.id }), 'Deleted.').then((r) => r && drawer.close()));
 }
-function openCampaign(c) {
+// the four emails of a campaign, and the fields that are filled in for each business (pw-admin.js compose)
+const EMAIL_DAYS = ['first day', '3 days later', '7 days later', '13 days later'];
+const CAMPAIGN_INDUSTRIES = [['', 'Every industry'], ['plumbing', 'Plumbing'], ['tree-service', 'Tree service'], ['landscaping', 'Landscaping'], ['roofing', 'Roofing'], ['hvac', 'HVAC'], ['house-cleaning', 'House cleaning'], ['other', 'Everything else']];
+const EMAIL_TAGS = [['Business name', '{business}'], ['How many commercials', '{ads}'], ['City', '{city}'], ['Website', '{website}'], ['Commercial link', '{link}'], ['Price', '{price}'], ['Offer end date', '{offer_end}']];
+async function openCampaign(c) {
   const body = $('#drawer-body');
   const s = (c && c.subjects) || {};
-  body.innerHTML = `<div class="dhead"><h1>${c ? 'Edit campaign' : 'Add campaign'}</h1><button class="btn ghost" data-close>Close</button></div>
+  let templates, watchedSet;
+  try { ({ templates, templatesWatched: watchedSet } = (await api('getSettings')).settings); } catch (e) { toast(errText(e), true); return; }
+  // blank parts show the Settings wording, which is what would be sent
+  const mails = templates.map((t, i) => { const own = (c && c.emails && c.emails[i]) || {}; return { subject: own.subject || t.subject, body: own.body || t.body }; });
+  const seen = (watchedSet || []).map((t, i) => { const own = (c && c.emailsWatched && c.emailsWatched[i]) || {}; return { subject: own.subject || t.subject, body: own.body || t.body }; });
+  const see = (n, w) => `<details data-see="${n}${w ? 'w' : ''}" style="margin-top:8px"><summary class="small" style="cursor:pointer;min-height:32px;display:list-item">See how it goes out</summary><div></div></details>`;
+  const locked = !!(c && c.id && c.results && (c.results.A.sent || c.results.B.sent));
+  const box = (s, b, m, n, w) => `<label>Subject<input data-field name="${s}" maxlength="200" value="${esc(m.subject)}"></label>
+      <label style="margin-top:8px">Message<textarea data-field name="${b}" rows="10" maxlength="4000">${esc(m.body)}</textarea></label>${see(n, w)}`;
+  body.innerHTML = `<div class="dhead"><h1>${c && c.id ? 'Edit campaign' : 'Add campaign'}</h1><button class="btn ghost" data-close>Close</button></div>
     <form id="campaign" class="card">
       <div class="grid">
         <label>Campaign name<input name="name" required maxlength="80" value="${esc(c ? c.name : '')}" placeholder="Plumber Campaign 1"></label>
-        <label>Campaign type<select name="type">${Object.entries(CAMPAIGN_TYPES).map(([k, v]) => `<option value="${k}"${!c || c.type === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label>Switch subject every (businesses)<input name="block" type="number" min="1" max="1000" value="${c ? c.block || 50 : 50}"></label>
+        <label>Industry<select name="industry">${CAMPAIGN_INDUSTRIES.map(([k, v]) => `<option value="${k}"${(c && c.industry || '') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+        <input type="hidden" name="type" value="ab">
       </div>
-      <h2 style="margin-top:16px">Subject</h2>
-      <label>Subject A<input name="A" required maxlength="200" value="${esc(s.A || '')}"></label>
-      <label style="margin-top:8px">Subject B<input name="B" required maxlength="200" value="${esc(s.B || '')}"></label>
+      <p class="small soft" style="margin:10px 0 0">Businesses take turns between subject A and B on email 1. Emails 2 to 4 have one subject each. While links are off, the link in a message goes out as a line asking them to reply for it. What you save here stays as it is.</p>
+      <div style="position:sticky;top:0;z-index:1;background:inherit;padding:10px 0;margin-top:12px">
+        <p class="small soft" style="margin:0 0 6px">Click in a subject or message, then add a field:</p>
+        <div class="row" style="flex-wrap:wrap;gap:6px">${EMAIL_TAGS.map(([t, v]) => `<button type="button" class="chip" data-tag="${v}">${t}</button>`).join('')}</div>
+      </div>
+      ${mails.map((m, i) => `<h2 style="margin-top:16px">Email ${i + 1} <span class="small soft">${EMAIL_DAYS[i]}</span></h2>
+      ${i ? `<div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
+        <div><h4>Hasn't watched a commercial</h4>${box('s' + i, 'b' + i, m, i)}</div>
+        ${seen[i] ? `<div><h4>Watched a commercial</h4>${box('ws' + i, 'wb' + i, seen[i], i, true)}</div>` : ''}</div>`
+        : `<label>Subject A<input data-field name="A" required maxlength="200" value="${esc(s.A || '')}"${locked ? ' readonly' : ''}></label>
+      <label style="margin-top:8px">Subject B<input data-field name="B" required maxlength="200" value="${esc(s.B || '')}"${locked ? ' readonly' : ''}></label>${locked ? '<p class="small soft">These two have gone out, so they stay as they are for the results. Copy the campaign to try new ones.</p>' : ''}
+      <label style="margin-top:8px">Message<textarea data-field name="b0" rows="10" maxlength="4000">${esc(m.body)}</textarea></label>${see(0)}`}`).join('')}
       <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn red">Save campaign</button>
-        ${c && !c.assigned ? '<button type="button" class="link" data-delete>Delete campaign</button>' : ''}</div>
+        ${c && c.id && !c.assigned ? '<button type="button" class="link" data-delete>Delete campaign</button>' : ''}</div>
     </form>`;
   if (!drawer.open) drawer.showModal();
   $('[data-close]', body).onclick = () => drawer.close();
-  $('#campaign', body).onsubmit = (e) => {
-    e.preventDefault();
-    const f = e.target.elements;
-    act($('button', e.target), () => api('saveCampaign', { id: c ? c.id : '', name: f.name.value, type: f.type.value, block: f.block.value, subjects: { A: f.A.value, B: f.B.value } }), 'Campaign saved.').then((r) => r && drawer.close());
+  const form = $('#campaign', body), cid = c ? c.id || 'copy of ' + c.name : '', draft = drafts().d[cid];
+  const keep = () => putDrafts((x) => { x.d[cid] = Object.fromEntries(new FormData(form)); });
+  const forget = () => putDrafts((x) => { delete x.d[cid]; });
+  if (draft) {
+    for (const [k, v] of Object.entries(draft)) if (form.elements[k]) form.elements[k].value = v;
+    form.insertAdjacentHTML('afterbegin', '<p class="small soft">Your unsaved text is back. <button type="button" class="link" data-discard>Discard it</button></p>');
+    $('[data-discard]', form).onclick = () => { forget(); openCampaign(c); };
+  }
+  form.addEventListener('input', keep);
+  putDrafts((x) => { x.open = cid; });
+  drawer.addEventListener('close', () => putDrafts((x) => { delete x.open; }), { once: true });
+  // a field button types its {tag} where the cursor last was (mousedown is stopped so the box keeps the cursor)
+  let field = $('[name="b0"]', body);
+  on(body, '[data-field]', (x) => { field = x; }, 'focus');
+  on(body, '[data-tag]', (b, e) => e.preventDefault(), 'mousedown');
+  on(body, '[data-tag]', (b) => { field.focus(); field.setRangeText(b.dataset.tag, field.selectionStart, field.selectionEnd, 'end'); keep(); });
+  const typed = () => {
+    const f = form.elements;
+    const emails = EMAIL_DAYS.map((_, i) => ({ subject: i ? f['s' + i].value : '', body: f['b' + i].value }));
+    const emailsWatched = seen.length ? EMAIL_DAYS.map((_, i) => ({ subject: i ? f['ws' + i].value : '', body: i ? f['wb' + i].value : '' })) : undefined;
+    return { name: f.name.value, type: f.type.value, industry: f.industry.value, subjects: { A: f.A.value, B: f.B.value }, emails, emailsWatched };
   };
-  on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deleteCampaign', { id: c.id }), 'Deleted.').then((r) => r && drawer.close()));
+  // the email being typed, filled in for a real business: without its link and as saved
+  on(body, '[data-see]', async (d) => {
+    if (!d.open) return;
+    const hold = d.lastElementChild, k = d.dataset.see; hold.className = 'inline';
+    try { (await outreach(hold, 'preview'))({ campaign: typed(), n: Number(k[0]), watched: k.length > 1 }).catch((e) => { hold.textContent = errText(e); }); } catch (e) { hold.textContent = errText(e); }
+  }, 'toggle');
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    act($('button.red', e.target), () => api('saveCampaign', { id: (c && c.id) || '', ...typed() }),'Campaign saved.').then((r) => { if (r) { forget(); drawer.close(); } });
+  };
+  on(body, '[data-delete]', (b) => confirm(`Delete ${c.name}?`) && act(b, () => api('deleteCampaign', { id: c.id }), 'Deleted.').then((r) => { if (r) { forget(); drawer.close(); } }));
 }
 
 // ---------------------------------------------------------------- what the paid AI calls cost
@@ -3335,6 +3458,11 @@ views.settings = async (el) => {
       ${check('sendingEnabled', 'Allow sending from this panel')}
       <div class="grid" style="margin-top:10px"><label>Sender name<input name="senderName" value="${esc(s.senderName)}"></label>
         <label>Your mailing address (goes in every pitch)<input name="mailingAddress" value="${esc(s.mailingAddress)}"></label>${num('dailyEmailCap', 'Pitch emails a day at most (50 max)', s.dailyEmailCap)}</div></div>
+    <div class="card"><h2>Contact forms</h2><p class="small soft">What the Pocket Watch Forms app puts in a business's contact form. A form box with no answer here is left empty.</p>
+      <div class="grid">${[['name', 'Your name'], ['company', 'Company'], ['email', 'Email', 'email'], ['phone', 'Phone', 'tel'], ['street', 'Street address'], ['city', 'City'], ['state', 'State'], ['zip', 'Zip code']].map(([k, label, type]) => `<label>${label}<input data-form="${k}" type="${type || 'text'}" value="${esc(s.forms[k])}"></label>`).join('')}</div>
+      <label style="margin-top:10px">Subject<input data-form="subject" value="${esc(s.forms.subject)}"></label>
+      <label style="margin-top:6px">Note<textarea data-form="note" rows="9">${esc(s.forms.note)}</textarea></label>
+      <p class="small soft">You can use {business}, {city}, {ads}, {link}, {price} and {offer_end}. You can change the note for one business in the Owl Tower. Clear it here to get the standard one back.</p></div>
     <div class="card"><h2>Fallback prices</h2><p class="small soft">Used only by a page with no price campaign. Set real prices under Ad Campaigns, Price campaigns.</p><div class="grid">
       ${num('op', 'Introductory, the set ($)', s.prices.offer.pkg, 0.01)}${num('rp', 'Regular, the set ($)', s.prices.regular.pkg, 0.01)}
       ${num('offerDays', 'Introductory price lasts (days)', s.offerDays)}</div></div>
@@ -3362,6 +3490,7 @@ views.settings = async (el) => {
     const patch = {
       paused: f.paused.checked, paidAllowed: f.paidAllowed.checked, sendingEnabled: f.sendingEnabled.checked,
       senderName: f.senderName.value, mailingAddress: f.mailingAddress.value,
+      forms: Object.fromEntries($$('[data-form]', e.target).map((x) => [x.dataset.form, x.value])),
       dailyJobCap: f.dailyJobCap.value, dailyPaidCap: f.dailyPaidCap.value, dailyEmailCap: f.dailyEmailCap.value, offerDays: f.offerDays.value,
       prices: { offer: { pkg: f.op.value }, regular: { pkg: f.rp.value } },
       templates: s.templates.map((_, i) => ({ subject: $(`[data-subject="${i}"]`, el).value, body: $(`[data-body="${i}"]`, el).value }))
