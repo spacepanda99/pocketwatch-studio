@@ -1,0 +1,20 @@
+THE LISTING PHOTO
+
+Story basis
+A homeowner preparing to list a house decides to replace a visibly worn roof. The sale is a fictional ending. It makes no promise about price, time on market, resale value or the result of a roofing job. The buyer, listing and property are fictional.
+
+Research
+The studio's “roofing-30s-transcripts.txt” collection of 130 local roofing ads, updated November 23, 2026, contains examples of contractors discussing curb appeal and resale. It documents advertising themes. It does not measure homeowner inquiries or establish how often selling a house prompts a call.
+• Rhoden Roofing discusses appearance and curb appeal. https://www.youtube.com/watch?v=eIxwgpaVQeU
+• Premier Roofing Contractors discusses resale value. https://www.youtube.com/watch?v=pByPNTQ3k4U
+No quotes, recordings or images from these commercials appear in the film.
+
+Client data
+Maple & Main Roofing, 313-555-0142 and MapleAndMain.example are the studio sample. Replace them and the logo before client use. No approved company speech or business claims were supplied for this cut.
+
+Production
+The opening and story follow the approved concept. The camera, crop typography, viewfinder, photographic border, shutter flash and two-sided yard sign were built for this film. House, crew, roofing animation, tree, flowers, truck and other shared drawing assets were adapted from the Pocket Watch series, including When I Was Six and The Shingle Storm.
+• https://github.com/spacepanda99/pocketwatch-studio/tree/main/film/the-shingle-storm/p/8d41e538b623
+• The oak uses the studio's stored tree geometry from The View.
+  https://github.com/spacepanda99/pocketwatch-studio/blob/main/film/western-hemlock/p/8d1c02cc9a0d/tree-view.json
+• Font credits and SIL Open Font License appear in web/fonts/OFL.txt.
