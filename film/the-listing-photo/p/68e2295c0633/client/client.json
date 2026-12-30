@@ -1,0 +1,95 @@
+{
+ "name": "Maple & Main Roofing",
+ "phone": "313-555-0142",
+ "website": "MapleAndMain.example",
+ "logo": "logo.svg",
+ "sample": true,
+ "lang": "en",
+ "lines": [
+  {
+   "role": "announcer",
+   "text": "Cropping the roof out of our listing photo just didn’t feel right.",
+   "from": 0.13,
+   "to": 4.58
+  },
+  {
+   "role": "announcer",
+   "text": "Good roofs deserve the spotlight.",
+   "from": 4.7,
+   "to": 7.2
+  },
+  {
+   "role": "announcer",
+   "text": "Maple & Main Roofing has worked on local roofs since 1978.",
+   "from": 7.5,
+   "to": 11.3
+  },
+  {
+   "role": "announcer",
+   "text": "They start with a free inspection.",
+   "from": 11.43,
+   "to": 13.03
+  },
+  {
+   "role": "announcer",
+   "text": "The crews on your roof are their own, managed in-house.",
+   "from": 13.23,
+   "to": 16.8
+  },
+  {
+   "role": "announcer",
+   "text": "They’ve finished more than 11,300 projects.",
+   "from": 17.27,
+   "to": 20.4
+  },
+  {
+   "role": "announcer",
+   "text": "And they stand behind the work.",
+   "from": 20.53,
+   "to": 22.3
+  },
+  {
+   "role": "announcer",
+   "text": "Call Maple & Main Roofing at (313) 555-0142.",
+   "from": 22.59,
+   "to": 27.51
+  }
+ ],
+ "wordStarts": [
+  0.13,
+  0.61,
+  0.74,
+  1.01,
+  1.21,
+  1.34,
+  1.54,
+  2.02,
+  2.6,
+  2.76,
+  3.32,
+  3.56
+ ],
+ "graphics": [
+  {
+   "type": "end card",
+   "from": 24,
+   "to": 30
+  }
+ ],
+ "digits": [
+  24.1,
+  24.39,
+  24.68,
+  25.23,
+  25.52,
+  25.81,
+  26.36,
+  26.72,
+  26.98,
+  27.24
+ ],
+ "urlTimes": [
+  27.59,
+  27.99
+ ]
+}
