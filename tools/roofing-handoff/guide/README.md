@@ -24,6 +24,8 @@ For a four-film series, choose four different reasons to call. Share the world, 
 
 The studio’s latest rules take precedence over older examples in the production guide. Use the script rules for the series format and the timing notes below for this roofing series.
 
+**Check for repeats.** Compare the trigger, first image, main visual idea and payoff with the [film index and pending pitches](../README.md#keep-the-roofing-stories-distinct). Check earlier cuts and inactive work too. A different prop or opening line alone can leave the same story underneath. For a general roofing campaign, choose a service most residential roofers offer. Confirm specialties with the client.
+
 ## Pitch one story in pictures
 
 **One problem, one fix, one payoff.** Pitch the problem and the last story picture together. If the ending is a homeowner looking at finished work, ask what they can do again. Show that instead.
@@ -54,7 +56,19 @@ From the handoff on, the business owns the narration. Leave its copy alone. No c
 
 Block the story in a few stills first. Point to the one thing the viewer should notice in each. Plan the move that takes their eye from that detail to the next. Give the camera a reason to move and time to settle.
 
+### Find a rhythm
+
+Build the rhythm around the read and the work. Give each action time to register. Try an unusual angle, a brief move with a tool or a clean cut to the next worker. Keep continuous travel for a reveal that needs it. Repeated sweeps, tilts and zooms can make viewers motion sick. Check the edit muted and let the eye rest between moves.
+
+In [Sweeping Up the Roof](../sweeping-up-the-roof/contact-sheet.jpg), cut from a worker lining up a shingle to another driving a nail. The brief camera move follows the roll. A single circle wipe returns to the opening view. A second picture of the same hammer stroke in a badge made the frame busier. Use an inset only when it reveals a detail the main shot misses.
+
+Match a paper edge or circular shape across a wipe, zoom briefly into a detail or bring a badge in from the side on a spoken beat. Choose the transition that keeps the next action easy to follow.
+
 ### Make the first five seconds count
+
+Give the opening one distinctive handmade detail. In the sweeping film, a ladybug walks on a yellow boot planted with daisies. The broom, pile and dustpan still dominate. Let the words clear before leaving this view.
+
+For [The Patchwork Roof](../the-patchwork-roof/contact-sheet.jpg), keep the quilt bright. Show faded shingles, cracks, moss and runoff stains across several courses. Carry each mark with its shingle during removal. In the sweeping film, use one faded color and make the loose granules match those left on the bald shingles. A little normal shedding alone cannot establish the need for replacement.
 
 **Start where the problem lives.** Look up past the strings of a mobile to the ceiling trim. Keep the stain soft and irregular, with just a suggestion of a trunk. If it has eyes and deliberate outlines, it looks like a drawing. If the wall and bed dominate, it reads as wallpaper.
 

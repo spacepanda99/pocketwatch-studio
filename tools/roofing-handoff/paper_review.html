@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#142b34;color:#fcf0d5;font:15px system-ui}main{width:min(98vw,151vh,1500px)}
+canvas{display:block;width:100%;background:black;border-radius:6px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0}
+strong{font:bold clamp(16px,2.8vw,28px) Georgia,serif}button{background:#f4ba5a;color:#152d37;border:none;font:bold 15px system-ui;padding:8px 12px;border-radius:6px;cursor:pointer}#track{flex:1;min-width:40px;accent-color:#f4ba5a}output{font-variant-numeric:tabular-nums}#p{min-width:77px}#metadata{font-size:13px;color:#c6dcd9}@media(max-width:650px){main{width:94vw}#metadata{display:none}footer{gap:4px}button{font-size:12px;padding:6px}}
+</style><main><header><strong>__TITLE__</strong><span id="metadata">Pocket Watch v__VERSION__ &nbsp; / &nbsp; Silent review &nbsp; / &nbsp; 24 fps</span></header>
+<canvas id="c" width="1920" height="1080" aria-label="__TITLE__"></canvas>
+<footer><button id="p">Play</button><input type="range" id="track" min="0" max="719" value="0" aria-label="Frame">
+<output id="clock"></output><button id="prev" aria-label="Previous frame">−1</button><button id="next" aria-label="Next frame">+1</button>
+<button id="full">Full screen</button></footer></main>
+<script>window.reviewAssets = __ASSETS__;
+__FILM__
+;(()=>{
+const el=id=>document.getElementById(id),play=el('p'),track=el('track'),clock=el('clock');
+let playing=false,frame=0,start=0,first=true;
+function seek(n){frame=Math.max(0,Math.min(719,n));renderAt(frame/24);track.value=frame;clock.textContent='00:'+String(Math.floor(frame/24)).padStart(2,'0')+':'+String(frame%24).padStart(2,'0')}
+function pause(){playing=false;play.textContent=frame>=719?'Replay':'Play'}
+function step(){if(!playing)return;let n=Math.floor((performance.now()-start)*.024);if(n!==frame)seek(n);if(frame<719)requestAnimationFrame(step);else pause()}
+function toggle(){if(playing)pause();else{if(first||frame>=719)frame=0;first=false;start=performance.now()-frame/0.024;playing=true;play.textContent='Pause';step()}}
+function jump(n){first=false;pause();seek(n)}
+play.onclick=toggle;cv.onclick=toggle;track.oninput=()=>jump(+track.value);el('prev').onclick=()=>jump(frame-1);el('next').onclick=()=>jump(frame+1);el('full').onclick=()=>cv.requestFullscreen();
+document.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();toggle()}if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();jump(frame+(e.code==='ArrowRight'?1:-1))}});
+window.filmReady.then(()=>seek(102))
+})()
+</script>
+</html>
