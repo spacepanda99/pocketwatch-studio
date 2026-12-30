@@ -1186,6 +1186,10 @@ async function openFilmDetails(box, body, ad) {
       <div style="min-width:0"><p style="font-weight:600;margin:0 0 2px">${n + 1}. ${esc(sh.label)}</p><p class="small soft" style="margin:0 0 6px">${sh.from.toFixed(1)}–${sh.to.toFixed(1)} s</p><p class="small" style="margin:0">${esc(sh.text)}</p></div></div>`).join('')}`;
   // a new colour repaints every paper piece, so the film loads again; everything else changes in place
   wireLook(body, look, null, id, () => { if ((look.colour || '') !== colour) { colour = look.colour || ''; reloadFilm(card); } else tellFilm(card, look); }, 'Saved. The player above has the new look.', html);
+  // the player takes a choice at once, so it can be heard while it saves, and also if it can't be saved
+  const hearNow = () => tellFilm(card, look);
+  body.addEventListener('change', (e) => { if (e.target.dataset.k && e.target.dataset.k !== 'colour') hearNow(); });
+  $('[data-reset]', body).addEventListener('click', hearNow);
 }
 // Production remembers one format per browser. Older "both" preferences open the editor.
 const AD_SHAPES = [['both', 'Both'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']];   // Both is the default (the user, 2026-12-27)
