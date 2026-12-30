@@ -1,0 +1,46 @@
+{
+ "title": "Sunlight Landscape – Red Door trial",
+ "page": "p/686a8fb9378a/index.html",
+ "pack": {
+  "url": "p/686a8fb9378a/pack.bin",
+  "bytes": 1372846
+ },
+ "poster": "poster.jpg?v=myaaz00z",
+ "sound": "sound.m4a?v=myaaz00z",
+ "music": [
+  {
+   "id": "playful",
+   "name": "Playful",
+   "sound": "sound.m4a?v=myaaz00z",
+   "part": "part-playful.m4a?v=myaaz00z"
+  },
+  {
+   "id": "breezy-guitar",
+   "name": "Breezy guitar",
+   "sound": "sound-2.m4a?v=myaaz00z",
+   "part": "part-breezy-guitar.m4a?v=myaaz00z"
+  },
+  {
+   "id": "country-porch",
+   "name": "Country porch",
+   "sound": "sound-3.m4a?v=myaaz00z",
+   "part": "part-country-porch.m4a?v=myaaz00z"
+  },
+  {
+   "id": "sunny-whistle",
+   "name": "Sunny whistle",
+   "sound": "sound-4.m4a?v=myaaz00z",
+   "part": "part-sunny-whistle.m4a?v=myaaz00z"
+  },
+  {
+   "id": "happy-handclaps",
+   "name": "Happy handclaps",
+   "sound": "sound-5.m4a?v=myaaz00z",
+   "part": "part-happy-handclaps.m4a?v=myaaz00z"
+  }
+ ],
+ "parts": {
+  "voice": "part-voice.m4a?v=myaaz00z",
+  "effects": "part-effects.m4a?v=myaaz00z"
+ }
+}

@@ -1,0 +1,140 @@
+{
+ "name": "Sunlight Landscape",
+ "phone": "954-941-5079",
+ "website": "SunlightLandscape.com",
+ "logo": "logo.png",
+ "area": "",
+ "lang": "en",
+ "lines": [
+  {
+   "role": "announcer",
+   "from": 0.45,
+   "to": 2.74,
+   "text": "We used to be the house with the red door."
+  },
+  {
+   "role": "client",
+   "from": 3.3,
+   "to": 6,
+   "text": "A beautiful Florida lawn doesn't just happen."
+  },
+  {
+   "role": "client",
+   "from": 6.26,
+   "to": 9.39,
+   "text": "Sunlight Landscape has created them since 2005."
+  },
+  {
+   "role": "client",
+   "from": 9.65,
+   "to": 13.14,
+   "text": "They mow, fertilize, fight weeds and trim shrubs."
+  },
+  {
+   "role": "client",
+   "from": 13.4,
+   "to": 15.1,
+   "text": "No contract required, ever."
+  },
+  {
+   "role": "client",
+   "from": 15.36,
+   "to": 19.05,
+   "text": "100 percent satisfaction guaranteed, or your money back."
+  },
+  {
+   "role": "client",
+   "from": 19.31,
+   "to": 20.5,
+   "text": "Ask for a free estimate."
+  },
+  {
+   "role": "client",
+   "from": 20.9,
+   "to": 28.49,
+   "text": "Call Sunlight Landscape at 954-941-5079, or visit sunlightlandscape.com."
+  }
+ ],
+ "ribbon": [
+  "We used to be the house with the",
+  "red door."
+ ],
+ "graphics": [
+  {
+   "type": "name plate",
+   "from": 6.16,
+   "to": 9.42,
+   "text": "Sunlight",
+   "small": "Landscape",
+   "x": 408,
+   "y": 742
+  },
+  {
+   "type": "contact bar",
+   "from": 9.8,
+   "to": 16.56,
+   "x": 420,
+   "y": 762
+  },
+  {
+   "type": "logo",
+   "from": 9.95,
+   "to": 16.56,
+   "x": 1392
+  },
+  {
+   "type": "badge",
+   "kind": "years",
+   "from": 7.32,
+   "to": 9.42,
+   "text": "Since 2005",
+   "small": "",
+   "x": 222,
+   "y": 176,
+   "scale": 0.76
+  },
+  {
+   "type": "badge",
+   "kind": "service",
+   "from": 9.81,
+   "to": 12.86,
+   "text": "Fertilization",
+   "small": "& Weed Control",
+   "x": 330,
+   "y": 206,
+   "scale": 1
+  },
+  {
+   "type": "badge",
+   "kind": "promise",
+   "from": 14.46,
+   "to": 16.56,
+   "text": "100% Satisfaction",
+   "small": "Or Money Back",
+   "x": 1262,
+   "y": 206,
+   "scale": 1
+  },
+  {
+   "type": "end card",
+   "from": 20.52,
+   "to": 30
+  }
+ ],
+ "digits": [
+  22.49,
+  22.78,
+  23.08,
+  23.67,
+  23.96,
+  24.26,
+  24.99,
+  25.27,
+  25.63,
+  26
+ ],
+ "urlTimes": [
+  26.63,
+  28.49
+ ]
+}
