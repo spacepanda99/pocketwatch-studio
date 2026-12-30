@@ -167,67 +167,6 @@ function flowers(){
   at(x,d.y+4,()=>g.drawImage(drift(d),-h/2,-h*.96,h,h),(1-a)*.5*(d.i%2?1:-1)+.012*sin(t*1.7+d.i),mix(.25,1,pop),pop)
  }
 }
-// Separate paper letters with a shared cut edge. Draw the backing for the
-// whole line first, so the edge never covers a neighbouring letter.
-function titleLine(words,starts,y,size,face,hero){
- g.save();
- g.font='900 '+size+'px '+face;g.textAlign='center';g.textBaseline='alphabetic';
- g.lineJoin='round';
- const tracking=hero?size*.036:0;
- const widths=words.map(w=>g.measureText(w).width+tracking*(w.length-1)),gap=size*(hero?.33:.27);
- const width=widths.reduce((a,b)=>a+b)+gap*(words.length-1);
- const scale=Math.min(1,(hero?970:1300)/width);
- let pen=-width/2;
- const parts=[];
- words.forEach((word,i)=>{
-  let prefix='';
-  for(const chr of hero?[...word]:[word]){
-   const left=g.measureText(prefix).width,advance=g.measureText(chr).width;
-   prefix+=chr;
-   const x=pen+g.measureText(prefix).width-advance/2+tracking*(prefix.length-1);
-   const n=parts.length,sign=n%2?1:-1;
-   const u=sat((t-starts[i]-(hero?left/size*.075:0))/(hero?.39:.27));
-   const out=ease(3.05+n*.025,3.35+n*.025);
-   const pop=1-(1-u)**3+sin(PI*u)*u*(hero?.39:.33);
-   const rise=(hero?123:67)*(1-pop)-out*out*124;
-   parts.push({chr,x,dy:rise+(hero?-14:24)*(x/width)**2*4,
-    angle:sign*(1-pop)*.43+sign*out*.25+(hero?-.065:.105)*x/(width/2),
-    s:pop*(1-out)});
-  }
-  pen+=widths[i]+gap
- });
- g.translate(800,y);g.scale(scale,scale);
- for(let pass=0;pass<3;pass++)for(const {chr,x,dy,angle,s} of parts){
-  if(s<.005)continue;
-  at(x,dy-size*.35,()=>{
-   if(pass<2){
-    g.strokeStyle=pass?ivory:ink;g.lineWidth=size*(pass?.153:.181);
-    if(!pass)cast(hero?8:5);
-    g.strokeText(chr,0,size*(pass?.35:.397))
-   }else{
-    if(hero){
-     g.fillStyle='#81232c';g.fillText(chr,0,size*.383);
-     g.fillStyle=grad(-size*.4,size*.75,'#fa633e','#da3028','#ad1725')
-    }else g.fillStyle=ink;
-    g.fillText(chr,0,size*.35)
-   }
-  },angle,s,s*(1+.09*sin(PI*Math.min(s,1))))
- }
- g.restore();
- if(hero)for(const side of [-1,1]){
-  const a=ease(side<0?1.88:2.18,side<0?2.32:2.62)*(1-ease(3.15,3.51));
-  if(a>0)at(800+side*(width*scale/2+85),y-38,()=>{
-   leaf(0,0,134,56,.45,greens[4]);leaf(0,0,111,51,1.32,cool[3]);
-   leaf(0,0,85,39,2.15,greens[3]);daisy(0,0,49,ivory,4*a)
-  },side*(a-1)*.85,side*a,a)
- }
-}
-function openingTitle(){
- const [lead,hero]=D.ribbon.map(line=>line.split(/\s+/));
- const spanish=D.lang==='es';
- titleLine(lead,spanish?[.16,.46,.87,1.07,1.42,1.57]:[.36,.66,.91,1.02,1.16,1.29,1.61,1.77],508,80,'Round',false);
- titleLine(hero,spanish?[1.72,2.22]:[1.89,2.14],742,211,'Garden',true)
-}
 // One camera for the whole film. Keys are [time, x, y, zoom, roll]; the path between them is
 // smooth in position and speed, so the camera never jumps and never stops dead.
 const KEYS=[
@@ -506,18 +445,6 @@ function wheel(){
  for(let [r,c] of [[118,'#1c2f36'],[95,'#31494e'],[86,'#132b34'],[71,ivory],[56,'#acbbaa'],[39,'#627c78'],[29,'#fbbe39']])E(0,0,r,r,c,3);
  for(let k=0;k<6;k++)E(cos(k*TAU/6)*48,sin(k*TAU/6)*48,5,5,ink,1)
 }
-function responsive(s,x,y,size,w,c,phone){
- g.save();g.font='900 '+size+'px Round';g.fontKerning='none';
- const widths=Array.from(s,z=>g.measureText(z).width),total=widths.reduce((a,b)=>a+b,0);
- g.translate(x,y);g.scale(Math.min(w/total,1),1);
- let cursor=-total/2,n=0;
- Array.from(s).forEach((z,i)=>{
- let start=phone?(/\d/.test(z)?D.digits[n++]:-2):mix(...D.urlTimes,i/s.length);
- let p=sin(PI*sat((t-start)/(phone?.35:.42)));
- at(cursor+widths[i]/2,-size*.086*p,()=>text(z,0,0,size,2*size,p>.41?(phone?wine:ink):c),0,1,1+p*.1);
- cursor+=widths[i]
- });g.restore()
-}
 // The camera settles on the finished house, then eases down to the curb as the truck rolls in.
 function truck(end){
  const tilt=(cam.y-450)/113,curb=210*(1-tilt);
@@ -533,11 +460,9 @@ function truck(end){
  at(v,curb,()=>{
  const bounce=3*sin(23*arrive)*(1-arrive)+3*sin(13*depart)*depart;
  at(0,bounce,()=>{
- layer('truck',0,0,1600,900,chassis);
- text(D.name,1025,328,60,801,ink,'Garden',1.4);
- L(655,363,1395,363,'#db9d45',3);
- responsive(D.phone,1025,422,106,812,ink,true);
- responsive(D.website,1025,500,63,770,wine,false);
+ layer('truck',0,0,1600,900,()=>{chassis();panelArt()},1.35);
+ panelLine(D.phone,1026,468,118,800,'night',true);
+ panelLine(D.website,1026,536,56,590,'plain',false);
  });
  for(let x of [312,1252])at(x,692,()=>layer('tire',-132,-132,264,264,()=>at(132,132,wheel),1.6),v/122);
  });
@@ -555,28 +480,6 @@ function butterflyFlight(){
  const go=ease(19.2,22.6),a=ease(26,28.4);
  x=mix(x,1094,go)-394*a;y=mix(y,68+19*sin(t*3)*(1-go),go)-70*sin(go*PI)-224*a;
  butterfly(x,y,mix(.73,.82,go)*cam.z**.45,rest?.35:1)
-}
-function plates(){
- if(opt.get('graphics')==='0')return;
- for(let item of D.graphics){
- let {type,from,to}=item;if(t<=from||t>=to||type==='end card')continue;
- let k=ease(from,from+.37)*(1-ease(to-.32,to));
- if(type==='logo')at(1356+530*(1-k),741,()=>{R(-163,-88,326,177,ink,24,8);R(-155,-81,310,162,ivory,17,3);badgeLogo(0,0,284,132)});
- else if(type==='badge'){
- let x=from>9.4&&from<12?302:item.text.length>11?1308:1351;
- at(x,116,()=>{let w=item.text.length>11?460:354;
- R(-w/2,-54,w,108,honey,54,6);R(-w/2+6,-49,w-12,96,ink,47,4);
- leaf(-w/2+55,19,44,22,-.53,'#c8e57a',2);leaf(-w/2+57,19,32,16,.71,'#93cf71',2);
- text(item.text,29,2,46,w-99,ivory)},-.055*k,k)
- }else{
- let name=type==='name plate';
- at(385-(1-k)*893,749,()=>{
- R(-320,-84,640,168,honey,23,7);R(-314,-79,628,155,name?ink:ivory,19,4);
- if(name){text(item.text,0,-25,87,570,cream,'Garden',3);text(item.small,0,45,48,565,'#ffc856')}
- else{text(D.phone,0,-30,73,580,ink);text(D.website,0,38,49,576,wine)}
- })
- }
- }
 }
 function butterfly(x,y,s,speed=1){
  let a=speed<1?.72+.2*sin(t*6):sin(t*17)*.34+.65;

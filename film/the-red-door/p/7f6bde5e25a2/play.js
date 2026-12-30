@@ -29,7 +29,7 @@ window.filmReady=(async()=>{
  mark=new Image();mark.src='client/'+D.logo;
  shrubData=await (await fetch('shrub.json')).json();
  await Promise.all([porchPlate.decode(),flora.decode(),mark.decode(),document.fonts.load('900 64px Garden'),document.fonts.load('900 64px Round')]);
- const first=[1,6,9.8,11,13.5,15.6,17,18.6,23];
+ const first=[2.85,6,7.8,9.8,11.4,13.5,15,17,18.6,23];
  for(const [i,time] of first.entries()){renderAt(time);window.filmStep=(i+1)/first.length;await new Promise(done=>setTimeout(done))}
  renderAt(opt.has('t')?Number(opt.get('t')):opt.has('play')?0:2.8);
  screenC.onclick=toggle;window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();toggle()}};
