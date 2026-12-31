@@ -290,7 +290,7 @@ const BADGE={
      if(lines.length>1){paperLine(lines[0],0,98,lines[0].length>9?48:57,{cut:'wine',face:'Garden',max:236,s:1.7});paperLine(lines[1],0,157,57,{cut:'night',face:'Garden',max:236,s:1.7})}
      else paperLine(lines[0],0,134,74,{cut:'night',face:'Garden',max:274,s:1.7})
     });
-    if(a>.3&&go<1){const k=ease(.3,.45,a)*(1-ease(1.45,1.67,a)),open=.10+.30*Math.abs(sin(go*PI*6));alpha(1,()=>at(sx-8,2-150*(1-k),()=>pic('blades'+Math.round(open*20),420,220,220,110,()=>shears(0,0,open)),0,-.62,.62))}
+    if(a>.3&&go<1){const k=ease(.3,.45,a)*(1-ease(1.45,1.67,a)),open=.08+.17*Math.abs(sin(go*PI*6));alpha(1,()=>at(sx-8,-16-150*(1-k),()=>pic('blades'+Math.round(open*20),420,220,220,110,()=>shears(0,0,open)),0,-.62,.62))}
    })
   },swing(a,2)*.6,1)
  },
