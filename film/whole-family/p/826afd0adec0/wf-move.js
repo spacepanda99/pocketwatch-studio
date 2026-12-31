@@ -15,7 +15,7 @@ function track(keys){
   return S[i].map((_,c)=>(2*u3-3*u2+1)*keys[i][c+1]+(u3-2*u2+u)*h*S[i][c]+(3*u2-2*u3)*keys[i+1][c+1]+(u3-u2)*h*S[i+1][c])}
 }
 const path=track([[0,291,715,1/3.2],[2.75,296,720,1/3.3],[3.45,540,600,.55],[4.3,800,462,1],[30,800,462,1]]); // time, x, y, 1/zoom
-const VIEWS=[null,[716,566,1.75],[1395,424,2.13],[905,567,2.4],[880,468,1.02],[1122,562,1.32],[STREET+800,450,1]]; // held framings: x, y, zoom
+const VIEWS=[null,[716,566,1.75],[1340,424,2.13],[905,567,2.4],[880,468,1.02],[1122,562,1.32],[STREET+800,450,1]]; // held framings: x, y, zoom
 const CUTS_AT=[5.6,10.5,12.38,14.83],BULB=[17.1,17.9],CLOTH=[19.35,20.45];
 let view=0;
 const look=(time,v=view)=>{if(!v){const [x,y,w]=path(time);return {x,y,z:1/w,roll:0}}const [x,y,z]=VIEWS[v];return {x,y,z,roll:0}};
