@@ -1,0 +1,51 @@
+{
+  "phone": "555-555-0148",
+  "website": "MapleAndMain.example",
+  "logo": "mark.svg",
+  "wordStarts": [
+    0.18,
+    0.65,
+    0.94,
+    1.46,
+    2.04,
+    2.3,
+    2.87,
+    3.46,
+    3.77,
+    4.01
+  ],
+  "digits": [
+    23.1,
+    23.48,
+    23.85,
+    24.42,
+    24.77,
+    25.14,
+    25.69,
+    26.07,
+    26.42,
+    26.8
+  ],
+  "graphics": [
+    {
+      "type": "end card",
+      "from": 22.1,
+      "to": 30
+    }
+  ],
+  "name": "Maple & Main Roofing",
+  "sample": true,
+  "lang": "en",
+  "lines": [
+    {
+      "role": "announcer",
+      "text": "Everyone loved Grandma’s quilt. Our patchwork roof? Not so much.",
+      "from": 0.18,
+      "to": 4.4
+    }
+  ],
+  "urlTimes": [
+    27.45,
+    29.27
+  ]
+}
