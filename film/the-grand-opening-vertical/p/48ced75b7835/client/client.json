@@ -1,0 +1,127 @@
+{
+ "name": "Gibbs Landscape Company",
+ "phone": "770-432-7761",
+ "website": "GibbsLandscape.com",
+ "logo": "logo.png",
+ "area": "Atlanta, Georgia",
+ "lang": "en",
+ "lines": [
+  {
+   "role": "announcer",
+   "from": 0.45,
+   "to": 7.15,
+   "text": "Gibbs Landscape Company finished our flower beds this morning. By lunchtime, there was a line around the block."
+  },
+  {
+   "role": "client",
+   "from": 7.566,
+   "to": 12.47,
+   "text": "Gibbs Landscape Company has been caring for Atlanta gardens since 1964."
+  },
+  {
+   "role": "client",
+   "from": 12.699,
+   "to": 17.594,
+   "text": "We prune shrubs by hand, edge your lawn, and fill your beds with seasonal color."
+  },
+  {
+   "role": "client",
+   "from": 17.813,
+   "to": 21.621,
+   "text": "Choose weekly care or a seasonal cleanup. Request a quote today."
+  },
+  {
+   "role": "client",
+   "from": 21.84,
+   "to": 29.411,
+   "text": "Call Gibbs Landscape Company at 770-432-7761, or visit GibbsLandscape.com."
+  }
+ ],
+ "graphics": [
+  {
+   "type": "end card",
+   "from": 22.8,
+   "to": 30
+  }
+ ],
+ "digits": [
+  21.85,
+  22.095000000000002,
+  22.34,
+  22.585,
+  22.830000000000002,
+  23.075000000000003,
+  23.32,
+  23.565,
+  23.810000000000002,
+  24.055
+ ],
+ "urlTimes": [
+  24.78,
+  26.23
+ ],
+ "brand": "#4d7b2b",
+ "vertical": {
+  "headline": {
+   "highlight": 1,
+   "text": "New flower beds this morning.",
+   "wordTimes": [
+    0.38,
+    0.68,
+    0.95,
+    1.24,
+    1.51
+   ],
+   "after": "By noon, a line around the block.",
+   "afterTime": 2.44
+  },
+  "bubbles": [
+   {
+    "x": 296,
+    "y": 1000,
+    "r": 190,
+    "text": "Gibbs",
+    "small": "Landscape Company",
+    "from": 5.55
+   },
+   {
+    "x": 690,
+    "y": 560,
+    "r": 165,
+    "text": "Since 1964",
+    "from": 6.68,
+    "shape": "marquee",
+    "size": 0.86
+   },
+   {
+    "x": 696,
+    "y": 1050,
+    "r": 180,
+    "text": "Caring for Atlanta gardens",
+    "from": 7.85
+   }
+  ],
+  "circleText": {
+   "line": 2,
+   "from": 10.39,
+   "to": 12.18,
+   "out": 14.05,
+   "rows": [
+    2,
+    3,
+    3,
+    4,
+    2,
+    1
+   ],
+   "y": 1000
+  },
+  "card": {
+   "line": 3,
+   "from": 14.32,
+   "to": 17.85,
+   "wordsFrom": 0.16,
+   "wordsTo": 1.56
+  }
+ }
+}
