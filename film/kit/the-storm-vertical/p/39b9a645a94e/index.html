@@ -1,0 +1,8 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Storm, vertical • Pocket Watch</title><link rel="modulepreload" href="tsv.js"><link rel="modulepreload" href="tsv.js">
+<style>@font-face{font-family:Lilita;src:url(film/lilita-one-latin-400-normal.woff2)}@font-face{font-family:Round;src:url(fonts/Nunito.ttf);font-weight:200 1000}
+body{margin:0;display:grid;place-items:center;background:black;height:100dvh;overflow:hidden}canvas{height:min(100dvh,177.77778vw);aspect-ratio:9/16;cursor:pointer}
+#film{position:absolute;left:-4000px;top:0;width:1600px;height:900px;border:0;visibility:hidden}</style>
+<canvas id="v" width="1080" height="1920" aria-label="The Storm, vertical. Click or press Space to play or pause."></canvas>
+<script>window.filmPack=async u=>{try{return parent!==window&&parent.filmPack?await parent.filmPack('film/'+u):null}catch{return null}}</script><!-- before the film inside: it asks this page for its files -->
+<iframe id="film" src="film/index.html?graphics=0" aria-hidden="true" tabindex="-1"></iframe>
+<script src="tsv.js"></script></html>
