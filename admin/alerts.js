@@ -145,7 +145,7 @@ function card(x, { stepFile, when, pageUrl }) {
 }
 
 export function alertsHtml(al, ctx) {
-  const pc = al.pc.map((p) => `<article class="al pc"><p class="al-why"><b>Factory PC.</b> ${esc(p.text)}</p></article>`).join('');
+  const pc = al.pc.map((p) => `<article class="al pc"><p class="al-why"><b>${esc(p.name || 'Factory PC')}.</b> ${esc(p.text)}</p></article>`).join('');
   if (!pc && !al.items.length) return '<p class="caul-empty">Nothing needs you.</p>';
   const list = showAll ? al.items : al.items.slice(0, FIRST);
   return `${pc}${al.items.length ? `<p class="al-lead">Fix it here or tell the manager what to do, then press Return to manager. It saves a rule when the same thing could happen again. If it can't fix it, the business comes back here with the reason. Recording a line again costs about a cent.</p>` : ''}

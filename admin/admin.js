@@ -7,7 +7,7 @@ import { getStorage, ref, getBytes } from 'https://www.gstatic.com/firebasejs/10
 import { castSpellEffect } from './spell.js?v=1';
 import { runCard, statsCard, flowchart, tickClocks } from './runs.js?v=8';
 import { scriptsCard, wireScripts } from './claude-scripts.js?v=3';
-import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature, allLinesHtml, wireLines } from './alerts.js?v=5';
+import { alertsHtml, rulesHtml, wireAlerts, wireRules, showCount, signature, allLinesHtml, wireLines } from './alerts.js?v=6';
 
 // a Firebase web config is public by design; access is decided by the signed-in account's admin claim
 const app = initializeApp({ apiKey: 'AIzaSyBR6Y178cCWBqsF3mpLIbH_SWpDlU_VThU', authDomain: 'skillsprouts-f2787.firebaseapp.com', projectId: 'skillsprouts-f2787', storageBucket: 'skillsprouts-f2787.firebasestorage.app', appId: '1:672662248930:web:acabdf8ad026f80d0cadbb' });
@@ -2871,6 +2871,14 @@ async function checkAlerts() {
   alertsAt = Date.now();
   try { showCount($('#alert-count'), await getAlerts()); } catch { /* the next page asks again */ }
 }
+// one line per computer, only when there is more than one
+function computersHtml(list) {
+  if (!list || list.length < 2) return '';
+  return `<ul class="pcs">${[...list].sort((a, b) => (a.role === 'helper') - (b.role === 'helper') || a.name.localeCompare(b.name)).map((c) => {
+    const up = Date.now() - (c.at || 0) < (c.current ? 20 : 5) * 60000;
+    return `<li><i class="cb-dot ${!up ? 'off' : c.current ? 'busy' : 'on'}"></i><b>${esc(c.name)}</b><span>${!up ? `off, last seen ${c.at ? when(c.at) : 'never'}` : c.pausedWhy ? 'paused' : c.current ? esc(c.current.label || c.current.type) : 'ready'}</span></li>`;
+  }).join('')}</ul>`;
+}
 views.factory = async (el) => {
   const [d, s, al] = await Promise.all([api('listJobs'), api('getSettings'), getAlerts().catch((e) => ({ ...noAlerts, error: errText(e) })), factorySteps()]);
   const nAlerts = al.items.length + al.pc.length, sig = signature(al); alertsAt = Date.now(); showCount($('#alert-count'), al);
@@ -2881,12 +2889,13 @@ views.factory = async (el) => {
       <span class="cb-s">${w ? when(w.at) : 'never seen'}${w && w.spend ? ` · $${Number(w.spend.usd).toFixed(2)}/$${w.spend.cap}` : ''}</span>
       <button class="cb-i ${paused ? 'hot' : ''}" id="pause" title="${paused ? 'Resume the factory' : 'Pause the factory'}" aria-label="${paused ? 'Resume the factory' : 'Pause the factory'}">${paused ? ic('<path d="M7 4v16l13-8z"/>') : ic('<path d="M8 5v14M16 5v14"/>')}</button>
       <button class="cb-i" id="reload" title="Refresh" aria-label="Refresh">${ic('<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/>')}</button></div>
+    ${computersHtml(d.computers)}
     ${fold('alerts', 'Alerts', al.error ? 'could not load' : nAlerts || 'none', al.error ? `<p class="warn">${esc(al.error)}</p>` : alertsHtml(al, { stepFile, when, pageUrl }), { open: nAlerts > 0 ? folds.alerts !== sig : false, hot: nAlerts > 0 })}
     <div id="sec-proc"></div><div id="sec-done"></div>
     ${fold('rules', 'What the manager has learned', (al.rules || []).length || 'nothing yet', rulesHtml(al, { when }))}
     ${fold('jobs', 'Job log', d.jobs.length || '', `<div class="card">
       ${d.jobs.length ? d.jobs.map((j) => `<details data-log="${esc(j.id)}"${openLogs.has(j.id) ? ' open' : ''}>
-        <summary>${tag(j.status)} <b>${esc(j.label || j.type)}</b> <span class="small soft">${esc(j.type)}${j.paid ? ', paid' : ''} · ${when(j.createdAt)}</span>
+        <summary>${tag(j.status)} <b>${esc(j.label || j.type)}</b> <span class="small soft">${esc(j.type)}${j.paid ? ', paid' : ''}${(d.computers || []).length > 1 && j.pc ? ` · ${esc((d.computers.find((c) => c.id === j.pc) || { name: j.pc }).name)}` : ''} · ${when(j.createdAt)}</span>
         ${j.status === 'queued' ? ` <button class="link" data-cancel="${esc(j.id)}">Cancel</button>` : ''}</summary>
         ${j.error ? `<p class="warn">${esc(j.error)}</p>` : ''}${j.result && web(j.result.url) ? `<p><a href="${esc(j.result.url)}" target="_blank" rel="noopener">Download the MP4</a></p>` : ''}
         <pre>${esc(j.log || 'No log yet.')}</pre>

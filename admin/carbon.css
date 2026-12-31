@@ -460,6 +460,10 @@
 }
 .caul-bar .cb-t {font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .caul-bar .cb-s {flex:1;min-width:0;color:#b8bdc6;font:12px monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcs {list-style:none;margin:-6px 0 12px;padding:0;display:grid;gap:1px;background:var(--brushed),linear-gradient(116deg,#302e2d,#111215 55%,#262629);color:#f7f8fa;font:13px Arial,sans-serif}
+.pcs li {display:flex;align-items:center;gap:8px;min-height:30px;padding:2px 12px;min-width:0}
+.pcs b {flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcs span {flex:1;min-width:0;color:#b8bdc6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cb-dot {flex:none;width:9px;height:9px;border-radius:50%;background:#71eeaa;box-shadow:0 0 8px #71eeaa}
 .cb-dot.busy {background:#ffb45d;box-shadow:0 0 8px #ffb45d}
 .cb-dot.off {background:#ff8686;box-shadow:0 0 8px #ff8686}
