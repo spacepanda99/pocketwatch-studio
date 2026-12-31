@@ -190,6 +190,26 @@ const BADGE={
    if(lines.length>1){paperLine(lines[0],0,164,62,{cut:'sign',face:'Garden',max:290,s:1.7});paperLine(lines[1],0,228,62,{cut:'sign',face:'Garden',max:270,s:1.7})}
    else paperLine(lines[0],0,200,70,{cut:'sign',face:'Garden',max:300,s:1.7})}),.10*sin(a*7)*Math.exp(-a*2.4))
  },
+ // a fishing float comes down on its line, with a fish already on the hook
+ float(item,a,out){
+  const m=item.text.match(/^(\D*?)\s*(\d[\d,]*\+?)\s*(.*)$/)||[0,'',item.text,''],top=m[1].trim(),low=m[3].trim(),y=-470*(1-spring(sat(a/.62)))-500*out*out,sw=swing(a);
+  at(0,-30,()=>{g.translate(0,30);
+   fishline(0,-40,y+66);
+   at(0,y+306,()=>pic('fish',230,190,115,20,()=>{L(0,-10,0,16,'#fff3cf',2.4);g.beginPath();g.moveTo(0,14);g.lineTo(0,34);g.arc(-9,34,9,0,PI*.95);g.strokeStyle='#5f7f80';g.lineWidth=4;g.lineCap='round';g.stroke();
+    at(-6,94,()=>{fishShape('#ff9a3a','#e0602a');for(let i=0;i<3;i++)for(let j=-1;j<2;j++){g.beginPath();g.arc(-26+i*17,j*9,6,-1.2,1.2);g.strokeStyle='#c9501f88';g.lineWidth=2;g.stroke()}},-PI/2+.12,1.02)}),-sw*1.5+.10*sin(a*7.5)*Math.exp(-a*.8));
+   at(0,y+190,()=>pic('float',300,320,150,160,()=>{
+    R(-13,-150,26,44,'#e9a02c',7,5);R(-8,-148,7,40,'#ffd569',3);E(0,-148,15,9,'#b5701a',3);R(-10,104,20,30,'#e9a02c',6,4);
+    E(0,0,125,125,'#0b3135',10);E(0,0,118,118,'#fbf4e2',3);
+    g.save();g.beginPath();g.arc(0,0,118,0,TAU);g.clip();
+    R(-130,-130,260,102,grad(-118,96,'#ff6a45','#c9241f'));P('M-118 -20A118 118 0 0 0 118 -20V118H-118Z',grad(20,98,'#fffaf0','#e4d6b4'));
+    P('M-92 -74Q-60 -112 -8 -112Q-62 -92 -84 -44Z','#ffffff55');
+    R(-130,-36,260,88,honey,0,6);R(-130,-28,260,72,'#11474a',0,2);
+    g.lineWidth=5;g.strokeStyle='#3a100c55';g.beginPath();g.arc(0,0,117,-.4,2.0);g.stroke();g.restore();
+    if(top)paperLine(top.toUpperCase(),0,-51,37,{cut:'plain',track:.10,max:148,arc:-.10,s:1.7});
+    paperLine(m[2],0,37,m[2].length>3?84:92,{cut:'sign',face:'Garden',max:196,s:1.7});
+    if(low){const [p,q]=low.length>12?two(low):[low];if(q){paperLine(p.toUpperCase(),0,71,23,{cut:'night',track:.03,max:150,s:1.7});paperLine(q.toUpperCase(),0,95,21,{cut:'night',track:.02,max:112,s:1.7})}else paperLine(p.toUpperCase(),0,84,28,{cut:'night',track:.04,max:134,s:1.7})}}))
+  },sw)
+ },
  // a week on the wall: the old page folds over, six mown days and one for fishing
  calendar(item,a,out){
   const y=-400*(1-spring(sat(a/.55)))-460*out*out,lines=two(item.text),fold=ease(.22,.66,a),sy=cos(PI*fold);
@@ -387,7 +407,7 @@ const BADGE={
  birdhouse(item,a,out){
   const [top,num,low]=yearParts(item.text),y=560*(1-spring(sat(a/.55)))+600*out*out,peek=ease(.6,.85,a)*(1-ease(2.6,2.8,a)),blink=Math.abs(a-1.5)<.06;
   at(0,y,()=>{
-   pic('bhpost',70,420,35,20,()=>{R(-17,0,34,390,'#7a4527',4,8);R(-17,0,11,390,'#b5743f',3)});
+   if(item.post!==0)pic('bhpost',70,420,35,20,()=>{R(-17,0,34,390,'#7a4527',4,8);R(-17,0,11,390,'#b5743f',3)});
    at(0,0,()=>{pic('bhback',420,440,210,300,()=>{P('M-150 -110L0 -240L150 -110V60H-150Z','#0b3135',12);P('M-142 -106L0 -230L142 -106V52H-142Z',grad(-230,280,'#2f9b90','#17605c'),3);for(let i=0;i<7;i++)L(-140,-96+i*22,140,-96+i*22,'#0e4a4755',3);E(0,-140,46,46,'#0b3135',3);E(0,-140,39,39,'#1c1512')});
     g.save();g.beginPath();g.arc(0,-140,39,0,TAU);g.rect(0,-220,130,120);g.clip();
     at(-52+70*peek,-132,()=>pic('bhbird',150,130,60,70,()=>{E(0,0,44,40,'#e8695a',5);E(-6,-6,40,32,'#3b6f8f',3);E(8,12,30,24,'#ffb04e',2);P('M38 -6L70 2L38 12Z','#f0a92e',3);E(18,-10,9,9,ivory,1);E(20,-10,5.4,5.4,'#1c1512')}),.08*sin(t*5)*peek);if(blink&&peek>.9)L(26,-142,46,-142,'#2b5873',11);
@@ -455,8 +475,9 @@ function panelLine(str,x,y,k,max,cut,phone){
   for(const {chr,px,p} of jobs)at(px,-k*.10*p,()=>{const lit=p>.41?(phone?'wine':'lit'):cut;if(pass==='back'&&!CUTS[lit].back)return;const w=wideOf(chr,'Round',k);g.drawImage(sheet(chr,'Round',k,lit,pass,1.25),-w/2,-k*1.10,w,k*1.56)},0,1+p*.13)}},0,fit)
 }
 CUTS.lit={face:['#ffe08a','#f8b538'],back:['#5a0f14',.09]};
+CUTS.sun={face:['#ffe79c','#f8b538'],back:['#06282b',.10]};
 // The words on the truck. x is the middle of its panel.
 function truckWords(x=1026){at(x-1026,0,()=>{layerOf('panel',560,250,940,370,panelArt);panelLine(D.phone,1026,468,118,800,'night',true);panelLine(D.website,1026,536,56,590,'plain',false)})}
 function layerOf(key,x,y,w,h,fn){g.drawImage(bake('badge'+key,w,h,()=>{g.translate(-x,-y);fn()},1.35),x,y,w,h)}
-return {plates,badges,truckWords,paperLine,paperWords,BADGE,CUTS,spring,sheet}
+return {plates,badges,truckWords,panelLine,paperLine,paperWords,BADGE,CUTS,spring,sheet}
 })();
