@@ -1,0 +1,133 @@
+{
+ "name": "Gibbs Landscape Company",
+ "phone": "770-432-7761",
+ "website": "GibbsLandscape.com",
+ "logo": "logo.png",
+ "area": "Atlanta, Georgia",
+ "lang": "en",
+ "lines": [
+  {
+   "role": "announcer",
+   "from": 0.27,
+   "to": 4.31,
+   "text": "Mom sketched our dream backyard on a napkin five summers ago."
+  },
+  {
+   "role": "client",
+   "from": 5.47,
+   "to": 10.16,
+   "text": "Gibbs Landscape Company has cared for Atlanta homes since 1964."
+  },
+  {
+   "role": "client",
+   "from": 10.87,
+   "to": 14.72,
+   "text": "Our designers work with you from the first sketch to the finished yard."
+  },
+  {
+   "role": "client",
+   "from": 15.07,
+   "to": 20.71,
+   "text": "Patios, stonework and planting, designed and installed. Request a quote today."
+  },
+  {
+   "role": "client",
+   "from": 20.83,
+   "to": 29.38,
+   "text": "Call Gibbs Landscape Company at 770-432-7761, or visit GibbsLandscape.com."
+  }
+ ],
+ "opening": {
+  "rows": [
+   3,
+   4,
+   1,
+   3
+  ],
+  "key": 7,
+  "dream": 3,
+  "wordTimes": [
+   0.27,
+   0.28,
+   0.85,
+   1.09,
+   1.53,
+   2.24,
+   2.41,
+   2.5,
+   3.02,
+   3.37,
+   3.99
+  ]
+ },
+ "graphics": [
+  {
+   "type": "name plate",
+   "from": 5.6,
+   "to": 9.4,
+   "text": "Gibbs",
+   "small": "Landscape Company"
+  },
+  {
+   "type": "contact bar",
+   "from": 9.4,
+   "to": 16.5
+  },
+  {
+   "type": "logo",
+   "from": 9.4,
+   "to": 16.5
+  },
+  {
+   "type": "badge",
+   "text": "Since 1964",
+   "shape": "clock",
+   "from": 8.7,
+   "to": 10.9,
+   "x": 1408,
+   "y": 222,
+   "size": 0.88
+  },
+  {
+   "type": "badge",
+   "text": "Design & Build",
+   "shape": "plan",
+   "from": 11.05,
+   "to": 12.8,
+   "x": 1300,
+   "y": 172,
+   "size": 0.92
+  },
+  {
+   "type": "badge",
+   "text": "Patio Pavers",
+   "shape": "pavers",
+   "from": 14.4,
+   "to": 16.5,
+   "x": 1360,
+   "y": 140,
+   "size": 0.78
+  },
+  {
+   "type": "end card",
+   "from": 20.52,
+   "to": 30
+  }
+ ],
+ "digits": [
+  22.56,
+  23.02,
+  23.49,
+  24.22,
+  24.58,
+  24.93,
+  25.49,
+  25.9,
+  26.32,
+  26.62
+ ],
+ "urlTimes": [
+  27.74,
+  29.38
+ ]
+}
