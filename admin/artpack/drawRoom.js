@@ -1755,6 +1755,14 @@ function drawStaticDepartmentFixtures(pb) {
   pb.drawIsoBox(35.6, 24.4, 1.2, 1.4, 0, 7, PALETTE.deskBirch);
   pb.drawIsoBox(35.9, 24.7, 0.5, 0.55, 7, 1, PALETTE.creamMetal);
 
+  // Water cooler with an inverted jug, drip tray and twin taps.
+  pb.drawIsoBox(32.6, 23.2, 0.86, 0.8, 0, 17, PALETTE.creamMetal);
+  pb.drawIsoBox(32.7, 23.98, 0.66, 0.18, 7, 1, PALETTE.charcoalMetal);
+  pb.drawIsoBox(32.8, 24, 0.12, 0.14, 11, 2, PALETTE.sofaTeal);
+  pb.drawIsoBox(33.1, 24, 0.12, 0.14, 11, 2, PALETTE.charcoalMetal);
+  pb.drawIsoBox(32.88, 23.45, 0.3, 0.3, 17, 2, PALETTE.sofaTeal);
+  pb.drawIsoBox(32.7, 23.3, 0.66, 0.6, 19, 9, PALETTE.sofaTeal);
+
   // Break Room Glass Beverage Fridge stocked with colorful soda cans inside
   pb.drawIsoBox(38.0, 16.8, 1.1, 1.3, 0, 34, PALETTE.creamMetal);
   pb.fillIsoFrontLeftFace(38.15, 18.12, 0.8, 6, 24, (_px, _py, u, hr) => {

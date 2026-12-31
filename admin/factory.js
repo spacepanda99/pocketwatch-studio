@@ -1,7 +1,7 @@
 // Pocket Watch admin: the live office (Factory > Live tab). Redesigned 2026-12-10 from the user's reference:
 // a warm isometric pixel-art office in six departments, with the studio sign on the back wall, a live data board
 // on the left wall, wooden desks with beige CRTs, and a worker with their own look and habits at every desk.
-// Each job is a person at a desk: awake and typing while that job runs, asleep at the desk otherwise.
+// Each job is a person at a desk: with live job status independent of their animation.
 // Tap a person to see their screen (a CRT pop-up) with everything that job shows.
 // Live data comes from the admin-only pwAdmin `factoryLive` action, polled while this tab is open and in front,
 // and stopped after 15 minutes without a touch (Firestore reads cost money).
@@ -240,9 +240,7 @@ export function mountFactory(host, { api, isOn = () => true }) {
   const scDpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
   const sc = document.createElement('canvas'); sc.style.cssText = 'position:fixed;left:-9999px;top:0;width:' + (W * WORLD_SCALE / scDpr) + 'px;height:' + (H * WORLD_SCALE / scDpr) + 'px;pointer-events:none';
   document.body.appendChild(sc);
-  const scene = createLiveOfficeScene(sc, { weather: 'sunny', staffMode: 'working', pixelScale: WORLD_SCALE / scDpr });   // fills the hidden canvas at any screen density
-  // Busy staff who carry things around the building walk the halls while awake; everyone else types at a desk.
-  const ON_FOOT = { summary: 'carrying', copy: 'carrying', foreman: 'carrying', stock: 'walking', pool: 'walking' };
+  const scene = createLiveOfficeScene(sc, { weather: 'sunny', staffMode: 'working', floorMotion: true, pixelScale: WORLD_SCALE / scDpr });   // fills the hidden canvas at any screen density
   let lastMq = '';
   const lastSt = {}; let lastWx = '';
   const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
@@ -386,7 +384,7 @@ export function mountFactory(host, { api, isOn = () => true }) {
     if (!s) return;
     openId = id;
     const on = S.ok && awake(s);
-    const status = !S.ok ? 'Connecting…' : on ? 'Working now' : !S.up ? 'Asleep · the PC is offline' : 'Asleep';
+    const status = !S.ok ? 'Connecting…' : on ? 'Working now' : !S.up ? 'Asleep · the PC is offline' : 'Idle';
     const lines = (x.full && x.full.length ? x.full : x.rows.map((r) => r.t)).filter(Boolean);
     sheet.querySelector('.fl-glass').classList.toggle('off', !on);
     sheet.querySelector('.fl-in').innerHTML = `<div class="fl-bar"><b>${escH(s.title)}</b><span class="fl-status ${on ? 'on' : ''}">${escH(status)}</span></div>
@@ -1022,7 +1020,7 @@ export function mountFactory(host, { api, isOn = () => true }) {
     lastDraw = ts;
     const t = ts / 1000;
     c = wctx; wctx.setTransform(WORLD_SCALE, 0, 0, WORLD_SCALE, 0, 0);
-    for (const p of ST) { const m = awake(p) ? (ON_FOOT[p.id] || 'working') : 'asleep'; if (lastSt[p.id] !== m) { lastSt[p.id] = m; scene.setWorker(p.id, m); } }
+    for (const p of ST) { const m = awake(p) ? 'working' : S.ok && S.up ? 'idle' : 'asleep'; if (lastSt[p.id] !== m) { lastSt[p.id] = m; scene.setWorker(p.id, m, true); } }
     const wx2 = tod === 'night' ? 'night' : tod === 'evening' || tod === 'dusk' ? 'golden' : 'sunny'; if (wx2 !== lastWx) { lastWx = wx2; scene.setWeather(wx2); }
     // the wall board: what the factory is doing, in the pack's own marquee
     { const usd = S.spend ? +S.spend.usd : null, gb = S.freeMB == null ? null : S.freeMB / 1024, working = ST.filter((p) => awake(p)).length;
@@ -1048,7 +1046,9 @@ export function mountFactory(host, { api, isOn = () => true }) {
     const pulse = 0.55 + 0.45 * Math.sin(ts / 350);
     for (const s of ST) {
       if (!awake(s)) continue;
-      const sx = Math.round((s.x + 0.5 - camX) * zoom), sy = Math.round((s.y - 64 - camY) * zoom) - 4;
+      const head = scene.getWorkerHead(s.id);
+      if (!head) continue;
+      const sx = Math.round((head.x - camX) * zoom), sy = Math.round((head.y - camY) * zoom) - 10;
       ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 6.2832); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
       ctx.beginPath(); ctx.arc(sx, sy, 6, 0, 6.2832); ctx.fillStyle = '#fbf8f0'; ctx.fill();
       ctx.globalAlpha = pulse; ctx.beginPath(); ctx.arc(sx, sy, 4, 0, 6.2832); ctx.fillStyle = '#2ee66b'; ctx.fill(); ctx.globalAlpha = 1;

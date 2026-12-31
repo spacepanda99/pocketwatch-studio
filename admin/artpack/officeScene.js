@@ -1,3 +1,4 @@
+import { createFloorMotion } from './floorMotion.js';
 import {
   drawAndCompositeHandsOverlay,
   drawAndCompositeWorker,
@@ -109,6 +110,7 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
   let marqueeOverride = options.marquee ?? null;
 
   // Per-worker state map for all 23 workers ('working' | 'asleep' | 'idle' | 'walking' | 'carrying')
+  const motion = options.floorMotion && createFloorMotion(WORKERS_DATA);
   const workerStates = {};
   for (const w of WORKERS_DATA) {
     workerStates[w.id] = normalizeState(options.initialWorkerStates?.[w.id] ?? 'working');
@@ -357,11 +359,13 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
 
     const spriteJobs = [];
     const showWorkers = staffMode === 'working';
+    const poses = motion && motion(timeSec, workerStates);
 
     WORKERS_DATA.forEach((w, idx) => {
       const chair = getChairAnchor(w);
-      const wState = workerStates[w.id] ?? 'working';
-      const isWalking = wState === 'walking' || wState === 'carrying';
+      const pose = poses && poses[w.id];
+      const wState = pose?.state ?? workerStates[w.id] ?? 'working';
+      const isWalking = !!pose || wState === 'walking' || wState === 'carrying';
       const seatedState = showWorkers && !isWalking ? wState : 'idle';
 
       worldItems.push({
@@ -371,7 +375,7 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
 
       if (showWorkers) {
         if (isWalking) {
-          const walkPose = sampleWalkPose(w.walkRoute, timeSec, idx * 1.13);
+          const walkPose = pose || sampleWalkPose(w.walkRoute, timeSec, idx * 1.13);
           const walkDepth = walkPose.pos.i + walkPose.pos.j + 0.12;
           spriteJobs.push({
             depth: walkDepth,
@@ -528,15 +532,19 @@ export function createLiveOfficeScene(targetCanvas, options = {}) {
         rafId = null;
       }
     },
-    setWorker(id, state) {
+    setWorker(id, state, deferRender = false) {
       if (!(id in workerStates)) return false;
       const norm = normalizeState(state);
       if (!VALID_STATES.has(norm)) return false;
       workerStates[id] = norm;
-      if (rafId === null) renderFrame(simTime);
+      if (!deferRender && rafId === null) renderFrame(simTime);
       return true;
     },
     getWorkerAt,
+    getWorkerHead(id) {
+      const box = lastRenderBoxes.find(b => b.worker.id === id);
+      return box && { x: box.x, y: box.boundsY };
+    },
     getWorkers() {
       return WORKERS_DATA.map((w) => ({
         id: w.id,
