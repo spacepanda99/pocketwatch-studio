@@ -1,0 +1,94 @@
+{
+ "name": "Gibbs Landscape Company",
+ "phone": "770-432-7761",
+ "website": "GibbsLandscape.com",
+ "logo": "logo.png",
+ "area": "Atlanta, Georgia",
+ "lang": "en",
+ "lines": [
+  {
+   "role": "announcer",
+   "from": 0.45,
+   "to": 6.69,
+   "text": "Gibbs Landscape Company finished our flower beds this morning. By lunchtime, there was a line around the block."
+  },
+  {
+   "role": "client",
+   "from": 7.27,
+   "to": 12.28,
+   "text": "Gibbs Landscape Company has been caring for Atlanta gardens since 1964."
+  },
+  {
+   "role": "client",
+   "from": 12.4,
+   "to": 17.39,
+   "text": "We prune shrubs by hand, edge your lawn, and fill your beds with seasonal color."
+  },
+  {
+   "role": "client",
+   "from": 17.51,
+   "to": 21.42,
+   "text": "Choose weekly care or a seasonal cleanup. Request a quote today."
+  },
+  {
+   "role": "client",
+   "from": 21.54,
+   "to": 29.39,
+   "text": "Call Gibbs Landscape Company at 770-432-7761, or visit GibbsLandscape.com."
+  }
+ ],
+ "graphics": [
+  {
+   "type": "badge",
+   "text": "Hand Pruning",
+   "shape": "hedge",
+   "from": 7.6,
+   "to": 10.2,
+   "x": 1375,
+   "y": 215,
+   "size": 0.92
+  },
+  {
+   "type": "badge",
+   "text": "Since 1964",
+   "shape": "marquee",
+   "from": 10.6,
+   "to": 13.0,
+   "x": 272,
+   "y": 205,
+   "size": 0.9
+  },
+  {
+   "type": "badge",
+   "text": "Seasonal Color",
+   "shape": "pot",
+   "from": 15.9,
+   "to": 18.0,
+   "x": 185,
+   "y": 315,
+   "size": 0.92
+  },
+  {
+   "type": "end card",
+   "from": 22.8,
+   "to": 30
+  }
+ ],
+ "digits": [
+  23.14,
+  23.56,
+  23.99,
+  24.66,
+  24.98,
+  25.3,
+  25.82,
+  26.2,
+  26.58,
+  26.86
+ ],
+ "urlTimes": [
+  27.63,
+  29.39
+ ],
+ "brand": "#4d7b2b"
+}
