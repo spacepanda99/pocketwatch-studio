@@ -1021,6 +1021,8 @@ function arrival(){
  })
 }
 function renderAt(seconds){
+ // Direct seeks need the same round stroke ends as playback through the rain.
+ main.lineCap='round';
  t=min(30,max(0,Number(seconds)||0));g=main;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;box(0,0,1920,1080,'black');
  if(t>0&&t<30){edit();g.drawImage(paper,0,0);let fade=1-s(0,.19)+s(29.36,29.94);if(fade)box(0,0,1920,1080,'rgba(0,0,0,'+fade+')')}
 }
