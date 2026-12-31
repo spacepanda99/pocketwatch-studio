@@ -1,0 +1,169 @@
+{
+ "name": "Gibbs Landscape Company",
+ "phone": "770-432-7761",
+ "website": "GibbsLandscape.com",
+ "logo": "logo.png",
+ "area": "Atlanta, Georgia",
+ "lang": "en",
+ "lines": [
+  {
+   "role": "announcer",
+   "from": 0.22,
+   "to": 2.51,
+   "text": "The whole family is coming on Saturday."
+  },
+  {
+   "role": "client",
+   "from": 4.26,
+   "to": 8.58,
+   "text": "Gibbs Landscape Company has cared for Atlanta homes since 1964."
+  },
+  {
+   "role": "client",
+   "from": 9.01,
+   "to": 13.11,
+   "text": "Every week, our crew mows, prunes by hand, and weeds your beds."
+  },
+  {
+   "role": "client",
+   "from": 14.21,
+   "to": 18.27,
+   "text": "So your yard is ready when everyone arrives. Request a quote today."
+  },
+  {
+   "role": "client",
+   "from": 18.94,
+   "to": 27.13,
+   "text": "Call Gibbs Landscape Company at 770-432-7761, or visit GibbsLandscape.com."
+  }
+ ],
+ "opening": {
+  "rows": [
+   3,
+   3,
+   1
+  ],
+  "wordTimes": [
+   0.2,
+   0.39,
+   0.74,
+   1.16,
+   1.3,
+   1.72,
+   1.92
+  ],
+  "out": 2.9
+ },
+ "graphics": [
+  {
+   "type": "name plate",
+   "from": 5.75,
+   "to": 9.1,
+   "text": "Gibbs",
+   "small": "Landscape Company"
+  },
+  {
+   "type": "contact bar",
+   "from": 9.4,
+   "to": 16.2
+  },
+  {
+   "type": "logo",
+   "from": 9.4,
+   "to": 16.2
+  },
+  {
+   "type": "badge",
+   "from": 6.4,
+   "to": 8.9,
+   "text": "Since 1964"
+  },
+  {
+   "type": "badge",
+   "from": 9.35,
+   "to": 12,
+   "text": "Hand Pruning"
+  },
+  {
+   "type": "badge",
+   "from": 12.15,
+   "to": 15.8,
+   "text": "Hand Weeding"
+  },
+  {
+   "type": "end card",
+   "from": 20.52,
+   "to": 30
+  }
+ ],
+ "digits": [
+  21.85,
+  22.095000000000002,
+  22.34,
+  22.585,
+  22.830000000000002,
+  23.075000000000003,
+  23.32,
+  23.565,
+  23.810000000000002,
+  24.055
+ ],
+ "urlTimes": [
+  24.78,
+  26.23
+ ],
+ "brand": "#4d7b2b",
+ "vertical": {
+  "headline": {
+   "highlight": 1
+  },
+  "bubbles": [
+   {
+    "x": 296,
+    "y": 1000,
+    "r": 190,
+    "text": "Gibbs",
+    "small": "Landscape Company",
+    "from": 5.55
+   },
+   {
+    "x": 712,
+    "y": 560,
+    "r": 165,
+    "text": "Since 1964",
+    "from": 6.68,
+    "shape": "cake",
+    "size": 0.92
+   },
+   {
+    "x": 696,
+    "y": 1050,
+    "r": 180,
+    "text": "Caring for Atlanta homes",
+    "from": 7.85
+   }
+  ],
+  "circleText": {
+   "line": 2,
+   "from": 10.39,
+   "to": 12.18,
+   "out": 14.05,
+   "rows": [
+    2,
+    2,
+    1,
+    3,
+    2,
+    2
+   ],
+   "y": 1000
+  },
+  "card": {
+   "line": 3,
+   "from": 14.32,
+   "to": 17.85,
+   "wordsFrom": 0.16,
+   "wordsTo": 1.56
+  }
+ }
+}
