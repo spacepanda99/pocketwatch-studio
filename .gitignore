@@ -7,3 +7,6 @@ node_modules/
 Thumbs.db
 tools/images/
 .media-mirror/
+
+# a company's film read on this PC (film/player.js)
+film/test-films/

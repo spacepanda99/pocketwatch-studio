@@ -46,6 +46,13 @@ export function fromComposite(p) {
   return { name: b.name, phone: b.phone, website: b.website, place: '', claims: [], voice: a && a.src ? { url: a.src, digits: null, lines: [] } : null };
 }
 
+// A film made for the company (tree service, landscaping): its film.json says what is on screen (ProfilePilot ad-factory/film-ads.mjs).
+const OWN_FILM = /^film-(lead-[a-z0-9-]+)$/, filmBase = (ad) => `${STORE}films/${ad.timeline.match(OWN_FILM)[1]}/`;
+export function fromFilm(f, base) {
+  const b = f.biz || {}, lines = (f.lines || []).map((l) => ({ start: l.from, end: l.to, text: l.text }));
+  return { name: b.name, phone: b.phone, website: b.website, place: b.place || '', claims: f.claims || [], voice: f.voice ? { url: new URL(f.sound, base).href, digits: f.call == null ? null : [f.call + 0.01], lines } : null };
+}
+
 // The other ads of the set against the one that is shown. Returns what doesn't match, in words.
 export async function compare(main, ads, read = getJson) {
   const wrong = [], check = (label, a) => {
@@ -54,8 +61,9 @@ export async function compare(main, ads, read = getJson) {
     if (nameKey(a.name) !== nameKey(main.name)) wrong.push(`${label} shows the name ${a.name || '(none)'}.`);
   };
   await Promise.all(ads.map(async (ad) => {
-    const n = (ad.timeline.match(/-[pv](\d)/) || [, '1'])[1], label = ad.shape === 'tall' ? `Vertical ${n}` : `Widescreen ${n}`;
+    const n = (ad.timeline.match(/-[pv](\d)/) || [, '1'])[1], own = OWN_FILM.test(ad.timeline), label = own ? ad.timeline.replace(/^film-lead-/, '') : ad.shape === 'tall' ? `Vertical ${n}` : `Widescreen ${n}`;
     try {
+      if (own) { const f = await read(filmBase(ad) + 'film.json'); return check(`${String(f.title || ad.timeline).split(' · ')[0]}${ad.shape === 'tall' ? ' (vertical)' : ''}`, fromFilm(f, filmBase(ad))); }
       if (ad.shape === 'tall') { const v = await read(`${STORE}timelines/${encodeURIComponent(ad.timeline)}/vertical.json`), b = v.biz || {}; return check(label, { name: b.name, phone: b.phone, website: b.web }); }
       if (ad.mode === 'record') return;   // drawn from the same record as the one that is shown
       const t = fromTimeline(await read(`${STORE}timelines/${encodeURIComponent(ad.timeline)}/timeline.json`)); check(label, t);
@@ -102,8 +110,9 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
     if (cards.has(x.id)) return cards.get(x.id);
     const el = document.createElement('section'), ads = (x.ads || []).filter((a) => !a.lang), c = { x, el, need: {}, facts: null, notes: null, voice: null, seenAt: 0, bad: '' }; cards.set(x.id, c);
     el.className = 'pwq-card'; el.inert = true;
-    const wide = ads.find((a) => a.shape === 'wide' && /^lead-[a-z0-9-]+$/.test(a.timeline) && !/-p[2-4]$/.test(a.timeline)), tall = ads.find((a) => a.shape === 'tall' && /-v[1-4]$/.test(a.timeline)), comp = !wide && ads.find((a) => a.composite && !a.timeline);
-    const pics = wide ? ['end', 'corner', 'phone', ...(tall ? ['tall'] : [])] : comp ? ['end', 'corner'] : [];
+    const wide = ads.find((a) => a.shape === 'wide' && /^lead-[a-z0-9-]+$/.test(a.timeline) && !/-p[2-4]$/.test(a.timeline)), tall = ads.find((a) => a.shape === 'tall' && /-v[1-4]$/.test(a.timeline)), comp = !wide && ads.find((a) => a.composite && !a.timeline),
+      films = !wide && !comp ? ads.filter((a) => OWN_FILM.test(a.timeline || '')) : [], film = films.find((a) => a.shape === 'wide') || films[0], filmTall = film && films.find((a) => a !== film && a.shape === 'tall');
+    const pics = wide ? ['end', 'corner', 'phone', ...(tall ? ['tall'] : [])] : comp ? ['end', 'corner'] : film ? ['end', 'corner', ...(filmTall ? ['tall'] : [])] : [];
     el.innerHTML = `<div class="pwq-name"><h2>${esc(x.business)}</h2><p><span>${esc([x.city, x.id].filter(Boolean).join(' · '))}</span> <i class="ab form">${isForm(x) ? 'Form' : 'Email'}</i></p><button class="pwo-btn" data-q="full">Full ads</button></div>
       <div class="pwq-notes" data-notes role="status"></div>
       <div class="pwq-pics${pics.length > 2 ? '' : ' few'}">${pics.map((k) => `<button class="pwq-pic ${k}" data-pic="${k}" aria-label="${comp && k === 'corner' ? 'Earlier in the ad' : PICTURES[k]}, larger"><span class="fr"></span><span class="wait">Loading</span></button>`).join('')}<div class="pwq-say"><b>On screen</b><ul data-claims></ul></div></div>
@@ -120,14 +129,17 @@ export function openReview({ api, toast, errText, pageUrl, items, closed }) {
     }
     c.heard = (e) => { const hit = (c.frames || []).find(([f]) => f.contentWindow === e.source); if (hit && e.data && (e.data.pwHeld || e.data.pwGone)) state(hit[1], e.data.pwHeld ? 'ok' : 'bad'); };
     c.mounts = [];
+    // a company's own film: the stills the factory saved with it
+    if (film) for (const k of pics) { const ad = k === 'tall' ? filmTall : film; getJson(filmBase(ad) + 'film.json').then((f) => { const img = new Image(), u = (f.stills || {})[k === 'corner' ? 'corner' : 'end']; img.alt = PICTURES[k]; img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain'; img.onload = () => state(k, 'ok'); img.onerror = () => state(k, 'bad'); if (!u) return state(k, 'bad'); img.src = new URL(u, filmBase(ad)).href; $(`[data-pic="${k}"] .fr`, el).append(img); }).catch(() => state(k, 'bad')); }
     if (comp) for (const k of pics) mountComposite(c, comp.composite, k, state);
     // the words, and the other ads against them
     c.ready = (async () => {
       let f;
       if (wide) f = wide.mode === 'record' ? fromRecord(await getJson(`${STORE}records/${id0(wide)}.json`)) : fromTimeline(await getJson(`${STORE}timelines/${id0(wide)}/timeline.json`));
       else if (comp) f = fromComposite(await getJson(`${COMPOSITE}${encodeURIComponent(`adPreviews/${comp.composite}/project.json`)}?alt=media`));
+      else if (film) f = fromFilm(await getJson(filmBase(film) + 'film.json'), filmBase(film));
       else return;
-      c.facts = f; const others = wide ? ads.filter((a) => a !== wide && a.timeline) : [], wrong = await compare(f, others), notes = [];
+      c.facts = f; const others = wide || film ? ads.filter((a) => a !== (wide || film) && a.timeline) : [], wrong = await compare(f, others), notes = [];
       if (nameKey(f.name) !== nameKey(x.business)) notes.push(`The ads say "${f.name}". On file it is "${x.business}".`);
       if (x.phone && phoneKey(f.phone) !== phoneKey(x.phone)) notes.push(`The ads show ${f.phone || 'no number'}. The number on file is ${x.phone}.`);
       if (siteKey(f.website) !== siteKey(x.id)) notes.push(`The ads show ${f.website || 'no website'}. Their site is ${x.id}.`);

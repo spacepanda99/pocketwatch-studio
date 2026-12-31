@@ -161,6 +161,10 @@ addEventListener('message', (e) => { if (e.source !== parent || e.origin !== loc
 // look: { music: <id in film.json> | 'none', musicVol, voiceVol, sfxVol (1 = as made), colour, phoneFx, webFx, and 'off' for a sign }
 const LOOKS = 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/timelines/';
 let F = null, base = null, look = {}, heardNow = '', soundAsk = 0; const files = {};
+// A company's own film (tree service and landscaping, 2026-12-31; id "lead-..."): the film itself is shared by every company and sits here in kit/, their words, logo and sound are in Storage.
+// The factory puts them there (ProfilePilot video-editor/ad-factory/film-ads.mjs and film-kit.mjs). On this PC they are read from film/test-films/ instead.
+const OWN = /^lead-[a-z0-9-]{2,110}$/, OWN_AT = location.hostname === 'localhost' ? new URL('test-films/', location.href).href : 'https://storage.googleapis.com/skillsprouts-f2787.firebasestorage.app/films/', KIT = /^kit\/[a-z0-9-]+\/p\/[0-9a-f]{12}\/(index\.html|pack\.bin)$/;
+const fileAt = (u) => new URL(u, KIT.test(u) ? location.href : base);
 // the view out of the window (film.json "regions": [{id, name, poster}], the first is the film as made): ?region= on this page's address, else the one saved in look.json
 const region = () => { const r = Q.get('region') || look.region || ''; return F?.regions?.some((x) => x.id === r) && r !== F.regions[0].id ? r : ''; };
 async function savedLook(id, early) {   // the film as made if it can't be read in time
@@ -171,7 +175,7 @@ const vol = (v) => (Number.isFinite(+v) && v !== '' && v != null ? clamp(+v, 0, 
 // the picked takes that differ from the voice file, and their real times for the picture (the opening words appear as they are said)
 const swaps = (l) => Object.entries(F?.takes || {}).flatMap(([n, s]) => { const t = s.list.find((x) => x.id === l.takes?.[n]); return t && t.id !== s.made ? [{ n, clear: s.clear, ...t }] : []; });
 const lookFor = (l) => ({ ...l, lines: Object.fromEntries(swaps(l).map((t) => [t.n, [t.from, t.to]])) });
-const getFile = (u) => files[u] ||= fetch(new URL(u, base)).then((r) => { if (!r.ok) throw new Error('no sound'); return r.arrayBuffer(); }).catch((e) => { delete files[u]; throw e; });
+const getFile = (u) => files[u] ||= fetch(fileAt(u)).then((r) => { if (!r.ok) throw new Error('no sound'); return r.arrayBuffer(); }).catch((e) => { delete files[u]; throw e; });
 function wav(ch, rate, k = 1) {
   const n = ch[0].length, c = ch.length, v = new DataView(new ArrayBuffer(44 + n * c * 2)), str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
   str(0, 'RIFF'); v.setUint32(4, 36 + n * c * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, c, true); v.setUint32(24, rate, true); v.setUint32(28, rate * c * 2, true); v.setUint16(32, c * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * c * 2, true);
@@ -218,7 +222,7 @@ window.filmPack = async (u) => { const get = await packing; return get ? get(u.s
 async function getPack({ url, bytes }) {
   const stop = new AbortController(); let timer; const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), 15000); };   // a phone's connection can hang without an error
   try {
-    alive(); const r = await fetch(new URL(url, base), { signal: stop.signal }); if (!r.ok) throw new Error('pack ' + r.status);
+    alive(); const r = await fetch(fileAt(url), { signal: stop.signal }); if (!r.ok) throw new Error('pack ' + r.status);
     const parts = []; let got = 0;
     if (r.body?.getReader) for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; alive(); parts.push(value); got += value.length; const p = .1 + .5 * Math.min(1, got / bytes); if (p > ring + .04) meter(p, 1.5); }
     else parts.push(await r.arrayBuffer());
@@ -230,19 +234,20 @@ async function getPack({ url, bytes }) {
 const final = (text) => Object.assign(new Error(text), { final: true });
 async function gather(alone) {   // alone: the pack failed twice, let the film's page fetch its files one by one
   if (!F || stale) {
-    const id = Q.get('c') || '', e = window.early || {}; window.early = null; if (!/^[a-z0-9-]{1,40}$/.test(id)) throw final('This video isn’t here.');
-    const [r, saved] = await Promise.all([e.film || fetch(`${id}/film.json`, { cache: 'no-cache' }), told ? look : savedLook(id, e.look)]); if (r.status === 404) throw final('This video isn’t here.'); if (!r.ok) throw new Error('film.json ' + r.status);
-    F = await r.json(); stale = false; look = saved; base = new URL(`${id}/`, location.href); document.title = F.title || 'Commercial'; poster.src = new URL(F.regions?.find((r) => r.id === region())?.poster || F.poster, base); poster.hidden = false;
+    const id = Q.get('c') || '', e = window.early || {}; window.early = null; const own = OWN.test(id), home = own ? `${OWN_AT}${id}/` : `${id}/`; if (!own && !/^[a-z0-9-]{1,40}$/.test(id)) throw final('This video isn’t here.');
+    const [r, saved] = await Promise.all([e.film || fetch(`${home}film.json`, { cache: 'no-cache' }), told ? look : savedLook(id, e.look)]); if (r.status === 404 || (own && r.status === 403)) throw final('This video isn’t here.'); if (!r.ok) throw new Error('film.json ' + r.status);
+    F = await r.json(); if (own && !(KIT.test(F.page) && KIT.test(F.pack?.url) && F.own)) { F = null; throw final('This video isn’t here.'); } stale = false; look = saved; base = new URL(home, location.href); document.title = F.title || 'Commercial'; poster.src = new URL(F.regions?.find((r) => r.id === region())?.poster || F.poster, base); poster.hidden = false;
     const c = document.createElement('canvas').getContext('webgl2'); if (!c) throw told ? new Error('no picture yet') : final('This browser can’t draw this video. Please try another browser.'); c.getExtension('WEBGL_lose_context')?.loseContext();
   }
-  if (!packing && F.pack && !alone) { packing = getPack(F.pack); packing.catch(() => {}); }
+  if (!packing && F.own) { packing = Promise.all([getPack(F.own), alone ? null : getPack(F.pack)]).then(([own, all]) => (u) => own(u) || (all && all(u))); packing.catch(() => {}); }   // their own files are nowhere else, so they always come
+  else if (!packing && F.pack && !alone) { packing = getPack(F.pack); packing.catch(() => {}); }
   // the whole sound is fetched first (about 600 KB), so it never stops to buffer and jumping about is instant
   if (!heard) { let made = look; heard = soundOf(look).catch((e) => { console.warn('sound:', e); made = look = { ...look, music: '', musicVol: 1, voiceVol: 1, sfxVol: 1, takes: {} }; return soundOf(look); }).then((b) => { if (!heardNow) sound.src = heardNow = URL.createObjectURL(b); if (heardIn(look) !== heardIn(made)) hear(look); });   // another choice was made while this one was on its way
   heard.catch(() => {}); }
 }
 async function build() {
   const old = film; film = document.createElement('iframe'); Object.assign(film, { id: 'film', title: F.title || 'Commercial', tabIndex: -1 }); film.setAttribute('aria-hidden', 'true');   // a new frame each time: a second address in the same one would add a step to the Back button
-  film.src = new URL(F.page + '?dpr=1' + (/^[a-z]{1,20}$/.test(look.colour || '') ? '&colour=' + look.colour : '') + (region() ? '&region=' + region() : ''), base); old.replaceWith(film); fit();
+  film.src = fileAt(F.page).href + '?dpr=1' + (/^[a-z]{1,20}$/.test(look.colour || '') ? '&colour=' + look.colour : '') + (region() ? '&region=' + region() : ''); old.replaceWith(film); fit();
   const w = film.contentWindow, until = performance.now() + 45000; let broke = false, doc = null;
   const watch = () => { if (w.document === doc) return; doc = w.document; for (const n of ['error', 'unhandledrejection']) w.addEventListener(n, () => { broke = true; }, true); };   // a file that never came
   watch(); await packing; meter(.72, 4);

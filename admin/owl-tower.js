@@ -64,7 +64,7 @@ export async function mountTower(el, { esc, toast, act, api, on, when, pageUrl, 
   }
   // Quick review: one screen a business (tower-review.js). The sound is unlocked inside this tap.
   async function review(b, items) {
-    b.disabled = true; const R = await import('./tower-review.js?v=3').catch(() => null); b.disabled = false; if (!R) return toast('Quick review didn\'t load. Try again.', true);
+    b.disabled = true; const R = await import('./tower-review.js?v=4').catch(() => null); b.disabled = false; if (!R) return toast('Quick review didn\'t load. Try again.', true);
     R.unlock(); R.openReview({ api, toast, errText, pageUrl, items, closed: async ({ approved }) => { S.open = ''; await reload(); if (approved && mine()) el.querySelector('[data-ready]').scrollIntoView(); } });
   }
   async function reload() { const fresh = await api('listTower').catch(() => null); if (fresh && mine()) { d = fresh; paint(); } }

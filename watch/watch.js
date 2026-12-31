@@ -23,7 +23,7 @@ import { setFs } from './vid-fs.js?v=1';
 import {plumberAds} from '../admin/horizontal/plumber-ads.js';
 // record: the ad is an ad record (records/<id>.json, 2026-12-23), drawn live by the same player
 // a film the browser draws itself (timeline "film-<name>", 2026-12-23) plays in ../film/. Films are samples for now: no price, no empty places, no Spanish
-const isFilm = (v) => /^film-/.test(v.timeline || '');
+const isFilm = (v) => /^film-/.test(v.timeline || ''), ownFilm = (v) => /^film-lead-/.test(v.timeline || '');   // ownFilm: made for this company, for sale like any ad; other films are samples
 function timelineUrl(id, record) {
   if (/^film-/.test(id)) return new URL('../film/', document.baseURI).href + '?c=' + encodeURIComponent(id.slice(5));
   // a vertical ad (<client>-v1 … -v4, -es for Spanish) plays in the vertical player
@@ -163,7 +163,7 @@ function card(v) {
     </div>`;
   if (v.composite && !v.timeline) PWPlayer.mount(el.querySelector('.vid-frame'), v.composite);
   if (v.timeline && !isFilm(v)) langToggle(el, v.timeline, isRec(v));
-  if (isFilm(v) && preview) musicSwitch(el);
+  if (isFilm(v) && !ownFilm(v) && preview) musicSwitch(el);
   return el;
 }
 
@@ -217,8 +217,8 @@ function fillSlots(vids) {
 
 function render(d) {
   let countdown = null;
-  const sample = (d.videos || []).some(isFilm);
-  d.videos = sample ? d.videos : fillSlots(d.videos || []);
+  const own = (d.videos || []).some(ownFilm), sample = !own && (d.videos || []).some(isFilm);
+  d.videos = sample || own ? d.videos : fillSlots(d.videos || []);
   if (sample && d.videos.length === 1) document.querySelector('.w-hero h1').textContent = 'We crafted this commercial just for you, with no obligation.';
   const P = d.offer, live = P.live, end = P.end ? new Date(P.end) : null;
   const vids = d.videos || [], wide = vids.filter((v) => v.shape !== 'tall'), tall = vids.filter((v) => v.shape === 'tall');
@@ -256,7 +256,7 @@ function render(d) {
   if (pkgOn) {
     $('pkg-title').textContent = `All ${vids.length} commercials`;
     $('pkg-desc').textContent = wide.length && tall.length ? `Every commercial on this page: ${wide.length} widescreen and ${tall.length} vertical, in one checkout.` : 'Every commercial on this page, in one checkout.';
-    $('pkg-list').innerHTML = [wide.length && `${wide.length} × widescreen`, tall.length && `${tall.length} × vertical`, 'Full-quality files', 'Yours to keep', 'Exclusive local rights to the characters'].filter(Boolean).map((x) => `<li>${x}</li>`).join('');
+    $('pkg-list').innerHTML = [wide.length && `${wide.length} × widescreen`, tall.length && `${tall.length} × vertical`, 'Full-quality files', 'Yours to keep', !own && 'Exclusive local rights to the characters'].filter(Boolean).map((x) => `<li>${x}</li>`).join('');
     $('pkg-now').textContent = money(P.now.pkg);
     // during the offer the crossed-out price is the set's own regular price, so it reads $349 to $279.20
     $('pkg-was').textContent = live ? money(P.regular.pkg) : '';

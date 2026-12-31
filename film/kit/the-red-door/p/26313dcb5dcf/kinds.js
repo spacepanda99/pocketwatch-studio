@@ -1,0 +1,35 @@
+// WHICH WORDS GET WHICH BADGE (2026-12-30). The film reads this list (badges.js) and so does the factory (../../build.mjs, ../../write.mjs): the first line that fits wins.
+//   hang: it hangs from the top of the picture, so its height never changes.   mid: how far its middle lies below the point it is drawn from.
+// Words that fit no line get the plain plant marker, and the factory says that a badge is missing. Draw one in badges.js then, and add its line here.
+var badgeKinds = [
+  { shape: "clock", words: /\b24\b|\bhours?\b|day (?:or|and|&) night|emergency|standby/i },
+  { shape: "rosette", words: /guarante|satisf|warrant|money back/i },
+  { shape: "umbrella", words: /licen[sc]|insur|bonded|certif/i },
+  { shape: "tag", words: /\boff\b|%|\$|discount|save\b|coupon|\bfree (?!estimate|quote|consult|inspect)/i },
+  { shape: "clipboard", words: /estimate|quote|consult|inspect/i },
+  { shape: "birdhouse", words: /famil|local|owned|owner/i },
+  { shape: "bloom", words: /since|\byears?\b|\best\b|established|\b(?:19|20)\d\d\b/i },
+  { shape: "sprout", words: /\beco\b|organic|friendly|phosph/i },
+  { shape: "mole", words: /\bmoles?\b|gopher|\bvoles?\b/i },
+  { shape: "snow", words: /snow|\bplow|\bice\b|\bsalt|de-?ic/i },
+  { shape: "swatter", words: /pest|mosquito|\bticks?\b|flea|insect|\bbugs?\b|grub/i },
+  { shape: "pond", words: /\bponds?\b|water ?fall|water feature|fountain/i },
+  { shape: "sprinkler", words: /sprinkl|irrigat|\bdrip\b/i },
+  { shape: "drain", words: /drain|downspout/i },
+  { shape: "lantern", words: /lighting|(?:landscape|outdoor|path|garden) lights?\b/i },
+  { shape: "wall", words: /\bwalls?\b|stonework|boulder|stone steps|natural steps|masonry/i },
+  { shape: "pavers", words: /\bpav|patio|walkway|hardscap|flagstone/i },
+  { shape: "plan", words: /design|\bplans?\b/i },
+  { shape: "bag", words: /clean.?ups?|leaf|leaves|debris|\bhaul/i, mid: 150 },
+  { shape: "aerator", words: /aerat|seeding|dethatch/i },
+  { shape: "spreader", words: /fertil|\blime\b|lawn (?:treatment|application|program)/i },
+  { shape: "glove", words: /weed/i, reach: 176 },
+  { shape: "mulch", words: /mulch|\bbark\b/i },
+  { shape: "hedge", words: /prun|trim|hedge|shrub|bush/i, hang: true },
+  { shape: "tree", words: /\btrees?\b|arbor/i },
+  { shape: "edger", words: /edging|\bedged?\b/i, hang: true },
+  { shape: "calendar", words: /week|month|schedule|maintenance/i, hang: true },
+  { shape: "mower", words: /\bmow/i },
+  { shape: "pot", words: /season|flower|color|plant|\bbeds?\b|garden/i, mid: -185 },
+];
+if (typeof module !== "undefined") module.exports = badgeKinds;
