@@ -1,22 +1,10 @@
 {
  "title": "The Getaway",
- "poster": "poster.jpg",
- "sound": "sound.m4a?v=announcer1",
- "music": [
-  {
-   "id": "garden",
-   "name": "Garden Getaway",
-   "sound": "sound.m4a?v=announcer1",
-   "part": "part-garden.m4a?v=announcer1"
-  }
- ],
- "parts": {
-  "voice": "part-voice.m4a?v=announcer1",
-  "effects": "part-effects.m4a?v=announcer1"
- },
- "page": "p/9d2a98b73e21/index.html",
+ "page": "p/100bbed120c3/index.html",
  "pack": {
-  "url": "p/9d2a98b73e21/pack.bin",
-  "bytes": 1215552
- }
+  "url": "p/100bbed120c3/pack.bin",
+  "bytes": 1215532
+ },
+ "poster": "poster.jpg?v=mybfti3m",
+ "sound": "sound.m4a?v=mybfti3m"
 }
