@@ -1,0 +1,116 @@
+{
+ "name": "Gibbs Landscape Company",
+ "phone": "770-432-7761",
+ "website": "GibbsLandscape.com",
+ "logo": "logo.png",
+ "area": "Atlanta, Georgia",
+ "lang": "en",
+ "lines": [
+  {
+   "role": "announcer",
+   "from": 0.18,
+   "to": 3.71,
+   "text": "Every Saturday, Dad goes fishing. In his head."
+  },
+  {
+   "role": "client",
+   "from": 4.4,
+   "to": 9.18,
+   "text": "Gibbs Landscape Company has cared for Atlanta homes since 1964."
+  },
+  {
+   "role": "client",
+   "from": 9.4,
+   "to": 14.79,
+   "text": "Our weekly care includes mowing every lawn area, edging, and a cleanup each visit."
+  },
+  {
+   "role": "client",
+   "from": 14.95,
+   "to": 18.94,
+   "text": "So your Saturdays are yours again. Request a quote today."
+  },
+  {
+   "role": "client",
+   "from": 19.15,
+   "to": 27.37,
+   "text": "Call Gibbs Landscape Company at 770-432-7761, or visit GibbsLandscape.com."
+  }
+ ],
+ "opening": {
+  "rows": [
+   2,
+   3,
+   3
+  ],
+  "wordTimes": [
+   0.18,
+   0.29,
+   1.36,
+   1.62,
+   2.05,
+   3.04,
+   3.11,
+   3.24
+  ],
+  "out": 3.96
+ },
+ "graphics": [
+  {
+   "type": "name plate",
+   "from": 5.75,
+   "to": 9.1,
+   "text": "Gibbs",
+   "small": "Landscape Company"
+  },
+  {
+   "type": "contact bar",
+   "from": 9.4,
+   "to": 16.2
+  },
+  {
+   "type": "logo",
+   "from": 9.4,
+   "to": 16.2
+  },
+  {
+   "type": "badge",
+   "from": 7.0,
+   "to": 9.1,
+   "text": "Since 1964"
+  },
+  {
+   "type": "badge",
+   "from": 9.3,
+   "to": 11.75,
+   "text": "Weekly Mowing"
+  },
+  {
+   "type": "badge",
+   "from": 13.5,
+   "to": 15.45,
+   "text": "Cleanup Each Visit"
+  },
+  {
+   "type": "end card",
+   "from": 20.52,
+   "to": 30
+  }
+ ],
+ "digits": [
+  21,
+  21.39,
+  21.78,
+  22.4,
+  22.69,
+  22.98,
+  23.51,
+  23.94,
+  24.37,
+  24.69
+ ],
+ "urlTimes": [
+  25.9,
+  27.37
+ ]
+}

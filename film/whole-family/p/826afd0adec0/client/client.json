@@ -1,0 +1,115 @@
+{
+ "name": "Gibbs Landscape Company",
+ "phone": "770-432-7761",
+ "website": "GibbsLandscape.com",
+ "logo": "logo.png",
+ "area": "Atlanta, Georgia",
+ "lang": "en",
+ "lines": [
+  {
+   "role": "announcer",
+   "from": 0.22,
+   "to": 2.43,
+   "text": "The whole family is coming on Saturday."
+  },
+  {
+   "role": "client",
+   "from": 4.26,
+   "to": 8.89,
+   "text": "Gibbs Landscape Company has cared for Atlanta homes since 1964."
+  },
+  {
+   "role": "client",
+   "from": 9.01,
+   "to": 13.68,
+   "text": "Every week, our crew mows, prunes by hand, and weeds your beds."
+  },
+  {
+   "role": "client",
+   "from": 14.21,
+   "to": 18.46,
+   "text": "So your yard is ready when everyone arrives. Request a quote today."
+  },
+  {
+   "role": "client",
+   "from": 18.94,
+   "to": 27.73,
+   "text": "Call Gibbs Landscape Company at 770-432-7761, or visit GibbsLandscape.com."
+  }
+ ],
+ "opening": {
+  "rows": [
+   3,
+   3,
+   1
+  ],
+  "wordTimes": [
+   0.22,
+   0.25,
+   0.47,
+   0.93,
+   1.09,
+   1.56,
+   1.72
+  ],
+  "out": 2.9
+ },
+ "graphics": [
+  {
+   "type": "name plate",
+   "from": 5.75,
+   "to": 9.1,
+   "text": "Gibbs",
+   "small": "Landscape Company"
+  },
+  {
+   "type": "contact bar",
+   "from": 9.4,
+   "to": 16.2
+  },
+  {
+   "type": "logo",
+   "from": 9.4,
+   "to": 16.2
+  },
+  {
+   "type": "badge",
+   "from": 6.85,
+   "to": 9.1,
+   "text": "Since 1964"
+  },
+  {
+   "type": "badge",
+   "from": 10.65,
+   "to": 12.3,
+   "text": "Hand Pruning"
+  },
+  {
+   "type": "badge",
+   "from": 12.65,
+   "to": 14.9,
+   "text": "Hand Weeding"
+  },
+  {
+   "type": "end card",
+   "from": 20.52,
+   "to": 30
+  }
+ ],
+ "digits": [
+  20.72,
+  21.2,
+  21.67,
+  22.42,
+  22.78,
+  23.15,
+  23.72,
+  24.15,
+  24.57,
+  24.89
+ ],
+ "urlTimes": [
+  25.9,
+  27.73
+ ]
+}
