@@ -750,6 +750,9 @@ const AD_LIST = [
   { id: 'film-the-other-roof', film: 'the-other-roof', quote: 'The Other Roof', tag: 'The Other Roof', industry: 'roofing', soundOnly: true },
   { id: 'film-the-shingle-storm', film: 'the-shingle-storm', quote: 'The Shingle Storm', tag: 'The Shingle Storm', industry: 'roofing', soundOnly: true },
   { id: 'film-the-listing-photo', film: 'the-listing-photo', quote: 'The Listing Photo', tag: 'The Listing Photo', industry: 'roofing', soundOnly: true },
+  // Silent review cuts with sample branding: no voice or music yet, not offered to customers.
+  { id: 'film-the-patchwork-roof', film: 'the-patchwork-roof', quote: 'The Patchwork Roof', tag: 'The Patchwork Roof (silent review cut)', industry: 'roofing', soundOnly: true },
+  { id: 'film-sweeping-up-the-roof', film: 'sweeping-up-the-roof', quote: 'Sweeping Up the Roof', tag: 'Sweeping Up the Roof (silent review cut)', industry: 'roofing', soundOnly: true },
   { id: 'film-the-crew', film: 'the-crew', quote: 'The Crew', tag: 'The Crew', industry: 'landscaping', soundOnly: true },
   // Plumbing verticals drawn live with each client's own words (film/plumber-verticals/). The older four stay in the editor's slots.
   ...['Ignoring Problems', 'Scary Noises', 'Lose Sleep', 'Cold Shoulder'].map((quote, i) => ({ id: 'live-plumber-vertical-' + (i + 1), live: i + 1, quote, tag: 'New vertical ' + (i + 1), industry: 'plumbing', tall: true })),

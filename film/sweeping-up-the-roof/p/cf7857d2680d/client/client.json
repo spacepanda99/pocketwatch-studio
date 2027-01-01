@@ -1,0 +1,51 @@
+{
+  "phone": "555-555-0148",
+  "website": "MapleAndMain.example",
+  "logo": "mark.svg",
+  "wordStarts": [
+    0.16,
+    0.53,
+    0.93,
+    1.41,
+    1.59,
+    2.03,
+    2.67,
+    3.09,
+    3.3,
+    3.56
+  ],
+  "digits": [
+    23.1,
+    23.48,
+    23.85,
+    24.42,
+    24.77,
+    25.14,
+    25.69,
+    26.07,
+    26.42,
+    26.8
+  ],
+  "graphics": [
+    {
+      "type": "end card",
+      "from": 22.1,
+      "to": 30
+    }
+  ],
+  "name": "Maple & Main Roofing",
+  "sample": true,
+  "lang": "en",
+  "lines": [
+    {
+      "role": "announcer",
+      "text": "After every rain, I swept up more of my roof.",
+      "from": 0.16,
+      "to": 4.18
+    }
+  ],
+  "urlTimes": [
+    27.45,
+    29.27
+  ]
+}
